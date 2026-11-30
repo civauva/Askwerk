@@ -37,9 +37,15 @@ public sealed class AccountController(UserManager<User> users, SignInManager<Use
 
         var organisations = await context.Memberships.AsNoTracking()
             .Where(membership => membership.UserId == user.Id)
-            .Join(context.Tenants.Where(tenant => tenant.Status != Askwerk.Domain.Identity.TenantStatus.Deleted), membership => membership.TenantId, tenant => tenant.Id, (membership, tenant) => new { tenant, membership.Role })
+            .Join(context.Tenants.Where(tenant => tenant.Status != Askwerk.Domain.Identity.TenantStatus.Deleted), membership => membership.TenantId, tenant => tenant.Id, (membership, tenant) => new { tenant, membership.Role, membership.Source })
             .OrderBy(row => row.tenant.Name)
             .ToListAsync(cancellationToken);
+
+        // The partner's name is not readable through the customer's own rows (W52): the database names it for the user's organisations.
+        var partners = organisations.Any(row => row.tenant.PartnerId is not null)
+            ? (await PartnerLibrary.PartnersOfMyOrganisationsAsync(context, cancellationToken)).ToDictionary(row => row.TenantId, row => row.PartnerName)
+            : [];
+        var contacts = organisations.Count == 0 ? [] : await PartnerLibrary.ContactsOfMyOrganisationsAsync(context, cancellationToken);
         var pending = User.HasClaim(claim => claim.Type == Sessions.PendingClaim);
 
         return new MeResponse(
@@ -48,14 +54,25 @@ public sealed class AccountController(UserManager<User> users, SignInManager<Use
             user.Email,
             pending ? "two-factor-setup-required" : "signed-in",
             user.TwoFactorEnabled,
-            [.. organisations.Select(row => new OrganisationResponse(row.tenant.Id, row.tenant.Name, row.tenant.Slug, row.Role.ToString().ToLowerInvariant(), row.tenant.Status.ToString().ToLowerInvariant()))],
+            [.. organisations.Select(row => new OrganisationResponse(row.tenant.Id, row.tenant.Name, row.tenant.Slug, row.Role.ToString().ToLowerInvariant(), row.tenant.Status.ToString().ToLowerInvariant())
+            {
+                IsPartner = row.tenant.IsPartner,
+                PartnerId = row.tenant.PartnerId,
+                PartnerName = partners.GetValueOrDefault(row.tenant.Id),
+                Source = row.Source.ToString().ToLowerInvariant(),
+                ContactsOn = contacts.GetValueOrDefault(row.tenant.Id, true),
+                Logo = row.tenant.LogoAssetId,
+            })],
             User.TenantId(),
             await users.CountRecoveryCodesAsync(user),
             organisations.Any(row => row.Role.RequiresTwoFactor()),
             user.Language,
             user.Theme,
             user.IsInstallationAdmin,
-            user.View);
+            user.View,
+            user.ShowDemos,
+            user.SeenVersion,
+            user.PlayOpens);
     }
 
     /// <summary>The authenticator key to scan, created on first call (M3 "Set up two-factor").</summary>
@@ -92,13 +109,15 @@ public sealed class AccountController(UserManager<User> users, SignInManager<Use
 
     /// <summary>Changes the password; other sessions end, this one continues (W4, section 3).</summary>
     /// <param name="request">Current and new password.</param>
+    /// <param name="email">The instance's email settings, for the notice.</param>
+    /// <param name="sender">Sends the notice that the password changed (AWK-100).</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>204; 400 at the field.</returns>
     [HttpPost("api/app/account/password")]
     [Authorize(Policy = Sessions.SignedIn)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, [FromServices] EmailSettingsProvider email, [FromServices] Askwerk.Application.Email.IEmailSender sender, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await users.GetUserAsync(User);
@@ -119,6 +138,7 @@ public sealed class AccountController(UserManager<User> users, SignInManager<Use
 
         await audit.WriteAsync(user, "user.password-changed", cancellationToken);
         await sessions.SignInAsync(user, User.TenantId(), cancellationToken);
+        await PasswordResetController.PasswordChangedAsync(email, sender, user.Email, cancellationToken);
 
         return NoContent();
     }
@@ -245,7 +265,97 @@ public sealed class AccountController(UserManager<User> users, SignInManager<Use
         return NoContent();
     }
 
-    /// <summary>Simple or Advanced (W45, AWK-71): what the app shows this person, switched from their menu.</summary>
+    /// <summary>Whether this person's survey lists show the demo surveys (W48, AWK-78), switched beside the list's filters.</summary>
+    /// <param name="request">Show or hide.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204.</returns>
+    [HttpPut("api/app/account/demos")]
+    [Authorize(Policy = Sessions.SignedIn)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> SaveDemos(DemosRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var user = await users.GetUserAsync(User);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        user.ShowDemos = request.Show;
+        await audit.WriteAsync(user, "user.demos-shown-changed", cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>Where Play opens the preview for this person: tab (a new tab) or panel (the side panel).</summary>
+    /// <param name="request">tab or panel.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 for other values.</returns>
+    [HttpPut("api/app/account/play")]
+    [Authorize(Policy = Sessions.SignedIn)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SavePlay(PlayRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Opens is not ("tab" or "panel"))
+        {
+            ModelState.AddModelError("opens", "opens-unknown");
+
+            return ValidationProblem(ModelState);
+        }
+
+        var user = await users.GetUserAsync(User);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        user.PlayOpens = request.Opens;
+        await audit.WriteAsync(user, "user.play-changed", cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>The newest version whose What's new this person has seen (W51, AWK-84), so it opens once per person, on any device.</summary>
+    /// <param name="request">The version.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 when it is not a version.</returns>
+    [HttpPut("api/app/account/seen-version")]
+    [Authorize(Policy = Sessions.SignedIn)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SaveSeenVersion(SeenVersionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (Askwerk.Application.Releases.SemanticVersion.TryParse(request.Version) is null)
+        {
+            ModelState.AddModelError("version", "version-invalid");
+
+            return ValidationProblem(ModelState);
+        }
+
+        var user = await users.GetUserAsync(User);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        user.SeenVersion = request.Version;
+        await audit.WriteAsync(user, "user.seen-version-changed", cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Simple or Advanced (W45, AWK-71). Obsolete since W50 (AWK-83): the app shows everyone one view and no longer reads
+    /// the stored choice; the endpoint and the column stay so older clients keep working.
+    /// </summary>
     /// <param name="request">The view.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>204; 400 for an unknown view.</returns>
@@ -493,6 +603,18 @@ public sealed record RecoveryCodesResponse(IReadOnlyList<string> RecoveryCodes);
 /// <param name="View">simple or advanced.</param>
 public sealed record ViewRequest(string View);
 
+/// <summary>The version whose What's new the person has seen (W51, AWK-84).</summary>
+/// <param name="Version">A version such as 1.5.0.</param>
+public sealed record SeenVersionRequest(string Version);
+
+/// <summary>Whether the survey lists show the demo surveys (W48, AWK-78).</summary>
+/// <param name="Show">true shows them, false hides them.</param>
+public sealed record DemosRequest(bool Show);
+
+/// <summary>Where Play opens the preview.</summary>
+/// <param name="Opens">tab (a new tab) or panel (the side panel).</param>
+public sealed record PlayRequest(string Opens);
+
 /// <summary>Language and theme.</summary>
 /// <param name="Language">de, en, or null to follow the browser.</param>
 /// <param name="Theme">system, light or dark.</param>
@@ -532,6 +654,9 @@ public sealed record ConfirmPasswordRequest(string Password);
 /// <param name="Theme">system, light or dark.</param>
 /// <param name="InstallationAdmin">Whether the user administers this Askwerk (AWK-38).</param>
 /// <param name="View">simple or advanced (W45, AWK-71): what the app shows this person.</param>
+/// <param name="ShowDemos">Whether this person's survey lists show the demo surveys (W48, AWK-78).</param>
+/// <param name="SeenVersion">The newest version whose What's new this person has seen (W51, AWK-84); null before the first.</param>
+/// <param name="PlayOpens">Where Play opens the preview for this person: tab or panel.</param>
 public sealed record MeResponse(
     Guid Id,
     string Name,
@@ -545,7 +670,10 @@ public sealed record MeResponse(
     string? Language,
     string Theme,
     bool InstallationAdmin = false,
-    string View = "advanced");
+    string View = "advanced",
+    bool ShowDemos = true,
+    string? SeenVersion = null,
+    string PlayOpens = "tab");
 
 /// <summary>An organisation of the user.</summary>
 /// <param name="Id">Tenant id.</param>
@@ -553,7 +681,26 @@ public sealed record MeResponse(
 /// <param name="Slug">Short name.</param>
 /// <param name="Role"><c>owner</c>, <c>admin</c>, <c>editor</c>, <c>analyst</c> or <c>viewer</c>.</param>
 /// <param name="Status"><c>active</c> or <c>suspended</c> (AWK-38); deleted ones are not listed.</param>
-public sealed record OrganisationResponse(Guid Id, string Name, string Slug, string Role, string Status = "active");
+public sealed record OrganisationResponse(Guid Id, string Name, string Slug, string Role, string Status = "active")
+{
+    /// <summary>Gets whether the organisation is a partner that supports customers (W52, AWK-85).</summary>
+    public bool IsPartner { get; init; }
+
+    /// <summary>Gets the partner that supports the organisation, if any.</summary>
+    public Guid? PartnerId { get; init; }
+
+    /// <summary>Gets that partner's name.</summary>
+    public string? PartnerName { get; init; }
+
+    /// <summary>Gets where the membership comes from: own, or partner for the partner's team in a customer.</summary>
+    public string Source { get; init; } = "own";
+
+    /// <summary>Gets whether the organisation keeps Contacts (W59); its partner decides for a customer.</summary>
+    public bool ContactsOn { get; init; } = true;
+
+    /// <summary>Gets the organisation's logo (AWK-102), served at api/app/organisation/logos/{id}; null for none.</summary>
+    public Guid? Logo { get; init; }
+}
 
 /// <summary>What the authenticator app needs.</summary>
 /// <param name="SharedKey">Base32 key to type in.</param>

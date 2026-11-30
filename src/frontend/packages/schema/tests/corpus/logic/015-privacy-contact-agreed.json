@@ -1,0 +1,140 @@
+{
+  "name": "With agreement to contact, the contact questions are shown",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "en"
+    ],
+    "defaultLanguage": "en",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "SOURCE",
+            "type": "long-text",
+            "text": {
+              "en": "Before"
+            },
+            "required": false
+          },
+          {
+            "id": "n",
+            "variable": "PRIVACY",
+            "type": "privacy",
+            "text": {
+              "en": "Information on data protection"
+            },
+            "notice": {
+              "en": "We store your answers."
+            },
+            "required": false,
+            "privacy": {
+              "mode": "contact",
+              "agree": {
+                "en": "I agree"
+              },
+              "contact": [
+                "q4",
+                "q1"
+              ]
+            }
+          },
+          {
+            "id": "q2",
+            "variable": "EMAIL",
+            "type": "short-text",
+            "format": "email",
+            "text": {
+              "en": "Email"
+            },
+            "required": true
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "questions": [
+          {
+            "id": "q3",
+            "variable": "PHONE",
+            "type": "short-text",
+            "format": "phone",
+            "text": {
+              "en": "Phone"
+            },
+            "required": false
+          },
+          {
+            "id": "q4",
+            "variable": "CALL",
+            "type": "yes-no",
+            "text": {
+              "en": "May we call you?"
+            },
+            "required": false
+          },
+          {
+            "id": "q5",
+            "variable": "SAT",
+            "type": "rating",
+            "text": {
+              "en": "Sat"
+            },
+            "required": false,
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": "q6",
+            "variable": "WHEN",
+            "type": "short-text",
+            "text": {
+              "en": "When may we write?"
+            },
+            "required": false,
+            "showWhen": {
+              "match": "all",
+              "conditions": [
+                {
+                  "question": "q2",
+                  "op": "answered"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "answers": {
+    "n": {
+      "option": "agreed"
+    },
+    "q2": {
+      "text": "anna@example.com"
+    }
+  },
+  "expected": [
+    {
+      "page": "p1",
+      "questions": [
+        "q1",
+        "n",
+        "q2"
+      ]
+    },
+    {
+      "page": "p2",
+      "questions": [
+        "q3",
+        "q4",
+        "q5",
+        "q6"
+      ]
+    }
+  ]
+}

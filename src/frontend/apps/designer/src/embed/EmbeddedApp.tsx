@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { newId } from "../designer/ids";
 import {
   ApiError,
   createMessagesClient,
@@ -7,6 +8,8 @@ import {
   createSurveysClient,
   createThemesClient,
   getKeyResult,
+  getPersonResponse,
+  getPersonResponses,
   renewEmbedSession,
   startEmbedSession,
   type AppClientOptions,
@@ -22,6 +25,7 @@ import { ResultsPage } from "../results/ResultsPage";
 import { ParticipantsPage, SharePage, type SurveyTab } from "../workspace";
 import "./embed.css";
 import { EmbeddedList } from "./EmbeddedList";
+import { EmbeddedPerson } from "./EmbeddedPerson";
 import { EmbeddedResult } from "./EmbeddedResult";
 import { embedMessages, type EmbedMessageKey } from "./messages";
 
@@ -62,7 +66,8 @@ const warnBefore = 2 * 60 * 1000;
 function withHostEvents(api: DesignerApi, post: (event: HostEvent) => void): DesignerApi {
   return {
     ...api,
-    saveDraft: (surveyId, definition) => api.saveDraft(surveyId, definition).then(() => post({ type: "askwerk:saved", surveyId })),
+    saveDraft: (surveyId, definition, leaving) => api.saveDraft(surveyId, definition, leaving).then(() => post({ type: "askwerk:saved", surveyId })),
+
     publish: (surveyId) =>
       api.publish(surveyId).then((published) => {
         post({ type: "askwerk:published", surveyId, version: published.versionNumber });
@@ -164,6 +169,9 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
     };
   }, [options]);
 
+  // Stable, so the person view loads its list once (W48).
+  const person = useMemo(() => ({ list: () => getPersonResponses(options), open: (id: string) => getPersonResponse(options, id) }), [options]);
+
   if (problem !== null) {
     return (
       <main className="embed-state" lang={locale}>
@@ -182,6 +190,10 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
 
   if (session.view === "list") {
     return <EmbeddedList surveys={clients.surveys} locale={locale} post={post} />;
+  }
+
+  if (session.view === "person") {
+    return <EmbeddedPerson list={person.list} open={person.open} locale={locale} />;
   }
 
   if (session.view === "result") {
@@ -213,7 +225,7 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
       ) : tab === "share" && canEdit ? (
         <SharePage {...navigation} participants={clients.participants} preview={preview} saveFile={saveFile} />
       ) : tab === "build" && canEdit ? (
-        <Designer api={clients.designer} surveyId={surveyId} initialLocale={locale} newId={() => crypto.randomUUID()} onBack={navigation.onBack} onTab={navigation.onTab} onOpenSurvey={navigation.onOpenSurvey} participants={clients.participants} previewInvitation={preview} saveFile={saveFile} />
+        <Designer api={clients.designer} surveyId={surveyId} initialLocale={locale} newId={() => newId()} onBack={navigation.onBack} onTab={navigation.onTab} onOpenSurvey={navigation.onOpenSurvey} participants={clients.participants} previewInvitation={preview} saveFile={saveFile} />
       ) : (
         <ResultsPage client={clients.results} {...navigation} surveyLink={`${location.origin}/s/${encodeURIComponent(surveyId)}`} />
       )}

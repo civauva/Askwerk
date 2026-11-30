@@ -23,28 +23,9 @@
   outline-offset: 2px;
 }
 
-.surveys h1 {
-  margin: 0;
-  font: 700 32px/1.1 var(--aw-font-display);
-}
-
 .surveys h2 {
   margin: 0;
   font: 700 20px/1.2 var(--aw-font-display);
-}
-
-.surveys__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.surveys__of {
-  margin: 4px 0 0;
-  color: var(--aw-graphite);
-  font-size: 13.5px;
 }
 
 .surveys__muted {
@@ -144,6 +125,33 @@
 .surveys__title a,
 .surveys__title span {
   display: block;
+}
+
+/* A demo survey's mark (W48, AWK-78): beside the title, in the list and on its card. */
+.surveys__title a {
+  display: inline;
+}
+
+.surveys__title .surveys__demo,
+.surveys__demo {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid #e7b98f;
+  border-radius: 3px;
+  background: #fff3e6;
+  color: #8a3a0c;
+  font: 500 10px/16px var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.surveys__demos {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--aw-graphite);
 }
 
 .surveys__title a {
@@ -260,6 +268,14 @@
 
 /* W6 D: narrower margins on a phone; the grid turns rows into cards (W13 D). */
 @media (max-width: 640px) {
+  /* A long status ("Veröffentlicht · v1") wraps inside its half of the card instead of being cut (AWK-99). */
+  .surveys__status {
+    box-sizing: border-box;
+    max-width: 100%;
+    white-space: normal;
+    border-radius: 10px;
+  }
+
   .surveys {
     padding: 20px 16px 48px;
   }
@@ -335,8 +351,11 @@
 
 .surveys__samples {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  /* Each card as tall as its thumbnail, name and counts; the list scrolls instead of squeezing them (AWK-99). */
+  grid-auto-rows: max-content;
   gap: 12px;
+
   max-height: 52vh;
   overflow-y: auto;
 }

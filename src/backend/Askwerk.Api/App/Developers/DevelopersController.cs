@@ -112,6 +112,12 @@ public static class PostmanExport
 
         foreach (var (path, operations) in openApi["paths"]!.AsObject())
         {
+            // The bridge's own calls (AWK-106) are made by the bridge program only, not by integrators.
+            if (path.StartsWith("/api/v1/bridge/", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             foreach (var method in Methods)
             {
                 if (operations?[method] is not JsonObject operation)

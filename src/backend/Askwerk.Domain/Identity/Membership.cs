@@ -36,4 +36,15 @@ public static class TenantRoleRules
 /// <param name="WorkspaceId">A workspace inside the tenant, or null for all of it.</param>
 /// <param name="Role">The role.</param>
 /// <param name="CreatedAt">When the membership was created (UTC).</param>
-public sealed record Membership(Guid Id, Guid UserId, Guid TenantId, Guid? WorkspaceId, TenantRole Role, DateTimeOffset CreatedAt);
+/// <param name="Source">Whether the organisation made it, or its partner gives it to the partner's team (W52, AWK-85).</param>
+public sealed record Membership(Guid Id, Guid UserId, Guid TenantId, Guid? WorkspaceId, TenantRole Role, DateTimeOffset CreatedAt, MembershipSource Source = MembershipSource.Own);
+
+/// <summary>Where a membership comes from (W52, AWK-85).</summary>
+public enum MembershipSource
+{
+    /// <summary>The organisation's own: invited, joined or made at setup.</summary>
+    Own,
+
+    /// <summary>The organisation's partner gives it to someone of its team; only the partner changes or removes it.</summary>
+    Partner,
+}

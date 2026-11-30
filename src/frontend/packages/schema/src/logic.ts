@@ -2,6 +2,7 @@
 // Survey logic (AWK-31, W19): which pages and questions a respondent sees, and where the survey ends. The C# twin in
 // Askwerk.Domain (SurveyLogic) gives the same results; both run the golden corpus in tests/corpus/logic.
 import type { LogicCondition, LogicGroup, Page, Question, SurveyDefinition } from "./definition";
+import { contactQuestionIds, privacyAgreed, privacyNoticeOf } from "./privacy-notice";
 
 /** An answer as the runner keeps it; the same shape the App API stores. */
 export interface LogicAnswer {
@@ -13,6 +14,15 @@ export interface LogicAnswer {
   readonly rows?: Readonly<Record<string, string>>;
   readonly order?: readonly string[];
   readonly dontKnow?: boolean;
+  /** File uploads (AWK-102): the files uploaded for the question. */
+  readonly files?: readonly AnswerFile[];
+}
+
+/** A file uploaded for a file upload question (AWK-102): its id on the server, its name and size in bytes. */
+export interface AnswerFile {
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
 }
 
 export type LogicAnswers = Readonly<Record<string, LogicAnswer>>;
@@ -32,7 +42,8 @@ const answered = (answer: LogicAnswer | undefined) =>
     (answer.text ?? "").trim() !== "" ||
     (answer.date ?? "") !== "" ||
     Object.keys(answer.rows ?? {}).length > 0 ||
-    (answer.order?.length ?? 0) > 0);
+    (answer.order?.length ?? 0) > 0 ||
+    (answer.files?.length ?? 0) > 0);
 
 /** Whether one condition holds. An unanswered or "Don't know" answer matches only "not answered" (or "answered" for Don't know). */
 export function conditionHolds(condition: LogicCondition, answers: LogicAnswers): boolean {
@@ -87,12 +98,15 @@ export function groupHolds(group: LogicGroup | undefined, answers: LogicAnswers)
 /**
  * The respondent's way through the survey: shown pages with their shown questions, in order, until a rule ends the
  * survey. Answers to questions that are not shown count as not given, so a hidden question never steers the way.
- * Jumps go only forward; one to an unknown or earlier page is ignored.
+ * Jumps go only forward; one to an unknown or earlier page is ignored. With a privacy notice in "May agree to contact"
+ * that was not agreed to, the contact questions are not shown (AWK-101).
  */
 export function route(definition: SurveyDefinition, answers: LogicAnswers): RoutedPage[] {
   const routed: RoutedPage[] = [];
   const known: Record<string, LogicAnswer> = {};
   let index = 0;
+  const notice = privacyNoticeOf(definition);
+  const hidden = new Set(notice?.privacy?.mode === "contact" && !privacyAgreed(notice, answers) ? contactQuestionIds(definition, notice) : []);
 
   while (index < definition.pages.length) {
     const page = definition.pages[index]!;
@@ -102,7 +116,7 @@ export function route(definition: SurveyDefinition, answers: LogicAnswers): Rout
       const questions: Question[] = [];
 
       for (const question of page.questions) {
-        if (groupHolds(question.showWhen, known)) {
+        if (!hidden.has(question.id) && groupHolds(question.showWhen, known)) {
           questions.push(question);
 
           if (answers[question.id] !== undefined) {

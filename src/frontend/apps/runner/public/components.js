@@ -5,6 +5,7 @@
 //   <askwerk-designer token="…">                       the designer of the token's survey
 //   <askwerk-results token="…">                        Results of the token's survey
 //   <askwerk-result token="…" question="SAT">          one key result
+//   <askwerk-person token="…">                         one person's answers (the token's claim person)
 // Each is a thin frame of Askwerk that grows with its content and passes Askwerk's events on as DOM events on the
 // element (askwerk:completed, askwerk:published, askwerk:open…). look="host" (the default) follows the page: the
 // --askwerk-accent, --askwerk-background, --askwerk-font and --askwerk-radius custom properties, or the attributes
@@ -115,6 +116,7 @@ for (const [name, path, title, height, extra] of [
   ["askwerk-designer", "designer", "Survey designer", 900, []],
   ["askwerk-results", "results", "Survey results", 900, []],
   ["askwerk-result", "result", "Key result", 170, ["question"]],
+  ["askwerk-person", "person", "Answers of one person", 640, []],
 ]) {
   customElements.get(name) ||
     customElements.define(

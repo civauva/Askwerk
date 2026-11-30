@@ -92,3 +92,59 @@ export function darkColoursFor(colours: ThemeColours): ThemeColours {
     line: mix(surface, "#ffffff", 0.16),
   };
 }
+
+/** The colours the survey shows: the dark ones for a dark look, else the light ones ("follow the device" shows both). */
+export function shownColours(tokens: ThemeTokens): ThemeColours {
+  return tokens.mode === "dark" && tokens.darkColours !== undefined ? tokens.darkColours : tokens.colours;
+}
+
+/** White or black text, whichever reads better on the colour. */
+export function readableOn(colour: string): string {
+  return /^#[0-9a-f]{6}$/i.test(colour) && ratio("#000000", colour) > ratio("#ffffff", colour) ? "#000000" : "#ffffff";
+}
+
+/** The accent lightened until it reads on a dark surface, as dark colours are made (W26). */
+export function darkAccentFor(accent: string, surface: string): string {
+  let lighter = accent;
+
+  for (let step = 0; step < 20 && ratio(lighter, surface) < 4.5; step++) {
+    lighter = mix(lighter, "#ffffff", 0.12);
+  }
+
+  return lighter;
+}
+
+const isDark = (colour: string) => ratio(colour, "#ffffff") > ratio(colour, "#000000");
+
+/**
+ * The accent the Style tab sets, with readable text on it, in the colours the survey shows: the dark ones for a dark
+ * look; for "follow the device" the light ones as chosen and the dark ones lightened to read on their surface.
+ */
+export function withAccent(tokens: ThemeTokens, accent: string): ThemeTokens {
+  const pair = (colour: string) => ({ accent: colour, onAccent: readableOn(colour) });
+  const dark = tokens.darkColours;
+
+  if (tokens.mode === "dark" && dark !== undefined) {
+    return { ...tokens, darkColours: { ...dark, ...pair(accent) } };
+  }
+
+  const light = { ...tokens, colours: { ...tokens.colours, ...pair(accent) } };
+
+  return tokens.mode === "auto" && dark !== undefined ? { ...light, darkColours: { ...dark, ...pair(darkAccentFor(accent, dark.surface)) } } : light;
+}
+
+/**
+ * The page's background colour the Style tab sets, in the colours the survey shows: the dark ones for a dark look; for
+ * "follow the device" the light ones as chosen and the dark ones a deep shade of it.
+ */
+export function withBackground(tokens: ThemeTokens, background: string): ThemeTokens {
+  const dark = tokens.darkColours;
+
+  if (tokens.mode === "dark" && dark !== undefined) {
+    return { ...tokens, darkColours: { ...dark, background } };
+  }
+
+  const light = { ...tokens, colours: { ...tokens.colours, background } };
+
+  return tokens.mode === "auto" && dark !== undefined ? { ...light, darkColours: { ...dark, background: isDark(background) ? background : mix("#11151b", background, 0.08) } } : light;
+}

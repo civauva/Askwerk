@@ -196,6 +196,32 @@ public sealed class RunnerApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task ArchivedSurvey_SaysClosed_ByItsIdAndCode_AndTakesNoAnswers()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var id = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/archive"), null, Cancel)).EnsureSuccessStatusCode();
+        var neverPublished = await SurveysApiTests.CreateSurveyAsync(owner, "Not yet");
+        await owner.PostAsync(Url($"/api/app/surveys/{neverPublished}/archive"), null, Cancel);
+        using var respondent = await factory.CreateReadyClientAsync();
+        var code = (string)(await SurveysApiTests.ScalarAsync(factory, $"SELECT code FROM survey WHERE id = '{id}'"))!;
+
+        var opened = await respondent.GetFromJsonAsync<JsonElement>(Url($"/api/app/run/{id}"), Cancel);
+        var found = await respondent.GetAsync(Url($"/api/app/run/code/{code}"), Cancel);
+        var started = await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en" }, Cancel);
+        var unknown = await respondent.GetAsync(Url($"/api/app/run/{neverPublished}"), Cancel);
+
+        Assert.Equal("closed", opened.GetProperty("survey").GetProperty("state").GetString());
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, started.StatusCode);
+        Assert.Equal("closed", (await JsonAsync(started)).GetProperty("code").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task ShortCode_LeadsToThePublishedSurvey_ButNotToADraft()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);

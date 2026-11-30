@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError, type SurveySummary } from "@askwerk/app-client";
-import { ConfirmDialog, Field, Switch } from "@askwerk/ui";
-import { useState } from "react";
-import { SurveyFrame, type WorkspaceNavigation } from "./SurveyFrame";
+import { ConfirmDialog, DatePicker, Field, RadioGroup, Switch, TimeField } from "@askwerk/ui";
+import { useEffect, useId, useState } from "react";
+import { showStatus, SurveyFrame, type WorkspaceNavigation } from "./SurveyFrame";
 import { dateText, TitleDialog, type WorkspaceText } from "./SurveyBar";
+import { StatusSection } from "./SurveyStatus";
+import { useFocusBack } from "../designer/focusBack";
 
 type Dialog = "duplicate" | "template" | "close" | "archive" | null;
 
 /**
- * ⚙ Survey settings (W23): the survey's real settings in one place, labelled as such. Its name and languages, whether
- * it collects responses (with a closing date and one response per person, W24), and the rare actions at the foot:
- * duplicate, save as template, archive. Readers see it read-only.
+ * ⚙ Survey settings (W23, W57): the survey's real settings in one place, labelled as such. Its status first, with the
+ * actions that fit it (publish, close, reopen, archive), then its name and languages, how it collects responses (a
+ * closing date and one response per person, W24), and the rare actions at the foot: duplicate, save as kit. Readers
+ * see it read-only.
  */
 export function SurveySettingsPage(navigation: WorkspaceNavigation) {
   return (
@@ -21,11 +24,17 @@ export function SurveySettingsPage(navigation: WorkspaceNavigation) {
 }
 
 function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void }) {
-  const { surveys, surveyId, canEdit, onBack, onOpenSurvey } = navigation;
+  const { surveys, surveyId, canEdit, onBack, onOpenSurvey, onTab, onPublish } = navigation;
+  // A kit being edited (W32) is never published, so it has no status; Archive stays in More.
+  const isKit = summary.templateId != null;
+  // An archived survey is read-only (AWK-95): its settings show, Duplicate and Save as kit stay.
+  const editable = canEdit && summary.status !== "archived";
   const [name, setName] = useState(summary.title);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  useFocusBack(dialog !== null);
+
 
   const run = (work: Promise<unknown>, then: () => void) =>
     work.then(
@@ -35,6 +44,13 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
       },
       () => setFailed(true),
     );
+
+  // The bar's chip opens Settings at Status (W57), also from a link opened in a new tab.
+  useEffect(() => {
+    if (window.location.hash === "#status") {
+      showStatus();
+    }
+  }, []);
 
   const saveName = () => {
     setSaved(false);
@@ -52,9 +68,23 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
     <main className="survey-page survey-settings">
       <h2 className="survey-page__title">{t("surveySettings")}</h2>
 
+      {!isKit && (
+        <StatusSection
+          t={t}
+          summary={summary}
+          canEdit={canEdit}
+          onPublish={onPublish ?? (() => onTab("build"))}
+          onClose={() => setDialog("close")}
+          onReopen={() => void surveys.reopen(surveyId).then(onChanged, () => setFailed(true))}
+          onArchive={() => setDialog("archive")}
+          onDuplicate={() => setDialog("duplicate")}
+          onRestore={() => void surveys.restore(surveyId).then(onChanged, () => setFailed(true))}
+        />
+      )}
+
       <section className="survey-settings__section" aria-labelledby="survey-settings-general">
         <h3 id="survey-settings-general">{t("settingsGeneral")}</h3>
-        {canEdit ? (
+        {editable ? (
           <div className="survey-settings__name">
             <Field label={t("titleLabel")}>
               <input className="designer-input" maxLength={200} value={name} onChange={(event) => (setName(event.target.value), setSaved(false))} />
@@ -69,13 +99,10 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
             <span className="aw-label">{t("titleLabel")}</span> {summary.title}
           </p>
         )}
-        <p className="survey-settings__line">
-          <span className="aw-label">{t("languages")}</span> {summary.languages.map((language) => language.toUpperCase()).join(" · ")}
-        </p>
-        <p className="designer-note">{t("languagesNote")}</p>
+        <Languages t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />
       </section>
 
-      <Collecting t={t} summary={summary} navigation={navigation} onChanged={onChanged} onClose={() => setDialog("close")} onFailed={() => setFailed(true)} />
+      <Collecting t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />
 
       {canEdit && (
         <section className="survey-settings__section" aria-labelledby="survey-settings-more">
@@ -89,9 +116,11 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
                 {t("saveAsTemplate")}
               </button>
             )}
-            <button type="button" className="designer-button designer-button--quiet survey-settings__danger" onClick={() => setDialog("archive")}>
-              {t("archive")}
-            </button>
+            {isKit && (
+              <button type="button" className="designer-button designer-button--quiet survey-settings__danger" onClick={() => setDialog("archive")}>
+                {t("archive")}
+              </button>
+            )}
           </div>
         </section>
       )}
@@ -146,7 +175,91 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
   );
 }
 
-/** The date-time field's value for a moment, as the clock showed it in the time zone: 2026-10-31T18:00. */
+/** The languages Askwerk's surveys can have. */
+const knownLanguages = ["de", "en"] as const;
+
+type LanguagesProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onFailed: () => void };
+
+/**
+ * The survey's languages (AWK-99): an editor adds one and chooses the default here. They live in the draft; the new
+ * language's texts then show as missing in the editor and the publish checks, and the next version has it.
+ */
+function Languages({ t, summary, navigation, onChanged, onFailed }: LanguagesProps) {
+  const { surveys, surveyId, canEdit } = navigation;
+  const { loadDraft, saveDraft } = surveys;
+  const editable = canEdit && loadDraft !== undefined && saveDraft !== undefined;
+  const [draft, setDraft] = useState<{ languages: string[]; defaultLanguage: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (editable) {
+      loadDraft<{ languages: string[]; defaultLanguage: string }>(surveyId).then((loaded) => setDraft(loaded.definition), () => undefined);
+    }
+  }, [editable, loadDraft, surveyId]);
+
+  const languages = draft?.languages ?? summary.languages;
+  const name = (language: string) => (language === "de" ? t("languageDe") : language === "en" ? t("languageEn") : language.toUpperCase());
+  const change = (next: (definition: { languages: string[]; defaultLanguage: string }) => { languages: string[]; defaultLanguage: string }) => {
+    if (!editable || draft === null) {
+      return;
+    }
+
+    // Shown at once; the draft as saved now gets the change, and a failure puts it back.
+    const before = draft;
+    setDraft(next(draft));
+    setBusy(true);
+    loadDraft<Record<string, unknown> & { languages: string[]; defaultLanguage: string }>(surveyId)
+      .then(async (loaded) => {
+        const definition = { ...loaded.definition, ...next(loaded.definition) };
+        await saveDraft(surveyId, definition);
+        setDraft(definition);
+        onChanged();
+      })
+      .catch(() => {
+        setDraft(before);
+        onFailed();
+      })
+      .finally(() => setBusy(false));
+
+  };
+
+  return (
+    <>
+      <p className="survey-settings__line">
+        <span className="aw-label">{t("languages")}</span> {languages.map((language) => language.toUpperCase()).join(" · ")}
+      </p>
+      {editable && draft !== null && (
+        <div className="survey-settings__languages">
+          {knownLanguages
+            .filter((language) => !draft.languages.includes(language))
+            .map((language) => (
+              <button
+                key={language}
+                type="button"
+                className="designer-button designer-button--quiet"
+                disabled={busy}
+                onClick={() => change((definition) => ({ languages: [...definition.languages, language], defaultLanguage: definition.defaultLanguage }))}
+              >
+                {t("addLanguage", { language: name(language) })}
+              </button>
+            ))}
+          {draft.languages.length > 1 && (
+            <RadioGroup
+              legend={t("defaultLanguage")}
+              value={draft.defaultLanguage}
+              options={draft.languages.map((language) => ({ value: language, label: name(language), disabled: busy }))}
+              onChange={(language) => change((definition) => ({ languages: definition.languages, defaultLanguage: language }))}
+            />
+          )}
+        </div>
+      )}
+      <p className="designer-note">{editable ? t("languagesEditNote") : t("languagesNote")}</p>
+    </>
+  );
+}
+
+/** The date-time field's value for a moment,
+ as the clock showed it in the time zone: 2026-10-31T18:00. */
 function localValue(at: string, timeZone: string): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone })
@@ -157,26 +270,35 @@ function localValue(at: string, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-type CollectingProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onClose: () => void; onFailed: () => void };
+type CollectingProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onFailed: () => void };
 
 /**
- * Collecting responses (W23, W24): whether the link takes responses, the closing date in the instance's time zone
- * (none by default), one response per person (on by default), and closing or reopening by hand.
+ * Collecting responses (W23, W24): the closing date in the instance's time zone (none by default) and one response per
+ * person (on by default). Whether the link takes responses, and closing or reopening by hand, are in Status (W57).
  */
-function Collecting({ t, summary, navigation, onChanged, onClose, onFailed }: CollectingProps) {
-  const { surveys, surveyId, canEdit } = navigation;
+function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingProps) {
+  const { surveys, surveyId, canEdit, locale } = navigation;
+  const id = useId();
   const zone = summary.timeZone ?? "UTC";
   const closesAt = summary.closesAt ?? null;
-  const passed = closesAt !== null && Date.parse(closesAt) <= Date.now();
   const [editing, setEditing] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const [one, setOne] = useState(summary.oneResponsePerPerson !== false);
   const [oneSaved, setOneSaved] = useState(false);
-  const long = (at: string) => dateText(t, at, zone, { day: "numeric", month: "long", year: "numeric" }, true);
   const collectingDates = summary.status === "draft" || summary.status === "published";
+
+  // The app's own date and time fields (AWK-99), not the browser's: DD/MM/YYYY or TT.MM.JJJJ, the 24-hour clock.
+  const [datePart, timePart] = editing === null || editing === "" ? [null, null] : (editing.split("T") as [string, string | undefined]);
+  const join = (date: string | null, time: string | null | undefined) => `${date ?? ""}T${time ?? ""}`;
 
   const saveDate = (value: string | null) => {
     setDateError(null);
+
+    if (value !== null && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+      setDateError(t("closingDateIncomplete"));
+      return;
+    }
+
     surveys.setClosingDate(surveyId, value).then(
       () => {
         setEditing(null);
@@ -209,41 +331,53 @@ function Collecting({ t, summary, navigation, onChanged, onClose, onFailed }: Co
     );
   };
 
-  const status =
-    summary.status === "closed"
-      ? closesAt !== null && passed
-        ? t("collectingClosedOn", { date: long(closesAt) })
-        : t("collectingClosed")
-      : summary.publishedVersion === null
-        ? t("collectingDraft")
-        : closesAt !== null
-          ? t("collectingUntil", { date: long(closesAt) })
-          : t("collectingOpen");
+  // A closed survey sets nothing here: Status says how it closed and reopens it (W57).
+  if (summary.status === "closed") {
+    return null;
+  }
 
   return (
     <section className="survey-settings__section" aria-labelledby="survey-settings-collecting">
       <h3 id="survey-settings-collecting">{t("settingsCollecting")}</h3>
-      <p>{status}</p>
 
       {collectingDates && editing !== null && (
         <div className="survey-settings__date">
           <div className="survey-settings__name">
-            <Field label={t("closingDate")}>
-              <input type="datetime-local" className="designer-input" value={editing} onChange={(event) => setEditing(event.target.value)} />
-            </Field>
-            <button type="button" className="designer-button" aria-label={t("closingDateSave")} disabled={editing === ""} onClick={() => saveDate(editing)}>
+            <div className="aw-formfield">
+              <label className="aw-label" htmlFor={`${id}-date`}>
+                {t("closingDate")}
+              </label>
+              <DatePicker
+                id={`${id}-date`}
+                locale={locale}
+                value={datePart || null}
+                describedBy={`${id}-zone`}
+                texts={{ openCalendar: t("chooseDate"), previousMonth: t("previousMonth"), nextMonth: t("nextMonth"), invalid: t("dateInvalid"), close: t("closeCalendar") }}
+                onChange={(date) => setEditing(join(date, timePart))}
+              />
+            </div>
+            <div className="aw-formfield">
+              <label className="aw-label" htmlFor={`${id}-time`}>
+                {t("closingTime")}
+              </label>
+              <TimeField id={`${id}-time`} value={timePart || null} minuteStep={30} texts={{ chooseTime: t("chooseTime"), invalid: t("timeInvalid") }} onChange={(time) => setEditing(join(datePart, time))} />
+            </div>
+            <button type="button" className="designer-button" aria-label={t("closingDateSave")} onClick={() => saveDate(editing)}>
               {t("save")}
             </button>
             <button type="button" className="designer-button designer-button--quiet" onClick={() => (setEditing(null), setDateError(null))}>
               {t("cancel")}
             </button>
           </div>
-          <p className="designer-note">{t("closingDateNote", { zone })}</p>
           {dateError !== null && (
-            <p className="designer-error" role="alert">
+            <p className="aw-field-error survey-settings__error" role="alert">
               {dateError}
             </p>
           )}
+          <p id={`${id}-zone`} className="designer-note">
+            {t("closingDateNote", { zone })}
+          </p>
+
         </div>
       )}
       {collectingDates && editing === null && (
@@ -270,35 +404,19 @@ function Collecting({ t, summary, navigation, onChanged, onClose, onFailed }: Co
         </p>
       )}
 
-      {summary.status !== "closed" && (
-        <div className="survey-settings__line">
-          {canEdit ? (
-            <span className="survey-settings__value">
-              <Switch label={t("oneResponse")} checked={one} onChange={toggleOne} />
-              {oneSaved && <span role="status">{t("saved")}</span>}
-            </span>
-          ) : (
-            <p>
-              <span className="aw-label">{t("oneResponse")}</span> <span>{one ? t("on") : t("off")}</span>
-            </p>
-          )}
-          <p className="designer-note">{t("oneResponseNote")}</p>
-        </div>
-      )}
-
-      {canEdit && summary.status === "published" && (
-        <button type="button" className="designer-button designer-button--quiet" onClick={onClose}>
-          {t("closeForResponses")}
-        </button>
-      )}
-      {canEdit && summary.status === "closed" && (
-        <>
-          <button type="button" className="designer-button designer-button--quiet" onClick={() => void surveys.reopen(surveyId).then(onChanged, onFailed)}>
-            {t("reopen")}
-          </button>
-          {closesAt !== null && passed && <p className="designer-note">{t("reopenRemovesDate")}</p>}
-        </>
-      )}
+      <div className="survey-settings__line">
+        {canEdit ? (
+          <span className="survey-settings__value">
+            <Switch label={t("oneResponse")} checked={one} onChange={toggleOne} />
+            {oneSaved && <span role="status">{t("saved")}</span>}
+          </span>
+        ) : (
+          <p>
+            <span className="aw-label">{t("oneResponse")}</span> <span>{one ? t("on") : t("off")}</span>
+          </p>
+        )}
+        <p className="designer-note">{t("oneResponseNote")}</p>
+      </div>
     </section>
   );
 }

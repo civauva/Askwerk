@@ -23,11 +23,11 @@ namespace Askwerk.Api.App.Themes;
 [ApiExplorerSettings(GroupName = "app")]
 [Authorize(Policy = Sessions.SignedIn)]
 [Route("api/app/themes")]
-public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider time, ITraceContext trace) : ControllerBase
+public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider time, ITraceContext trace, Askwerk.Api.Configuration.AskwerkSettings askwerk) : ControllerBase
 {
     private static readonly TenantRole[] Changers = [TenantRole.Owner, TenantRole.Admin];
 
-    /// <summary>The organisation's themes, the default first.</summary>
+    /// <summary>The organisation's themes, the default first, each with how many kits and surveys use it (W49c).</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The themes.</returns>
     [HttpGet]
@@ -41,10 +41,110 @@ public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audi
 
         var themes = await context.Themes.OrderByDescending(theme => theme.IsDefault).ThenBy(theme => theme.CreatedAt).ToListAsync(cancellationToken);
 
-        return new ThemeListResponse([.. themes.Select(Describe)]);
+        // A kit uses a theme through its editing survey; a survey uses it while it has no look of its own. Those that
+        // picked no theme follow the default, so they count for it.
+        var users = await context.Surveys
+            .Where(survey => survey.DeletedAt == null && survey.Look == null)
+            .GroupBy(survey => new { survey.ThemeId, IsKit = context.SurveyTemplates.Any(template => template.SurveyId == survey.Id) })
+            .Select(group => new { group.Key.ThemeId, group.Key.IsKit, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+        ThemeUsers UsedBy(Guid id, bool isDefault) => new(
+            users.Where(row => (row.ThemeId == id || (isDefault && row.ThemeId == null)) && row.IsKit).Sum(row => row.Count),
+            users.Where(row => (row.ThemeId == id || (isDefault && row.ThemeId == null)) && !row.IsKit).Sum(row => row.Count));
+
+        // A partner's themes (W52, AWK-85): read-only here, marked with the partner's name; its default counts while the
+        // organisation has none of its own.
+        var partner = await PartnerLibrary.ThemesAsync(context, cancellationToken);
+        var hasDefault = themes.Any(theme => theme.IsDefault);
+        var isPartner = await context.Tenants.AnyAsync(tenant => tenant.Id == User.TenantId() && tenant.IsPartner, cancellationToken);
+        IEnumerable<ThemeResponse> own = themes.Select(theme => Describe(theme) with { UsedBy = UsedBy(theme.Id, theme.IsDefault), Offered = isPartner ? theme.Offered : null });
+        var given = partner.Select(theme => new ThemeResponse(theme.Id, theme.Name, theme.IsDefault && !hasDefault, JsonDocument.Parse(theme.Tokens).RootElement, UsedBy(theme.Id, theme.IsDefault && !hasDefault)) { From = theme.PartnerName });
+
+        return new ThemeListResponse([.. own.Concat(given).OrderByDescending(theme => theme.IsDefault)]);
     }
 
-    /// <summary>A new theme; the organisation's first becomes the default.</summary>
+    /// <summary>
+    /// A partner offers a theme to its customers, or stops (W52, AWK-85). Customers use it read-only and follow its changes;
+    /// when it is withdrawn, their surveys that use it keep its tokens as their own look.
+    /// </summary>
+    /// <param name="id">The theme.</param>
+    /// <param name="request">Whether it is offered.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403 for other roles; 404 when not found; 409 not-a-partner.</returns>
+    [HttpPost("{id:guid}/offer")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ThemeProblem>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Offer(Guid id, OfferRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var tenantId = User.TenantId()!.Value;
+
+        if (!await context.Tenants.AnyAsync(tenant => tenant.Id == tenantId && tenant.IsPartner, cancellationToken))
+        {
+            return Problem("not-a-partner", StatusCodes.Status409Conflict);
+        }
+
+        var theme = await context.Themes.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+
+        if (theme is null)
+        {
+            return NotFound();
+        }
+
+        var now = time.GetUtcNow();
+        theme.Offer(request.Offered, now);
+        await AuditAsync(theme, request.Offered ? "theme.offered" : "theme.withdrawn", cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (!request.Offered)
+        {
+            await KeepLooksAsync(tenantId, id, now, cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>Makes the organisation's own, editable copy of its partner's theme (W52, AWK-85).</summary>
+    /// <param name="id">The partner's theme.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>201 with the copy's id; 403 for other roles; 404 when the partner gives no such theme.</returns>
+    [HttpPost("{id:guid}/copy")]
+    [ProducesResponseType<CreatedThemeResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Copy(Guid id, CancellationToken cancellationToken)
+    {
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var source = (await PartnerLibrary.ThemesAsync(context, cancellationToken)).FirstOrDefault(theme => theme.Id == id);
+
+        if (source is null)
+        {
+            return NotFound();
+        }
+
+        var now = time.GetUtcNow();
+        var isFirst = !await context.Themes.AnyAsync(cancellationToken);
+        var theme = Theme.Create(Guid.CreateVersion7(now), User.TenantId()!.Value, source.Name, source.Tokens, isFirst, User.UserId()!.Value, now);
+        context.Themes.Add(theme);
+        await AuditAsync(theme, "theme.copied", cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Created($"/api/app/themes/{theme.Id}", new CreatedThemeResponse(theme.Id));
+    }
+
+    /// <summary>A new theme; never the default until someone makes it so (AWK-102).</summary>
     /// <param name="request">Name and tokens.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>201 with the id; 400 with the check's findings; 403 for other roles.</returns>
@@ -67,8 +167,8 @@ public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audi
         }
 
         var now = time.GetUtcNow();
-        var isFirst = !await context.Themes.AnyAsync(cancellationToken);
-        var theme = Theme.Create(Guid.CreateVersion7(now), User.TenantId()!.Value, name, tokens, isFirst, User.UserId()!.Value, now);
+        // A new theme is never the default by itself (AWK-102): surveys keep their look until someone makes one the default.
+        var theme = Theme.Create(Guid.CreateVersion7(now), User.TenantId()!.Value, name, tokens, isDefault: false, User.UserId()!.Value, now);
         context.Themes.Add(theme);
         await AuditAsync(theme, "theme.created", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -153,13 +253,50 @@ public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audi
         return NoContent();
     }
 
-    /// <summary>Deletes a theme that is not the default; surveys that used it go back to the default.</summary>
+    /// <summary>
+    /// The theme is no longer the default (AWK-99): the organisation has none, and surveys without a theme of their own
+    /// use Askwerk's (or its partner's) until another is made the default.
+    /// </summary>
     /// <param name="id">The theme.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>204; 409 for the default; 403 for other roles; 404 when not found.</returns>
+    /// <returns>204; 403 for other roles; 404 when not found.</returns>
+    [HttpDelete("{id:guid}/default")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveDefault(Guid id, CancellationToken cancellationToken)
+    {
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var theme = await context.Themes.FirstOrDefaultAsync(row => row.Id == id, cancellationToken);
+
+        if (theme is null)
+        {
+            return NotFound();
+        }
+
+        if (theme.IsDefault)
+        {
+            theme.SetDefault(false, time.GetUtcNow());
+            await AuditAsync(theme, "theme.default-removed", cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Deletes a theme; surveys that used it go back to the default. Deleting the default leaves the organisation with
+    /// none: its surveys then use Askwerk's (AWK-99).
+    /// </summary>
+    /// <param name="id">The theme.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403 for other roles; 404 when not found.</returns>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ThemeProblem>(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
@@ -176,11 +313,6 @@ public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audi
             return NotFound();
         }
 
-        if (theme.IsDefault)
-        {
-            return Conflict(new ThemeProblem("theme-is-default", [], System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
-        }
-
         var now = time.GetUtcNow();
 
         foreach (var survey in await context.Surveys.Where(survey => survey.ThemeId == id).ToListAsync(cancellationToken))
@@ -188,11 +320,28 @@ public sealed class ThemesController(AskwerkDbContext context, IAuditWriter audi
             survey.UseTheme(null, now);
         }
 
+        // A partner's customers keep the look of their surveys that used it (W52).
+        if (theme.Offered)
+        {
+            await KeepLooksAsync(theme.TenantId, id, now, cancellationToken);
+        }
+
         context.Themes.Remove(theme);
         await AuditAsync(theme, "theme.deleted", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return NoContent();
+    }
+
+    /// <summary>The partner's customers' surveys that use the theme keep its tokens as their own look (W52); they are other organisations.</summary>
+    private async Task KeepLooksAsync(Guid partnerId, Guid themeId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var owner = AskwerkDbContext.Create(askwerk.OwnerConnectionString);
+
+        if (await Askwerk.Api.App.Partners.PartnerTeam.KeepLooksAsync(owner, partnerId, null, themeId, now, cancellationToken) > 0)
+        {
+            await owner.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private static ThemeResponse Describe(Theme theme) =>
@@ -283,7 +432,24 @@ public sealed record ThemeListResponse(IReadOnlyList<ThemeResponse> Items);
 /// <param name="Name">Its name.</param>
 /// <param name="IsDefault">Surveys without their own theme use it.</param>
 /// <param name="Tokens">The tokens (packages/schema format).</param>
-public sealed record ThemeResponse(Guid Id, string Name, bool IsDefault, JsonElement Tokens);
+/// <param name="UsedBy">How many kits and surveys use it (W49c); in the list only.</param>
+public sealed record ThemeResponse(Guid Id, string Name, bool IsDefault, JsonElement Tokens, ThemeUsers? UsedBy = null)
+{
+    /// <summary>Gets the partner that gives this theme (W52, AWK-85); read-only here. Null for the organisation's own.</summary>
+    public string? From { get; init; }
+
+    /// <summary>Gets, in a partner, whether it offers the theme to its customers; null elsewhere.</summary>
+    public bool? Offered { get; init; }
+}
+
+/// <summary>Whether a partner offers a theme or kit to its customers (W52).</summary>
+/// <param name="Offered">True to offer it.</param>
+public sealed record OfferRequest(bool Offered);
+
+/// <summary>Who uses a theme (W49c).</summary>
+/// <param name="Kits">The organisation's kits that picked it.</param>
+/// <param name="Surveys">Surveys, not kits and not deleted, that use it and have no look of their own.</param>
+public sealed record ThemeUsers(int Kits, int Surveys);
 
 /// <summary>A theme to save.</summary>
 /// <param name="Name">Its name.</param>
@@ -295,7 +461,7 @@ public sealed record SaveThemeRequest(string? Name, JsonElement Tokens);
 public sealed record CreatedThemeResponse(Guid Id);
 
 /// <summary>Why a theme was not saved.</summary>
-/// <param name="Code">theme-checks-failed, theme-is-default, role-not-allowed or organisation-not-chosen.</param>
+/// <param name="Code">theme-checks-failed, role-not-allowed, organisation-not-chosen or not-a-partner.</param>
 /// <param name="Issues">The check's findings.</param>
 /// <param name="TraceId">Reference for support.</param>
 public sealed record ThemeProblem(string Code, IReadOnlyList<ThemeIssueResponse> Issues, string? TraceId);

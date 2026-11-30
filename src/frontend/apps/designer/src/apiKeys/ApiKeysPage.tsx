@@ -10,6 +10,7 @@ import { ComboBox, DataGrid, dataGridTexts, Dialog as SharedDialog, type DataGri
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiKeysMessages, type ApiKeysMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { formatTag } from "../shell/dates";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 
@@ -25,6 +26,10 @@ type ApiKeysPageProps = {
   now?: () => Date;
   /** "Make a connection of it" (W36); shown when given. */
   makeConnection?: MakeConnection;
+  /** The tab to open with, e.g. from the address after a reload. */
+  initialTab?: string | null;
+  /** A tab was chosen, so the address can keep it. */
+  onTab?: (tab: "keys" | "oauth" | "webhooks") => void;
 };
 
 type Preset = "readResults" | "fullAccess";
@@ -35,14 +40,14 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
  * Organisation → API (AWK-25, W14 C and D), one screen: the organisation's keys for the Public API on the shared
  * grid, creating a key in two steps (the secret is shown once), and revoking one.
  */
-export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnection, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date() }: ApiKeysPageProps) {
+export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnection, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), initialTab, onTab }: ApiKeysPageProps) {
   const t: T = useMemo(() => createTranslator(apiKeysMessages, locale), [locale]);
   const [keys, setKeys] = useState<ApiKeyItem[] | null>(null);
   const [state, setState] = useState<"loaded" | "failed" | "refused">("loaded");
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKeyItem | null>(null);
-  const [tab, setTab] = useState<"keys" | "oauth" | "webhooks">("keys");
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) });
+  const [tab, setTab] = useState<"keys" | "oauth" | "webhooks">(() => (initialTab === "oauth" && oauthClients !== undefined ? "oauth" : initialTab === "webhooks" && webhooks !== undefined ? "webhooks" : "keys"));
+  const day = new Intl.DateTimeFormat(formatTag(locale), { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) });
 
   const reload = () =>
     client.list().then(
@@ -94,22 +99,27 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
           ) : undefined
         }
       />
-      <div className="api-keys__head">
-        <div>
-          <h1>{t("title")}</h1>
-          <p className="api-keys__lead">{t("lead")}</p>
-          <a className="api-keys__docs" href="/api/v1/openapi.json">
-            {t("documentation")}
-          </a>
+      {/* The keys' intro; OAuth clients and Webhooks have their own. */}
+      {tab === "keys" && (
+        <div className="api-keys__head">
+          <div>
+            <p className="api-keys__lead">{t("lead")}</p>
+            <a className="api-keys__docs" href="/api/v1/openapi.json">
+              {t("documentation")}
+            </a>
+          </div>
         </div>
-      </div>
+      )}
       {(webhooks !== undefined || oauthClients !== undefined) && state !== "refused" && (
         <div className="api-keys__tabs">
           <Tabs
             label={t("sections")}
             tabs={[["keys", t("tabKeys")], ...(oauthClients === undefined ? [] : [["oauth", t("tabOAuth")] as const]), ...(webhooks === undefined ? [] : [["webhooks", t("tabWebhooks")] as const])]}
             value={tab}
-            onChange={setTab}
+            onChange={(next) => {
+              setTab(next);
+              onTab?.(next);
+            }}
           />
         </div>
       )}

@@ -359,13 +359,17 @@ public sealed class PublicInvited
     [JsonPropertyName("updated")]
     public int Updated { get; init; }
 
-    /// <summary>Not an address, or unsubscribed.</summary>
+    /// <summary>People left out; refused says why.</summary>
     [JsonPropertyName("skipped")]
     public int Skipped { get; init; }
 
     /// <summary>The invited and updated people.</summary>
     [JsonPropertyName("participants")]
     public IReadOnlyList<PublicInvitedPerson> Participants { get; init; } = [];
+
+    /// <summary>Each person left out, with why.</summary>
+    [JsonPropertyName("refused")]
+    public IReadOnlyList<PublicRefusedPerson> Refused { get; init; } = [];
 }
 
 /// <summary>A person after the call.</summary>
@@ -375,9 +379,9 @@ public sealed class PublicInvitedPerson
     [JsonPropertyName("id")]
     public Guid Id { get; init; }
 
-    /// <summary>The address.</summary>
+    /// <summary>The address; null for someone invited by letter (AWK-77).</summary>
     [JsonPropertyName("email")]
-    public string Email { get; init; } = "";
+    public string? Email { get; init; }
 
     /// <summary>Their id in the other system.</summary>
     [JsonPropertyName("externalId")]
@@ -423,7 +427,7 @@ public sealed class PublicParticipant
     [JsonPropertyName("email")]
     public string? Email { get; init; }
 
-    /// <summary>The host system's user id, when a host product named the respondent (AWK-13).</summary>
+    /// <summary>The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13).</summary>
     [JsonPropertyName("externalId")]
     public string? ExternalId { get; init; }
 }
@@ -462,6 +466,54 @@ public sealed class PublicPerson
     /// <summary>Further fields, e.g. department; placeholders in messages.</summary>
     [JsonPropertyName("fields")]
     public string? Fields { get; init; }
+
+    /// <summary>First name; a new person needs it.</summary>
+    [JsonPropertyName("firstName")]
+    public string? FirstName { get; init; }
+
+    /// <summary>Last name; a new person needs it.</summary>
+    [JsonPropertyName("lastName")]
+    public string? LastName { get; init; }
+
+    /// <summary>Birthdate.</summary>
+    [JsonPropertyName("birthdate")]
+    public string? Birthdate { get; init; }
+
+    /// <summary>Street and number.</summary>
+    [JsonPropertyName("street")]
+    public string? Street { get; init; }
+
+    /// <summary>ZIP code.</summary>
+    [JsonPropertyName("zip")]
+    public string? Zip { get; init; }
+
+    /// <summary>City.</summary>
+    [JsonPropertyName("city")]
+    public string? City { get; init; }
+
+    /// <summary>The External Customer ID: the customer they belong to in the other system.</summary>
+    [JsonPropertyName("customerId")]
+    public string? CustomerId { get; init; }
+
+    /// <summary>A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs.</summary>
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+}
+
+/// <summary>A person left out.</summary>
+public sealed class PublicRefusedPerson
+{
+    /// <summary>Their place in the request, from 0.</summary>
+    [JsonPropertyName("index")]
+    public int Index { get; init; }
+
+    /// <summary>The address as sent.</summary>
+    [JsonPropertyName("email")]
+    public string? Email { get; init; }
+
+    /// <summary>email-invalid, unsubscribed, name-required, token-invalid or token-taken.</summary>
+    [JsonPropertyName("code")]
+    public string Code { get; init; } = "";
 }
 
 /// <summary>A response in long format.</summary>
@@ -718,6 +770,30 @@ public sealed class PublicVariable
     /// <summary>Its codes with labels.</summary>
     [JsonPropertyName("values")]
     public IReadOnlyList<PublicValue> Values { get; init; } = [];
+
+    /// <summary>The variable of the question it belongs to (AWK-77); the same as Variable for a whole answer.</summary>
+    [JsonPropertyName("question")]
+    public string Question { get; init; } = "";
+
+    /// <summary>The question's type as in the survey definition, e.g. single, multiple, yes-no, rating, matrix.</summary>
+    [JsonPropertyName("type")]
+    public string Type { get; init; } = "";
+
+    /// <summary>answer, option (multiple choice, ranking), row (matrix) or other ("Other, please specify").</summary>
+    [JsonPropertyName("part")]
+    public string Part { get; init; } = "";
+
+    /// <summary>The option's or row's code for a part.</summary>
+    [JsonPropertyName("partCode")]
+    public string? PartCode { get; init; }
+
+    /// <summary>The question's page, 1-based.</summary>
+    [JsonPropertyName("page")]
+    public int Page { get; init; }
+
+    /// <summary>The question's text, without the option or row.</summary>
+    [JsonPropertyName("questionText")]
+    public string QuestionText { get; init; } = "";
 }
 
 /// <summary>A change to a webhook; what is left out stays.</summary>
@@ -830,6 +906,11 @@ public sealed partial class ResponsesApi
     {
         _t = transport;
     }
+
+    /// <summary>Downloads a file a respondent attached.</summary>
+    /// <remarks>Scope responses:read. The link is in an export's &amp;lt;VARIABLE&amp;gt;_links column and in the answer's files. The file comes as an attachment with the media type found from its content; the download is in the audit log.</remarks>
+    public Task<byte[]> FileAsync(Guid surveyId, Guid fileId, CancellationToken cancellationToken = default) =>
+        _t.SendForBytesAsync(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/files/{fileId}", [], null, null, cancellationToken);
 
     /// <summary>Lists the survey's responses changed after a sequence, oldest change first.</summary>
     /// <remarks>Scope responses:read. Every new answer, change and completion gives a response a higher changeSequence; pass nextSince as since to go on. Answers are in long format, one entry per variable of the codebook, with the value and its label in the chosen language; an option of multiple choice appears only when chosen.</remarks>
@@ -967,7 +1048,7 @@ public sealed partial class ParticipantsApi
         Transport.ByCursorAsync(cursor => ListAsync(surveyId, externalId, limit, cursor, cancellationToken: cancellationToken), page => page.Items, page => page.NextCursor, cancellationToken);
 
     /// <summary>Adds or updates people and invites the new ones.</summary>
-    /// <remarks>Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails.</remarks>
+    /// <remarks>Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails. New people need email, firstName and lastName; a token for their link may come with them, else Askwerk makes one. Each person left out is in refused with its reason.</remarks>
     public Task<PublicInvited> InviteAsync(Guid surveyId, PublicInviteRequest body, CancellationToken cancellationToken = default) =>
         _t.SendAsync<PublicInvited>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/participants", [], body, null, cancellationToken);
 }

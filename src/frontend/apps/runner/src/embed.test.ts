@@ -18,4 +18,17 @@ describe("withEmbedEvents (AWK-7): the host page learns what happens, never the 
       { type: "askwerk:completed", survey: "kz26b7mq" },
     ]);
   });
+
+  it("passes the answers given with the start and the withdrawal on (AWK-101)", async () => {
+    const inner = new FakeRunClient();
+    const client = withEmbedEvents(inner, "kz26b7mq", () => undefined);
+
+    await client.start("s1", "de", { n: { option: "agreed" } });
+    await client.withdraw("s1");
+
+    expect(inner.calls).toEqual([
+      ["start", "s1", "de", { n: { option: "agreed" } }],
+      ["withdraw", "s1"],
+    ]);
+  });
 });

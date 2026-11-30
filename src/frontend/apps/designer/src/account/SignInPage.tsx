@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { AuthLayout } from "./AuthLayout";
 import { accountMessages, type AccountMessageKey } from "./messages";
 import { browserPasskeys, type PasskeyDevice } from "./passkeys";
+import { formatTag } from "../shell/dates";
 
 type SignInPageProps = {
   client: AuthClient;
@@ -25,7 +26,7 @@ type SignInPageProps = {
 };
 
 type Step =
-  | { kind: "password"; error?: { triesLeft: number | null } | "other" | "passkey" }
+  | { kind: "password"; error?: { triesLeft: number | null } | "other" | "passkey" | "enterEmail" | "enterPassword" }
   | { kind: "passkey"; error?: boolean }
   | { kind: "locked"; until: Date; traceId: string | undefined }
   | { kind: "code"; recovery: boolean; error?: boolean };
@@ -43,6 +44,13 @@ export function SignInPage({ client, locale, instanceName, onDone, onForgotPassw
 
   async function submitPassword(event: FormEvent) {
     event.preventDefault();
+
+    // Empty fields say what is missing, not that something is wrong.
+    if (email.trim() === "" || password === "") {
+      setStep({ kind: "password", error: email.trim() === "" ? "enterEmail" : "enterPassword" });
+      return;
+    }
+
     setBusy(true);
 
     try {
@@ -100,7 +108,7 @@ export function SignInPage({ client, locale, instanceName, onDone, onForgotPassw
   if (step.kind === "locked") {
     const minutes = Math.max(1, Math.ceil((step.until.getTime() - now().getTime()) / 60_000));
     const elapsed = 1 - Math.min(1, minutes / 15);
-    const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone !== undefined && { timeZone }) }).format(step.until);
+    const time = new Intl.DateTimeFormat(formatTag(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone !== undefined && { timeZone }) }).format(step.until);
 
     return (
       <AuthLayout locale={locale} onLocaleChange={onLocaleChange}>
@@ -228,8 +236,8 @@ export function SignInPage({ client, locale, instanceName, onDone, onForgotPassw
         <h1>{t("signIn")}</h1>
         {error !== undefined && (
           <div className="auth__alert" role="alert">
-            {error === "other" ? (
-              <b>{t("somethingWrong")}</b>
+            {error === "other" || error === "enterEmail" || error === "enterPassword" ? (
+              <b>{t(error === "other" ? "somethingWrong" : error)}</b>
             ) : error === "passkey" ? (
               <>
                 <b>{t("passkeyFailed")}</b>
@@ -254,6 +262,7 @@ export function SignInPage({ client, locale, instanceName, onDone, onForgotPassw
             autoComplete="username"
             autoFocus
             value={email}
+            aria-invalid={error === "enterEmail" || undefined}
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
@@ -272,7 +281,7 @@ export function SignInPage({ client, locale, instanceName, onDone, onForgotPassw
             type="password"
             autoComplete="current-password"
             value={password}
-            aria-invalid={error !== undefined && error !== "other" && error !== "passkey"}
+            aria-invalid={error !== undefined && error !== "other" && error !== "passkey" && error !== "enterEmail"}
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>

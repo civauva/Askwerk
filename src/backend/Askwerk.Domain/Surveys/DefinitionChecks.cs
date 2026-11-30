@@ -29,11 +29,19 @@ public sealed record VariableRename(string QuestionId, string From, string To);
 /// <summary>The checks that run before publishing (M3 in AWK-5). Twin of packages/schema/src/definition-checks.ts; both run the same corpus.</summary>
 public static partial class DefinitionChecks
 {
-    /// <summary>Question types whose answers are chosen from options; they need at least two.</summary>
+    /// <summary>Question types whose answers are chosen from options; they need at least two, a multiple choice one (W56).</summary>
     private static readonly HashSet<QuestionType> ChoiceTypes = [QuestionType.SingleChoice, QuestionType.MultipleChoice, QuestionType.Dropdown, QuestionType.Ranking, QuestionType.Matrix];
+
+    /// <summary>At most this many key figures on the welcome page (W55).</summary>
+    private const int FigureLimit = 3;
 
     /// <summary>Question types that may offer "Other, please specify".</summary>
     private static readonly HashSet<QuestionType> OtherTypes = [QuestionType.SingleChoice, QuestionType.MultipleChoice, QuestionType.Dropdown];
+
+    /// <summary>The icons an option may show (W56); the same list as optionIcons in packages/schema/src/definition.ts.</summary>
+    public static IReadOnlySet<string> OptionIcons { get; } = new HashSet<string>(
+        ["screen", "bank", "repeat", "star", "box", "heart", "run", "walk", "cheer", "coin", "home", "people", "chat", "mail", "phone", "news", "meal", "bed", "book", "gift", "clock", "calendar", "car", "leaf"],
+        StringComparer.Ordinal);
 
     /// <summary>Returns all findings in document order.</summary>
     /// <param name="definition">The draft definition.</param>
@@ -92,6 +100,7 @@ public static partial class DefinitionChecks
         }
 
         var seenVariables = new HashSet<string>(StringComparer.Ordinal);
+        var privacySeen = false;
         var questionVariables = QuestionsOf(definition).Select(question => question.Variable).ToHashSet(StringComparer.Ordinal);
         var publishedOwners = QuestionsOf(previous).ToDictionary(question => question.Variable, question => question.Id, StringComparer.Ordinal);
 
@@ -120,6 +129,21 @@ public static partial class DefinitionChecks
 
                 seenVariables.Add(question.Variable);
 
+                if (question.Type == QuestionType.Privacy)
+                {
+                    if (privacySeen)
+                    {
+                        Error("privacy-twice", path);
+                    }
+                    else if (pageIndex != 0 || questionIndex != 0)
+                    {
+                        Error("privacy-not-first", path);
+                    }
+
+                    privacySeen = true;
+                    CheckPrivacy(definition, question, path, issues);
+                }
+
                 if (question.Type is QuestionType.TextBlock or QuestionType.Image && question.Required)
                 {
                     Error("required-not-allowed", $"{path}/required");
@@ -128,6 +152,8 @@ public static partial class DefinitionChecks
                 // An image block's text is its caption, which may be left out.
                 CheckText(question.Text, $"{path}/text", required: question.Type != QuestionType.Image);
                 CheckText(question.Help, $"{path}/help", required: false);
+                CheckText(question.Notice, $"{path}/notice", required: question.Type == QuestionType.Privacy);
+                CheckText(question.Privacy?.Agree, $"{path}/privacy/agree", required: false);
 
                 if (question.Type == QuestionType.Image && question.Image is null)
                 {
@@ -175,7 +201,8 @@ public static partial class DefinitionChecks
                 CheckText(question.Scale?.MinLabel, $"{path}/scale/minLabel", required: false);
                 CheckText(question.Scale?.MaxLabel, $"{path}/scale/maxLabel", required: false);
 
-                if (ChoiceTypes.Contains(question.Type) && (question.Options?.Count ?? 0) < 2)
+                // A multiple choice with one option is a consent (W56): one box to tick. Other choices need two.
+                if (ChoiceTypes.Contains(question.Type) && (question.Options?.Count ?? 0) < (question.Type == QuestionType.MultipleChoice ? 1 : 2))
                 {
                     Error("options-missing", $"{path}/options");
                 }
@@ -184,10 +211,19 @@ public static partial class DefinitionChecks
 
                 for (var index = 0; index < (question.Options?.Count ?? 0); index++)
                 {
-                    if (question.Options![index].Image is { } picture && string.IsNullOrWhiteSpace(picture.Asset))
+                    var option = question.Options![index];
+
+                    if (option.Image is { } picture && string.IsNullOrWhiteSpace(picture.Asset))
                     {
                         Error("image-missing", $"{path}/options/{index}/image");
                     }
+
+                    if (option.Icon is { } icon && !OptionIcons.Contains(icon))
+                    {
+                        Error("icon-unknown", $"{path}/options/{index}/icon");
+                    }
+
+                    CheckText(option.Note, $"{path}/options/{index}/note", required: false);
                 }
 
                 if (question.Other is { } other)
@@ -270,6 +306,11 @@ public static partial class DefinitionChecks
                     {
                         Error("minute-step-invalid", $"{path}/minuteStep");
                     }
+                }
+
+                if (question.Type == QuestionType.File)
+                {
+                    CheckUpload(question, path, Error);
                 }
 
                 CheckText(question.Placeholder, $"{path}/placeholder", required: false);
@@ -368,6 +409,7 @@ public static partial class DefinitionChecks
         {
             CheckText(definition.Welcome?.Title, "welcome/title", required: false);
             CheckText(definition.Welcome?.Text, "welcome/text", required: false);
+            CheckWelcomeExtras(definition.Welcome, CheckText, Error);
         }
         CheckText(definition.EndPage?.Text, "endPage/text", required: false);
 
@@ -394,10 +436,104 @@ public static partial class DefinitionChecks
             .Select(question => new VariableRename(question.Id, publishedNames[question.Id], question.Variable))];
     }
 
+    /// <summary>A file upload (AWK-102): at least one known kind of file, and a count of 1, 2, 3, 5 or 10.</summary>
+    private static void CheckUpload(Question question, string path, Action<string, string> error)
+    {
+        var kinds = question.Upload?.Kinds;
+
+        if (kinds is { Count: 0 })
+        {
+            error("file-kinds-missing", $"{path}/upload/kinds");
+        }
+
+        for (var index = 0; index < (kinds?.Count ?? 0); index++)
+        {
+            if (!FileUploads.Kinds.Contains(kinds![index]))
+            {
+                error("file-kind-unknown", $"{path}/upload/kinds/{index}");
+            }
+        }
+
+        if (question.Upload?.Count is { } count && !FileUploads.Counts.Contains(count))
+        {
+            error("file-count-invalid", $"{path}/upload/count");
+        }
+    }
+
+    /// <summary>A privacy notice (AWK-101): no template placeholder left in its heading or text, and its extra contact questions exist after it.</summary>
+    private static void CheckPrivacy(SurveyDefinition definition, Question notice, string path, List<DefinitionIssue> issues)
+    {
+        var all = QuestionsOf(definition).ToList();
+        var later = all.Skip(all.FindIndex(question => ReferenceEquals(question, notice)) + 1).Select(question => question.Id).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var (field, text) in new[] { ("text", notice.Text), ("notice", notice.Notice) })
+        {
+            foreach (var language in definition.Languages)
+            {
+                var written = text?.GetValueOrDefault(language) ?? "";
+
+                if (PrivacyNotice.Placeholders.Any(placeholder => written.Contains(placeholder, StringComparison.Ordinal)))
+                {
+                    issues.Add(new DefinitionIssue("privacy-placeholder", IssueSeverity.Error, $"{path}/{field}", language));
+                }
+            }
+        }
+
+        // A ticked question that is gone, or not after the notice, is ignored (PrivacyNotice.ContactQuestionIds); the author is told.
+        for (var index = 0; index < (notice.Privacy?.Contact?.Count ?? 0); index++)
+        {
+            if (!later.Contains(notice.Privacy!.Contact![index]))
+            {
+                issues.Add(new DefinitionIssue("privacy-contact-unknown", IssueSeverity.Warning, $"{path}/privacy/contact/{index}"));
+            }
+        }
+    }
+
+    /// <summary>The welcome page's extras (W55): optional texts, at most three figures with labels, a goal above zero.</summary>
+    private static void CheckWelcomeExtras(WelcomePage? welcome, Action<TranslatedText?, string, bool> checkText, Action<string, string> error)
+    {
+        checkText(welcome?.Eyebrow, "welcome/eyebrow", false);
+        checkText(welcome?.Quote, "welcome/quote", false);
+        checkText(welcome?.Signature, "welcome/signature", false);
+
+        if ((welcome?.Figures?.Count ?? 0) > FigureLimit)
+        {
+            error("figures-too-many", "welcome/figures");
+        }
+
+        for (var index = 0; index < (welcome?.Figures?.Count ?? 0); index++)
+        {
+            var figure = welcome!.Figures![index];
+
+            if (figure.Currency is { } currency && !CurrencyPattern().IsMatch(currency))
+            {
+                error("currency-invalid", $"welcome/figures/{index}/currency");
+            }
+
+            checkText(figure.Label, $"welcome/figures/{index}/label", true);
+        }
+
+        if (welcome?.Goal is { } goal)
+        {
+            if (!(goal.Target > 0) || !(goal.Raised >= 0))
+            {
+                error("goal-invalid", "welcome/goal");
+            }
+
+            if (!CurrencyPattern().IsMatch(goal.Currency ?? ""))
+            {
+                error("currency-invalid", "welcome/goal/currency");
+            }
+        }
+    }
+
     private static IEnumerable<Question> QuestionsOf(SurveyDefinition? definition) =>
         definition?.Pages.SelectMany(page => page.Questions) ?? [];
 
     /// <summary>Variable names as the inspector explains them: A–Z, 0–9 and _, starting with a letter, at most 32 characters.</summary>
+    [GeneratedRegex(@"^[A-Z]{3}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CurrencyPattern();
+
     [GeneratedRegex(@"^[A-Z][A-Z0-9_]{0,31}\z", RegexOptions.CultureInvariant)]
     private static partial Regex VariableNamePattern();
 

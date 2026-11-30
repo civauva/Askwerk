@@ -64,9 +64,9 @@ export function PageBar({ path = [], title, extra, actions, label }: PageBarProp
             </span>
           </Fragment>
         ))}
-        <span className="survey-bar__place" aria-current="page">
+        <h1 className="survey-bar__place" aria-current="page">
           {title}
-        </span>
+        </h1>
       </nav>
       {extra}
       <span className="page-bar__grow" />

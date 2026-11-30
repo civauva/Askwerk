@@ -15,3 +15,4 @@ export { DataGrid, dataGridTexts, pageItems, pageSizes, sortFromParam, sortToPar
 export { CodeInput } from "./CodeInput";
 export { Checkbox, ConfirmDialog, Dialog, DialogActions, Field, Menu, MenuItem, MenuLink, MenuSeparator, Notice, RadioGroup, Switch, Tabs } from "./StandardControls";
 export { hostLookVariables, readHostLook, type HostLook } from "./hostLook";
+export { LineIcon, type LineIconName } from "./icons/choiceIcons";

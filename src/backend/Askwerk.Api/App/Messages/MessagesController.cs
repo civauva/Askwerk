@@ -5,7 +5,9 @@ using Askwerk.Api.Identity;
 using Askwerk.Application.Auditing;
 using Askwerk.Application.Email;
 using Askwerk.Application.Persistence;
+using Askwerk.Application.Storage;
 using Askwerk.Application.Telemetry;
+using Askwerk.Domain.Assets;
 using Askwerk.Domain.Auditing;
 using Askwerk.Domain.Identity;
 using Askwerk.Domain.Messages;
@@ -32,14 +34,17 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
     private static readonly TenantRole[] Changers = [TenantRole.Owner, TenantRole.Admin];
     private static readonly MessageKind[] Kinds = [MessageKind.Invitation, MessageKind.Reminder, MessageKind.Thanks];
 
-    /// <summary>The three message texts; Askwerk's own where the organisation has none.</summary>
+    /// <summary>The three message texts, Askwerk's own where the organisation has none, and every placeholder a text may use.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>The texts.</returns>
+    /// <returns>The texts and the placeholders.</returns>
     [HttpGet]
     [ProducesResponseType<MessageListResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<MessageListResponse>> List(CancellationToken cancellationToken)
     {
         var own = await context.MessageTemplates.ToListAsync(cancellationToken);
+        // The page checks and offers exactly what Save accepts (AWK-100): Askwerk's placeholders, then the people's fields.
+        var fields = await FieldsAsync(cancellationToken);
+        var placeholders = Placeholders.Known.Concat(fields.Order(StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList();
 
         return new MessageListResponse([.. Kinds.Select(kind =>
         {
@@ -49,7 +54,7 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
             return stored is null
                 ? new MessageResponse(Name(kind), subject, body, kind == MessageKind.Invitation, true)
                 : new MessageResponse(Name(kind), stored.Subject, stored.Body, stored.AnswerInEmail, false);
-        })]);
+        })], placeholders);
     }
 
     /// <summary>Saves the organisation's text for one kind of message.</summary>
@@ -79,10 +84,7 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
         var subject = request.Subject ?? new TranslatedText(new Dictionary<string, string>());
         var body = request.Body ?? new TranslatedText(new Dictionary<string, string>());
 
-        // The fields people have in this organisation are placeholders too (W35).
-        var fields = await context.Database
-            .SqlQuery<string>($"SELECT DISTINCT jsonb_object_keys(fields) AS \"Value\" FROM participant UNION SELECT DISTINCT jsonb_object_keys(fields) FROM contact")
-            .ToListAsync(cancellationToken);
+        var fields = await FieldsAsync(cancellationToken);
 
         foreach (var (field, text) in new[] { ("subject", subject), ("body", body) })
         {
@@ -123,17 +125,46 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
     /// <param name="kind">invitation, reminder or thanks.</param>
     /// <param name="request">The survey, the language and, optionally, texts not saved yet.</param>
     /// <param name="settings">Instance settings, for the base address.</param>
+    /// <param name="storage">File storage, for the images the preview carries.</param>
+    /// <param name="images">Resizes them.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Subject, HTML and plain text; 404 for an unknown kind or survey.</returns>
     [HttpPost("{kind}/preview")]
     [ProducesResponseType<EmailPreviewResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<EmailPreviewResponse>> Preview(string kind, EmailRequest request, [FromServices] Askwerk.Application.Setup.IInstanceSettingsRepository settings, CancellationToken cancellationToken)
+    public async Task<ActionResult<EmailPreviewResponse>> Preview(string kind, EmailRequest request, [FromServices] Askwerk.Application.Setup.IInstanceSettingsRepository settings, [FromServices] IFileStorage storage, [FromServices] IImageProcessor images, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(images);
         var baseAddress = (await settings.FindAsync(cancellationToken))?.BaseAddress.TrimEnd('/') ?? $"{Request.Scheme}://{Request.Host}";
-        var email = Parse(kind) is { } messageKind ? await ComposeAsync(messageKind, request, baseAddress, cancellationToken) : null;
+
+        // The preview carries its images (AWK-100): a draft's logo and header have no public address yet.
+        async Task<string?> Inline(string id, int width)
+        {
+            var asset = Guid.TryParse(id, out var assetId) ? await context.Assets.FirstOrDefaultAsync(row => row.Id == assetId && row.Kind == AssetKind.Image, cancellationToken) : null;
+
+            if (asset is null)
+            {
+                return null;
+            }
+
+            await using var stream = storage.OpenRead(asset.StorageKey);
+
+            if (stream is null)
+            {
+                return null;
+            }
+
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            var bytes = asset.CopyWidthFor(width) is { } copy ? images.Resize(buffer.ToArray(), copy, asset.ContentType) : buffer.ToArray();
+
+            return $"data:{asset.ContentType};base64,{Convert.ToBase64String(bytes)}";
+        }
+
+        var email = Parse(kind) is { } messageKind ? await ComposeAsync(messageKind, request, baseAddress, cancellationToken, Inline) : null;
 
         return email is null ? NotFound() : email;
     }
@@ -184,8 +215,14 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
 
     private static string Name(MessageKind kind) => kind.ToString().ToLowerInvariant();
 
+    /// <summary>The fields people have in this organisation; they are placeholders too (W35).</summary>
+    private Task<List<string>> FieldsAsync(CancellationToken cancellationToken) =>
+        context.Database
+            .SqlQuery<string>($"SELECT DISTINCT jsonb_object_keys(fields) AS \"Value\" FROM participant UNION SELECT DISTINCT jsonb_object_keys(fields) FROM contact")
+            .ToListAsync(cancellationToken);
+
     /// <summary>Subject, HTML and text for the survey in the language, as the signed-in user would get it; null when the survey is not found.</summary>
-    private async Task<EmailPreviewResponse?> ComposeAsync(MessageKind kind, EmailRequest request, string baseAddress, CancellationToken cancellationToken)
+    private async Task<EmailPreviewResponse?> ComposeAsync(MessageKind kind, EmailRequest request, string baseAddress, CancellationToken cancellationToken, Func<string, int, Task<string?>>? picture = null)
     {
         var survey = await context.Surveys.FirstOrDefaultAsync(row => row.Id == request.SurveyId && row.DeletedAt == null, cancellationToken);
 
@@ -197,12 +234,24 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
         var userId = User.UserId();
         var name = await context.Users.Where(user => user.Id == userId).Select(user => user.DisplayName).SingleAsync(cancellationToken);
         var link = await Surveys.SurveyLinks.PrimaryAsync(context, HttpContext.RequestServices.GetRequiredService<Askwerk.Application.Setup.IInstanceSettingsRepository>(), Request, survey, cancellationToken);
+        // The signed-in user stands in for the person (AWK-100): their name gives {first_name} and {last_name} too.
+        var (first, last) = Askwerk.Domain.Participants.PersonDetails.SplitName(name);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var (key, value) in new[] { ("first_name", first), ("last_name", last) })
+        {
+            if (value is not null)
+            {
+                fields[key] = value;
+            }
+        }
 
         return await MessageComposer.ComposeAsync(
             context,
             baseAddress,
-            new MessageFor(kind, survey, request.Language, name ?? "", link, DateOnly.FromDateTime(time.GetUtcNow().AddDays(14).UtcDateTime), Unsubscribe: null, request.Subject, request.Body, request.AnswerInEmail),
-            cancellationToken);
+            new MessageFor(kind, survey, request.Language, name ?? "", link, DateOnly.FromDateTime(time.GetUtcNow().AddDays(14).UtcDateTime), Unsubscribe: null, request.Subject, request.Body, request.AnswerInEmail, Fields: fields),
+            cancellationToken,
+            picture);
     }
 
     private async Task<bool> MayChangeAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -219,7 +268,8 @@ public sealed class MessagesController(AskwerkDbContext context, IAuditWriter au
 
 /// <summary>The organisation's message texts.</summary>
 /// <param name="Items">Invitation, reminder, thanks.</param>
-public sealed record MessageListResponse(IReadOnlyList<MessageResponse> Items);
+/// <param name="Placeholders">Every placeholder a text may use, without braces: Askwerk's, then the fields people have (AWK-100).</param>
+public sealed record MessageListResponse(IReadOnlyList<MessageResponse> Items, IReadOnlyList<string> Placeholders);
 
 /// <summary>One message text.</summary>
 /// <param name="Kind">invitation, reminder or thanks.</param>

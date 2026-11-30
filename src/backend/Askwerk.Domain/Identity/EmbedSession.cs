@@ -37,8 +37,11 @@ public sealed class EmbedSession
     /// <summary>Gets the one survey it may open.</summary>
     public Guid SurveyId { get; private set; }
 
-    /// <summary>Gets what it shows: designer or results.</summary>
+    /// <summary>Gets what it shows: designer, results, list, result or person.</summary>
     public string View { get; private set; }
+
+    /// <summary>Gets the External ID of the person a person view shows (W48); null for every other view.</summary>
+    public string? Person { get; private set; }
 
     /// <summary>Gets the SHA-256 of the token, as hex.</summary>
     public string TokenHash { get; private set; }
@@ -53,12 +56,12 @@ public sealed class EmbedSession
     public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Starts a session; the token (aws_…) is returned once and only its hash is kept.</summary>
-    public static (EmbedSession Session, string Token) Start(Guid id, Guid tenantId, Guid userId, Guid surveyId, string view, DateTimeOffset now)
+    public static (EmbedSession Session, string Token) Start(Guid id, Guid tenantId, Guid userId, Guid surveyId, string view, DateTimeOffset now, string? person = null)
     {
         var token = "aws_" + RandomNumberGenerator.GetString(Alphabet, 40);
         var ends = now + MaxLength;
 
-        return (new EmbedSession { Id = id, TenantId = tenantId, UserId = userId, SurveyId = surveyId, View = view, TokenHash = HashOf(token), ExpiresAt = Min(now + Window, ends), EndsAt = ends, CreatedAt = now }, token);
+        return (new EmbedSession { Id = id, TenantId = tenantId, UserId = userId, SurveyId = surveyId, View = view, Person = person, TokenHash = HashOf(token), ExpiresAt = Min(now + Window, ends), EndsAt = ends, CreatedAt = now }, token);
     }
 
     /// <summary>The stored hash of a token.</summary>

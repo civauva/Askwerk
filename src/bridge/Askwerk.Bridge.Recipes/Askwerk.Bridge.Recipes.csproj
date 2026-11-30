@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- What a bridge writes for a response (W50, AWK-106): shared by Askwerk (the live preview) and the bridge (the write),
+     so both always agree. No database, no HTTP. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Askwerk.Bridge.Recipes</RootNamespace>
+  </PropertyGroup>
+</Project>

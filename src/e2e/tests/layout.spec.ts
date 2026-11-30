@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
 
-// Administration → Looks is laid out like a survey's Look (W32): settings column and stage, the full width and height.
+// Library → Themes is laid out like a survey's Look (W32): settings column and stage, the full width and height.
 const widths: Record<string, string> = {
   "/": "1600px",
   "/templates": "1600px",
@@ -38,10 +38,10 @@ test("every page starts at the same place, survey pages show a breadcrumb, and t
 
   for (const [path, maxWidth] of Object.entries(widths)) {
     await page.goto(path);
-    // The shell and the page's own heading, so nothing is measured while the app still loads.
+    // The shell and the page's title in the bar, so nothing is measured while the app still loads.
     await expect(page.locator("aside.shell-side")).toBeVisible();
-    await expect(page.locator("main h1").first()).toBeVisible();
-    expect({ path, ...(await measure(page)) }).toEqual({ path, left: 0, padding: "32px", top: "28px", maxWidth, margin: "0px" });
+    await expect(page.locator(".shell-bar h1").first()).toBeVisible();
+    expect({ path, ...(await measure(page)) }).toEqual({ path, left: 0, padding: "32px", top: "20px", maxWidth, margin: "0px" });
   }
 
   // A survey with a picture choice: its pages, the breadcrumb, and the inspector.
@@ -57,12 +57,14 @@ test("every page starts at the same place, survey pages show a breadcrumb, and t
 
   await page.goto(`/surveys/${id}/survey-settings`);
   await expect(page.getByRole("navigation", { name: "You are here" })).toContainText("Layout check");
-  expect(await measure(page)).toEqual({ left: 0, padding: "32px", top: "28px", maxWidth: "720px", margin: "0px" });
+  expect(await measure(page)).toEqual({ left: 0, padding: "32px", top: "20px", maxWidth: "720px", margin: "0px" });
   await page.screenshot({ path: info.outputPath("layout-survey-settings.png") });
 
   await page.goto(`/surveys/${id}/share`);
   await expect(page.locator("main").first()).toBeVisible();
-  expect(await measure(page)).toEqual({ left: 0, padding: "32px", top: "28px", maxWidth: "1600px", margin: "0px" });
+  // Measured only once the shell is there too (it flaked when the page came first).
+  await expect(page.locator("aside.shell-side")).toBeVisible();
+  expect(await measure(page)).toEqual({ left: 0, padding: "32px", top: "20px", maxWidth: "1600px", margin: "0px" });
   await page.getByRole("navigation", { name: "You are here" }).getByRole("link", { name: "Layout check" }).click();
   await expect(page.getByRole("navigation", { name: "Outline" })).toBeVisible();
 

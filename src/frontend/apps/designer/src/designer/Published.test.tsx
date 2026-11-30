@@ -120,3 +120,45 @@ describe("Published (AWK-7, W12 B): invite", () => {
     expect(screen.getByRole("dialog", { name: "Invite participants" })).toBeTruthy();
   });
 });
+
+describe("Published (AWK-99): copying without the clipboard", () => {
+  async function withoutClipboard(copies: boolean) {
+    const execCommand = vi.fn(() => copies);
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    render(
+      <Designer
+        api={new FakeDesignerApi()}
+        surveyId="s1"
+        initialLocale="en"
+        newId={sequentialIds()}
+        autosaveDelayMs={0}
+        writeClipboard={() => {
+          // As on plain HTTP: there is no navigator.clipboard.
+          throw new TypeError("Cannot read properties of undefined (reading 'writeText')");
+        }}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Publish with missing translations" }));
+
+    return { dialog: within(await screen.findByRole("dialog", { name: "Published. Responses are being collected." })), execCommand };
+  }
+
+  it("copies the old way and says so", async () => {
+    const { dialog, execCommand } = await withoutClipboard(true);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Copy https://surveys.acme.at/s/kz26b7mq" }));
+
+    expect(await dialog.findByText("Copied")).toBeTruthy();
+    expect(execCommand).toHaveBeenCalledWith("copy");
+  });
+
+  it("selects the text and asks to copy it when that fails too", async () => {
+    const { dialog } = await withoutClipboard(false);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Copy https://surveys.acme.at/s/kz26b7mq" }));
+
+    expect(await dialog.findByText("Couldn't copy — select the text and copy it.")).toBeTruthy();
+    expect(window.getSelection()?.toString()).toBe("https://surveys.acme.at/s/kz26b7mq");
+  });
+});

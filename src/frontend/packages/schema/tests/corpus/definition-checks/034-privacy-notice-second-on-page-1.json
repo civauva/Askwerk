@@ -1,0 +1,56 @@
+{
+  "name": "A privacy notice must be the first question: second place on page 1 is refused (AWK-101)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "Q1",
+            "type": "rating",
+            "text": {
+              "de": "Frage q1",
+              "en": "Question q1"
+            },
+            "required": false,
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": "n",
+            "variable": "PRIVACY",
+            "type": "privacy",
+            "text": {
+              "de": "Informationen zum Datenschutz",
+              "en": "Information on data protection"
+            },
+            "notice": {
+              "de": "Wir speichern Ihre Antworten.",
+              "en": "We store your answers."
+            },
+            "required": false,
+            "privacy": {
+              "mode": "inform"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "privacy-not-first",
+      "severity": "error",
+      "path": "pages/0/questions/1"
+    }
+  ]
+}

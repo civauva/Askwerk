@@ -34,6 +34,18 @@ const states: [string | null, PeopleMessageKey, "all" | "invitable" | "unsubscri
  * Contacts (W35): the organisation's address book. Groups at the side; search and who can be invited; the chosen go
  * into a survey, a group, a CSV, or away; each contact opens to change, with their External ID and fields.
  */
+/** Contacts are off for the organisation (W59): the page says so instead, and for a customer that its partner decides (AWK-100). */
+export function ContactsOff({ locale, partner = null }: { locale: Locale; partner?: string | null }) {
+  const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
+
+  return (
+    <main className="admin admin--wide contacts" lang={locale}>
+      <PageBar title={t("contacts")} />
+      <p className="admin__lead">{partner === null ? t("contactsOff") : t("contactsOffByPartner", { partner })}</p>
+    </main>
+  );
+}
+
 export function ContactsPage({ client, participants, surveys, locale, canEdit, onCount, saveFile = download }: ContactsPageProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const [list, setList] = useState<ContactList | null>(null);
@@ -50,7 +62,6 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
   const [grouping, setGrouping] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
-  const [newGroups, setNewGroups] = useState<string[]>([]);
   const size = 50;
 
   const reload = useCallback(() => {
@@ -68,8 +79,9 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
   }, [list, onCount]);
 
   const day = (at: string) => dayText(locale, at);
-  // A new group exists once someone is in it; until then it waits here, chosen, for Add to group.
-  const groups = [...(list?.groups ?? []), ...newGroups.filter((name) => !(list?.groups ?? []).some((each) => each.name === name)).map((name) => ({ name, count: 0 }))];
+  // A group made or emptied here is kept with nobody in it (AWK-102).
+  const groups = list?.groups ?? [];
+  const empty = group !== null && groups.some((each) => each.name === group && each.count === 0);
   const ids = [...selected];
   const done = (text: string) => {
     setNotice(text);
@@ -133,7 +145,6 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
   return (
     <main className="admin admin--wide contacts" lang={locale}>
       <PageBar
-        path={[{ place: "administration" }]}
         title={t("contacts")}
         actions={
           <>
@@ -153,12 +164,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
           </>
         }
       />
-      <div className="participants__head">
-        <div>
-          <h1 className="contacts__title">{t("contacts")}</h1>
-          <p className="participants__lead">{t("contactsLead")}</p>
-        </div>
-      </div>
+      <p className="participants__lead">{t("contactsLead")}</p>
 
         <div className="participants__tools">
           <input type="search" className="participants__search" aria-label={t("searchContacts")} placeholder={t("searchContacts")} value={search} onChange={(event) => (setSearch(event.target.value), setPage(1))} />
@@ -197,9 +203,10 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
                   const name = naming.trim();
 
                   if (name !== "") {
-                    setNewGroups((current) => [...current, name]);
-                    setGroup(name);
-                    setPage(1);
+                    void client.group([], name).then(
+                      () => (setGroup(name), setPage(1), void reload()),
+                      () => setNotice(t("failed")),
+                    );
                   }
 
                   setNaming(null);
@@ -221,6 +228,26 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
           {notice !== null && (
             <p role="status" className="participants__notice">
               {notice}
+            </p>
+          )}
+          {empty && (
+            // An empty group is kept (AWK-102); it can be deleted while nobody is in it.
+            <p role="status" className="participants__muted contacts__empty-group">
+              <span>{t("newGroupEmpty")}</span>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="designer-link-button"
+                  onClick={() =>
+                    void client.deleteGroup(group).then(
+                      () => (setGroup(null), setPage(1), setNotice(t("groupDeleted", { group }))),
+                      () => setNotice(t("failed")),
+                    )
+                  }
+                >
+                  {t("deleteGroup")}
+                </button>
+              )}
             </p>
           )}
           {list !== null && list.counts.all === 0 ? (
@@ -272,7 +299,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
                           <button type="button" onClick={() => setInviting(true)}>
                             {t("inviteToSurvey")}
                           </button>
-                          <button type="button" onClick={() => setGrouping(group !== null && !(list?.groups ?? []).some((each) => each.name === group) ? group : "")}>
+                          <button type="button" onClick={() => setGrouping(empty ? group : "")}>
                             {t("addToGroup")}
                           </button>
                           <button type="button" onClick={() => void client.exportChosen(ids).then(({ blob, fileName }) => saveFile(fileName, blob), () => setNotice(t("failed")))}>
@@ -391,7 +418,7 @@ function ContactDialog({ t, contact, onSave, onClose }: { t: (key: PeopleMessage
         <label htmlFor={`${id}-groups`}>{t("groups")}</label>
         <input id={`${id}-groups`} className="designer-input" value={groups} onChange={(event) => setGroups(event.target.value)} />
         {fields.map(([key, value], index) => (
-          <ContactField key={index} id={`${id}-field-${index}`} name={key} value={value} prompt={t("fieldName")} onChange={(nextKey, nextValue) => setFields((current) => current.map((field, at) => (at === index ? [nextKey, nextValue] : field)))} />
+          <ContactField key={index} id={`${id}-field-${index}`} name={key} value={value} prompt={t("fieldName")} valuePrompt={t("fieldValue")} onChange={(nextKey, nextValue) => setFields((current) => current.map((field, at) => (at === index ? [nextKey, nextValue] : field)))} />
         ))}
         <span />
         <span>
@@ -417,7 +444,7 @@ function ContactDialog({ t, contact, onSave, onClose }: { t: (key: PeopleMessage
   );
 }
 
-function ContactField({ id, name, value, prompt, onChange }: { id: string; name: string; value: string; prompt: string; onChange: (name: string, value: string) => void }) {
+function ContactField({ id, name, value, prompt, valuePrompt, onChange }: { id: string; name: string; value: string; prompt: string; valuePrompt: string; onChange: (name: string, value: string) => void }) {
   const [naming, setNaming] = useState(name === "");
 
   return (
@@ -427,7 +454,7 @@ function ContactField({ id, name, value, prompt, onChange }: { id: string; name:
       ) : (
         <label htmlFor={id}>{name}</label>
       )}
-      <input id={id} className="designer-input" value={value} aria-label={naming ? name || prompt : undefined} onChange={(event) => onChange(name, event.target.value)} />
+      <input id={id} className="designer-input" value={value} aria-label={naming ? name || valuePrompt : undefined} onChange={(event) => onChange(name, event.target.value)} />
     </>
   );
 }

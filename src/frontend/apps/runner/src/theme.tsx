@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The survey's look in the runner (AWK-17 step 3, W10 E): the theme's tokens become the page's CSS variables and
 // data attributes, so runner.css draws every theme with the same rules. Without a theme the Werkstatt look stays.
-import type { SurveyDefinition, ThemeColours, ThemeImage, ThemeTokens, TranslatedText } from "@askwerk/schema";
+import type { SurveyDefinition, ThemeColours, ThemeImage, ThemeMotion, ThemeMotionEffects, ThemeTokens, TranslatedText, WelcomeStyle } from "@askwerk/schema";
 import { useEffect, useState, type CSSProperties } from "react";
 
 export type AssetUrl = (assetId: string, width?: number) => string;
@@ -17,7 +17,21 @@ export interface Look {
   readonly logo: string | undefined;
   readonly hero: { readonly src: string; readonly srcSet: string; readonly position: string; readonly alt?: TranslatedText } | undefined;
   readonly fonts: readonly { readonly family: string; readonly url: string }[];
+  /** How the welcome page is built (W55); card when the look does not say. */
+  readonly welcomeStyle: WelcomeStyle;
+  /** How much moves (W56); the device's reduced-motion setting still wins in the runner. */
+  readonly motion: ThemeMotion;
+  /** Single effects changed from the motion preset (W58). */
+  readonly motionEffects: ThemeMotionEffects | undefined;
+  /** The picture a split or cover welcome shows, and its strip on the question pages (W55). */
+  readonly photo: { readonly src: string; readonly srcSet: string; readonly position: string; readonly alt?: TranslatedText } | undefined;
 }
+
+/** Welcome styles that put the header picture on the welcome page itself instead of a band above every page. */
+const pictureStyles: readonly WelcomeStyle[] = ["split", "cover"];
+
+/** Serif headings read lighter (W56): 500 for a serif family, 700 for the sans and condensed ones. */
+const headingWeight = (family: string) => (/serif/i.test(family) && !/sans/i.test(family) ? "500" : "700");
 
 const radii: Record<ThemeTokens["corners"], [string, string]> = { sharp: ["2px", "4px"], rounded: ["8px", "12px"], pill: ["999px", "16px"] };
 
@@ -106,6 +120,7 @@ export function themeLook(theme: ThemeTokens, assetUrl: AssetUrl, own?: SurveyDe
     "--aw-font-display": stack(theme.fonts.heading.family),
     "--run-radius": control,
     "--run-radius-card": card,
+    "--run-heading-weight": headingWeight(theme.fonts.heading.family),
   };
 
   if (theme.components?.messages?.error !== undefined) {
@@ -126,7 +141,11 @@ export function themeLook(theme: ThemeTokens, assetUrl: AssetUrl, own?: SurveyDe
   }
 
   const header = theme.headerImage;
-  const showsHero = header !== undefined && (theme.layout === "header-image" || theme.layout === "split-image");
+  const welcomeStyle = theme.pages?.welcome?.style ?? "card";
+  const pictureWelcome = pictureStyles.includes(welcomeStyle);
+  const showsHero = !pictureWelcome && header !== undefined && (theme.layout === "header-image" || theme.layout === "split-image");
+  const ownPicture = own === undefined ? undefined : { ...heroOf(own.asset, assetUrl), position: "50% 50%", ...(own.alt !== undefined && { alt: own.alt }) };
+  const themePicture = header === undefined ? undefined : { ...heroOf(header.asset, assetUrl), position: position(header) };
 
   const dark =
     theme.darkColours !== undefined && (theme.mode === "dark" || theme.mode === "auto") ? { style: colourVariables(theme.darkColours) as CSSProperties, always: theme.mode === "dark" } : undefined;
@@ -144,15 +163,16 @@ export function themeLook(theme: ThemeTokens, assetUrl: AssetUrl, own?: SurveyDe
       "data-progress": theme.progress,
       "data-scale": theme.scale,
       "data-spacing": theme.spacing,
+      "data-welcome-style": welcomeStyle,
+      ...(theme.fonts.heading.uppercase === true && { "data-heading-case": "upper" }),
     },
     progress: theme.progress,
     logo: theme.logo === undefined ? undefined : assetUrl(theme.logo.asset, 480),
-    hero:
-      own !== undefined
-        ? { ...heroOf(own.asset, assetUrl), position: "50% 50%", ...(own.alt !== undefined && { alt: own.alt }) }
-        : showsHero
-          ? { ...heroOf(header.asset, assetUrl), position: position(header) }
-          : undefined,
+    hero: pictureWelcome ? undefined : (ownPicture ?? (showsHero ? themePicture : undefined)),
+    welcomeStyle,
+    motion: theme.motion ?? "full",
+    motionEffects: theme.motionEffects,
+    photo: pictureWelcome ? (ownPicture ?? themePicture) : undefined,
     fonts: [theme.fonts.heading, theme.fonts.body].flatMap((font) => (font.asset === undefined ? [] : [{ family: font.family, url: assetUrl(font.asset) }])),
   };
 }

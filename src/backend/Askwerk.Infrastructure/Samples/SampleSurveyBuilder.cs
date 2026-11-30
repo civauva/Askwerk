@@ -5,12 +5,14 @@ using Askwerk.Application.Storage;
 using Askwerk.Domain.Assets;
 using Askwerk.Domain.Surveys;
 using Askwerk.Infrastructure.Persistence;
+using Askwerk.Infrastructure.Pictures;
 
 namespace Askwerk.Infrastructure.Samples;
 
 /// <summary>
 /// Makes a survey from a sample or a seeded demo (W26, AWK-36): its pictures as the organisation's files, its own look,
-/// published, with its sample answers, and closed when asked.
+/// published, with its sample answers, and closed when asked. Askwerk's photos in it (W54, AWK-87) are copied into the
+/// organisation's files as using one in the picture panel does, each once.
 /// </summary>
 public static class SampleSurveyBuilder
 {
@@ -47,11 +49,11 @@ public static class SampleSurveyBuilder
         ArgumentNullException.ThrowIfNull(sample);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(save);
-        var definition = await OwnDefinitionAsync(context, storage, sample, tenantId, userId, now, cancellationToken);
+        var (definition, photos) = await OwnFilesAsync(context, storage, sample, tenantId, userId, now, withLook: true, cancellationToken);
         var (survey, draft) = Survey.Create(surveyId, tenantId, title, definition.Languages, definition.DefaultLanguage, userId, now);
         draft.ReplaceDefinition(definition, now);
         survey.DraftSaved(definition, now);
-        survey.UseLook(JsonSerializer.Serialize(SampleSurveys.Looks[sample.Look], SurveyDefinitionJson.Options), $"preset:{sample.Look}", now);
+        survey.UseLook(JsonSerializer.Serialize(SampleSurveys.LookWith(sample, photos), SurveyDefinitionJson.Options), $"preset:{sample.Look}", now);
         context.Surveys.Add(survey);
         context.SurveyVersions.Add(draft);
         await audit(survey, "survey.created-from-sample");
@@ -91,12 +93,17 @@ public static class SampleSurveyBuilder
     /// <param name="now">The time.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The definition, its pictures pointing at the new files.</returns>
-    public static async Task<SurveyDefinition> OwnDefinitionAsync(AskwerkDbContext context, IFileStorage storage, SampleSurvey sample, Guid tenantId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    public static async Task<SurveyDefinition> OwnDefinitionAsync(AskwerkDbContext context, IFileStorage storage, SampleSurvey sample, Guid tenantId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        (await OwnFilesAsync(context, storage, sample, tenantId, userId, now, withLook: false, cancellationToken)).Definition;
+
+    /// <summary>The sample's pictures and photos as the organisation's files; the look's photo only with its look.</summary>
+    private static async Task<(SurveyDefinition Definition, Dictionary<string, Guid> Photos)> OwnFilesAsync(AskwerkDbContext context, IFileStorage storage, SampleSurvey sample, Guid tenantId, Guid userId, DateTimeOffset now, bool withLook, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(sample);
         var assets = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        var photos = new Dictionary<string, Guid>(StringComparer.Ordinal);
 
         foreach (var name in SampleSurveys.PictureNames(sample))
         {
@@ -108,7 +115,21 @@ public static class SampleSurveyBuilder
             assets[name] = assetId;
         }
 
-        return SampleSurveys.DefinitionWith(sample, assets);
+        var inDefinition = SampleSurveys.PhotoIds(sample with { LookPicture = null });
+
+        foreach (var id in SampleSurveys.PhotoIds(sample).Where(id => withLook || inDefinition.Contains(id)))
+        {
+            // As the picture panel's Use does (AWK-74): the photo itself, a file of the organisation's.
+            var photo = AskwerkPictures.Find(id) ?? throw new InvalidOperationException($"Sample {sample.Id} shows the unknown photo {id}.");
+            var bytes = AskwerkPictures.Image(photo);
+            var assetId = Guid.CreateVersion7(now);
+            var key = $"{tenantId:N}/{assetId:N}";
+            await storage.SaveAsync(key, new MemoryStream(bytes), cancellationToken);
+            context.Assets.Add(Asset.Create(assetId, tenantId, AssetKind.Image, "image/webp", bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), $"{photo.Id}.webp", key, userId, now, photo.Width, photo.Height));
+            photos[id] = assetId;
+        }
+
+        return (SampleSurveys.DefinitionWith(sample, assets, photos), photos);
     }
 
     /// <summary>The sample answers, completed over the last four weeks; the same for the same survey id.</summary>

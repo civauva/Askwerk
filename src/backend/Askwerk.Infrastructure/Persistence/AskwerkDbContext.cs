@@ -33,6 +33,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
     /// <summary>Who belongs to which tenant, with which role.</summary>
     public DbSet<Membership> Memberships => Set<Membership>();
 
+    /// <summary>Gets the rules for partners' team members in the partners' customers (W52, AWK-85).</summary>
+    public DbSet<PartnerAccess> PartnerAccess => Set<PartnerAccess>();
+
     /// <summary>Gets the organisations' OAuth clients (AWK-32).</summary>
     public DbSet<OAuthClient> OAuthClients => Set<OAuthClient>();
 
@@ -44,6 +47,33 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
 
     /// <summary>The organisation's connections to other systems (W36).</summary>
     public DbSet<Connection> Connections => Set<Connection>();
+
+    /// <summary>Bridges (W50, AWK-106).</summary>
+    public DbSet<Bridge> Bridges => Set<Bridge>();
+
+    /// <summary>Bridges waiting to be paired (W50).</summary>
+    public DbSet<BridgePairing> BridgePairings => Set<BridgePairing>();
+
+    /// <summary>Bridge mappings (W50).</summary>
+    public DbSet<BridgeMapping> BridgeMappings => Set<BridgeMapping>();
+
+    /// <summary>Bridge mapping runs (W50).</summary>
+    public DbSet<BridgeRun> BridgeRuns => Set<BridgeRun>();
+
+    /// <summary>Saved versions of bridge mappings (W51, AWK-107).</summary>
+    public DbSet<BridgeMappingVersion> BridgeMappingVersions => Set<BridgeMappingVersion>();
+
+    /// <summary>What bridge mappings did per response (W51).</summary>
+    public DbSet<BridgeWrite> BridgeWrites => Set<BridgeWrite>();
+
+    /// <summary>An organisation's own bridge recipes (W51).</summary>
+    public DbSet<BridgeRecipe> BridgeRecipes => Set<BridgeRecipe>();
+
+    /// <summary>File deliveries (W49, AWK-105).</summary>
+    public DbSet<FileDelivery> FileDeliveries => Set<FileDelivery>();
+
+    /// <summary>File delivery runs (W49, AWK-105).</summary>
+    public DbSet<FileDeliveryRun> FileDeliveryRuns => Set<FileDeliveryRun>();
 
     /// <summary>Calls and refused calls per key or client and day (W36).</summary>
     public DbSet<IntegrationActivity> IntegrationActivities => Set<IntegrationActivity>();
@@ -119,6 +149,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
 
     /// <summary>Answers, one row per response and question.</summary>
     public DbSet<Answer> Answers => Set<Answer>();
+
+    /// <summary>Gets the files respondents attached to file upload questions (AWK-102).</summary>
+    public DbSet<ResponseFile> ResponseFiles => Set<ResponseFile>();
 
     /// <summary>Themes of the organisations (AWK-17).</summary>
     public DbSet<Theme> Themes => Set<Theme>();
@@ -209,6 +242,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             settings.Property(row => row.SmtpUserName).HasColumnName("smtp_user_name").HasMaxLength(320);
             settings.Property(row => row.SmtpPassword).HasColumnName("smtp_password");
             settings.Property(row => row.SmtpSender).HasColumnName("smtp_sender").HasMaxLength(400);
+            settings.Property(row => row.SmtpPlain).HasColumnName("smtp_plain").HasDefaultValue(false);
             settings.HasOne<Instance>().WithOne().HasForeignKey<InstanceSettings>(row => row.InstanceId);
             settings.HasOne<User>().WithMany().HasForeignKey(row => row.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -228,6 +262,16 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             tenant.Property(row => row.DeletedAt).HasColumnName("deleted_at");
             tenant.Property(row => row.PurgedAt).HasColumnName("purged_at");
             tenant.Ignore(row => row.RemovesAt);
+            tenant.Property(row => row.IsPartner).HasColumnName("is_partner").HasDefaultValue(false);
+            tenant.Property(row => row.PartnerId).HasColumnName("partner_id");
+            tenant.Property(row => row.PartnerKits).HasColumnName("partner_kits");
+            tenant.Property(row => row.PartnerThemes).HasColumnName("partner_themes");
+            tenant.Property(row => row.PartnerDefaultThemeId).HasColumnName("partner_default_theme_id");
+            tenant.Property(row => row.ContactsOn).HasColumnName("contacts_on").HasDefaultValue(true).HasSentinel(true);
+            tenant.Property(row => row.ContactGroups).HasColumnName("contact_groups").HasDefaultValueSql("'{}'");
+            tenant.Property(row => row.LogoAssetId).HasColumnName("logo_asset_id");
+            tenant.HasOne<Tenant>().WithMany().HasForeignKey(row => row.PartnerId).OnDelete(DeleteBehavior.Restrict);
+            tenant.HasIndex(row => row.PartnerId);
             tenant.HasIndex(row => row.Slug).IsUnique();
         });
 
@@ -250,6 +294,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             user.Property(row => row.Language).HasColumnName("language").HasMaxLength(8);
             user.Property(row => row.Theme).HasColumnName("theme").HasMaxLength(8).HasDefaultValue("system");
             user.Property(row => row.View).HasColumnName("view").HasMaxLength(10).HasDefaultValue("simple");
+            user.Property(row => row.ShowDemos).HasColumnName("show_demos");
+            user.Property(row => row.PlayOpens).HasColumnName("play_opens").HasMaxLength(8).HasDefaultValue("tab");
+            user.Property(row => row.SeenVersion).HasColumnName("seen_version").HasMaxLength(64);
             user.Property(row => row.Source).HasColumnName("source").HasConversion<string>().HasMaxLength(16);
             user.Property(row => row.CreatedAt).HasColumnName("created_at");
             user.Property(row => row.DeactivatedAt).HasColumnName("deactivated_at");
@@ -416,6 +463,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             session.Property(row => row.UserId).HasColumnName("user_id");
             session.Property(row => row.SurveyId).HasColumnName("survey_id");
             session.Property(row => row.View).HasColumnName("view").HasMaxLength(20);
+            session.Property(row => row.Person).HasColumnName("person").HasMaxLength(200);
             session.Property(row => row.TokenHash).HasColumnName("token_hash").HasMaxLength(64);
             session.Property(row => row.ExpiresAt).HasColumnName("expires_at");
             session.Property(row => row.EndsAt).HasColumnName("ends_at");
@@ -463,10 +511,26 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             membership.Property(row => row.WorkspaceId).HasColumnName("workspace_id");
             membership.Property(row => row.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(16);
             membership.Property(row => row.CreatedAt).HasColumnName("created_at");
+            membership.Property(row => row.Source).HasColumnName("source").HasConversion(LowerCase<MembershipSource>()).HasMaxLength(16).HasDefaultValue(MembershipSource.Own);
             membership.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
             membership.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
             membership.HasIndex(row => new { row.UserId, row.TenantId, row.WorkspaceId }).IsUnique().AreNullsDistinct(false);
             membership.HasIndex(row => row.TenantId);
+        });
+
+        modelBuilder.Entity<PartnerAccess>(access =>
+        {
+            access.ToTable("partner_access");
+            access.HasKey(row => row.Id);
+            access.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            access.Property(row => row.TenantId).HasColumnName("tenant_id");
+            access.Property(row => row.UserId).HasColumnName("user_id");
+            access.Property(row => row.CustomerId).HasColumnName("customer_id");
+            access.Property(row => row.Role).HasColumnName("role").HasConversion<string>().HasMaxLength(16);
+            access.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
+            access.HasOne<Tenant>().WithMany().HasForeignKey(row => row.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            access.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+            access.HasIndex(row => new { row.TenantId, row.UserId, row.CustomerId }).IsUnique().AreNullsDistinct(false);
         });
 
         modelBuilder.Entity<AuditLogRow>(audit =>
@@ -489,6 +553,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             audit.Property(row => row.PreviousHash).HasColumnName("previous_hash").HasMaxLength(64);
             audit.Property(row => row.Hash).HasColumnName("hash").HasMaxLength(64);
             audit.HasIndex(row => new { row.TenantId, row.Sequence }).IsUnique().AreNullsDistinct(false);
+
+            // A survey's last publish, close and archive for its Status (AWK-93).
+            audit.HasIndex(row => new { row.TenantId, row.EntityType, row.EntityId });
         });
 
         modelBuilder.Entity<Survey>(survey =>
@@ -512,9 +579,12 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             survey.Property(row => row.CreatedAt).HasColumnName("created_at");
             survey.Property(row => row.UpdatedAt).HasColumnName("updated_at");
             survey.Property(row => row.DeletedAt).HasColumnName("deleted_at");
+            survey.Property(row => row.IsDemo).HasColumnName("is_demo");
             survey.Property(row => row.ThemeId).HasColumnName("theme_id");
             survey.Property(row => row.Look).HasColumnName("look").HasColumnType("jsonb");
             survey.Property(row => row.LookBase).HasColumnName("look_base").HasMaxLength(80);
+            survey.Property(row => row.MadeFromTemplate).HasColumnName("made_from_template").HasMaxLength(64);
+            survey.HasIndex(row => row.MadeFromTemplate).HasFilter("made_from_template IS NOT NULL");
             survey.Property(row => row.ClosesAt).HasColumnName("closes_at");
             survey.Property(row => row.OneResponsePerPerson).HasColumnName("one_response_per_person");
             survey.Property(row => row.AutoReminders).HasColumnName("auto_reminders");
@@ -638,6 +708,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             theme.Property(row => row.CreatedBy).HasColumnName("created_by");
             theme.Property(row => row.CreatedAt).HasColumnName("created_at");
             theme.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+            theme.Property(row => row.Offered).HasColumnName("offered").HasDefaultValue(false);
             theme.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
             theme.HasOne<User>().WithMany().HasForeignKey(row => row.CreatedBy).OnDelete(DeleteBehavior.Restrict);
             // One default per organisation.
@@ -673,6 +744,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             template.Property(row => row.CreatedBy).HasColumnName("created_by");
             template.Property(row => row.CreatedAt).HasColumnName("created_at");
             template.Property(row => row.SurveyId).HasColumnName("survey_id");
+            template.Property(row => row.Offered).HasColumnName("offered").HasDefaultValue(false);
             template.HasOne<Survey>().WithMany().HasForeignKey(row => row.SurveyId).OnDelete(DeleteBehavior.SetNull);
             template.HasIndex(row => row.SurveyId).IsUnique();
             template.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
@@ -763,6 +835,16 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             participant.Property(row => row.Reminders).HasColumnName("reminders");
             participant.Property(row => row.RemindedAt).HasColumnName("reminded_at");
             participant.Property(row => row.ExternalId).HasColumnName("external_id").HasMaxLength(200);
+            participant.Property(row => row.FirstName).HasColumnName("first_name").HasMaxLength(100);
+            participant.Property(row => row.LastName).HasColumnName("last_name").HasMaxLength(100);
+            participant.Property(row => row.Birthdate).HasColumnName("birthdate");
+            participant.Property(row => row.Street).HasColumnName("street").HasMaxLength(200);
+            participant.Property(row => row.Zip).HasColumnName("zip").HasMaxLength(20);
+            participant.Property(row => row.City).HasColumnName("city").HasMaxLength(100);
+            participant.Property(row => row.CustomerId).HasColumnName("customer_id").HasMaxLength(200);
+            participant.Property(row => row.OwnToken).HasColumnName("own_token").HasMaxLength(100);
+            participant.Ignore(row => row.LinkToken);
+            participant.HasIndex(row => new { row.SurveyId, row.OwnToken }).IsUnique().HasFilter("own_token IS NOT NULL");
             participant.Property(row => row.Fields).HasColumnName("fields").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             participant.Property(row => row.ContactId).HasColumnName("contact_id");
             participant.Property(row => row.RemindersOff).HasColumnName("reminders_off");
@@ -773,7 +855,8 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             participant.HasOne<Survey>().WithMany().HasForeignKey(row => row.SurveyId).OnDelete(DeleteBehavior.Restrict);
             participant.HasOne<Askwerk.Domain.Participants.Invitation>().WithMany().HasForeignKey(row => row.InvitationId).OnDelete(DeleteBehavior.Restrict);
             participant.HasIndex(row => row.Token).IsUnique();
-            participant.HasIndex(row => new { row.SurveyId, row.Email }).IsUnique();
+            // Once per survey and address; people invited by letter (AWK-77) have none.
+            participant.HasIndex(row => new { row.SurveyId, row.Email }).IsUnique().HasFilter("email <> ''");
         });
 
         modelBuilder.Entity<Askwerk.Domain.Participants.Contact>(contact =>
@@ -786,6 +869,13 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             contact.Property(row => row.Name).HasColumnName("name").HasMaxLength(200);
             contact.Property(row => row.Language).HasColumnName("language").HasMaxLength(16);
             contact.Property(row => row.ExternalId).HasColumnName("external_id").HasMaxLength(200);
+            contact.Property(row => row.FirstName).HasColumnName("first_name").HasMaxLength(100);
+            contact.Property(row => row.LastName).HasColumnName("last_name").HasMaxLength(100);
+            contact.Property(row => row.Birthdate).HasColumnName("birthdate");
+            contact.Property(row => row.Street).HasColumnName("street").HasMaxLength(200);
+            contact.Property(row => row.Zip).HasColumnName("zip").HasMaxLength(20);
+            contact.Property(row => row.City).HasColumnName("city").HasMaxLength(100);
+            contact.Property(row => row.CustomerId).HasColumnName("customer_id").HasMaxLength(200);
             contact.Property(row => row.Fields).HasColumnName("fields").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             contact.Property(row => row.Groups).HasColumnName("groups").HasDefaultValueSql("'{}'");
             contact.Property(row => row.CreatedAt).HasColumnName("created_at");
@@ -862,6 +952,199 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             connection.HasOne<OAuthClient>().WithMany().HasForeignKey(row => row.OAuthClientId).OnDelete(DeleteBehavior.SetNull);
             connection.HasOne<Webhook>().WithMany().HasForeignKey(row => row.WebhookId).OnDelete(DeleteBehavior.SetNull);
             connection.HasIndex(row => row.TenantId);
+        });
+
+        // Bridges (W50, AWK-106): a program in the organisation's network that writes answers into a database.
+        modelBuilder.Entity<Bridge>(bridge =>
+        {
+            bridge.ToTable("bridge");
+            bridge.HasKey(row => row.Id);
+            bridge.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            bridge.Property(row => row.TenantId).HasColumnName("tenant_id");
+            bridge.Property(row => row.Name).HasColumnName("name").HasMaxLength(100);
+            bridge.Property(row => row.ApiKeyId).HasColumnName("api_key_id");
+            bridge.Property(row => row.Version).HasColumnName("version").HasMaxLength(40);
+            bridge.Property(row => row.LastSeenAt).HasColumnName("last_seen_at");
+            bridge.Property(row => row.Report).HasColumnName("report").HasColumnType("jsonb");
+            bridge.Property(row => row.ReportedAt).HasColumnName("reported_at");
+            bridge.Property(row => row.CreatedBy).HasColumnName("created_by");
+            bridge.Property(row => row.CreatedAt).HasColumnName("created_at");
+            bridge.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
+            bridge.HasOne<Askwerk.Domain.Integrations.ApiKey>().WithMany().HasForeignKey(row => row.ApiKeyId).OnDelete(DeleteBehavior.Restrict);
+            bridge.HasIndex(row => row.TenantId);
+            bridge.HasIndex(row => row.ApiKeyId).IsUnique();
+        });
+
+        // Not an organisation's until paired: found by its code or its polling secret.
+        modelBuilder.Entity<BridgePairing>(pairing =>
+        {
+            pairing.ToTable("bridge_pairing");
+            pairing.HasKey(row => row.Id);
+            pairing.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            pairing.Property(row => row.Code).HasColumnName("code").HasMaxLength(8);
+            pairing.Property(row => row.SecretHash).HasColumnName("secret_hash").HasMaxLength(64);
+            pairing.Property(row => row.Version).HasColumnName("version").HasMaxLength(40);
+            pairing.Property(row => row.CreatedAt).HasColumnName("created_at");
+            pairing.Property(row => row.TenantId).HasColumnName("tenant_id");
+            pairing.Property(row => row.BridgeId).HasColumnName("bridge_id");
+            pairing.Property(row => row.KeySecret).HasColumnName("key_secret");
+            pairing.Property(row => row.FetchedAt).HasColumnName("fetched_at");
+            pairing.HasIndex(row => row.Code).IsUnique();
+            pairing.HasIndex(row => row.SecretHash).IsUnique();
+        });
+
+        modelBuilder.Entity<BridgeMapping>(mapping =>
+        {
+            mapping.ToTable("bridge_mapping");
+            mapping.HasKey(row => row.Id);
+            mapping.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            mapping.Property(row => row.TenantId).HasColumnName("tenant_id");
+            mapping.Property(row => row.BridgeId).HasColumnName("bridge_id");
+            mapping.Property(row => row.Name).HasColumnName("name").HasMaxLength(100);
+            mapping.Property(row => row.Recipe).HasColumnName("recipe").HasMaxLength(20);
+            mapping.Property(row => row.Connection).HasColumnName("connection").HasMaxLength(100);
+            mapping.Property(row => row.Settings).HasColumnName("settings").HasColumnType("jsonb");
+            mapping.Property(row => row.SurveyIds).HasColumnName("survey_ids");
+            mapping.Property(row => row.Revision).HasColumnName("revision");
+            mapping.Property(row => row.Version).HasColumnName("version");
+            mapping.Property(row => row.ReplayRequestedAt).HasColumnName("replay_requested_at");
+            mapping.Property(row => row.Positions).HasColumnName("positions").HasColumnType("jsonb");
+            mapping.Property(row => row.PausedAt).HasColumnName("paused_at");
+            mapping.Property(row => row.TestRequestedAt).HasColumnName("test_requested_at");
+            mapping.Property(row => row.LastRunAt).HasColumnName("last_run_at");
+            mapping.Property(row => row.LastStatus).HasColumnName("last_status").HasMaxLength(10);
+            mapping.Property(row => row.LastMessage).HasColumnName("last_message").HasMaxLength(500);
+            mapping.Property(row => row.CreatedBy).HasColumnName("created_by");
+            mapping.Property(row => row.CreatedAt).HasColumnName("created_at");
+            mapping.HasOne<Bridge>().WithMany().HasForeignKey(row => row.BridgeId).OnDelete(DeleteBehavior.Cascade);
+            mapping.HasIndex(row => row.BridgeId);
+        });
+
+        modelBuilder.Entity<BridgeRun>(run =>
+        {
+            run.ToTable("bridge_run");
+            run.HasKey(row => row.Id);
+            run.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            run.Property(row => row.TenantId).HasColumnName("tenant_id");
+            run.Property(row => row.MappingId).HasColumnName("mapping_id");
+            run.Property(row => row.At).HasColumnName("at");
+            run.Property(row => row.Status).HasColumnName("status").HasMaxLength(10);
+            run.Property(row => row.Test).HasColumnName("test");
+            run.Property(row => row.Written).HasColumnName("written");
+            run.Property(row => row.Failed).HasColumnName("failed");
+            run.Property(row => row.Message).HasColumnName("message").HasMaxLength(1000);
+            run.Property(row => row.Version).HasColumnName("version");
+            run.HasOne<BridgeMapping>().WithMany().HasForeignKey(row => row.MappingId).OnDelete(DeleteBehavior.Cascade);
+            run.HasIndex(row => new { row.MappingId, row.At });
+        });
+
+        // Bridge step editor (W51, AWK-107): versions for the diff and the way back, what happened per response, recipes.
+        modelBuilder.Entity<BridgeMappingVersion>(version =>
+        {
+            version.ToTable("bridge_mapping_version");
+            version.HasKey(row => row.Id);
+            version.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            version.Property(row => row.TenantId).HasColumnName("tenant_id");
+            version.Property(row => row.MappingId).HasColumnName("mapping_id");
+            version.Property(row => row.Number).HasColumnName("number");
+            version.Property(row => row.Name).HasColumnName("name").HasMaxLength(100);
+            version.Property(row => row.Connection).HasColumnName("connection").HasMaxLength(100);
+            version.Property(row => row.Settings).HasColumnName("settings").HasColumnType("jsonb");
+            version.Property(row => row.SurveyIds).HasColumnName("survey_ids");
+            version.Property(row => row.Note).HasColumnName("note").HasMaxLength(200);
+            version.Property(row => row.SavedBy).HasColumnName("saved_by");
+            version.Property(row => row.SavedAt).HasColumnName("saved_at");
+            version.HasOne<BridgeMapping>().WithMany().HasForeignKey(row => row.MappingId).OnDelete(DeleteBehavior.Cascade);
+            version.HasIndex(row => new { row.MappingId, row.Number }).IsUnique();
+        });
+
+        modelBuilder.Entity<BridgeWrite>(write =>
+        {
+            write.ToTable("bridge_write");
+            write.HasKey(row => row.Id);
+            write.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            write.Property(row => row.TenantId).HasColumnName("tenant_id");
+            write.Property(row => row.MappingId).HasColumnName("mapping_id");
+            write.Property(row => row.ResponseId).HasColumnName("response_id");
+            write.Property(row => row.SurveyId).HasColumnName("survey_id");
+            write.Property(row => row.Status).HasColumnName("status").HasMaxLength(10);
+            write.Property(row => row.Message).HasColumnName("message").HasMaxLength(500);
+            write.Property(row => row.Rows).HasColumnName("rows");
+            write.Property(row => row.Keys).HasColumnName("keys").HasColumnType("jsonb");
+            write.Property(row => row.Version).HasColumnName("version");
+            write.Property(row => row.At).HasColumnName("at");
+            write.HasOne<BridgeMapping>().WithMany().HasForeignKey(row => row.MappingId).OnDelete(DeleteBehavior.Cascade);
+            write.HasIndex(row => new { row.MappingId, row.ResponseId }).IsUnique();
+            write.HasIndex(row => new { row.MappingId, row.Status, row.At });
+        });
+
+        modelBuilder.Entity<BridgeRecipe>(recipe =>
+        {
+            recipe.ToTable("bridge_recipe");
+            recipe.HasKey(row => row.Id);
+            recipe.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            recipe.Property(row => row.TenantId).HasColumnName("tenant_id");
+            recipe.Property(row => row.Name).HasColumnName("name").HasMaxLength(100);
+            recipe.Property(row => row.Settings).HasColumnName("settings").HasColumnType("jsonb");
+            recipe.Property(row => row.CreatedBy).HasColumnName("created_by");
+            recipe.Property(row => row.CreatedAt).HasColumnName("created_at");
+            recipe.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
+            recipe.HasIndex(row => row.TenantId);
+        });
+
+        // File deliveries (W49, AWK-105): Askwerk makes or fetches files on a schedule; secrets encrypted at rest.
+        modelBuilder.Entity<FileDelivery>(delivery =>
+        {
+            delivery.ToTable("file_delivery");
+            delivery.HasKey(row => row.Id);
+            delivery.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            delivery.Property(row => row.TenantId).HasColumnName("tenant_id");
+            delivery.Property(row => row.Name).HasColumnName("name").HasMaxLength(100);
+            delivery.Property(row => row.Kind).HasColumnName("kind").HasMaxLength(20);
+            delivery.Property(row => row.SurveyId).HasColumnName("survey_id");
+            delivery.Property(row => row.Format).HasColumnName("format").HasMaxLength(10);
+            delivery.Property(row => row.Layout).HasColumnName("layout").HasMaxLength(10);
+            delivery.Property(row => row.Values).HasColumnName("values").HasMaxLength(10);
+            delivery.Property(row => row.Language).HasColumnName("language").HasMaxLength(10);
+            delivery.Property(row => row.SendInvitations).HasColumnName("send_invitations");
+            delivery.Property(row => row.Target).HasColumnName("target").HasMaxLength(10);
+            delivery.Property(row => row.SftpHost).HasColumnName("sftp_host").HasMaxLength(253);
+            delivery.Property(row => row.SftpPort).HasColumnName("sftp_port");
+            delivery.Property(row => row.SftpUser).HasColumnName("sftp_user").HasMaxLength(100);
+            delivery.Property(row => row.SftpFolder).HasColumnName("sftp_folder").HasMaxLength(500);
+            delivery.Property(row => row.SftpSecret).HasColumnName("sftp_secret");
+            delivery.Property(row => row.SftpHostKey).HasColumnName("sftp_host_key").HasMaxLength(100);
+            delivery.Property(row => row.EmailTo).HasColumnName("email_to").HasMaxLength(254);
+            delivery.Property(row => row.Schedule).HasColumnName("schedule").HasMaxLength(10);
+            delivery.Property(row => row.DailyAt).HasColumnName("daily_at");
+            delivery.Property(row => row.DeliveredUntil).HasColumnName("delivered_until");
+            delivery.Property(row => row.Revision).HasColumnName("revision");
+            delivery.Property(row => row.PausedAt).HasColumnName("paused_at");
+            delivery.Property(row => row.LastRunAt).HasColumnName("last_run_at");
+            delivery.Property(row => row.LastStatus).HasColumnName("last_status").HasMaxLength(10);
+            delivery.Property(row => row.LastMessage).HasColumnName("last_message").HasMaxLength(500);
+            delivery.Property(row => row.CreatedBy).HasColumnName("created_by");
+            delivery.Property(row => row.CreatedAt).HasColumnName("created_at");
+            delivery.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
+            delivery.HasOne<Survey>().WithMany().HasForeignKey(row => row.SurveyId).OnDelete(DeleteBehavior.Cascade);
+            delivery.HasIndex(row => row.TenantId);
+        });
+
+        modelBuilder.Entity<FileDeliveryRun>(run =>
+        {
+            run.ToTable("file_delivery_run");
+            run.HasKey(row => row.Id);
+            run.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            run.Property(row => row.TenantId).HasColumnName("tenant_id");
+            run.Property(row => row.DeliveryId).HasColumnName("delivery_id");
+            run.Property(row => row.At).HasColumnName("at");
+            run.Property(row => row.Status).HasColumnName("status").HasMaxLength(10);
+            run.Property(row => row.Test).HasColumnName("test");
+            run.Property(row => row.Rows).HasColumnName("rows");
+            run.Property(row => row.FileName).HasColumnName("file_name").HasMaxLength(200);
+            run.Property(row => row.Message).HasColumnName("message").HasMaxLength(500);
+            run.HasOne<FileDelivery>().WithMany().HasForeignKey(row => row.DeliveryId).OnDelete(DeleteBehavior.Cascade);
+            run.HasIndex(row => new { row.DeliveryId, row.At });
         });
 
         modelBuilder.Entity<Askwerk.Domain.Integrations.DataExport>(export =>
@@ -961,6 +1244,28 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             answer.HasOne<SurveyResponse>().WithMany().HasForeignKey(row => row.ResponseId).OnDelete(DeleteBehavior.Cascade);
             answer.HasOne<SurveyQuestionIndex>().WithMany().HasForeignKey(row => row.QuestionId).OnDelete(DeleteBehavior.Restrict);
             answer.HasIndex(row => new { row.ResponseId, row.QuestionId }).IsUnique();
+        });
+
+        modelBuilder.Entity<ResponseFile>(file =>
+        {
+            file.ToTable("response_file");
+            file.HasKey(row => row.Id);
+            file.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            file.Property(row => row.TenantId).HasColumnName("tenant_id");
+            file.Property(row => row.SurveyId).HasColumnName("survey_id");
+            file.Property(row => row.ResponseId).HasColumnName("response_id");
+            file.Property(row => row.QuestionKey).HasColumnName("question_key").HasMaxLength(64);
+            file.Property(row => row.OriginalName).HasColumnName("original_name").HasMaxLength(200);
+            file.Property(row => row.ContentType).HasColumnName("content_type").HasMaxLength(100);
+            file.Property(row => row.Size).HasColumnName("size");
+            file.Property(row => row.Sha256).HasColumnName("sha256").HasMaxLength(64);
+            file.Property(row => row.StorageKey).HasColumnName("storage_key").HasMaxLength(120);
+            file.Property(row => row.CreatedAt).HasColumnName("created_at");
+            file.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne<Survey>().WithMany().HasForeignKey(row => row.SurveyId).OnDelete(DeleteBehavior.Restrict);
+            file.HasOne<SurveyResponse>().WithMany().HasForeignKey(row => row.ResponseId).OnDelete(DeleteBehavior.Cascade);
+            file.HasIndex(row => new { row.ResponseId, row.QuestionKey });
+            file.HasIndex(row => new { row.SurveyId, row.QuestionKey });
         });
     }
 

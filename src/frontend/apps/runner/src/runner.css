@@ -11,7 +11,9 @@ body {
   flex-direction: column;
   background: var(--aw-paper);
   color: var(--aw-ink);
-  font: 400 18px/1.5 var(--aw-font);
+  /* W48 (AWK-79): Medium is 14 px text and 16 px questions; the answers, help and buttons follow in em. */
+  --run-q: 16px;
+  font: 400 14px/1.5 var(--aw-font);
 }
 
 .run :focus-visible {
@@ -80,16 +82,19 @@ body {
   margin: 0 auto;
   padding: 40px 0 48px;
   box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 
+/* One column that never grows past the page (AWK-100): a wide row or a long word wraps instead of widening it. */
 .run-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 40px;
 }
 
 .run-muted {
   color: var(--aw-muted);
-  font-size: 15px;
+  font-size: 0.93em;
 }
 
 .run-mono {
@@ -123,9 +128,12 @@ body {
   position: absolute;
   left: 0;
   bottom: -2px;
+  width: 100%;
   height: 6px;
   background: var(--aw-signal);
-  transition: width 200ms ease-out;
+  transform-origin: left;
+  transform: scaleX(var(--share, 0));
+  transition: transform 200ms ease-out;
 }
 
 /* Welcome, end and other screens */
@@ -139,7 +147,7 @@ body {
 .run-welcome h1,
 .run-message h1 {
   margin: 0;
-  font: 700 clamp(28px, 4.2vw + 12px, 44px) / 1.08 var(--aw-font-display);
+  font: var(--run-heading-weight, 700) clamp(28px, 4.2vw + 12px, 44px) / 1.08 var(--aw-font-display);
   letter-spacing: -0.015em;
   overflow-wrap: break-word;
 }
@@ -147,7 +155,12 @@ body {
 .run-lead {
   margin: 0;
   color: var(--aw-graphite);
-  font-size: 19px;
+  font-size: 1.1em;
+}
+
+/* The unsubscribe page (AWK-100): the button keeps its own width, also on a phone. */
+.run-unsubscribe .run-message > .run-button {
+  justify-self: start;
 }
 
 .run-meta {
@@ -164,6 +177,7 @@ body {
   padding: 0;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   position: relative;
 }
@@ -176,7 +190,7 @@ body {
 .run-q__title {
   padding: 0;
   margin-bottom: 14px;
-  font: 600 clamp(18px, 1.1vw + 14px, 21px) / 1.3 var(--aw-font);
+  font: 600 var(--run-q) / 1.3 var(--aw-font);
 }
 
 .run-q__req {
@@ -186,7 +200,7 @@ body {
 .run-q__help {
   margin: -8px 0 0;
   color: var(--aw-graphite);
-  font-size: 16px;
+  font-size: 0.93em;
 }
 
 .run-q--bad::before {
@@ -202,18 +216,54 @@ body {
 .run-q__error {
   margin: -6px 0 0;
   color: var(--aw-error);
-  font: 600 15px/1.35 var(--aw-font);
+  font: 600 0.93em/1.35 var(--aw-font);
 }
 
 .run-q__block {
   margin: 0;
-  font-size: 18px;
+  font-size: 1em;
   color: var(--aw-graphite);
 }
 
 .run-q--big .run-q__title {
   font: 700 44px/1.08 var(--aw-font-display);
   letter-spacing: -0.015em;
+}
+
+/* The privacy notice (AWK-101): the heading, the notice with its links, "I agree" in a box, and the withdraw question. */
+.run-q--privacy .run-q__title {
+  margin: 0;
+  font-family: var(--aw-font-display);
+}
+
+.run-q--privacy a {
+  color: var(--aw-signal-ink);
+}
+
+.run-q__agree {
+  padding: 12px 14px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--run-radius, 2px);
+  font-weight: 600;
+}
+
+.run-withdraw {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--aw-error);
+  border-radius: var(--run-radius, 2px);
+}
+
+.run-withdraw p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.run-withdraw__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .run-visually-hidden {
@@ -232,17 +282,18 @@ body {
 /* Rating: numbers, stars, dots, faces */
 .run-scale {
   display: grid;
+  grid-template-columns: repeat(var(--steps, 5), minmax(0, 1fr));
   gap: 8px;
 }
 
 .run-scale__step {
-  height: 56px;
+  height: 3.2em;
   border: 1px solid var(--aw-line-strong);
   border-radius: var(--run-radius, 2px);
   background: var(--aw-surface);
   display: grid;
   place-items: center;
-  font: 600 18px/1 var(--aw-font-mono);
+  font: 600 1em/1 var(--aw-font-mono);
   cursor: pointer;
   position: relative;
 }
@@ -267,7 +318,7 @@ body {
 .run-scale--faces .run-scale__step {
   border-color: transparent;
   background: transparent;
-  font: 400 30px/1 var(--aw-font);
+  font: 400 1.8em/1 var(--aw-font);
   color: var(--aw-graphite);
 }
 
@@ -298,7 +349,7 @@ body {
 .run-scale__ends {
   display: flex;
   justify-content: space-between;
-  font-size: 13.5px;
+  font-size: 0.85em;
   color: var(--aw-muted);
   margin-top: -6px;
 }
@@ -310,15 +361,15 @@ body {
 }
 
 .run-choice {
-  min-height: 54px;
+  min-height: 2.85em;
   box-sizing: border-box;
   border: 1px solid var(--aw-line-strong);
   border-radius: var(--run-radius, 2px);
   background: var(--aw-surface);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 16px;
+  gap: 0.8em;
+  padding: 0 1em;
   cursor: pointer;
 }
 
@@ -365,7 +416,7 @@ body {
   height: 36px;
   margin: 9px 0;
   padding: 0 12px;
-  font-size: 16px;
+  font-size: 1em;
 }
 
 /* Yes / no */
@@ -376,15 +427,15 @@ body {
 }
 
 .run-yesno__answer {
-  height: 60px;
+  height: 3.2em;
   border: 1px solid var(--aw-line-strong);
   border-radius: var(--run-radius, 2px);
   background: var(--aw-surface);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
-  font: 600 19px/1 var(--aw-font);
+  padding: 0 1.2em;
+  font: 600 1.1em/1 var(--aw-font);
   cursor: pointer;
 }
 
@@ -418,14 +469,14 @@ body {
 
 /* Text, slider, date, matrix, ranking */
 .run-input {
-  height: 52px;
+  height: 2.85em;
   box-sizing: border-box;
   width: 100%;
   border: 1px solid var(--aw-line-strong);
   border-radius: var(--run-radius, 2px);
   background: var(--aw-surface);
-  padding: 0 16px;
-  font-size: 17px;
+  padding: 0 1em;
+  font-size: 1em;
 }
 
 .run-input:focus {
@@ -455,7 +506,7 @@ body {
 
 .run-slider__value {
   justify-self: center;
-  font: 700 18px/1 var(--aw-font-mono);
+  font: 700 1.1em/1 var(--aw-font-mono);
 }
 
 .run-slider--untouched .run-slider__value {
@@ -547,7 +598,7 @@ body {
 .run-matrix {
   width: 100%;
   border-collapse: collapse;
-  font-size: 16px;
+  font-size: 0.95em;
 }
 
 .run-matrix th,
@@ -604,7 +655,8 @@ body {
 .run-summary {
   border: 2px solid var(--aw-error);
   border-left-width: 6px;
-  border-radius: var(--run-radius, 2px);
+  /* Several lines: pill corners would cut them off, so no rounder than a card (AWK-100). */
+  border-radius: min(var(--run-radius, 2px), var(--run-radius-card, 4px));
   background: color-mix(in srgb, var(--aw-error) 10%, var(--aw-surface));
   padding: 14px 16px;
   display: grid;
@@ -612,24 +664,24 @@ body {
 }
 
 .run-summary b {
-  font: 700 17px/1.2 var(--aw-font);
+  font: 700 1.05em/1.2 var(--aw-font);
   color: var(--aw-error);
 }
 
 .run-summary a {
   color: var(--aw-ink);
-  font-size: 15.5px;
+  font-size: 0.95em;
   text-underline-offset: 3px;
 }
 
 /* Buttons and navigation */
 .run-button {
-  height: 52px;
+  height: 3em;
   border-radius: var(--run-radius, 2px);
   border: 1px solid var(--aw-ink);
   background: var(--aw-surface);
-  font: 600 16px/1 var(--aw-font);
-  padding: 0 24px;
+  font: 600 1em/1 var(--aw-font);
+  padding: 0 1.6em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -672,14 +724,14 @@ body {
 }
 
 .run-saved {
-  font-size: 13.5px;
+  font-size: 0.85em;
   color: var(--aw-muted);
 }
 
 .run-keys {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 0.8em;
   color: var(--aw-muted);
 }
 
@@ -694,7 +746,7 @@ body {
   border: 0;
   background: transparent;
   padding: 0;
-  font-size: 14px;
+  font-size: 0.9em;
   color: var(--aw-graphite);
   cursor: pointer;
 }
@@ -709,10 +761,21 @@ body {
   }
 }
 
-/* Phones (W8 B, E; M4 B): 17 px, Back/Next fixed at the bottom */
+/* Phones (W8 B, E; M4 B): Back/Next fixed at the bottom; answer fields at least 16 px, so typing never zooms (W48) */
 @media (max-width: 640px) {
-  .run {
-    font-size: 17px;
+  .run-input,
+  .run-input.run-choice__other,
+  .run textarea {
+    font-size: max(16px, 1em);
+  }
+
+  /* Easy to tap at every text size. */
+  .run-choice {
+    min-height: max(44px, 2.85em);
+  }
+
+  .run-button {
+    height: max(44px, 3em);
   }
 
   .run-head {
@@ -721,7 +784,7 @@ body {
   }
 
   .run-main {
-    padding: 22px 18px 120px;
+    padding: 22px 18px 32px;
   }
 
   .run-page {
@@ -740,17 +803,6 @@ body {
     grid-template-columns: 1fr 1fr;
   }
 
-  .run-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    padding: 12px 18px 22px;
-    background: var(--aw-surface);
-    border-top: 1px solid var(--aw-line);
-  }
 
   .run-saved,
   .run-keys span {
@@ -888,21 +940,30 @@ body {
   border-radius: 0;
 }
 
-/* Five text sizes since W47 (AWK-73): 15, 16, 18 (medium), 21, 24 px. */
+/* Six text sizes since W48 (AWK-79), text / question: 12/13, 13/15, 14/16 (medium), 16/19, 18/22, 21/26 px. */
 .run[data-scale="xs"] {
-  font-size: 15px;
+  --run-q: 13px;
+  font-size: 12px;
 }
 
 .run[data-scale="s"] {
-  font-size: 16px;
+  --run-q: 15px;
+  font-size: 13px;
 }
 
 .run[data-scale="l"] {
-  font-size: 21px;
+  --run-q: 19px;
+  font-size: 16px;
 }
 
 .run[data-scale="xl"] {
-  font-size: 24px;
+  --run-q: 22px;
+  font-size: 18px;
+}
+
+.run[data-scale="xxl"] {
+  --run-q: 26px;
+  font-size: 21px;
 }
 
 .run[data-spacing="compact"] .run-page {
@@ -928,6 +989,22 @@ body {
   height: 100%;
 }
 
+/* Date, time and list fields take the look's corners like every other field (AWK-100). */
+.run .aw-field,
+.run .aw-combo__button {
+  border-radius: var(--run-radius, 2px);
+}
+
+.run[data-controls="pills"] .aw-field,
+.run[data-controls="pills"] .aw-combo__button {
+  padding-left: 16px;
+}
+
+/* Welcome, end and message screens: the card is as tall as what it holds, not an empty sheet below it (AWK-100). */
+.run[data-layout="card"]:is([data-screen="welcome"][data-welcome-style="card"], [data-screen="end"], [data-screen="message"]) .run-main {
+  flex: 0 0 auto;
+}
+
 /* Images in the survey (AWK-17 step 4b): image blocks, an image with a question, picture choices. */
 .run-figure {
   margin: 0;
@@ -941,6 +1018,20 @@ body {
   width: 100%;
   height: auto;
   border-radius: var(--run-radius-card, 4px);
+}
+
+/* A tall picture fits the screen (AWK-100): never taller than most of the view, the rest of its width left free. */
+.run-figure img {
+  max-height: min(80vh, 900px);
+  object-fit: contain;
+}
+
+.run-figure--right img {
+  object-position: right;
+}
+
+.run-figure--left img {
+  object-position: left;
 }
 
 .run-figure--wide {
@@ -965,7 +1056,7 @@ body {
 
 .run-figure figcaption {
   color: var(--aw-muted);
-  font-size: 15px;
+  font-size: 0.9em;
 }
 
 .run-q__image {
@@ -1116,6 +1207,11 @@ body {
   max-width: 320px;
 }
 
+.run[data-logo-size="xxl"] .run-logo {
+  max-height: 96px;
+  max-width: 400px;
+}
+
 /* Welcome and end pages: centred, or on an accent band */
 .run[data-welcome="centre"] .run-welcome,
 .run[data-end="centre"] .run-message {
@@ -1162,22 +1258,36 @@ body {
 }
 
 /* Question texts: size, font, numbers */
-.run[data-q-size="xs"] .run-q__title {
-  font-size: 16px;
+/* A question size of its own overrides the one that comes with the text size (W48: the same six steps). */
+.run[data-q-size="xs"] {
+  --run-q: 13px;
 }
 
-.run[data-q-size="s"] .run-q__title {
-  font-size: 18px;
+.run[data-q-size="s"] {
+  --run-q: 15px;
 }
 
-.run[data-q-size="l"] .run-q__title {
-  font-size: clamp(20px, 1.6vw + 15px, 26px);
+.run[data-q-size="m"] {
+  --run-q: 16px;
+}
+
+.run[data-q-size="l"] {
+  --run-q: 19px;
+}
+
+.run[data-q-size="xl"] {
+  --run-q: 22px;
+}
+
+.run[data-q-size="xxl"] {
+  --run-q: 26px;
+}
+
+.run[data-q-size="xl"] .run-q__title,
+.run[data-q-size="xxl"] .run-q__title,
+.run[data-scale="xl"] .run-q__title,
+.run[data-scale="xxl"] .run-q__title {
   line-height: 1.2;
-}
-
-.run[data-q-size="xl"] .run-q__title {
-  font-size: clamp(24px, 2vw + 17px, 32px);
-  line-height: 1.15;
 }
 
 .run[data-q-font="heading"] .run-q__title {
@@ -1185,13 +1295,11 @@ body {
 }
 
 .run[data-numbered="on"] .run-page {
-  counter-reset: question;
+  counter-reset: question var(--q-start, 0);
 }
 
-.run[data-numbered="on"] fieldset.run-q .run-q__title::before {
+.run[data-numbered="on"] fieldset.run-q {
   counter-increment: question;
-  content: counter(question) ". ";
-  color: var(--aw-muted);
 }
 
 /* Choices: columns, how a chosen one shows, the marker, the "Other" field */
@@ -1232,6 +1340,12 @@ body {
 
 .run[data-selected="fill"] .run-choice--on input {
   accent-color: var(--aw-on-signal);
+}
+
+/* The key stays readable on the filled choice (AWK-100). */
+.run[data-selected="fill"] .run-choice--on .run-choice__key {
+  color: var(--aw-on-signal);
+  border-color: color-mix(in srgb, var(--aw-on-signal) 70%, transparent);
 }
 
 .run[data-marker="check"] .run-choice input[type="radio"],
@@ -1315,23 +1429,33 @@ body {
 
 /* Rating and scale: size and how the chosen step shows */
 .run[data-rating-size="xs"] .run-scale__step {
+  height: 30px;
+  font-size: 12px;
+}
+
+.run[data-rating-size="s"] .run-scale__step {
   height: 36px;
   font-size: 13px;
 }
 
-.run[data-rating-size="s"] .run-scale__step {
+.run[data-rating-size="m"] .run-scale__step {
   height: 44px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .run[data-rating-size="l"] .run-scale__step {
-  height: 72px;
-  font-size: 24px;
+  height: 52px;
+  font-size: 17px;
 }
 
 .run[data-rating-size="xl"] .run-scale__step {
-  height: 88px;
-  font-size: 28px;
+  height: 64px;
+  font-size: 20px;
+}
+
+.run[data-rating-size="xxl"] .run-scale__step {
+  height: 80px;
+  font-size: 24px;
 }
 
 .run[data-rating-selected="accent"] .run-scale--numbers .run-scale__step--on {
@@ -1443,7 +1567,7 @@ body {
 
 .run-overtitle__sub {
   margin: 6px 0 0;
-  font-size: 16px;
+  font-size: 1em;
 }
 
 .run[data-title="over-picture"] .run-progress__label {

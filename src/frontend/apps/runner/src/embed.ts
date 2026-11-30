@@ -13,10 +13,11 @@ export type EmbedEvent =
  * these facts go out, never answers; who may embed is limited by the organisation's list of websites.
  */
 export function withEmbedEvents(client: RunClient, survey: string, post: (event: EmbedEvent) => void): RunClient {
+  // Everything else goes straight to the client: opening, withdrawing, files and the look's assets.
   return {
-    open: (surveyId) => client.open(surveyId),
-    start: async (surveyId, language) => {
-      const response = await client.start(surveyId, language);
+    ...client,
+    start: async (surveyId, language, answers) => {
+      const response = await client.start(surveyId, language, answers);
       post({ type: "askwerk:started", survey, language });
       return response;
     },
@@ -28,7 +29,6 @@ export function withEmbedEvents(client: RunClient, survey: string, post: (event:
       await client.complete(surveyId);
       post({ type: "askwerk:completed", survey });
     },
-    assetUrl: (surveyId, assetId, width) => client.assetUrl(surveyId, assetId, width),
   };
 }
 

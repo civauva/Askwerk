@@ -15,6 +15,7 @@ public sealed class PublicResponsesApiTests(PostgresServer server)
 {
     private static readonly string[] SurveysOnly = ["surveys:read"];
     private static readonly string[] Ads = ["2"];
+    private static readonly string[] Letters = ["surveys:read", "responses:read", "participants:write"];
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -79,6 +80,38 @@ public sealed class PublicResponsesApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task InvitedPeople_AnswerWithTheirExternalId_EvenFromALetterWithoutAnEmail()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (id, owner) = await PublishedAsync(factory);
+        using var _ = owner;
+        using var key = await KeyAsync(factory, owner, Letters);
+
+        // Personal links for printed letters (AWK-77): an External ID and the name (W59) are enough, no email, no sending.
+        var invited = await key.PostAsJsonAsync(Url($"/api/v1/surveys/{id}/participants"), new { send = false, participants = new object[] { new { externalId = "4711", name = "Erika Muster" }, new { externalId = "4713", name = "Jakob Wimmer" }, new { email = "lena@acme.at", externalId = "4712", name = "Lena Hofer" }, new { name = "Nobody" } } }, Cancel);
+        var body = await invited.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        var again = await (await key.PostAsJsonAsync(Url($"/api/v1/surveys/{id}/participants"), new { send = false, participants = new object[] { new { externalId = "4711", name = "Erika Muster-Huber" } } }, Cancel)).Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        var people = body.GetProperty("participants").EnumerateArray().ToList();
+        var erika = people.Single(person => person.GetProperty("externalId").GetString() == "4711");
+        var token = erika.GetProperty("link").GetString()!.Split("t=")[1];
+
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 5 } } }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p2"), new { answers = new { q3 = new { option = "1" } } }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PostAsync(Url($"/api/app/run/{id}/response/complete"), null, Cancel)).EnsureSuccessStatusCode();
+        var page = await key.GetFromJsonAsync<JsonElement>(Url($"/api/v1/surveys/{id}/responses?since=0"), Cancel);
+
+        Assert.Equal(HttpStatusCode.Accepted, invited.StatusCode);
+        Assert.Equal((3, 1), (body.GetProperty("invited").GetInt32(), body.GetProperty("skipped").GetInt32()));
+        Assert.Equal((0, 1), (again.GetProperty("invited").GetInt32(), again.GetProperty("updated").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, erika.GetProperty("email").ValueKind);
+        var participant = page.GetProperty("items")[0].GetProperty("participant");
+        Assert.Equal("4711", participant.GetProperty("externalId").GetString());
+        Assert.Equal(JsonValueKind.Null, participant.GetProperty("email").ValueKind);
+    }
+
+    [Fact]
     public async Task AChangedResponse_ComesAgainWithAHigherSequence()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -110,6 +143,20 @@ public sealed class PublicResponsesApiTests(PostgresServer server)
         var before = codebook.GetProperty("variables").EnumerateArray().Single(variable => variable.GetProperty("variable").GetString() == "BEFORE");
         Assert.Equal("Schon hier?", before.GetProperty("label").GetString());
         Assert.Contains(before.GetProperty("values").EnumerateArray(), value => value.GetProperty("code").GetString() == "1" && value.GetProperty("label").GetString() == "Ja");
+
+        // What a host system needs to rebuild its questions (AWK-77): the question, its type, the part and the page.
+        static (string?, string?, string?, string?, int, string?) Shape(JsonElement variable) => (
+            variable.GetProperty("question").GetString(),
+            variable.GetProperty("type").GetString(),
+            variable.GetProperty("part").GetString(),
+            variable.GetProperty("partCode").GetString(),
+            variable.GetProperty("page").GetInt32(),
+            variable.GetProperty("questionText").GetString());
+        var variables = codebook.GetProperty("variables").EnumerateArray().ToDictionary(variable => variable.GetProperty("variable").GetString()!);
+        Assert.Equal(("BEFORE", "yes-no", "answer", null, 2, "Schon hier?"), Shape(before));
+        Assert.Equal(("SOURCE", "multiple", "option", "2", 1, "Woher?"), Shape(variables["SOURCE_2"]));
+        Assert.Equal(("SOURCE", "multiple", "other", "OTHER", 1, "Woher?"), Shape(variables["SOURCE_OTHER"]));
+        Assert.Equal(("SAT", "rating", "answer", null, 1, "Zufrieden?"), Shape(variables["SAT"]));
     }
 
     [Fact]

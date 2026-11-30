@@ -162,7 +162,7 @@ public sealed class Answer
     /// <summary>Chosen option codes; for ranking in ranked order.</summary>
     public string[]? OptionCodes { get; private set; }
 
-    /// <summary>JSON: {"other": …}, {"rows": {…}}, {"dontKnow": true}.</summary>
+    /// <summary>JSON: {"other": …}, {"rows": {…}}, {"dontKnow": true}, {"files": [{"Id", "Name", "Size"}]}.</summary>
     public string? Detail { get; private set; }
 
     /// <summary>Last change (UTC).</summary>
@@ -203,6 +203,11 @@ public sealed class Answer
             detail["dontKnow"] = true;
         }
 
+        if (type == QuestionType.File && value.Files is { Count: > 0 })
+        {
+            detail["files"] = value.Files;
+        }
+
         Detail = detail.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(detail);
         UpdatedAt = now;
     }
@@ -217,12 +222,14 @@ public sealed class Answer
             ? rowsElement.EnumerateObject().ToDictionary(row => row.Name, row => row.Value.GetString() ?? "", StringComparer.Ordinal)
             : null;
         var dontKnow = root.TryGetProperty("dontKnow", out _) ? true : (bool?)null;
+        var files = root.TryGetProperty("files", out var filesElement) ? System.Text.Json.JsonSerializer.Deserialize<List<AnswerFile>>(filesElement) : null;
 
         return type switch
         {
             QuestionType.Ranking => new AnswerValue(Order: OptionCodes, DontKnow: dontKnow),
             QuestionType.MultipleChoice => new AnswerValue(Options: OptionCodes, Other: other, DontKnow: dontKnow),
             QuestionType.Matrix => new AnswerValue(Rows: rows, DontKnow: dontKnow),
+            QuestionType.File => new AnswerValue(Files: files ?? []),
             _ => new AnswerValue(Option: OptionCodes?.FirstOrDefault(), Other: other, Number: NumberValue, Text: TextValue, Date: DateValue, DontKnow: dontKnow),
         };
     }

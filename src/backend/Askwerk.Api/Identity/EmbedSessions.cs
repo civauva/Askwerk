@@ -33,8 +33,14 @@ public static class EmbedSessions
     /// <summary>The survey claim of a survey-list session (W37): no survey, only the list.</summary>
     public static readonly string ListSurvey = Guid.Empty.ToString();
 
-    /// <summary>What an embedded session shows: the designer, Results, the survey list, or one key result (W37).</summary>
-    public static readonly string[] Views = ["designer", "results", "list", "result"];
+    /// <summary>The survey claim of a person session (W48): no survey, only that person's answers.</summary>
+    public static readonly string PersonSurvey = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+
+    /// <summary>The claim naming the person (External ID) a person session shows (W48).</summary>
+    public const string PersonClaim = "askwerk:embed-person";
+
+    /// <summary>What an embedded session shows: the designer, Results, the survey list, one key result (W37), or one person's answers (W48).</summary>
+    public static readonly string[] Views = ["designer", "results", "list", "result", "person"];
 
     /// <summary>Whether a request carries an embedded session's token.</summary>
     public static bool HasToken(HttpRequest request) =>
@@ -65,6 +71,12 @@ public static class EmbedSessions
 
         var rest = path["/api/app/".Length..];
         var first = rest.Split('/')[0];
+
+        // One person's answers (W48, <askwerk-person>): the embed endpoints and the shared reads, nothing else.
+        if (survey == PersonSurvey)
+        {
+            return first is "me" or "embed" or "themes" or "assets" or "telemetry" or "status";
+        }
 
         // The survey list of a host app (W37, <askwerk-surveys>): the list and the shared reads, nothing else.
         if (survey == ListSurvey)
@@ -116,6 +128,11 @@ public sealed class EmbedSessionHandler(
             new(EmbedSessions.SurveyClaim, found.SurveyId.ToString()),
         };
 
+        if (found.Person is { } person)
+        {
+            claims.Add(new Claim(EmbedSessions.PersonClaim, person));
+        }
+
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
     }
 }
@@ -141,6 +158,7 @@ public sealed class EmbedSessionController(
     [HttpPost]
     [AllowAnonymous]
     [ProducesResponseType<EmbedSessionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<EmbedProblem>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<EmbedProblem>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<EmbedProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<EmbedProblem>(StatusCodes.Status404NotFound)]
@@ -175,10 +193,17 @@ public sealed class EmbedSessionController(
 
         context.HandoverTokenUses.Add(new HandoverTokenUse(tenantId, claims.Jti, claims.ExpiresAt));
 
-        // The survey list needs no survey; every other view opens the one in the token.
-        var surveyId = view == "list" ? Guid.Empty : claims.Survey ?? Guid.Empty;
+        // A person view needs the person's External ID (claim person) and no survey (W48).
+        if (view == "person" && claims.Person is null)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return Problem(StatusCodes.Status400BadRequest, "person-missing");
+        }
 
-        if (view != "list" && (surveyId == Guid.Empty || !await context.Surveys.AnyAsync(survey => survey.Id == surveyId && survey.DeletedAt == null, cancellationToken)))
+        // The survey list and a person need no survey; every other view opens the one in the token.
+        var surveyId = view switch { "list" => Guid.Empty, "person" => Guid.Parse(EmbedSessions.PersonSurvey), _ => claims.Survey ?? Guid.Empty };
+
+        if (view is not ("list" or "person") && (surveyId == Guid.Empty || !await context.Surveys.AnyAsync(survey => survey.Id == surveyId && survey.DeletedAt == null, cancellationToken)))
         {
             await context.SaveChangesAsync(cancellationToken);
             return Problem(StatusCodes.Status404NotFound, "survey-not-found");
@@ -194,9 +219,9 @@ public sealed class EmbedSessionController(
 
         var result = await externalUsers.ApplyAsync(tenantId, claims.Subject, claims.Email, claims.Name, role, "handover", null, cancellationToken);
         session.UserId = result.User.Id;
-        var started = EmbedSession.Start(Guid.CreateVersion7(now), tenantId, result.User.Id, surveyId, view is "designer" && result.Role is TenantRole.Analyst or TenantRole.Viewer ? "results" : view, now);
+        var started = EmbedSession.Start(Guid.CreateVersion7(now), tenantId, result.User.Id, surveyId, view is "designer" && result.Role is TenantRole.Analyst or TenantRole.Viewer ? "results" : view, now, view == "person" ? claims.Person : null);
         context.EmbedSessions.Add(started.Session);
-        await audit.WriteAsync(new AuditContent(now, tenantId, AuditActorKind.User, result.User.Id.ToString(), "embed.session-started", "Survey", surveyId.ToString(), JsonSerializer.Serialize(new { view = started.Session.View, externalId = claims.Subject }), trace.CurrentTraceId), cancellationToken);
+        await audit.WriteAsync(new AuditContent(now, tenantId, AuditActorKind.User, result.User.Id.ToString(), "embed.session-started", "Survey", surveyId.ToString(), JsonSerializer.Serialize(new { view = started.Session.View, externalId = claims.Subject, person = started.Session.Person }), trace.CurrentTraceId), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var hostLook = await context.Tenants.Where(tenant => tenant.Id == tenantId).Select(tenant => tenant.HostLook).SingleOrDefaultAsync(cancellationToken);
@@ -232,7 +257,7 @@ public sealed class EmbedSessionController(
 
 /// <summary>An embedded session to start.</summary>
 /// <param name="Token">The host's hand-over token, with the claim survey.</param>
-/// <param name="View">designer (the default) or results.</param>
+/// <param name="View">designer (the default), results, list, result, or person (with the claim person, W48).</param>
 public sealed record EmbedSessionRequest(string? Token, string? View);
 
 /// <summary>A started embedded session.</summary>
@@ -250,7 +275,7 @@ public sealed record EmbedSessionResponse(string Token, DateTimeOffset ExpiresAt
 /// <param name="EndsAt">When the session ends for good.</param>
 public sealed record EmbedRenewResponse(DateTimeOffset ExpiresAt, DateTimeOffset EndsAt);
 
-/// <summary>Why an embedded session did not start: token-invalid, embedding-off, no-access or survey-not-found.</summary>
+/// <summary>Why an embedded session did not start: token-invalid, embedding-off, no-access, survey-not-found or person-missing.</summary>
 /// <param name="Code">The code.</param>
 public sealed record EmbedProblem(string Code);
 

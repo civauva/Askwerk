@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ApiError } from "@askwerk/app-client";
 import { themePresets } from "@askwerk/schema";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { LookPage } from "./LookPage";
-import { FakeThemesClient } from "./testing";
+import { acmeEvent, acmeStandard, FakeThemesClient } from "./testing";
 
 afterEach(cleanup);
 
@@ -19,7 +20,7 @@ async function shown(client = new FakeThemesClient(), locale: "de" | "en" = "en"
 const list = () => within(screen.getByRole("navigation", { name: "Themes" }));
 const editor = () => within(screen.getByRole("region", { name: "Theme" }));
 
-describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
+describe("Library → Themes (AWK-17, W10 A, W32): stupid simple", () => {
   it("starts an organisation without themes from a preset, which becomes the default", async () => {
     const { client } = await shown(new FakeThemesClient([]));
 
@@ -92,6 +93,25 @@ describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
     expect(preview.getByRole("img", { name: "Logo" }).getAttribute("src")).toMatch(/^\/api\/app\/assets\/a\d+$/);
   });
 
+  it("shows an uploaded font in the preview, and refuses a file that isn't a font (AWK-100)", async () => {
+    const { client } = await shown();
+    fireEvent.click(editor().getByRole("button", { name: "More" }));
+    const font = (name: string) => ({ target: { files: [new File([new Uint8Array([119, 79, 70, 50])], name, { type: "" })] } });
+
+    fireEvent.change(editor().getByLabelText("Font file"), font("notes.txt"));
+    expect((await editor().findByRole("alert")).textContent).toBe("The file was not stored: this is not a WOFF2, WOFF, TTF or OTF font.");
+
+    client.uploadRefusal = new ApiError(400, undefined, "POST /api/app/assets failed with 400.", { errors: { file: ["file-type-not-allowed"] } });
+    fireEvent.change(editor().getByLabelText("Font file"), font("fake.woff2"));
+    expect((await editor().findByRole("alert")).textContent).toBe("The file was not stored: this is not a WOFF2, WOFF, TTF or OTF font.");
+
+    client.uploadRefusal = null;
+    fireEvent.change(editor().getByLabelText("Font file"), font("Brand Ü.woff2"));
+    await waitFor(() => expect(client.lastUpdate("t1")?.tokens.fonts.heading.family).toBe("Brand Ü"));
+    const preview = screen.getByRole("region", { name: "Preview" });
+    expect(preview.querySelector("style")?.textContent).toMatch(/^@font-face \{ font-family: "Brand Ü"; src: url\("\/api\/app\/assets\/a\d+"\); font-display: swap; \}$/);
+  });
+
   it("opens the field of a part clicked in the preview, under More when it lives there (W44 A, AWK-69)", async () => {
     await shown();
     const preview = screen.getByRole("region", { name: "Preview" });
@@ -117,6 +137,18 @@ describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
     expect(screen.getByRole("region", { name: "Preview" }).querySelector(".look-preview")?.getAttribute("data-corners")).toBe("rounded");
   });
 
+  it("offers the same six text sizes as a survey's Look (W48, AWK-79)", async () => {
+    const { client } = await shown();
+    fireEvent.click(editor().getByRole("button", { name: "More" }));
+
+    fireEvent.click(within(editor().getByRole("group", { name: "Text size" })).getByRole("button"));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Extra small", "Small", "Medium", "Large", "Extra large", "Largest"]);
+    fireEvent.click(screen.getByRole("option", { name: "Extra small" }));
+
+    await waitFor(() => expect(client.lastUpdate("t1")?.tokens.scale).toBe("xs"));
+    expect(screen.getByRole("region", { name: "Preview" }).querySelector(".look-preview")?.getAttribute("data-scale")).toBe("xs");
+  });
+
   it("makes another theme the default, and deletes one after asking", async () => {
     const { client } = await shown();
 
@@ -126,18 +158,43 @@ describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
     expect(await list().findByRole("button", { name: "Acme Event Default" })).toBeTruthy();
     fireEvent.click(list().getByRole("button", { name: "Acme Standard" }));
     fireEvent.click(editor().getByRole("button", { name: "Delete" }));
-    expect(editor().getByText("Delete Acme Standard? Surveys that use it get the default look.")).toBeTruthy();
+    expect(editor().getByText("Delete Acme Standard? Surveys and kits that use it get the default theme.")).toBeTruthy();
     fireEvent.click(editor().getByRole("button", { name: "Delete theme" }));
 
     await waitFor(() => expect(client.calls).toContainEqual(["remove", "t1"]));
     expect(list().queryByRole("button", { name: "Acme Standard" })).toBeNull();
   });
 
-  it("does not offer Delete for the default theme", async () => {
+  it("gives up the default, or deletes it after asking; the focus goes back to the list (AWK-99)", async () => {
+    const { client } = await shown();
+
+    expect(editor().getByText("Surveys without their own theme use this one.")).toBeTruthy();
+    fireEvent.click(editor().getByRole("button", { name: "No default" }));
+    await waitFor(() => expect(client.calls).toContainEqual(["removeDefault", "t1"]));
+    expect(await list().findByRole("button", { name: "Acme Standard" })).toBeTruthy();
+    expect(editor().getByRole("button", { name: "Make default" })).toBeTruthy();
+
+    fireEvent.click(editor().getByRole("button", { name: "Make default" }));
+    await waitFor(() => expect(client.calls).toContainEqual(["makeDefault", "t1"]));
+    fireEvent.click(editor().getByRole("button", { name: "Delete" }));
+    fireEvent.click(editor().getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(editor().getByRole("button", { name: "Delete" })));
+
+    fireEvent.click(editor().getByRole("button", { name: "Delete" }));
+    expect(editor().getByText("Delete Acme Standard? Surveys and kits that use it get Askwerk's theme until you make another the default.")).toBeTruthy();
+    fireEvent.click(editor().getByRole("button", { name: "Delete theme" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["remove", "t1"]));
+    await waitFor(() => expect(document.activeElement).toBe(list().getByRole("button", { name: "Acme Event" })));
+  });
+
+  it("gives the focus back to New theme after Cancel (AWK-99)", async () => {
     await shown();
 
-    expect(editor().queryByRole("button", { name: "Delete" })).toBeNull();
-    expect(editor().getByText("Surveys without their own theme use this one.")).toBeTruthy();
+    fireEvent.click(list().getByRole("button", { name: "New theme" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(list().getByRole("button", { name: "New theme" })));
   });
 
   it("adds a new theme from a preset", async () => {
@@ -178,10 +235,26 @@ describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
     expect(preview.getByText("100 %")).toBeTruthy();
   });
 
+  it("says beside each theme how many kits and surveys use it, and opens on the theme asked for (W49c)", async () => {
+    const client = new FakeThemesClient([
+      { ...acmeStandard, usedBy: { kits: 2, surveys: 9 } },
+      { ...acmeEvent, usedBy: { kits: 1, surveys: 1 } },
+    ]);
+    render(<LookPage client={client} locale="en" saveDelayMs={0} initialThemeId={acmeEvent.id} />);
+    await screen.findByRole("heading", { level: 1 });
+    await act(async () => {});
+
+    expect(screen.getByText("How your surveys look. A change reaches every survey and kit that uses the theme.")).toBeTruthy();
+    expect(list().getByText("Used by: 2 kits · 9 surveys")).toBeTruthy();
+    expect(list().getByText("Used by: 1 kit · 1 survey")).toBeTruthy();
+    expect(list().getByRole("button", { name: /^Acme Event/ }).getAttribute("aria-current")).toBe("true");
+    expect((editor().getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Acme Event");
+  });
+
   it("speaks German", async () => {
     await shown(new FakeThemesClient(), "de");
 
-    expect(screen.getByRole("heading", { level: 1, name: "Looks" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Themes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mehr" })).toBeTruthy();
   });
 
@@ -190,5 +263,37 @@ describe("Administration → Looks (AWK-17, W10 A, W32): stupid simple", () => {
     fireEvent.click(editor().getByRole("button", { name: "More" }));
 
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("Library → Themes of a partner and of a customer (W52, AWK-85)", () => {
+  it("shows a partner's theme read-only with its name, and makes a copy", async () => {
+    const panorama = { ...acmeEvent, id: "p1", name: "Panorama", isDefault: false, from: "Northwind Partners" };
+    const { client, container } = await shown(new FakeThemesClient([acmeStandard, panorama]));
+
+    expect(list().getByText("Northwind Partners")).toBeTruthy();
+    fireEvent.click(list().getByRole("button", { name: /Panorama/ }));
+    expect(editor().getByText(/Northwind Partners offers this theme/)).toBeTruthy();
+    expect(editor().queryByRole("textbox", { name: "Name" })).toBeNull();
+    await expectNoAxeViolations(container);
+    fireEvent.click(editor().getByRole("button", { name: "Make a copy" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["copy", "p1"]));
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Panorama"));
+  });
+
+  it("offers a partner's own theme to its customers", async () => {
+    const { client } = await shown(new FakeThemesClient([{ ...acmeStandard, offered: false }]));
+
+    fireEvent.click(editor().getByRole("switch", { name: "Offer to customers" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["offer", "t1", true]));
+    await waitFor(() => expect(editor().getByRole("switch", { name: "Offer to customers" }).getAttribute("aria-checked")).toBe("true"));
+  });
+
+  it("shows no offer switch outside a partner", async () => {
+    await shown();
+
+    expect(editor().queryByRole("switch", { name: "Offer to customers" })).toBeNull();
   });
 });

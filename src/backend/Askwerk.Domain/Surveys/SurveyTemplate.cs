@@ -47,6 +47,13 @@ public sealed class SurveyTemplate
     /// </summary>
     public Guid? SurveyId { get; private set; }
 
+    /// <summary>Gets a value indicating whether a partner offers the kit to its customers (W52, AWK-85): they use it read-only, kept up to date.</summary>
+    public bool Offered { get; private set; }
+
+    /// <summary>Offers the kit to the organisation's customers, or stops offering it (W52).</summary>
+    /// <param name="offered">Whether it is offered.</param>
+    public void Offer(bool offered) => Offered = offered;
+
     /// <summary>Edits the template in a survey from now on (W32).</summary>
     /// <param name="surveyId">The survey holding the template's definition and look.</param>
     public void EditIn(Guid surveyId) => SurveyId = surveyId;

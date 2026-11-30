@@ -120,6 +120,106 @@ public sealed class ExportApiTests(PostgresServer server)
         Assert.Equal(["customer-satisfaction-2026.csv", "customer-satisfaction-2026.sps"], zip.Entries.Select(entry => entry.FullName));
     }
 
+    private static async Task<string[]> CsvLinesAsync(AskwerkApiFactory factory, HttpClient owner, string id, object request)
+    {
+        var file = await ExportAsync(factory, owner, id, request);
+
+        return Encoding.UTF8.GetString(await file.Content.ReadAsByteArrayAsync(Cancel)).TrimStart('﻿').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    [Fact]
+    public async Task Csv_PrivacyColumn_IsOneWhenAgreed_EmptyOtherwise()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await ResultsApiTests.WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: true);
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: false);
+
+        var lines = await CsvLinesAsync(factory, owner, id, new { format = "csv", values = "codes" });
+
+        Assert.Equal("response_id,status,version,language,started_at,completed_at,duration_seconds,PRIVACY,SAT,SOURCE_1,SOURCE_2,SOURCE_OTHER,BEFORE,EMAIL", lines[0]);
+        Assert.Equal(["1", ""], lines[1..].Select(line => line.Split(',')[7]));
+    }
+
+    [Fact]
+    public async Task Spss_PrivacyVariable_NamesTheTypeAndTheMode_AndLabelsTheOne()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await ResultsApiTests.WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: true);
+
+        var answer = await ExportAsync(factory, owner, id, new { format = "spss", language = "en" });
+        using var zip = new ZipArchive(new MemoryStream(await answer.Content.ReadAsByteArrayAsync(Cancel)), ZipArchiveMode.Read);
+        using var reader = new StreamReader(zip.GetEntry("customer-satisfaction-2026.sps")!.Open());
+        var syntax = await reader.ReadToEndAsync(Cancel);
+
+        Assert.Contains("PRIVACY 'Information on data protection – Privacy notice: may agree to contact'", syntax, StringComparison.Ordinal);
+        Assert.Contains("PRIVACY 1 'Agreed'", syntax, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Csv_InformNotice_HasNoColumn()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await ResultsApiTests.WithNoticeAsync(factory, "inform");
+        using var _ = owner;
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: false);
+
+        var lines = await CsvLinesAsync(factory, owner, id, new { format = "csv", values = "codes" });
+
+        Assert.DoesNotContain("PRIVACY", lines[0], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Export_OldVersionWithNotice_KeepsPrivacyColumn()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await ResultsApiTests.WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: true);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        using (var respondent = await factory.CreateReadyClientAsync())
+        {
+            (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en" }, Cancel)).EnsureSuccessStatusCode();
+            (await respondent.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 3 } } }, Cancel)).EnsureSuccessStatusCode();
+        }
+
+        var all = await CsvLinesAsync(factory, owner, id, new { format = "csv", values = "codes" });
+        var latest = await CsvLinesAsync(factory, owner, id, new { format = "csv", values = "codes", version = 2 });
+        var list = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses?order=oldest&language=en"), Cancel);
+
+        Assert.Equal("PRIVACY", all[0].Split(',')[7]);
+        Assert.Equal([("1", "1"), ("2", "")], all[1..].Select(line => (line.Split(',')[2], line.Split(',')[7])));
+        Assert.DoesNotContain("PRIVACY", latest[0], StringComparison.Ordinal);
+        Assert.Equal("Agreed", list.GetProperty("items")[0].GetProperty("answers").GetProperty("PRIVACY").GetString());
+        Assert.False(list.GetProperty("items")[1].GetProperty("answers").TryGetProperty("PRIVACY", out var none), none.ToString());
+    }
+
+    [Fact]
+    public async Task Export_NoticeChangedFromContactToInform_KeepsPrivacyColumn()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await ResultsApiTests.WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: true);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = PrivacyRunApiTests.Definition("inform") }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        await ResultsApiTests.AnswerNoticeAsync(factory, id, agreed: false);
+
+        var all = await CsvLinesAsync(factory, owner, id, new { format = "csv", values = "codes" });
+        var results = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        var list = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses?order=oldest&language=en"), Cancel);
+
+        Assert.Equal("PRIVACY", all[0].Split(',')[7]);
+        Assert.Equal([("1", "1"), ("2", "")], all[1..].Select(line => (line.Split(',')[2], line.Split(',')[7])));
+        var privacy = results.GetProperty("questions").EnumerateArray().Single(question => question.GetProperty("variable").GetString() == "PRIVACY").GetProperty("privacy");
+        Assert.Equal(("contact", 1, 0), (privacy.GetProperty("mode").GetString(), privacy.GetProperty("agreed").GetInt32(), privacy.GetProperty("notAgreed").GetInt32()));
+        Assert.Equal("Agreed", list.GetProperty("items")[0].GetProperty("answers").GetProperty("PRIVACY").GetString());
+    }
+
     [Fact]
     public async Task Viewers_DoNotExport_AndUnknownFormatsAreRefused()
     {

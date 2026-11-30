@@ -39,7 +39,7 @@ public sealed class ParticipantPeopleController(
 {
     private const int MaxFileBytes = 5 * 1024 * 1024;
     private static readonly TenantRole[] Editors = [TenantRole.Owner, TenantRole.Admin, TenantRole.Editor];
-    private static readonly string[] ExportColumns = ["email", "name", "language", "external_id", "status", "sent_at", "last_activity", "reminders", "link"];
+    private static readonly string[] ExportColumns = ["email", "first_name", "last_name", "birthdate", "street", "zip", "city", "language", "external_id", "customer_id", "status", "sent_at", "last_activity", "reminders", "link"];
 
     /// <summary>A file read as a table (W35 import step 1): its columns, a guess for each, and every row.</summary>
     /// <param name="surveyId">The survey.</param>
@@ -154,12 +154,20 @@ public sealed class ParticipantPeopleController(
             person.Language,
             person.ExternalId,
             PersonDetails.ReadFields(person.Fields),
-            ParticipantsController.PersonalLink(links, invitation.Host, person.Token),
+            ParticipantsController.PersonalLink(links, invitation.Host, person.LinkToken),
             person.RemindersOff,
             person.ContactId,
             [.. history.OrderBy(entry => entry.At)],
             next,
-            auto.On);
+            auto.On,
+            person.FirstName,
+            person.LastName,
+            person.Birthdate,
+            person.Street,
+            person.Zip,
+            person.City,
+            person.CustomerId,
+            person.OwnToken is not null);
     }
 
     /// <summary>Changes a person (W35): email, name, language, External ID and fields; their link stays the same.</summary>
@@ -167,12 +175,14 @@ public sealed class ParticipantPeopleController(
     /// <param name="participantId">The participant.</param>
     /// <param name="request">The new details.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>204; 400 at the field (email-invalid, email-taken, external-id-taken); 403; 404.</returns>
+    /// <returns>204; 400 at the field (email-invalid, email-taken, external-id-taken, first-name-required, last-name-required, birthdate-invalid); 403; 404.</returns>
     [HttpPut("participants/{participantId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Change(Guid surveyId, Guid participantId, ParticipantInput request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -203,6 +213,13 @@ public sealed class ParticipantPeopleController(
             ModelState.AddModelError("externalId", "external-id-taken");
         }
 
+        // Names are optional (AWK-102); a birthdate must be readable.
+
+        if (!string.IsNullOrWhiteSpace(request.Birthdate) && details.Birthdate is null)
+        {
+            ModelState.AddModelError("birthdate", "birthdate-invalid");
+        }
+
         if (!ModelState.IsValid)
         {
             return ValidationProblem(ModelState);
@@ -225,6 +242,8 @@ public sealed class ParticipantPeopleController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RemindersOff(Guid surveyId, Guid participantId, RemindersOffRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -250,12 +269,13 @@ public sealed class ParticipantPeopleController(
     /// <param name="surveyId">The survey.</param>
     /// <param name="selection">The chosen participants.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>202; 403; 404; 409 email-not-set-up.</returns>
+    /// <returns>202 with how many get it and how many are unsubscribed; 403; 404; 409 email-not-set-up.</returns>
     [HttpPost("participants/resend")]
-    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<SendingResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public async Task<IActionResult> Resend(Guid surveyId, ParticipantSelection selection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -275,7 +295,12 @@ public sealed class ParticipantPeopleController(
             return Problem(StatusCodes.Status409Conflict, "email-not-set-up");
         }
 
-        var ids = await Chosen(surveyId, selection).Select(row => row.Id).ToListAsync(cancellationToken);
+        // As the job sends (AWK-100): people with an address that was not refused; the unsubscribed get nothing.
+        var chosen = await Chosen(surveyId, selection)
+            .Where(row => row.BouncedAt == null && row.Email != "")
+            .Select(row => new { row.Id, Unsubscribed = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.Email) })
+            .ToListAsync(cancellationToken);
+        var ids = chosen.Where(row => !row.Unsubscribed).Select(row => row.Id).ToList();
         var now = time.GetUtcNow();
 
         if (ids.Count > 0)
@@ -286,7 +311,7 @@ public sealed class ParticipantPeopleController(
         await AuditAsync(survey, "participants.invited-again", $"{ids.Count} chosen", cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return StatusCode(StatusCodes.Status202Accepted);
+        return StatusCode(StatusCodes.Status202Accepted, new SendingResponse(ids.Count, chosen.Count(row => row.Unsubscribed)));
     }
 
     /// <summary>Puts the chosen people into Contacts, in a group (W35); known contacts get their new details.</summary>
@@ -295,6 +320,8 @@ public sealed class ParticipantPeopleController(
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>How many contacts were added and updated; 403; 404.</returns>
     [HttpPost("participants/contacts")]
+    [RefusedWhenContactsOff]
+    [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ContactsSavedResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -313,7 +340,7 @@ public sealed class ParticipantPeopleController(
         }
 
         var people = await Chosen(surveyId, new ParticipantSelection(request.ParticipantIds, request.All)).ToListAsync(cancellationToken);
-        var inputs = people.Select(person => new ParticipantInput(person.Email, person.Name, person.Language, person.ExternalId, PersonDetails.ReadFields(person.Fields))).ToList();
+        var inputs = people.Select(person => ParticipantInput.From(person.Details())).ToList();
         var book = await ContactBook.MatchAsync(context, inputs, cancellationToken);
         var now = time.GetUtcNow();
         var (added, updated) = (0, 0);
@@ -321,7 +348,7 @@ public sealed class ParticipantPeopleController(
 
         foreach (var person in people)
         {
-            var details = new PersonDetails(person.Email, person.Name, person.Language, person.ExternalId, PersonDetails.ReadFields(person.Fields));
+            var details = person.Details();
 
             if (book.Find(details) is { } contact)
             {
@@ -382,6 +409,8 @@ public sealed class ParticipantPeopleController(
     [ProducesResponseType<AutoReminderSettings>(StatusCodes.Status200OK)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SetReminders(Guid surveyId, AutoRemindersRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -435,7 +464,7 @@ public sealed class ParticipantPeopleController(
         foreach (var item in items)
         {
             string Date(DateTimeOffset? at) => at?.UtcDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "";
-            csv.Append(string.Join(',', new[] { item.Email, item.Name ?? "", item.Language ?? "", item.ExternalId ?? "", item.Status, Date(item.SentAt), Date(item.LastActivity), item.Reminders.ToString(System.Globalization.CultureInfo.InvariantCulture), item.Link }
+            csv.Append(string.Join(',', new[] { item.Email, item.FirstName ?? "", item.LastName ?? "", item.Birthdate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "", item.Street ?? "", item.Zip ?? "", item.City ?? "", item.Language ?? "", item.ExternalId ?? "", item.CustomerId ?? "", item.Status, Date(item.SentAt), Date(item.LastActivity), item.Reminders.ToString(System.Globalization.CultureInfo.InvariantCulture), item.Link }
                 .Concat(keys.Select(key => item.Fields?.GetValueOrDefault(key) ?? "")).Select(Field))).Append("\r\n");
         }
 
@@ -541,7 +570,15 @@ public sealed record ParticipantEvent(string Kind, DateTimeOffset At, int? Count
 /// <param name="History">What happened, oldest first.</param>
 /// <param name="NextReminderAt">The next automatic reminder for them (UTC), if any.</param>
 /// <param name="AutoReminders">Whether the survey reminds by itself.</param>
-public sealed record ParticipantDetail(Guid Id, string Email, string? Name, string? Language, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Link, bool RemindersOff, Guid? ContactId, IReadOnlyList<ParticipantEvent> History, DateTimeOffset? NextReminderAt, bool AutoReminders);
+/// <param name="FirstName">First name (W59).</param>
+/// <param name="LastName">Last name (W59).</param>
+/// <param name="Birthdate">Birthdate (W59).</param>
+/// <param name="Street">Street and number (W59).</param>
+/// <param name="Zip">ZIP code (W59).</param>
+/// <param name="City">City (W59).</param>
+/// <param name="CustomerId">The External Customer ID (W59).</param>
+/// <param name="OwnToken">Their link uses a token that came with them (W59).</param>
+public sealed record ParticipantDetail(Guid Id, string Email, string? Name, string? Language, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Link, bool RemindersOff, Guid? ContactId, IReadOnlyList<ParticipantEvent> History, DateTimeOffset? NextReminderAt, bool AutoReminders, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, bool OwnToken = false);
 
 /// <summary>Reminders off or on again.</summary>
 /// <param name="Off">True for no more reminders.</param>

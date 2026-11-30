@@ -139,7 +139,8 @@ public static class SurveyLogic
 
     /// <summary>
     /// The respondent's way: shown pages with their shown questions, until a rule ends the survey. Answers to questions
-    /// that are not shown count as not given. Jumps go only forward; others are ignored.
+    /// that are not shown count as not given. Jumps go only forward; others are ignored. With a privacy notice in "May
+    /// agree to contact" that was not agreed to, the contact questions are not shown (AWK-101).
     /// </summary>
     /// <param name="definition">The survey.</param>
     /// <param name="answers">Answers by question id.</param>
@@ -151,6 +152,10 @@ public static class SurveyLogic
         var routed = new List<RoutedPage>();
         var known = new Dictionary<string, AnswerValue>();
         var index = 0;
+        var notice = PrivacyNotice.Of(definition);
+        var hidden = notice?.Privacy?.Mode == PrivacyMode.Contact && !PrivacyNotice.Agreed(notice, answers)
+            ? PrivacyNotice.ContactQuestionIds(definition, notice)
+            : new HashSet<string>();
 
         while (index < definition.Pages.Count)
         {
@@ -161,7 +166,7 @@ public static class SurveyLogic
             {
                 var questions = new List<Question>();
 
-                foreach (var question in page.Questions.Where(question => Holds(question.ShowWhen, known)))
+                foreach (var question in page.Questions.Where(question => !hidden.Contains(question.Id) && Holds(question.ShowWhen, known)))
                 {
                     questions.Add(question);
 

@@ -1,0 +1,38 @@
+{
+  "name": "Welcome extras (W55): eyebrow, quote and signature are optional texts; at most three figures with a label; a goal above zero; currency codes of three capitals",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": ["de", "en"],
+    "defaultLanguage": "de",
+    "welcome": {
+      "title": { "de": "Wie war der Lauf?", "en": "How was the run?" },
+      "eyebrow": { "de": "Benefizlauf 2026 · Uferpark", "en": "Benefit run 2026 · Riverside park" },
+      "quote": { "de": "Jeder Kilometer hilft." },
+      "signature": { "de": "— Das Team", "en": "— The team" },
+      "facts": false,
+      "figures": [
+        { "value": 1240, "label": { "de": "Läufer", "en": "runners" } },
+        { "value": 8600, "unit": "km", "label": { "de": "gemeinsam", "en": "together" } },
+        { "value": 48300, "currency": "eur", "label": { "de": "gesammelt", "en": "raised" } },
+        { "value": 12, "label": { "en": "teams" } }
+      ],
+      "goal": { "raised": 31200, "target": 0, "currency": "EURO" }
+    },
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          { "id": "q1", "variable": "Q1", "type": "long-text", "text": { "de": "Frage", "en": "Question" }, "required": false }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    { "code": "translation-missing", "severity": "warning", "path": "welcome/quote", "language": "en" },
+    { "code": "figures-too-many", "severity": "error", "path": "welcome/figures" },
+    { "code": "currency-invalid", "severity": "error", "path": "welcome/figures/2/currency" },
+    { "code": "text-missing", "severity": "error", "path": "welcome/figures/3/label", "language": "de" },
+    { "code": "goal-invalid", "severity": "error", "path": "welcome/goal" },
+    { "code": "currency-invalid", "severity": "error", "path": "welcome/goal/currency" }
+  ]
+}

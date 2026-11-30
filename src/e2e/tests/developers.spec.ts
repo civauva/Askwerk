@@ -18,7 +18,7 @@ test("an owner tries the public API with a trial key and gets the Postman collec
   await expect(page.getByRole("heading", { level: 1, name: "Surveys" })).toBeVisible();
 
   await goTo(page, "Developers & API");
-  await expect(page.getByRole("heading", { level: 1, name: "Askwerk for developers" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Developers hub" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("developers-start.png") });
 

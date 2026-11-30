@@ -164,6 +164,37 @@
   color: var(--aw-muted);
 }
 
+/* The privacy notice's card (AWK-101): a small tag above its heading, and a grey bar for "Not agreed". */
+.results-card__tag {
+  margin: 0 0 4px;
+  font: 500 11px/1.4 var(--aw-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.results-card--privacy h3 {
+  margin-bottom: var(--aw-space-4);
+}
+
+/* Two classes, so the grey wins over the accent of .results-bars__fill further down. */
+.results-bars__fill.results-bars__fill--not-agreed {
+  background: var(--aw-muted);
+}
+
+.results-agreed {
+  color: var(--aw-success);
+  font-weight: 600;
+}
+
+.results-not-agreed {
+  color: var(--aw-muted);
+}
+
+.results-card__foot {
+  margin-top: var(--aw-space-3);
+}
+
 .results-card__muted {
   color: var(--aw-muted);
   font-size: 13px;
@@ -579,6 +610,12 @@
 
 /* Phone: tabs stay, cards stack, the response panel covers the list */
 @media (max-width: 760px) {
+  /* With Export the bar takes three rows; it grows instead of laying Share over the heading (AWK-99). */
+  .shell-main .results .survey-bar {
+    height: auto;
+    min-height: var(--aw-bar-height);
+  }
+
   .results-notice {
     right: 16px;
     left: 16px;
@@ -634,4 +671,42 @@
     border-radius: 0;
     z-index: 25; /* above the phone top bar of the sidebar (AWK-38) */
   }
+}
+
+/* A file upload's card (AWK-102): person, file, size and date per row; the rest as one ZIP. */
+.results-files {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.results-files td {
+  padding: 8px 6px;
+  border-top: 1px solid var(--aw-line);
+}
+
+.results-files a,
+.results-files__more a,
+.results-answer-files a {
+  color: var(--aw-ink);
+  text-decoration: underline;
+}
+
+.results-files__number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.results-files__more {
+  margin: 0;
+  padding: 8px 6px;
+  border-top: 1px solid var(--aw-line);
+  font-size: 13px;
+  color: var(--aw-graphite);
+}
+
+.results-answer-files {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }

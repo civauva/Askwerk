@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ConfirmDialog } from "@askwerk/ui";
-import { createTranslator, type Question, type QuestionType } from "@askwerk/schema";
-import { memo, useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { createTranslator, fileKindNames, joinWithOr, privacyNoticeOf, uploadCount, uploadKinds, type Question, type QuestionType } from "@askwerk/schema";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { DropLine, Lift, useMoves } from "./drag";
 import { designerMessages } from "./messages";
 import { rulesUsing } from "./logicModel";
 import { conditionsText } from "./logicText";
-import { allQuestions } from "./state";
+import { allQuestions, questionNumbers } from "./state";
 import { displayText, languageName, textIn, type RegionProps } from "./text";
 import { ImageButton, useImages } from "./images";
 import { TypeMenu } from "./TypeMenu";
 import { DeletePageDialog, pageName } from "./Outline";
+import { useFocusBack } from "./focusBack";
+import { PrivacyCardBody } from "./privacy";
 
 type CanvasProps = RegionProps & {
   typeNames: Record<QuestionType, string>;
@@ -28,8 +30,10 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
   const { definition, language } = state;
   const [target, setTarget] = useState<InsertTarget | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  useFocusBack(deleting !== null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  const numbers = new Map(allQuestions(definition).map((question, index) => [question.id, index + 1]));
+
+  const numbers = questionNumbers(definition);
   // The latest state for the stable "next missing" callback, so cards that did not change need not draw again.
   const latest = useRef(state);
   latest.current = state;
@@ -47,6 +51,17 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
     },
     [dispatch],
   );
+  // After a delete the focus goes to the question that is selected next, not to the page (AWK-99).
+  const onDelete = useCallback(
+    (questionId: string) => {
+      const all = allQuestions(latest.current.definition);
+      const index = all.findIndex((question) => question.id === questionId);
+
+      dispatch({ type: "deleteQuestion", questionId });
+      setFocusId((all[index + 1] ?? all[index - 1])?.id ?? null);
+    },
+    [dispatch],
+  );
   // Drag a grip or press Alt+↑/↓ on it to move pages and questions (W34), as in the page list.
   const main = useRef<HTMLElement>(null);
   const moves = useMoves({ t, state, dispatch }, main);
@@ -60,6 +75,16 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
     }),
     [],
   );
+  // A question or page chosen elsewhere (the outline, Add page, Undo) comes into view (AWK-99).
+  const { selectedQuestionId, selectedPageId } = state;
+
+  useEffect(() => {
+    const [selector, id] = selectedQuestionId !== null ? ["[data-card-id]", selectedQuestionId] : ['[data-drop-kind="page"]', selectedPageId];
+    const element = id ? [...(main.current?.querySelectorAll<HTMLElement>(selector) ?? [])].find((found) => (found.dataset.cardId ?? found.dataset.dropId) === id) : undefined;
+
+
+    element?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [selectedQuestionId, selectedPageId]);
   const firstPage = definition.pages[0];
   const isEmpty = allQuestions(definition).length === 0;
 
@@ -76,7 +101,7 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
 
   const isTarget = (pageId: string, afterQuestionId: string | null) =>
     target !== null && target.pageId === pageId && target.afterQuestionId === afterQuestionId;
-  const menu = <TypeMenu t={t} typeNames={typeNames} onPick={pick} onClose={() => setTarget(null)} />;
+  const menu = <TypeMenu t={t} typeNames={typeNames} privacyTaken={privacyNoticeOf(definition) !== undefined} onPick={pick} onClose={() => setTarget(null)} />;
 
   return (
     <main ref={main} className={`designer-canvas${grid ? " designer-canvas--grid" : ""}`} aria-label={t("canvas")}>
@@ -113,6 +138,8 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
               <div key={page.id} className="designer-page" data-drop-kind="page" data-drop-id={page.id} data-lifted={moves.lifted(page.id) ? "true" : undefined}>
                 {moves.mark("page", page.id) === "before" && <DropLine />}
                 <div className="designer-page__head" data-drop-kind="page-start" data-drop-id={page.id}>
+                {/* The page's heading for screen readers: the outline beside it may step aside for the preview. */}
+                <h2 className="designer-visually-hidden">{pageLabel}</h2>
                 <button
                   type="button"
                   className="designer-grip"
@@ -137,13 +164,15 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
                     <span className="designer-page__tools">
                       <button
                         type="button"
-                        className="designer-link-button"
+                        className="designer-action"
                         onClick={() => dispatch({ type: "duplicatePage", pageId: page.id, newId: newId(), questionIds: page.questions.map(() => newId()) })}
                       >
-                        {t("pageDuplicate")}
+                        <DuplicateGlyph />
+                        {t("pageDuplicateButton")}
                       </button>
                       {definition.pages.length > 1 && (
-                        <button type="button" className="designer-link-button designer-link-button--danger" onClick={() => setDeleting(page.id)}>
+                        <button type="button" className="designer-action designer-action--danger" onClick={() => setDeleting(page.id)}>
+                          <DeleteGlyph />
                           {t("pageDelete")}
                         </button>
                       )}
@@ -183,6 +212,7 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
                       focus={question.id === focusId}
                       newId={newId}
                       onNextMissing={onNextMissing}
+                      onDelete={onDelete}
                       lifted={moves.lifted(question.id)}
                       grip={grip}
                     />
@@ -325,6 +355,7 @@ type QuestionCardProps = RegionProps & {
   newId: () => string;
   /** Selects the next question after this one whose text is missing in the editing language; false when there is none. */
   onNextMissing: (questionId: string) => boolean;
+  onDelete: (questionId: string) => void;
 };
 
 /** The next question (wrapping around) whose text is missing in the editing language but exists in the default language. */
@@ -355,6 +386,7 @@ const QuestionCard = memo(QuestionCardView, (before, after) => {
     before.t === after.t &&
     before.typeNames === after.typeNames &&
     before.onNextMissing === after.onNextMissing &&
+    before.onDelete === after.onDelete &&
     selected(before) === selected(after) &&
     before.state.language === after.state.language &&
     before.state.definition.languages === after.state.definition.languages &&
@@ -362,7 +394,7 @@ const QuestionCard = memo(QuestionCardView, (before, after) => {
   );
 });
 
-function QuestionCardView({ t, typeNames, state, dispatch, question, number, focus, newId, onNextMissing, lifted, grip }: QuestionCardProps) {
+function QuestionCardView({ t, typeNames, state, dispatch, question, number, focus, newId, onNextMissing, onDelete, lifted, grip }: QuestionCardProps) {
   const { definition, language } = state;
   const selected = question.id === state.selectedQuestionId;
   const own = textIn(question.text, language);
@@ -370,15 +402,21 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
   const untranslated = own === undefined && source !== undefined && language !== definition.defaultLanguage;
   const isBlock = question.type === "text-block";
   const isImage = question.type === "image";
+  const isPrivacy = question.type === "privacy";
   const translating = language !== definition.defaultLanguage;
-  const label = `${isBlock ? t("blockLabel") : isImage ? t("imageLabel") : `Q${number}`} · ${question.variable}`;
+  const kind = isBlock ? t("blockLabel") : isImage ? t("imageLabel") : isPrivacy ? t("privacyLabel") : `Q${number}`;
+  // A variable that only repeats the number is not said twice ("Q2", not "Q2 · Q2", AWK-100).
+  const label = question.variable.toUpperCase() === kind.toUpperCase() ? kind : `${kind} · ${question.variable}`;
   const [deleting, setDeleting] = useState(false);
   const uses = rulesUsing(definition, question.id);
 
   return (
+    <>
     <article
-      className={`designer-card${selected ? " designer-card--selected" : ""}${untranslated ? " designer-card--missing" : ""}`}
+      className={`designer-card${isPrivacy ? " designer-card--privacy" : ""}${selected ? " designer-card--selected" : ""}${untranslated ? " designer-card--missing" : ""}`}
       aria-label={label}
+      data-card-id={question.id}
+
       data-lifted={lifted ? "true" : undefined}
       onClick={() => !selected && dispatch({ type: "select", questionId: question.id })}
     >
@@ -394,14 +432,16 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
             onPointerDown={(event) => grip.onPointerDown(event, question.id, displayText(question.text, language, definition) ?? label)}
             onKeyDown={(event) => grip.onKeyDown(event, question.id)}
           />
-          {label}
+          {isPrivacy ? t("privacyTag") : label}
         </span>
         {untranslated && <span className="designer-badge">{t("translationMissing")}</span>}
         {!untranslated && question.required && <span>★ {t("required")}</span>}
       </div>
       {question.showWhen !== undefined && <p className="designer-logic__badge">{t("logicBadge", { conditions: conditionsText(t, question.showWhen, definition, language) })}</p>}
       {untranslated && <p className="designer-card__source">{t("sourceText", { language: languageName(t, definition.defaultLanguage), text: source })}</p>}
-      {isImage ? (
+      {isPrivacy ? (
+        <PrivacyCardBody t={t} state={state} dispatch={dispatch} question={question} selected={selected} />
+      ) : isImage ? (
         <ImageCardBody t={t} state={state} dispatch={dispatch} question={question} selected={selected} />
       ) : selected ? (
         isBlock ? (
@@ -415,8 +455,7 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
           />
         ) : (
         <>
-          <input
-            className="designer-card__title-input"
+          <TitleInput
             aria-label={t("questionText")}
             placeholder={t("questionTextIn", { language: languageName(t, language) })}
             autoFocus={focus}
@@ -426,7 +465,7 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
               }
             }}
             value={own ?? ""}
-            onChange={(event) => dispatch({ type: "setText", questionId: question.id, field: "text", language, value: event.target.value })}
+            onChange={(value) => dispatch({ type: "setText", questionId: question.id, field: "text", language, value })}
           />
           <input
             className="designer-card__help-input"
@@ -454,24 +493,17 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
           </>
         )
       )}
-      {!isBlock && !isImage && question.image !== undefined && <QuestionImagePreview question={question} language={language} definition={definition} />}
-      {!isBlock && !isImage && <AnswerPreview t={t} state={state} dispatch={dispatch} question={question} />}
+      {!isBlock && !isImage && !isPrivacy && question.image !== undefined && <QuestionImagePreview question={question} language={language} definition={definition} />}
+      {!isBlock && !isImage && !isPrivacy && <AnswerPreview t={t} state={state} dispatch={dispatch} question={question} />}
       {selected && (
         <div className="designer-card__footer">
           <span>
-            {typeNames[question.type].toUpperCase()} · {question.variable}
-            {question.required && ` · ${t("required").toUpperCase()}`}
+            {/* The notice shows only its type, as in the mockup (AWK-101). */}
+            {typeNames[question.type].toUpperCase()}
+            {!isPrivacy && ` · ${question.variable}`}
+            {!isPrivacy && question.required && ` · ${t("required").toUpperCase()}`}
           </span>
           {untranslated && <span className="designer-card__hint">{t("nextMissing")}</span>}
-          <span className="designer-card__actions">
-            <button type="button" onClick={() => dispatch({ type: "duplicateQuestion", questionId: question.id, newId: newId() })}>
-              {t("duplicate")}
-            </button>
-            <span aria-hidden="true"> · </span>
-            <button type="button" onClick={() => (rulesUsing(definition, question.id) > 0 ? setDeleting(true) : dispatch({ type: "deleteQuestion", questionId: question.id }))}>
-              {t("delete")}
-            </button>
-          </span>
         </div>
       )}
       {deleting && (
@@ -483,11 +515,47 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
           onCancel={() => setDeleting(false)}
           onConfirm={() => {
             setDeleting(false);
-            dispatch({ type: "deleteQuestion", questionId: question.id });
+            onDelete(question.id);
           }}
+
         />
       )}
     </article>
+    {selected && (
+      // Under the card, outside it (AWK-103): buttons with a glyph. A survey has one privacy notice (AWK-101), so no Duplicate.
+      <div className="designer-card-actions" role="group" aria-label={t("questionActions", { name: label })}>
+        {!isPrivacy && (
+          <button type="button" className="designer-action" onClick={() => dispatch({ type: "duplicateQuestion", questionId: question.id, newId: newId() })}>
+            <DuplicateGlyph />
+            {t("questionDuplicate")}
+          </button>
+        )}
+        <button type="button" className="designer-action designer-action--danger" onClick={() => (rulesUsing(definition, question.id) > 0 ? setDeleting(true) : onDelete(question.id))}>
+          <DeleteGlyph />
+          {t("questionDelete")}
+        </button>
+      </div>
+    )}
+    </>
+  );
+}
+
+/** Duplicate: two sheets (AWK-103). */
+function DuplicateGlyph() {
+  return (
+    <svg className="designer-action__glyph" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    </svg>
+  );
+}
+
+/** Delete: a bin (AWK-103). */
+function DeleteGlyph() {
+  return (
+    <svg className="designer-action__glyph" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    </svg>
   );
 }
 
@@ -495,8 +563,44 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
 const faces = ["☹", "🙁", "😐", "🙂", "😀"];
 
 /** A still picture of the answer area, so the canvas looks like the survey. */
+/**
+ * The question's text on the selected card (AWK-100): it wraps and grows with the text, so a long question can be
+ * read while it is edited. One paragraph: Enter adds no line break.
+ */
+function TitleInput({ value, onChange, onKeyDown, ...rest }: { value: string; onChange: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void; "aria-label": string; placeholder: string; autoFocus: boolean }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const element = field.current;
+
+    if (element !== null) {
+      element.style.height = "auto";
+      element.style.height = `${element.scrollHeight}px`;
+    }
+  }, [value]);
+
+  return (
+    <textarea
+      ref={field}
+      className="designer-card__title-input"
+      rows={1}
+      value={value}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+        }
+
+        onKeyDown(event);
+      }}
+      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
+      {...rest}
+    />
+  );
+}
+
 function AnswerPreview({ t, state, question }: RegionProps & { question: Question }) {
   const { definition, language } = state;
+  const { url } = useImages();
   const text = (value: Question["text"] | undefined) => displayText(value, language, definition);
   const ends = (
     <div className="designer-scale__ends">
@@ -555,14 +659,55 @@ function AnswerPreview({ t, state, question }: RegionProps & { question: Questio
           <span>▾</span>
         </div>
       );
+    case "ranking":
+      // Numbered places with a handle, as respondents order them (AWK-99).
+      return (
+        <ol className="designer-options designer-options--ranking" aria-hidden="true">
+          {question.options?.map((option, index) => (
+            <li key={option.code}>
+              <b>{index + 1}</b>
+              {text(option.label)}
+              <span className="designer-options__handle">⋮⋮</span>
+            </li>
+          ))}
+        </ol>
+      );
+    case "matrix":
+      // Rows by columns, as respondents answer them (AWK-99).
+      return (
+        <div className="designer-matrix" aria-hidden="true">
+          <table>
+            <thead>
+              <tr>
+                <td />
+                {question.options?.map((column) => <th key={column.code}>{text(column.label)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {question.rows?.map((row) => (
+                <tr key={row.code}>
+                  <th>{text(row.label)}</th>
+                  {question.options?.map((column) => (
+                    <td key={column.code}>
+                      <i className="designer-options__round" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
     case "single":
     case "multiple":
-    case "ranking":
       return (
+
         <ul className="designer-options" aria-hidden="true">
           {question.options?.map((option) => (
             <li key={option.code}>
               <i className={question.type === "single" ? "designer-options__round" : ""} />
+              {/* Picture choices show their pictures where they are edited, as respondents see them (AWK-100). */}
+              {option.image !== undefined && option.image.asset !== "" && <img className="designer-options__picture" src={url(option.image.asset, 160)} alt="" />}
               {text(option.label)}
             </li>
           ))}
@@ -582,6 +727,20 @@ function AnswerPreview({ t, state, question }: RegionProps & { question: Questio
         <div aria-hidden="true" className="designer-yesno designer-datefields">
           {mode !== "time" && <span className="designer-answer">{t("datePattern")}</span>}
           {mode !== "date" && <span className="designer-answer">{t("timePattern")}</span>}
+        </div>
+      );
+    }
+    case "file": {
+      // The drop zone respondents see (AWK-102), with what the question takes.
+      const count = uploadCount(question);
+      const kinds = joinWithOr(fileKindNames(uploadKinds(question)), t("or"));
+
+      return (
+        <div className="designer-upload-drop" aria-hidden="true">
+          <span>
+            <b>{t("fileChoose")}</b> {t("fileDrop")}
+          </span>
+          <small>{t("fileSummary", { kinds, count: count === 1 ? t("fileOne") : t("fileMany", { count }) })}</small>
         </div>
       );
     }

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Administration → Looks (AWK-17 step 2, W10 A, W32): an owner starts a theme from a preset, changes the accent and finds it saved.
+// Library → Themes (AWK-17 step 2, W10 A, W32): an owner starts a theme from a preset, changes the accent and finds it saved.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
 
 const text = {
-  "desktop-en": { organisation: /^Organisation: /, look: "Looks", preset: "Start from Klar", newTheme: "New theme", accent: "Accent colour (hex)", saved: "Saved", more: "More", themes: "Themes", logoFile: "Logo file", logo: "Logo", preview: "Preview" },
-  "phone-de": { organisation: /^Organisation: /, look: "Looks", preset: "Mit Klar beginnen", newTheme: "Neues Design", accent: "Akzentfarbe (Hex)", saved: "Gespeichert", more: "Mehr", themes: "Designs", logoFile: "Logo-Datei", logo: "Logo", preview: "Vorschau" },
+  "desktop-en": { organisation: /^Organisation: /, look: "Themes", preset: "Start from Klar", newTheme: "New theme", accent: "Accent colour (hex)", saved: "Saved", more: "More", themes: "Themes", logoFile: "Logo file", logo: "Logo", preview: "Preview" },
+  "phone-de": { organisation: /^Organisation: /, look: "Themes", preset: "Mit Klar beginnen", newTheme: "Neues Theme", accent: "Akzentfarbe (Hex)", saved: "Gespeichert", more: "Mehr", themes: "Themes", logoFile: "Logo-Datei", logo: "Logo", preview: "Vorschau" },
 } as const;
 
 /** A 1 × 1 PNG; the server decodes it (SkiaSharp), which proves the image library runs in this build. */

@@ -3,7 +3,7 @@ import { Checkbox, Dialog, DialogActions, encodeQr, Menu, MenuLink, Tabs } from 
 import { ComboBox, QrCode } from "@askwerk/ui";
 import type { ParticipantsClient, SurveyEmbedding } from "@askwerk/app-client";
 import type { Locale, Translate } from "@askwerk/schema";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SurveyLink } from "./api";
 import type { DesignerMessageKey } from "./messages";
 import { InviteDialog } from "../participants/InviteDialog";
@@ -51,6 +51,43 @@ function qrPng(value: string): Promise<Blob | null> {
   modules.forEach((row, y) => row.forEach((dark, x) => dark && context.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale)));
 
   return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+}
+
+/** The text selected in the page: a field's whole value, or an element's text. */
+function selectText(element: HTMLElement | null) {
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+    element.focus();
+    element.select();
+  } else if (element !== null) {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    window.getSelection()?.removeAllRanges();
+    window.getSelection()?.addRange(range);
+  }
+}
+
+/** Copies the selection the old way, where the clipboard cannot be written (plain HTTP, no permission). */
+function copySelection(): boolean {
+  try {
+    return typeof document.execCommand === "function" && document.execCommand("copy");
+  } catch {
+    return false;
+  }
+}
+
+/** Copies text by selecting it in a field for a moment. */
+function copyThroughField(text: string): boolean {
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.setAttribute("readonly", "");
+  field.style.position = "fixed";
+  field.style.opacity = "0";
+  document.body.appendChild(field);
+  field.select();
+  const done = copySelection();
+  field.remove();
+
+  return done;
 }
 
 /**
@@ -102,7 +139,36 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
     );
   }, [participants, surveyId, inviting]);
 
-  const copy = (what: string, text: string) => writeClipboard(text).then(() => setCopied(what), () => undefined);
+  const [notCopied, setNotCopied] = useState<string | null>(null);
+  const linkText = useRef<HTMLElement>(null);
+  const codeText = useRef<HTMLTextAreaElement>(null);
+  // The clipboard first; without it (plain HTTP, no permission) the old way; if that fails too, the text is selected and
+  // the person is told to copy it.
+  const tryClipboard = (text: string) => {
+    try {
+      return writeClipboard(text);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+  const copy = (what: "link" | "embed", text: string) =>
+    tryClipboard(text)
+      .catch(() => {
+        if (!copyThroughField(text)) {
+          throw new Error("not-copied");
+        }
+      })
+      .then(
+        () => {
+          setNotCopied(null);
+          setCopied(what);
+        },
+        () => {
+          setCopied(null);
+          setNotCopied(what);
+          selectText(what === "link" ? linkText.current : codeText.current);
+        },
+      );
 
   return (
     <div className="designer-published">
@@ -126,7 +192,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
                 texts={{ choose: t("address") }}
               />
             )}
-            <code>{url}</code>
+            <code ref={linkText}>{url}</code>
             <button type="button" className="designer-button" aria-label={t("copyLink", { url })} onClick={() => void copy("link", url)}>
               {copied === "link" ? t("copied") : t("copy")}
             </button>
@@ -134,6 +200,9 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
               {t("openLink")}
             </a>
           </div>
+          <p className={notCopied === "link" ? "designer-published__hint designer-meta--bad" : "designer-visually-hidden"} role="status">
+            {notCopied === "link" ? t("notCopied") : ""}
+          </p>
           {languages.length > 1 && (
             <div className="designer-share__lang">
               <span id={`${addressId}-lang`}>{t("opensIn")}</span>
@@ -200,12 +269,15 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
             <Dialog title={t("embedCode")} onClose={() => setEmbedding(false)}>
               <p className="designer-published__hint">{t("embedHint")}</p>
               <Tabs label={t("embed")} tabs={[["script", t("embedScript")], ["iframe", "iframe"]]} value={embed} onChange={setEmbed} />
-              <textarea className="designer-published__code" readOnly rows={4} aria-label={t("embedCode")} value={snippet} />
+              <textarea ref={codeText} className="designer-published__code" readOnly rows={4} aria-label={t("embedCode")} value={snippet} />
               <div>
                 <button type="button" className="designer-button" onClick={() => void copy("embed", snippet)}>
                   {copied === "embed" ? t("copied") : t("copyEmbed")}
                 </button>
               </div>
+              <p className={notCopied === "embed" ? "designer-published__hint designer-meta--bad" : "designer-visually-hidden"} role="status">
+                {notCopied === "embed" ? t("notCopied") : ""}
+              </p>
               {embedSites !== undefined && <EmbedSites t={t} sites={embedSites} />}
               <DialogActions>
                 <button type="button" className="designer-button" onClick={() => setEmbedding(false)}>

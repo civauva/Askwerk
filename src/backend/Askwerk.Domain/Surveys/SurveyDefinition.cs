@@ -41,7 +41,35 @@ public enum SurveyLayout
 /// <param name="Title">Title respondents see.</param>
 /// <param name="Text">Introduction.</param>
 /// <param name="Enabled">False switches the page off and keeps its texts (W9); shown when not given.</param>
-public sealed record WelcomePage(TranslatedText? Title = null, TranslatedText? Text = null, bool? Enabled = null);
+/// <param name="Eyebrow">A short line above the title (W55); a ticket spreads its parts around " · ".</param>
+/// <param name="Quote">A quote on the picture of a split or cover welcome (W55).</param>
+/// <param name="Signature">A line under the text, e.g. "— Mara and the team" (W55).</param>
+/// <param name="Facts">The row of facts (time, number of questions, anonymous) is shown unless this is false.</param>
+/// <param name="Figures">Up to three key figures (W55).</param>
+/// <param name="Goal">What has been raised so far towards a goal (W55).</param>
+public sealed record WelcomePage(
+    TranslatedText? Title = null,
+    TranslatedText? Text = null,
+    bool? Enabled = null,
+    TranslatedText? Eyebrow = null,
+    TranslatedText? Quote = null,
+    TranslatedText? Signature = null,
+    bool? Facts = null,
+    IReadOnlyList<WelcomeFigure>? Figures = null,
+    WelcomeGoal? Goal = null);
+
+/// <summary>A key figure on the welcome page (W55): a number that counts up, with its label.</summary>
+/// <param name="Value">The number.</param>
+/// <param name="Label">What it counts.</param>
+/// <param name="Currency">A currency code such as "EUR"; the number is then written as money.</param>
+/// <param name="Unit">A short unit after the number, such as "km".</param>
+public sealed record WelcomeFigure(double Value, TranslatedText Label, string? Currency = null, string? Unit = null);
+
+/// <summary>What has been raised so far towards a goal (W55), shown as a bar on the welcome page.</summary>
+/// <param name="Raised">Raised so far.</param>
+/// <param name="Target">The goal; above zero.</param>
+/// <param name="Currency">A currency code such as "EUR".</param>
+public sealed record WelcomeGoal(double Raised, double Target, string Currency);
 
 /// <summary>A page of questions.</summary>
 /// <param name="Id">Stable id of the page within the survey.</param>
@@ -77,6 +105,9 @@ public sealed record Page(string Id, IReadOnlyList<Question> Questions, Translat
 /// <param name="Image">Image blocks: the image; other questions: an image shown with the question.</param>
 /// <param name="ShowWhen">Shown only when these hold (AWK-31); always when null. Conditions use earlier questions only.</param>
 /// <param name="Key">A key question (W38): its result shows on the survey's card.</param>
+/// <param name="Notice">Privacy notices: the notice itself; the question's text is its heading (AWK-101).</param>
+/// <param name="Privacy">Privacy notices: what the respondent does (AWK-101).</param>
+/// <param name="Upload">File uploads: which kinds of files and how many (AWK-102); pictures and PDF, one file, when null.</param>
 public sealed record Question(
     string Id,
     string Variable,
@@ -102,7 +133,34 @@ public sealed record Question(
     int? MinuteStep = null,
     QuestionImage? Image = null,
     LogicGroup? ShowWhen = null,
-    bool? Key = null);
+    bool? Key = null,
+    TranslatedText? Notice = null,
+    PrivacySettings? Privacy = null,
+    UploadSettings? Upload = null);
+
+/// <summary>A file upload's settings (AWK-102). Kinds are kept as written, so a check can name one it does not know.</summary>
+/// <param name="Kinds">pictures, pdf, office; pictures and pdf when null.</param>
+/// <param name="Count">How many files: 1, 2, 3, 5 or 10; one when null.</param>
+public sealed record UploadSettings(IReadOnlyList<string>? Kinds = null, int? Count = null);
+
+/// <summary>What the respondent does with a privacy notice (AWK-101).</summary>
+/// <param name="Mode">Reads it, must agree to go on, or may agree to be contacted.</param>
+/// <param name="Agree">The label of the "I agree" switch (modes required and contact); the default when not given.</param>
+/// <param name="Contact">Contact mode: ids of questions asked only of those who agree, besides the email and phone questions.</param>
+public sealed record PrivacySettings(PrivacyMode Mode, TranslatedText? Agree = null, IReadOnlyList<string>? Contact = null);
+
+/// <summary>What the respondent does with a privacy notice (AWK-101).</summary>
+public enum PrivacyMode
+{
+    /// <summary>Information only: nothing to tick.</summary>
+    Inform,
+
+    /// <summary>Must agree: without agreement the respondent cannot take part.</summary>
+    Required,
+
+    /// <summary>May agree to contact: without agreement the contact questions are not shown.</summary>
+    Contact,
+}
 
 /// <summary>"Other, please specify": an extra last option whose text goes into its own variable.</summary>
 /// <param name="Code">Option code, distinct from the other options.</param>
@@ -171,7 +229,9 @@ public enum DateMode
 /// <param name="Code">Stable code used in exports.</param>
 /// <param name="Label">Visible label.</param>
 /// <param name="Image">Single and multiple choice: the option as a picture.</param>
-public sealed record AnswerOption(string Code, TranslatedText Label, OptionImage? Image = null);
+/// <param name="Icon">Choices and ranking (W56): a small line icon from the built-in set (DefinitionChecks.OptionIcons).</param>
+/// <param name="Note">Choices and ranking (W56): a short note under the label.</param>
+public sealed record AnswerOption(string Code, TranslatedText Label, OptionImage? Image = null, string? Icon = null, TranslatedText? Note = null);
 
 /// <summary>The scale of a rating question.</summary>
 /// <param name="Min">Lowest value.</param>
@@ -235,6 +295,12 @@ public enum QuestionType
 
     /// <summary>An image that respondents see, with an optional caption; not answered (AWK-17).</summary>
     Image,
+
+    /// <summary>The privacy notice at the start of a survey, with an "I agree" switch by its mode (AWK-101).</summary>
+    Privacy,
+
+    /// <summary>Files the respondent attaches: a receipt, a photo, a CV (AWK-102).</summary>
+    File,
 }
 
 /// <summary>An uploaded image in a survey (AWK-17, W10 F1).</summary>

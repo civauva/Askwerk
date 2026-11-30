@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 test("an installation administrator restores a deleted organisation, removes its data, and saves the installation", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-en", "The installation is managed from a desktop.");
@@ -28,6 +29,7 @@ test("an installation administrator restores a deleted organisation, removes its
   await grid.getByRole("button", { name: "Delete: Test lab" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(grid.getByText("30 days left")).toBeVisible();
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("organisations-deleted-desktop-en.png") });
   await grid.getByRole("button", { name: "Restore: Test lab" }).click();
   await expect(grid.getByText("30 days left")).toBeHidden();
@@ -48,6 +50,7 @@ test("an installation administrator restores a deleted organisation, removes its
   await expect(page.getByRole("heading", { level: 1, name: "Installation" })).toBeVisible();
   await expect(page.getByText("Set in configuration")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("installation-desktop-en.png"), fullPage: true });
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();

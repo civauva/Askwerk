@@ -2,7 +2,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Askwerk.Domain.Surveys;
 using Askwerk.Infrastructure.Pdf;
+using Askwerk.Infrastructure.Samples;
 using Askwerk.Tests.Integration;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
@@ -65,7 +67,109 @@ public sealed class SurveyPdfApiTests(PostgresServer server)
         using var pdf = PdfReader.Open(new MemoryStream(bytes), PdfDocumentOpenMode.Import);
         Assert.Equal(("Customer satisfaction", "Acme GmbH"), (pdf.Info.Title, pdf.Info.Author));
         Assert.True(pdf.PageCount >= 1);
+        Assert.Equal("Customer satisfaction.pdf", answer.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
     }
+
+    [Fact]
+    public async Task Pdf_WithoutAWelcomeTitle_IsNamedAfterTheSurvey()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var definition = RunnerApiTests.Definition();
+        definition.Remove("welcome");
+        var surveyId = await SurveysApiTests.CreateSurveyAsync(owner, "Spring donors");
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{surveyId}/draft"), new { definition }, Cancel)).EnsureSuccessStatusCode();
+
+        var answer = await owner.GetAsync(Url($"/api/app/surveys/{surveyId}/pdf?language=en"), Cancel);
+        using var pdf = PdfReader.Open(new MemoryStream(await answer.Content.ReadAsByteArrayAsync(Cancel)), PdfDocumentOpenMode.Import);
+
+        // Without a welcome title the survey's own title is used (AWK-102), not "Welcome".
+        Assert.Equal(("Spring donors", "Spring donors.pdf"), (pdf.Info.Title, answer.Content.Headers.ContentDisposition?.FileName?.Trim('"')));
+    }
+
+    [Fact]
+    public void Fonts_SplitTextIntoLatinAndLatinExtendedRuns()
+    {
+        Assert.Equal([("Dra", false), ("ž", true), ("an Kosi", false), ("ć", true), (", „Größe“ €", false)], PdfFonts.Runs("Dražan Kosić, „Größe“ €").ToList());
+        Assert.Equal([0x00, 0x01, 0x00, 0x00], PdfFonts.Face("IBM Plex Sans Extended", bold: true)[..4]);
+    }
+
+    [Fact]
+    public void Pdf_EmbedsTheLatinExtendedFace_OnlyWhenTheTextNeedsIt()
+    {
+        static int Fonts(byte[] bytes)
+        {
+            using var pdf = PdfReader.Open(new MemoryStream(bytes), PdfDocumentOpenMode.Import);
+
+            return pdf.Pages.Cast<PdfPage>().SelectMany(page => page.Resources.Elements.GetDictionary("/Font")?.Elements.Keys ?? []).Distinct().Count();
+        }
+
+        var german = Render(Survey(new Question("q1", "Q1", QuestionType.ShortText, Text("Größe in €?"), Required: false)));
+        var polish = Render(Survey(new Question("q1", "Q1", QuestionType.ShortText, Text("Dražan Kosić, Łódź, Čakovec, Győr, Şişli?"), Required: false)));
+
+        Assert.True(Fonts(polish) > Fonts(german), $"{Fonts(polish)} fonts with ł, {Fonts(german)} without");
+    }
+
+    [Fact]
+    public void Pdf_FitsATallPicture_OnItsPage()
+    {
+        var tall = AssetImagesApiTests.SolidPng(200, 4000);
+        var definition = Survey(new Question("i1", "I1", QuestionType.Image, Text(""), Required: false, Image: new QuestionImage("tall", Size: ImageWidth.Full)));
+
+        var bytes = SurveyPdf.Render(definition, SampleSurveys.Looks["werkstatt"], new SurveyPdfContent("Fit", "Acme GmbH", "https://surveys.acme.at/s/abc", "en", new Dictionary<string, byte[]> { ["tall"] = tall }));
+        using var pdf = PdfReader.Open(new MemoryStream(bytes), PdfDocumentOpenMode.Import);
+
+        // Full width (17 cm) would make it 340 cm tall; scaled to fit, it is 20 cm tall and 1 cm wide, on page 1 or 2.
+        Assert.True(pdf.PageCount <= 2, $"{pdf.PageCount} pages");
+    }
+
+    [Fact]
+    public void Pdf_AFileUpload_PrintsAnEmptyBox()
+    {
+        var printed = Printed(Survey(new Question("q1", "RECEIPT", QuestionType.File, Text("Please attach your donation receipt"), Required: false)));
+
+        Assert.Contains("Please attach your donation receipt", printed, StringComparison.Ordinal);
+        Assert.Contains("Height = \"2.5cm\"", printed, StringComparison.Ordinal);
+    }
+
+    private static Question Notice(PrivacyMode mode) =>
+        new("n", "PRIVACY", QuestionType.Privacy, Text("Information on data protection"), Required: mode == PrivacyMode.Required, Notice: Text("We store your answers.\nWrite to [Organisation]."), Privacy: new PrivacySettings(mode, Text("I agree")));
+
+    /// <summary>The PDF's content as MigraDoc's text form, to read what it prints.</summary>
+    private static string Printed(SurveyDefinition definition) =>
+        MigraDoc.DocumentObjectModel.IO.DdlWriter.WriteToString(SurveyPdf.Compose(definition, SampleSurveys.Looks["werkstatt"], new SurveyPdfContent("Test", "Acme GmbH", "https://surveys.acme.at/s/abc", "en", new Dictionary<string, byte[]>())));
+
+    [Fact]
+    public void Pdf_RequiredNotice_PrintsHeadingNoticeAndATickBox_WithoutANumber()
+    {
+        var printed = Printed(Survey(Notice(PrivacyMode.Required), new Question("q1", "Q1", QuestionType.ShortText, Text("Your name?"), Required: false)));
+
+        Assert.Contains("Information on data protection", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("Information on data protection *", printed, StringComparison.Ordinal);
+        Assert.Contains("We store your answers.", printed, StringComparison.Ordinal);
+        Assert.Contains("Write to [Organisation].", printed, StringComparison.Ordinal);
+        Assert.Contains("I agree", printed, StringComparison.Ordinal);
+        Assert.Contains(@"\textframe", printed, StringComparison.Ordinal);
+        Assert.Contains("]{1  }", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("]{2  }", printed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Pdf_InformNotice_PrintsNoTickBox()
+    {
+        var printed = Printed(Survey(Notice(PrivacyMode.Inform)));
+
+        Assert.Contains("We store your answers.", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("I agree", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"\textframe", printed, StringComparison.Ordinal);
+    }
+
+    private static TranslatedText Text(string en) => new(new Dictionary<string, string> { ["en"] = en, ["de"] = en });
+
+    private static SurveyDefinition Survey(params Question[] questions) => new(1, ["en"], "en", [new Page("p1", questions)]);
+
+    private static byte[] Render(SurveyDefinition definition) =>
+        SurveyPdf.Render(definition, SampleSurveys.Looks["werkstatt"], new SurveyPdfContent("Test", "Acme GmbH", "https://surveys.acme.at/s/abc", "en", new Dictionary<string, byte[]>()));
 
     [Fact]
     public async Task Pdf_IsForTheOrganisationOnly()

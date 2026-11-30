@@ -15,6 +15,8 @@ type AccountSecurityPageProps = {
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
   onThemeChange: (theme: Theme) => void;
+  /** Where Play opens the preview changed; the app follows it. */
+  onPlayChange?: (opens: "tab" | "panel") => void;
   /** After moving to a new phone (or turning two-factor on), the session needs the two-factor setup. */
   onSessionChanged: (state: SessionState) => void;
   now?: () => Date;
@@ -32,7 +34,7 @@ const confirmText: Record<Confirm["kind"], [lead: AccountMessageKey, action: Acc
 };
 
 /** Account and security (AWK-16, W4): passkeys, two-factor, password, preferences and sign out everywhere. */
-export function AccountSecurityPage({ client, device, me, locale, onLocaleChange, onThemeChange, onSessionChanged, now = () => new Date(), timeZone }: AccountSecurityPageProps) {
+export function AccountSecurityPage({ client, device, me, locale, onLocaleChange, onThemeChange, onPlayChange = () => undefined, onSessionChanged, now = () => new Date(), timeZone }: AccountSecurityPageProps) {
   const t = createTranslator(accountMessages, locale);
   const id = useId();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
@@ -45,6 +47,7 @@ export function AccountSecurityPage({ client, device, me, locale, onLocaleChange
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const [language, setLanguage] = useState(me.language ?? "");
   const [theme, setTheme] = useState<Theme>((me.theme as Theme | undefined) ?? "system");
+  const [playOpens, setPlayOpens] = useState<"tab" | "panel">(me.playOpens === "panel" ? "panel" : "tab");
   const [signedOutElsewhere, setSignedOutElsewhere] = useState(false);
   const current = me.organisations.find((organisation) => organisation.id === me.currentOrganisationId) ?? me.organisations[0];
 
@@ -145,7 +148,6 @@ export function AccountSecurityPage({ client, device, me, locale, onLocaleChange
   return (
     <main className="account" lang={locale}>
       <PageBar title={t("accountAndSecurity")} />
-      <h1>{t("accountAndSecurity")}</h1>
       <p className="account__who">
         {t("accountWho", { name: me.name, email: me.email, role: current === undefined ? "" : roleName(t, current.role), organisation: current?.name ?? "" })}
       </p>
@@ -306,6 +308,27 @@ export function AccountSecurityPage({ client, device, me, locale, onLocaleChange
               texts={{ choose: t("themeSystem") }}
             />
           </div>
+          <div className="auth__field">
+            <span className="auth__label" id={`${id}-play-label`}>
+              {t("playOpens")}
+            </span>
+            <ComboBox
+              id={`${id}-play`}
+              labelledBy={`${id}-play-label`}
+              options={[
+                { value: "tab", label: t("playInTab") },
+                { value: "panel", label: t("playInPanel") },
+              ]}
+              value={playOpens}
+              onChange={(value) => {
+                const opens = value === "panel" ? "panel" : "tab";
+                setPlayOpens(opens);
+                onPlayChange(opens);
+                void client.savePlay(opens).catch(() => undefined);
+              }}
+              texts={{ choose: t("playInTab") }}
+            />
+          </div>
         </div>
         <span className="auth__hint">{t("savedAsYouChange")}</span>
       </Section>
@@ -401,6 +424,12 @@ function ConfirmDialog({ id, locale, lead, action, onConfirm, onCancel }: { id: 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+
+    if (password === "") {
+      setError("enterPassword");
+      return;
+    }
+
     setBusy(true);
 
     try {
@@ -426,7 +455,7 @@ function ConfirmDialog({ id, locale, lead, action, onConfirm, onCancel }: { id: 
             autoComplete="current-password"
             autoFocus
             value={password}
-            aria-invalid={error === "passwordWrong"}
+            aria-invalid={error === "passwordWrong" || error === "enterPassword"}
             aria-describedby={error !== null ? `${id}-error` : undefined}
             onChange={(event) => setPassword(event.target.value)}
           />
@@ -476,6 +505,12 @@ function PasswordSection({ client, locale }: { client: AuthClient; locale: Local
   async function submit(event: FormEvent) {
     event.preventDefault();
     setChanged(false);
+
+    // Empty fields say what is missing, not that the password is wrong.
+    if (current === "" || next === "") {
+      setErrors(current === "" ? { current: "enterCurrentPassword" } : { next: "enterNewPassword" });
+      return;
+    }
 
     if (next !== repeat) {
       setErrors({ repeat: "newPasswordsDiffer" });

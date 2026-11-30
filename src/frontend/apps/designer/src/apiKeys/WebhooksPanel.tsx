@@ -4,6 +4,7 @@ import { DataGrid, dataGridTexts, type DataGridColumn } from "@askwerk/ui";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { KeyRowTools, type MakeConnection } from "./MakeConnection";
 import type { ApiKeysMessageKey } from "./messages";
+import { formatTag } from "../shell/dates";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 
@@ -32,7 +33,7 @@ export function WebhooksPanel({
   const [log, setLog] = useState<{ webhook: WebhookItem; deliveries: WebhookDeliveryItem[] } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const logId = useId();
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) });
+  const time = new Intl.DateTimeFormat(formatTag(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) });
 
   const reload = () =>
     client.list().then(
@@ -116,7 +117,12 @@ export function WebhooksPanel({
       />
       {log !== null && (
         <section className="api-keys__log" aria-labelledby={logId}>
-          <h2 id={logId}>{t("deliveriesTitle", { url: log.webhook.url })}</h2>
+          <div className="api-keys__log-head">
+            <h2 id={logId}>{t("deliveriesTitle", { url: log.webhook.url })}</h2>
+            <button type="button" className="designer-button designer-button--quiet" onClick={() => setLog(null)}>
+              {t("close")}
+            </button>
+          </div>
           {log.deliveries.length === 0 ? (
             <p>{t("noDeliveries")}</p>
           ) : (
@@ -231,10 +237,10 @@ function AddWebhook({
           <span id={`${id}-url-hint`} className="api-keys__hint">
             {t("webhookUrlHint")}
           </span>
-          <fieldset className="api-keys__scopes">
+          <fieldset className="api-keys__fieldset api-keys__scopes">
             <legend className="designer-label">{t("webhookEvents")}</legend>
             {webhookEvents.map((each) => (
-              <label key={each}>
+              <label key={each} className="api-keys__check">
                 <input type="checkbox" checked={events.includes(each)} onChange={(event) => setEvents(event.target.checked ? [...events, each] : events.filter((other) => other !== each))} />
                 <code>{each}</code>
               </label>

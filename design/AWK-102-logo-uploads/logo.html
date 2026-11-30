@@ -1,0 +1,141 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- AWK-102 · 10: the organisation's logo, in the app, and where a theme has no logo of its own. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-102 Organisation logo</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 26px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .note { font-size: 12.5px; color: var(--graphite); max-width: 300px; margin-top: 8px; }
+  /* Administration → Organisation */
+  .page { width: 860px; background: var(--paper); border: 1px solid var(--line-strong); padding: 20px 26px; }
+  .page .t { font: 700 28px/1.1 var(--display); margin: 0 0 14px; }
+  .sec { display: grid; grid-template-columns: 250px 1fr; gap: 24px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .sec h3 { margin: 0 0 4px; font: 600 15px var(--font); } .sec p { margin: 0; color: var(--graphite); font-size: 13px; }
+  .logo-box { display: flex; gap: 16px; align-items: center; }
+  .well { width: 180px; height: 72px; border: 1px dashed var(--line-strong); border-radius: 8px; background: #fff; display: grid; place-items: center; }
+  .well.empty { color: var(--muted); font-size: 12.5px; }
+  .acme { display: flex; align-items: center; gap: 8px; font: 700 20px var(--display); letter-spacing: .02em; color: #0b6e4f; }
+  .acme i { width: 26px; height: 26px; border-radius: 50%; background: #0b6e4f; display: inline-block; position: relative; }
+  .acme i::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; }
+  .acme.small { font-size: 13px; gap: 5px; } .acme.small i { width: 16px; height: 16px; } .acme.small i::after { inset: 4px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { white-space: nowrap; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: #fff; font-size: 13px; }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--graphite); text-decoration: underline; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 8px !important; }
+  .field { height: 32px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; padding: 0 10px; display: flex; align-items: center; width: 320px; font-size: 13.5px; }
+  .hl { outline: 2px solid var(--signal); outline-offset: 6px; border-radius: 6px; }
+  /* Sidebar */
+  .side { width: 232px; background: #fff; border: 1px solid var(--line-strong); font-size: 13.5px; padding-bottom: 8px; }
+  .side .logo { padding: 14px 16px; border-bottom: 1px solid var(--line); font: 700 17px var(--font); } .side .logo b { color: var(--signal); }
+  .org { margin: 10px 10px 6px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .org i { width: 22px; height: 22px; border-radius: 5px; background: #34404a; color: #fff; font: 700 10px/22px var(--font); text-align: center; font-style: normal; flex: none; }
+  .org .img { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line); display: grid; place-items: center; flex: none; background: #fff; }
+  .org .img .acme i { width: 14px; height: 14px; } .org .img .acme i::after { inset: 3.5px; }
+  .org span { flex: 1; } .org em { font-style: normal; color: var(--muted); }
+  .i { padding: 6px 20px; display: flex; gap: 10px; align-items: center; }
+  .i::before { content: ""; width: 14px; height: 14px; border: 1.5px solid #8a877f; border-radius: 3px; flex: none; }
+  /* Respondent view, email, PDF */
+  .run { width: 330px; background: #fff; border: 1px solid var(--line-strong); }
+  .run .bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--graphite); }
+  .run .body { padding: 22px 18px 26px; } .run h4 { margin: 0 0 6px; font: 700 20px var(--display); } .run p { margin: 0 0 14px; font-size: 13px; color: var(--graphite); }
+  .run .go { display: inline-block; padding: 8px 14px; border-radius: 6px; background: #d1440f; color: #fff; font-weight: 600; font-size: 13px; }
+  .mail { width: 330px; background: #fff; border: 1px solid var(--line-strong); padding: 18px; font-size: 13px; }
+  .mail .acme { margin-bottom: 14px; } .mail p { margin: 0 0 10px; }
+  .pdf { width: 260px; height: 330px; background: #fff; border: 1px solid var(--line-strong); padding: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.08); font-size: 11px; }
+  .pdf h5 { font: 700 15px var(--display); margin: 10px 0 8px; } .pdf .q { border-top: 1px solid var(--line); padding: 8px 0; color: var(--graphite); }
+  .order { width: 380px; background: #fff; border: 1px solid var(--line-strong); padding: 14px 16px; font-size: 13px; }
+  .order ol { margin: 6px 0 0; padding-left: 20px; } .order li { margin-bottom: 4px; }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>AWK-102 · 10 · The organisation's logo</h1>
+<p class="intro">An organisation uploads its logo once, under <b>Administration → Organisation</b>. It shows beside the organisation's name in the sidebar, and it is the logo for every survey, email and PDF whose theme has no logo of its own. A theme with its own logo keeps it.</p>
+
+<h2>1 · Administration → Organisation: a new "Logo" part</h2>
+<div class="row">
+  <div>
+    <div class="cap">With a logo</div>
+    <div class="page">
+      <p class="t">Organisation</p>
+      <div class="sec">
+        <div><h3>Name and address</h3><p>How the organisation is called, and the short name in its links.</p></div>
+        <div><div class="field">Acme Spendenwerk</div></div>
+      </div>
+      <div class="sec">
+        <div><h3>Logo</h3><p>Shown beside the name in the sidebar, and in surveys, emails and PDFs whose theme has no logo.</p></div>
+        <div>
+          <div class="logo-box hl">
+            <div class="well"><span class="acme"><i></i>ACME</span></div>
+            <div class="btns"><span class="btn">Replace…</span><span class="btn quiet">Remove</span></div>
+          </div>
+          <p class="hint">PNG, JPEG or WebP, up to 5 MB. A wide logo on a clear background works best.</p>
+        </div>
+      </div>
+      <div class="sec">
+        <div><h3>Contacts</h3><p>An address book of people to invite to many surveys.</p></div>
+        <div style="color:var(--graphite);font-size:13px">… as today</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="cap">Without one</div>
+    <div class="page" style="width:520px">
+      <div class="sec" style="border-top:0;grid-template-columns:150px 1fr">
+        <div><h3>Logo</h3><p>Sidebar, and surveys, emails and PDFs without a theme logo.</p></div>
+        <div>
+          <div class="logo-box"><div class="well empty">No logo yet</div><span class="btn">Upload logo…</span></div>
+          <p class="hint">PNG, JPEG or WebP, up to 5 MB.</p>
+        </div>
+      </div>
+    </div>
+    <p class="note">Owners and admins change it; everyone else sees it read-only. The change is in the audit log.</p>
+  </div>
+</div>
+
+<h2>2 · The sidebar: the logo instead of the initials</h2>
+<div class="row">
+  <div><div class="cap">Today</div>
+    <div class="side"><div class="logo">ask<b>werk</b></div><div class="org"><i>AS</i><span>Acme Spendenwerk</span><em>⌄</em></div><div class="i">Surveys</div><div class="i">Contacts</div></div></div>
+  <div><div class="cap">With a logo</div>
+    <div class="side"><div class="logo">ask<b>werk</b></div><div class="org hl"><span class="img"><span class="acme small"><i></i></span></span><span>Acme Spendenwerk</span><em>⌄</em></div><div class="i">Surveys</div><div class="i">Contacts</div></div></div>
+  <p class="note">The logo is fitted into the small square, as the initials are now; in the organisation menu each organisation shows its own logo or initials. The Askwerk wordmark on top stays.</p>
+</div>
+
+<h2>3 · Where a theme has no logo: surveys, emails and PDFs use the organisation's</h2>
+<div class="row">
+  <div><div class="cap">The survey</div>
+    <div class="run"><div class="bar"><span class="acme small"><i></i>ACME</span><span>Deutsch · English</span></div>
+      <div class="body"><h4>Ihre Meinung zählt</h4><p>About 3 minutes · 8 questions</p><span class="go">Start the survey</span></div></div></div>
+  <div><div class="cap">The invitation</div>
+    <div class="mail"><span class="acme"><i></i>ACME</span><p>Hello Lena,</p><p>we would like to know how satisfied you are with us. The survey "Ihre Meinung zählt" takes about 3 minutes.</p><span class="run"><span class="go" style="display:inline-block">Start the survey</span></span></div></div>
+  <div><div class="cap">The PDF</div>
+    <div class="pdf"><span class="acme small"><i></i>ACME</span><h5>Ihre Meinung zählt</h5><div class="q">1 · How satisfied are you with us?</div><div class="q">2 · What should we do better?</div><div class="q">3 · …</div></div></div>
+  <div><div class="cap">Which logo is used</div>
+    <div class="order"><ol><li>The theme's own logo, when it has one.</li><li>Else the organisation's logo.</li><li>Else none, as today (the organisation's name in the email's band).</li></ol></div>
+    <p class="note">Nothing changes for surveys whose theme already has a logo. A theme's logo setting "Show the logo" still decides whether any logo shows.</p></div>
+</div>
+
+<h2>Notes</h2>
+<ul class="notes">
+  <li>Stored like theme pictures: one file per organisation, checked that it really is an image, served to respondents only through the surveys that use it.</li>
+  <li>Partners' customers: a customer without its own logo does not get the partner's; each organisation shows its own.</li>
+  <li>Removing the logo puts the initials back in the sidebar and leaves surveys without a theme logo with none, as today.</li>
+</ul>
+</body>
+</html>

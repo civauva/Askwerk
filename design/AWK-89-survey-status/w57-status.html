@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W57 survey status</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --ok: #1f7a4d; --warn: #a86200; --closed: #5d6670; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 24px; color: var(--muted); max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 28px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+
+/* App frame */
+.app { display: grid; grid-template-columns: 230px 1fr; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.12); max-width: 1240px; }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 18px 10px; font-size: 14.5px; }
+.side .brand { font: 700 18px/1 "IBM Plex Sans"; color: var(--signal); padding: 0 10px 16px; }
+.side .grp { font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .08em; color: var(--muted); padding: 16px 10px 6px; }
+.side a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.side a.on { background: #efece7; font-weight: 600; }
+.main { min-width: 0; }
+.bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { display: flex; gap: 8px; align-items: center; font-size: 15.5px; color: #4a4540; }
+.crumbs b { color: var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 "IBM Plex Mono"; padding: 5px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink); text-decoration: none; background: var(--surface); }
+.chip:hover { border-color: var(--ink); }
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14.5px/1 "IBM Plex Sans"; cursor: pointer; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.danger { color: #9a2e10; }
+.btn.small { height: 36px; padding: 0 14px; font-size: 14px; }
+.page { padding: 28px 32px 36px; max-width: 760px; }
+.page h2 { font: 600 21px/1.2 "IBM Plex Sans"; margin: 0 0 14px; }
+.cap { font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: #4a4540; margin: 18px 0 8px; }
+.note { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 26px 0; }
+.input { display: flex; gap: 14px; }
+.input div { flex: 1; height: 44px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 14px; display: flex; align-items: center; }
+.row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 4px 0; }
+.switch { width: 46px; height: 26px; border-radius: 26px; background: var(--signal); position: relative; flex: none; }
+.switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+
+/* The new Status section */
+.status { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px 18px; }
+.status__head { display: flex; align-items: center; gap: 12px; }
+.badge { display: inline-flex; align-items: center; gap: 8px; font: 600 13px/1 "IBM Plex Sans"; padding: 7px 11px; border-radius: 99px; }
+.badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.b-draft { background: #eeebe6; color: #4a4540; }
+.b-live { background: #e3f2ea; color: var(--ok); }
+.b-changes { background: #fbefdc; color: var(--warn); }
+.b-closed { background: #e8ebee; color: var(--closed); }
+.b-archived { background: #eeebe6; color: var(--muted); }
+.status__line { font: 600 17px/1.35 "IBM Plex Sans"; margin: 12px 0 2px; }
+.status__sub { color: var(--muted); font-size: 14px; margin: 0; }
+.steps { display: flex; align-items: center; gap: 0; margin: 16px 0 16px; font: 500 12px/1 "IBM Plex Mono"; color: var(--muted); }
+.steps span { display: inline-flex; align-items: center; gap: 6px; }
+.steps span i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface); }
+.steps span.done i { background: var(--muted); border-color: var(--muted); }
+.steps span.now { color: var(--ink); font-weight: 600; }
+.steps span.now i { background: var(--signal); border-color: var(--signal); box-shadow: 0 0 0 3px rgba(212,80,15,.18); }
+.steps em { flex: 1 1 34px; min-width: 8px; max-width: 34px; height: 2px; background: var(--line); margin: 0 6px; }
+.steps span { white-space: nowrap; }
+.steps em.done { background: var(--muted); }
+.acts { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.acts small { color: var(--muted); font-size: 13px; }
+
+/* State gallery */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; max-width: 1240px; }
+.card { background: var(--paper); border-radius: 10px; padding: 16px; box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.card > p { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 0 0 10px; }
+.legend { max-width: 1240px; background: #fff; border-radius: 10px; padding: 16px 20px; margin-top: 22px; font-size: 14px; }
+.legend ul { margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W57 · The survey's status in one place (mockup)</h1>
+<p class="sheet">Settings gets a <b>Status</b> section at the top: the status in words, where the survey is on its way (draft → published → closed → archived), and only the actions that fit now. The chip in the survey bar links here. Closing date and "one response per person" stay under Collecting responses; Archive moves out of More into Status.</p>
+
+<div class="label"><b>Settings, a published survey that is open</b></div>
+<div class="app">
+  <nav class="side">
+    <div class="brand">askwerk</div>
+    <a>‹ All surveys</a>
+    <div class="grp">CREATE</div><a>Questions</a><a>Theme</a>
+    <div class="grp">COLLECT</div><a>Share</a><a>Participants</a>
+    <div class="grp">ANALYSE</div><a>Results</a>
+    <div class="grp"></div><a class="on">⚙ Settings</a>
+  </nav>
+  <div class="main">
+    <div class="bar">
+      <div class="crumbs">Surveys › We need your help! › <b>Settings</b></div>
+      <a class="chip" href="#status" title="Status and what you can do"><span class="dot" style="background:var(--ok)"></span>Published · v2 · open</a>
+      <span class="grow"></span>
+      <button class="btn">EN ▾</button><button class="btn">Preview ▾</button><button class="btn primary">Share</button>
+    </div>
+    <div class="page">
+      <h2 id="status">Status</h2>
+      <div class="status">
+        <div class="status__head"><span class="badge b-live"><span class="dot"></span>Published · open</span></div>
+        <p class="status__line">Version 2 is live and takes responses until 21 Nov 2026, 15:33.</p>
+        <p class="status__sub">Published 12 Nov 2026 by Anna Berger · 37 responses · no changes since</p>
+        <div class="steps"><span class="done"><i></i>Draft</span><em class="done"></em><span class="now"><i></i>Published</span><em></em><span><i></i>Closed</span><em></em><span><i></i>Archived</span></div>
+        <div class="acts"><button class="btn small">Close for responses…</button><button class="btn small danger">Archive…</button></div>
+      </div>
+
+      <hr>
+      <h2>General</h2>
+      <div class="cap">Title (internal, not shown to respondents)</div>
+      <div class="input"><div>We need your help!</div><button class="btn" disabled style="opacity:.4">Save</button></div>
+      <div class="cap">Languages</div>
+      <div>DE · EN</div>
+      <p class="note">The languages are chosen when the survey is made; missing translations show in the publish checks.</p>
+      <hr>
+      <h2>Collecting responses</h2>
+      <div class="cap">Closing date</div>
+      <div class="row">21 Nov 2026, 15:33 <button class="btn small">Change</button><button class="btn small">Remove</button></div>
+      <div class="row" style="margin-top:10px"><span class="switch"></span> One response per person</div>
+      <p class="note">After finishing, this browser cannot answer again. Personal invitation links always allow one response.</p>
+      <hr>
+      <h2>More</h2>
+      <div class="row"><button class="btn small">Duplicate</button><button class="btn small">Save as kit</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>The Status section in each state</b> · the line says what is true, the buttons what you can do next</div>
+<div class="grid">
+  <div class="card"><p>Draft, never published</p>
+    <div class="status">
+      <span class="badge b-draft"><span class="dot"></span>Draft</span>
+      <p class="status__line">Not published yet. The link does not take responses.</p>
+      <p class="status__sub">Saved by itself · last change today 15:10 by Anna Berger</p>
+      <div class="steps"><span class="now"><i></i>Draft</span><em></em><span><i></i>Published</span><em></em><span><i></i>Closed</span><em></em><span><i></i>Archived</span></div>
+      <div class="acts"><button class="btn small primary">Publish…</button><small>Checks run first.</small></div>
+    </div></div>
+
+  <div class="card"><p>Published, with changes not yet published</p>
+    <div class="status">
+      <span class="badge b-changes"><span class="dot"></span>Published · changes waiting</span>
+      <p class="status__line">Version 2 is live. Your changes since then are not.</p>
+      <p class="status__sub">5 changes since 12 Nov · respondents still see version 2</p>
+      <div class="steps"><span class="done"><i></i>Draft</span><em class="done"></em><span class="now"><i></i>Published</span><em></em><span><i></i>Closed</span><em></em><span><i></i>Archived</span></div>
+      <div class="acts"><button class="btn small primary">Publish changes…</button><button class="btn small">Close for responses…</button></div>
+    </div></div>
+
+  <div class="card"><p>Published, open</p>
+    <div class="status">
+      <span class="badge b-live"><span class="dot"></span>Published · open</span>
+      <p class="status__line">Version 2 is live and takes responses.</p>
+      <p class="status__sub">No closing date · 37 responses</p>
+      <div class="steps"><span class="done"><i></i>Draft</span><em class="done"></em><span class="now"><i></i>Published</span><em></em><span><i></i>Closed</span><em></em><span><i></i>Archived</span></div>
+      <div class="acts"><button class="btn small">Close for responses…</button><button class="btn small danger">Archive…</button></div>
+    </div></div>
+
+  <div class="card"><p>Closed (by hand or by the closing date)</p>
+    <div class="status">
+      <span class="badge b-closed"><span class="dot"></span>Closed</span>
+      <p class="status__line">Closed on 21 Nov 2026 by its closing date.</p>
+      <p class="status__sub">The link says the survey is closed · 52 responses kept</p>
+      <div class="steps"><span class="done"><i></i>Draft</span><em class="done"></em><span class="done"><i></i>Published</span><em class="done"></em><span class="now"><i></i>Closed</span><em></em><span><i></i>Archived</span></div>
+      <div class="acts"><button class="btn small">Reopen for responses</button><button class="btn small danger">Archive…</button></div>
+    </div></div>
+
+  <div class="card"><p>Archived</p>
+    <div class="status">
+      <span class="badge b-archived"><span class="dot"></span>Archived</span>
+      <p class="status__line">Archived on 2 Dec 2026. It is not in the survey list.</p>
+      <p class="status__sub">Read-only · results and exports stay</p>
+      <div class="steps"><span class="done"><i></i>Draft</span><em class="done"></em><span class="done"><i></i>Published</span><em class="done"></em><span class="done"><i></i>Closed</span><em class="done"></em><span class="now"><i></i>Archived</span></div>
+      <div class="acts"><button class="btn small">Duplicate</button><small>Make a new survey from it.</small></div>
+    </div></div>
+</div>
+
+<div class="legend"><b>What changes</b>
+<ul>
+<li>New: the Status section with a coloured badge, a line in plain words, a small line of facts, the four steps, and the fitting actions.</li>
+<li>The chip in the survey bar gets the same colour dot and leads to Status (from every place of the survey).</li>
+<li>"Close for responses…" moves from Collecting responses to Status; "Archive…" moves from More to Status. Closing date and one response per person stay.</li>
+<li>Readers see the section without the buttons.</li>
+<li>No new states, no change on the server: it shows what Askwerk already knows.</li>
+</ul></div>
+</body>
+</html>

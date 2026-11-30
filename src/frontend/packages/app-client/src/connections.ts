@@ -13,7 +13,7 @@ export type ConnectionPermission = (typeof connectionPermissions)[number];
 
 export type ConnectionHealth = "works" | "waiting" | "warning" | "failing" | "paused";
 
-export type ConnectionReason = "calls-refused" | "credentials-ending" | "credentials-ended" | "deliveries-failed" | "deliveries-failing" | "webhook-paused";
+export type ConnectionReason = "calls-refused" | "credentials-ending" | "credentials-ended" | "deliveries-failed" | "deliveries-failing" | "webhook-paused" | "nothing-left";
 
 /** How the system calls Askwerk. */
 export interface ConnectionCalls {

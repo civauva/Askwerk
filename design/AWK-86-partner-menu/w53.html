@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W53 (AWK-86): the organisation menu without the word partner; your team lands on All customers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W53 Organisation menu</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 24px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro, .sub { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .org { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600; background: #fff; width: 212px; }
+  .mk { width: 22px; height: 22px; border-radius: 5px; background: #34404a; color: #fff; font: 700 10px/22px var(--font); text-align: center; flex: none; }
+  .menu { width: 320px; padding: 6px; margin-top: 6px; background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.14); font-size: 13.5px; }
+  .menu .h { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 8px 4px; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .menu .h a { font: 600 12px var(--font); letter-spacing: 0; text-transform: none; color: var(--signal); text-decoration: none; }
+  .menu .it { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 5px; }
+  .menu .it.on { background: #f1efea; } .menu .it small { color: var(--muted); margin-left: auto; font-size: 11.5px; }
+  .menu .it .two b { display: block; font-weight: 400; } .menu .it .two span { display: block; color: var(--muted); font-size: 12px; }
+  .menu .search { margin: 2px 6px 6px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--muted); font-size: 13px; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  .old { text-decoration: line-through; color: var(--signal); }
+  table { border-collapse: collapse; background: #fff; border: 1px solid var(--line-strong); font-size: 13px; width: 560px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); }
+  .frame { width: 900px; height: 360px; background: var(--paper); border: 1px solid var(--line-strong); display: flex; }
+  .side { width: 210px; background: #fff; border-right: 1px solid var(--line); padding: 12px 10px; font-size: 13px; }
+  .side .i { padding: 5px 8px; border-radius: 5px; } .side .i.on { background: #ecebe7; font-weight: 600; }
+  .side .g { margin: 10px 8px 4px; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .main { padding: 16px 20px; flex: 1; } .main .t { font: 700 24px var(--display); margin: 0; } .main .l { color: var(--graphite); font-size: 13px; margin: 4px 0 12px; }
+  .ghost { height: 30px; background: #fff; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 6px; }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>W53 · AWK-86 · The organisation menu, plainly</h1>
+<p class="intro">The word "partner" leaves the menu: your company is <b>your organisation</b>, the home of your team, your library and the overview, and the organisations you look after
+  are your <b>customers</b>. After signing in, your team lands on <b>All customers</b>; your organisation's own surveys stay one click away.</p>
+
+<h2>1 · The menu for your team</h2>
+<div class="row">
+  <div><div class="cap">Before (W52)</div>
+    <div class="org"><span class="mk">NP</span>Northwind Partners GmbH<span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+    <div class="menu"><div class="h"><span class="old">Partner</span></div>
+      <div class="it"><span class="mk">NP</span>Northwind Partners GmbH<small>Owner</small></div>
+      <div class="it"><span style="width:22px;text-align:center">≡</span>All customers<small>4</small></div>
+      <div class="h">Customers</div>
+      <div class="it on"><span class="mk">HA</span>Hotel Alpenblick<small>✓</small></div><div class="it"><span class="mk">BG</span>Berger Gastro</div>
+      <hr><div class="it">+ New customer</div><div class="it">Organisation settings</div></div></div>
+  <div><div class="cap">New</div>
+    <div class="org"><span class="mk">NP</span>Northwind Partners GmbH<span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+    <div class="menu"><div class="h">Your organisation</div>
+      <div class="it"><span class="mk">NP</span><span class="two"><b>Northwind Partners GmbH</b><span>Team, library and all customers</span></span><small>Owner</small></div>
+      <div class="h">Customers · 4 <a>All customers ›</a></div>
+      <div class="it on"><span class="mk">HA</span>Hotel Alpenblick<small>✓</small></div><div class="it"><span class="mk">BG</span>Berger Gastro</div><div class="it"><span class="mk">CL</span>City Library Linz</div><div class="it"><span class="mk">NB</span>Nordmark Bank</div>
+      <div class="it">+ New customer</div>
+      <hr><div class="it">Organisation settings</div><div class="it">Leave organisation…</div></div></div>
+  <div><div class="cap">A customer's own person (unchanged)</div>
+    <div class="org"><span class="mk">HA</span>Hotel Alpenblick<span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+    <div class="menu" style="width:280px"><div class="h">Your organisations</div><div class="it on"><span class="mk">HA</span>Hotel Alpenblick<small>Editor</small></div>
+      <hr><div class="it" style="color:var(--muted)">Supported by Northwind Partners GmbH</div></div></div>
+</div>
+<p class="sub" style="margin-top:12px">The search shows from six customers on (as today). "+ New customer" sits with the customers, for owners and admins of your organisation.</p>
+
+<h2>2 · After signing in, your team lands on All customers</h2>
+<div class="frame"><div class="side"><div class="i" style="font-weight:600">Northwind Partners GmbH ⌄</div><div class="i">Surveys</div><div class="i">Contacts</div>
+    <div class="g">Library</div><div class="i">Survey kits</div><div class="i">Themes</div><div class="i">Messages</div><div class="g">▸ Administration</div></div>
+  <div class="main"><p class="t">All customers</p><p class="l">The organisations Northwind Partners GmbH supports.</p><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div><div class="ghost"></div></div></div>
+<p class="sub" style="margin-top:8px">Only for people of an organisation with customers, and only right after signing in or switching to your organisation; Surveys stays in the menu for
+  your own surveys (employee pulse, asking your customers about your service, trying a kit before offering it). Everyone else lands on Surveys, as today.</p>
+
+<h2>3 · The words</h2>
+<table>
+  <tr><th>Where</th><th>English</th><th>Deutsch</th></tr>
+  <tr><td>Menu group</td><td><span class="old">Partner</span> <b>Your organisation</b></td><td><span class="old">Partner</span> <b>Ihre Organisation</b></td></tr>
+  <tr><td>Under its name</td><td>Team, library and all customers</td><td>Team, Bibliothek und alle Kunden</td></tr>
+  <tr><td>Customers heading</td><td>Customers · 4 &nbsp;All customers ›</td><td>Kunden · 4 &nbsp;Alle Kunden ›</td></tr>
+  <tr><td>This Askwerk → Organisations</td><td>Partner (switch, unchanged): "Has customers"</td><td>Partner: „Hat Kunden“</td></tr>
+</table>
+
+<div class="notes"><b>Notes</b><ul>
+  <li>Elsewhere in the app the word "partner" stays where it names the other side to a customer: "Supported by …", "from …" in Members.</li>
+</ul></div>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { DataGrid, dataGridTexts, type DataGridColumn } from "@askwerk/ui";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { KeyRowTools, type MakeConnection } from "./MakeConnection";
 import type { ApiKeysMessageKey } from "./messages";
+import { formatTag } from "../shell/dates";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 type Dialog = (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
@@ -16,7 +17,7 @@ export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone,
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<OAuthClientItem | null>(null);
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) });
+  const day = new Intl.DateTimeFormat(formatTag(locale), { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) });
 
   const reload = () =>
     client.list().then(
@@ -140,12 +141,15 @@ function CreateClient({ t, client, writeClipboard, dialog: Dialog, onDone }: { t
             {t("name")}
           </label>
           <input id={`${id}-name`} className="designer-input" autoFocus maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
-          <fieldset className="api-keys__scopes">
+          <fieldset className="api-keys__fieldset">
             <legend className="designer-label">{t("access")}</legend>
             {(["readResults", "fullAccess"] as const).map((each) => (
-              <label key={each}>
+              <label key={each} className="api-keys__radio">
                 <input type="radio" name={`${id}-preset`} checked={preset === each} onChange={() => setPreset(each)} />
-                <b>{t(each)}</b> <span className="api-keys__hint">{t(each === "readResults" ? "readResultsHint" : "fullAccessHint")}</span>
+                <span>
+                  {t(each)}
+                  <small>{t(each === "readResults" ? "readResultsHint" : "fullAccessHint")}</small>
+                </span>
               </label>
             ))}
           </fieldset>

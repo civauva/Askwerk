@@ -38,13 +38,26 @@ export class FakeThemesClient implements ThemesClient {
     return Promise.resolve();
   };
 
+  removeDefault = (themeId: string) => {
+    this.calls.push(["removeDefault", themeId]);
+    this.themes = this.themes.map((theme) => ({ ...theme, isDefault: false }));
+    return Promise.resolve();
+  };
+
   remove = (themeId: string) => {
     this.calls.push(["remove", themeId]);
     this.themes = this.themes.filter((theme) => theme.id !== themeId);
     return Promise.resolve();
   };
 
+  /** A refusal the next uploads get, as the server gives it (AWK-100). */
+  uploadRefusal: Error | null = null;
+
   upload = (file: File, kind: "image" | "font") => {
+    if (this.uploadRefusal !== null) {
+      return Promise.reject(this.uploadRefusal);
+    }
+
     this.calls.push(["upload", file.name, kind]);
     return Promise.resolve<StoredAsset>({ id: `a${this.next++}`, kind, contentType: file.type, size: file.size, name: file.name });
   };
@@ -53,6 +66,20 @@ export class FakeThemesClient implements ThemesClient {
   pictures = () => Promise.resolve({ topics: [] as string[], items: [] });
   usePicture = (pictureId: string) => Promise.resolve(`p-${pictureId}`);
   pictureThumbnailUrl = (pictureId: string) => `/api/app/pictures/${pictureId}/thumbnail`;
+
+  offer = (themeId: string, offered: boolean) => {
+    this.calls.push(["offer", themeId, offered]);
+    this.themes = this.themes.map((theme) => (theme.id === themeId ? { ...theme, offered } : theme));
+    return Promise.resolve();
+  };
+
+  copy = (themeId: string) => {
+    this.calls.push(["copy", themeId]);
+    const source = this.themes.find((theme) => theme.id === themeId)!;
+    const id = `t${this.next++}`;
+    this.themes = [...this.themes, { id, name: source.name, isDefault: false, tokens: source.tokens }];
+    return Promise.resolve(id);
+  };
 
   /** The last update sent for a theme. */
   lastUpdate(themeId: string): { name: string; tokens: ThemeTokens } | undefined {

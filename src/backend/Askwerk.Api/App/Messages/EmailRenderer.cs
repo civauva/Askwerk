@@ -96,19 +96,52 @@ public static class EmailRenderer
                 if (content.FirstQuestion is { } question)
                 {
                     html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 12px;font-family:{heading};font-size:18px;font-weight:bold;\">{Encode(question.Text)}</p>");
-                    html.Append("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 20px;\"><tr>");
+                    // Outlook for Windows draws with Word and ignores padding and borders on links (AWK-92): each
+                    // answer's box is a table cell and its link carries none. Short answers (a scale) share one row;
+                    // longer ones stand one per row, so a label never breaks into a box per word.
+                    var oneRow = question.Answers.All(answer => answer.Label.Length <= 3);
+                    var box = $"border:1px solid {c.Line};border-radius:{Math.Min(radius, 8)}px;background:{c.Surface};padding:10px 14px;";
+                    var answerLink = $"display:block;color:{c.Text};text-decoration:none;font-weight:bold;";
+                    html.Append(oneRow ? "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 20px;border-collapse:separate;\">" : "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 20px;border-collapse:separate;\">");
 
-                    foreach (var (label, link) in question.Answers)
+                    if (oneRow)
                     {
-                        html.Append(CultureInfo.InvariantCulture, $"<td style=\"padding:0 6px 6px 0;\"><a href=\"{Attribute(link)}\" style=\"display:inline-block;min-width:24px;padding:10px 12px;border:1px solid {c.Line};border-radius:{Math.Min(radius, 8)}px;background:{c.Surface};color:{c.Text};text-align:center;text-decoration:none;font-weight:bold;\">{Encode(label)}</a></td>");
+                        html.Append("<tr>");
+
+                        foreach (var ((label, link), index) in question.Answers.Select((answer, index) => (answer, index)))
+                        {
+                            if (index > 0)
+                            {
+                                html.Append("<td width=\"6\" style=\"width:6px;font-size:0;line-height:0;\">&nbsp;</td>");
+                            }
+
+                            html.Append(CultureInfo.InvariantCulture, $"<td align=\"center\" bgcolor=\"{Attribute(c.Surface ?? "#ffffff")}\" style=\"{box}min-width:24px;text-align:center;\"><a href=\"{Attribute(link)}\" style=\"{answerLink}\">{Encode(label)}</a></td>");
+                        }
+
+                        html.Append("</tr>");
+                    }
+                    else
+                    {
+                        foreach (var ((label, link), index) in question.Answers.Select((answer, index) => (answer, index)))
+                        {
+                            if (index > 0)
+                            {
+                                html.Append("<tr><td height=\"6\" style=\"height:6px;font-size:0;line-height:0;\">&nbsp;</td></tr>");
+                            }
+
+                            html.Append(CultureInfo.InvariantCulture, $"<tr><td bgcolor=\"{Attribute(c.Surface ?? "#ffffff")}\" style=\"{box}\"><a href=\"{Attribute(link)}\" style=\"{answerLink}\">{Encode(label)}</a></td></tr>");
+                        }
                     }
 
-                    html.Append("</tr></table>");
+                    html.Append("</table>");
                 }
 
-                var filled = theme.Buttons == ThemeButtons.Outline ? $"background:{c.Surface};color:{c.Accent};" : $"background:{c.Accent};color:{c.OnAccent};";
-                // Soft buttons (W26) stay filled in email: tints are unreliable in mail clients.
-                html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:0 0 20px;\"><a href=\"{Attribute(content.Link)}\" style=\"display:inline-block;padding:12px 22px;border:2px solid {c.Accent};border-radius:{radius}px;{filled}text-decoration:none;font-weight:bold;\">{Encode(content.StartLabel)}</a></p>");
+                var outline = theme.Buttons == ThemeButtons.Outline;
+                var fill = outline ? c.Surface ?? "#ffffff" : c.Accent ?? "#000000";
+                var ink = outline ? c.Accent : c.OnAccent;
+                // Soft buttons (W26) stay filled in email: tints are unreliable in mail clients. The button is a table
+                // cell with its colour (AWK-92), so Outlook draws it as a button and not as highlighted text.
+                html.Append(CultureInfo.InvariantCulture, $"<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 20px;border-collapse:separate;\"><tr><td bgcolor=\"{Attribute(fill)}\" style=\"border:2px solid {c.Accent};border-radius:{radius}px;background:{fill};padding:12px 22px;\"><a href=\"{Attribute(content.Link)}\" style=\"display:inline-block;color:{ink};text-decoration:none;font-weight:bold;\">{Encode(content.StartLabel)}</a></td></tr></table>");
                 continue;
             }
 

@@ -43,7 +43,7 @@ describe("Survey settings (W23)", () => {
     const main = within(screen.getByRole("main"));
 
     expect(main.getByText("DE · EN")).toBeTruthy();
-    expect(main.getByText("Open: the link takes responses.")).toBeTruthy();
+    expect(main.getByText("Version 3 is live and takes responses.")).toBeTruthy();
     fireEvent.change(main.getByRole("textbox", { name: "Title (internal, not shown to respondents)" }), { target: { value: "Pulse Q4" } });
     fireEvent.click(main.getByRole("button", { name: "Save" }));
     await main.findByText("Saved");
@@ -63,23 +63,27 @@ describe("Survey settings (W23)", () => {
     expect(calls).toContainEqual(["duplicate", "s1", "Copy of Customer satisfaction 2026"]);
   });
 
-  it("closes a published survey after asking, and archives it after asking", async () => {
+  it("closes a published survey after asking, and archives it after asking, from Status (W57)", async () => {
     const { calls, onBack } = await shown();
 
-    fireEvent.click(screen.getByRole("button", { name: "Close for responses…" }));
+    const status = within(screen.getByRole("region", { name: "Status" }));
+
+    fireEvent.click(status.getByRole("button", { name: "Close for responses…" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Close for responses" })).getByRole("button", { name: "Close for responses" }));
     await waitFor(() => expect(calls).toContainEqual(["close", "s1"]));
-    fireEvent.click(screen.getByRole("button", { name: "Archive…" }));
+    fireEvent.click(status.getByRole("button", { name: "Archive…" }));
+    // It says where the survey is found again (AWK-100).
+    expect(screen.getByRole("dialog", { name: "Archive" }).textContent).toContain("It moves to Archived in the survey list, where you can restore it.");
     fireEvent.click(within(screen.getByRole("dialog", { name: "Archive" })).getByRole("button", { name: "Archive" }));
 
     await waitFor(() => expect(onBack).toHaveBeenCalled());
     expect(calls).toContainEqual(["archive", "s1"]);
   });
 
-  it("reopens a closed survey", async () => {
+  it("reopens a closed survey from Status (W57)", async () => {
     const { calls } = await shown({ ...published, status: "closed" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Reopen for responses" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Status" })).getByRole("button", { name: "Reopen for responses" }));
 
     await waitFor(() => expect(calls).toContainEqual(["reopen", "s1"]));
   });
@@ -93,6 +97,15 @@ describe("Survey settings (W23)", () => {
   });
 });
 
+/** Types into the app's date and time fields (AWK-99) and leaves them, as a person does. */
+function enter(main: ReturnType<typeof within>, date: string, time: string) {
+  for (const [label, value] of [["Closing date", date], ["Time", time]] as const) {
+    const field = main.getByRole("textbox", { name: label });
+    fireEvent.change(field, { target: { value } });
+    fireEvent.blur(field);
+  }
+}
+
 describe("Collecting responses: closing date and one response per person (W24)", () => {
   const vienna = { ...published, closesAt: null, timeZone: "Europe/Vienna", oneResponsePerPerson: true };
 
@@ -103,7 +116,7 @@ describe("Collecting responses: closing date and one response per person (W24)",
     expect(main.getByText("None")).toBeTruthy();
     fireEvent.click(main.getByRole("button", { name: "Set a closing date" }));
     expect(main.getByText("Time zone Europe/Vienna (this Askwerk's time zone). The survey closes by itself at this moment.")).toBeTruthy();
-    fireEvent.change(main.getByLabelText("Closing date"), { target: { value: "2099-07-01T18:00" } });
+    enter(main, "01/07/2099", "18:00");
     fireEvent.click(main.getByRole("button", { name: "Save closing date" }));
 
     await waitFor(() => expect(calls).toContainEqual(["closing-date", "s1", "2099-07-01T18:00"]));
@@ -117,31 +130,47 @@ describe("Collecting responses: closing date and one response per person (W24)",
     const main = within(screen.getByRole("main"));
 
     fireEvent.click(main.getByRole("button", { name: "Set a closing date" }));
-    fireEvent.change(main.getByLabelText("Closing date"), { target: { value: "2001-01-01T00:00" } });
+    enter(main, "01/01/2001", "00:00");
     fireEvent.click(main.getByRole("button", { name: "Save closing date" }));
 
-    expect((await main.findByRole("alert")).textContent).toBe("Pick a moment in the future.");
+    const alert = await main.findByRole("alert");
+    expect(alert.textContent).toBe("Pick a moment in the future.");
+    expect(alert.className).toContain("aw-field-error");
   });
 
-  it("shows a set closing date in the status, changes it from its own value and removes it (A3)", async () => {
+  it("asks for both a date and a time before saving (AWK-99)", async () => {
+    const { calls } = await shown(vienna);
+    const main = within(screen.getByRole("main"));
+
+    fireEvent.click(main.getByRole("button", { name: "Set a closing date" }));
+    enter(main, "01/07/2099", "");
+    fireEvent.click(main.getByRole("button", { name: "Save closing date" }));
+
+    expect((await main.findByRole("alert")).textContent).toBe("Choose a date and a time.");
+    expect(calls.filter(([call]) => call === "closing-date")).toEqual([]);
+  });
+
+  it("shows a set closing date in Status, changes it from its own value and removes it (A3, W57)", async () => {
     const { calls } = await shown({ ...vienna, closesAt: "2099-07-01T16:00:00Z" });
     const main = within(screen.getByRole("main"));
 
-    expect(main.getByText("Open until 1 July 2099, 18:00: the link takes responses.")).toBeTruthy();
+    expect(main.getByText("Version 3 is live and takes responses until 1 Jul 2099, 18:00.")).toBeTruthy();
     expect(main.getByText("1 Jul 2099, 18:00")).toBeTruthy();
     fireEvent.click(main.getByRole("button", { name: "Change" }));
-    expect((main.getByLabelText("Closing date") as HTMLInputElement).value).toBe("2099-07-01T18:00");
+    expect((main.getByRole("textbox", { name: "Closing date" }) as HTMLInputElement).value).toBe("01/07/2099");
+    expect((main.getByRole("textbox", { name: "Time" }) as HTMLInputElement).value).toBe("18:00");
+
     fireEvent.click(main.getByRole("button", { name: "Cancel" }));
     fireEvent.click(main.getByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(calls).toContainEqual(["closing-date", "s1", null]));
   });
 
-  it("says when the closing date closed the survey, and that reopening removes it (A4)", async () => {
+  it("says in Status when the closing date closed the survey, and that reopening removes it (A4, W57)", async () => {
     await shown({ ...vienna, status: "closed", closesAt: "2020-07-01T16:00:00Z" });
     const main = within(screen.getByRole("main"));
 
-    expect(main.getByText("Closed on 1 July 2020, 18:00 (closing date).")).toBeTruthy();
+    expect(main.getByText("Closed on 1 Jul 2020 by its closing date.")).toBeTruthy();
     expect(main.getByText("Reopening removes the passed closing date; set a new one if needed.")).toBeTruthy();
     expect(main.queryByRole("button", { name: "Set a closing date" })).toBeNull();
   });
@@ -174,7 +203,57 @@ describe("Collecting responses: closing date and one response per person (W24)",
     render(<SurveySettingsPage surveys={surveys} surveyId="s1" locale="de" canEdit onTab={vi.fn()} onBack={vi.fn()} />);
     const main = within(await screen.findByRole("main"));
 
-    expect(await main.findByText("Offen bis 1. Juli 2099, 18:00: Der Link nimmt Antworten an.")).toBeTruthy();
+    expect(await main.findByText("Version 3 ist live und nimmt bis 1. Juli 2099, 18:00 Antworten an.")).toBeTruthy();
     expect(main.getByRole("switch", { name: "Eine Antwort pro Person" })).toBeTruthy();
+  });
+});
+
+describe("Languages (AWK-99)", () => {
+  function withDraft(summary: SurveySummary, definition: { languages: string[]; defaultLanguage: string; pages: unknown[] }) {
+    const { calls, surveys } = fakeSurveys(summary);
+    let stored = definition;
+    Object.assign(surveys, {
+      loadDraft: () => Promise.resolve({ surveyId: "s1", title: summary.title, versionNumber: 1, definition: stored, published: null }),
+      saveDraft: (_id: string, next: typeof definition) => ((stored = next), calls.push(["draft", next]), Promise.resolve()),
+    });
+
+    return { calls, surveys, stored: () => stored };
+  }
+
+  it("adds a language to the draft and then lets the editor choose the default", async () => {
+    const draft = { ...published, status: "draft" as const, publishedVersion: null, languages: ["en"] };
+    const { surveys, stored } = withDraft(draft, { languages: ["en"], defaultLanguage: "en", pages: [{ id: "p1", questions: [] }] });
+    render(<SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit onTab={vi.fn()} onBack={vi.fn()} onOpenSurvey={vi.fn()} />);
+    const main = within(await screen.findByRole("main"));
+
+    fireEvent.click(await main.findByRole("button", { name: "+ Add German" }));
+    await waitFor(() => expect(stored().languages).toEqual(["en", "de"]));
+    fireEvent.click(await main.findByRole("radio", { name: "German" }));
+
+    await waitFor(() => expect(stored()).toEqual({ languages: ["en", "de"], defaultLanguage: "de", pages: [{ id: "p1", questions: [] }] }));
+    expect(main.queryByRole("button", { name: "+ Add German" })).toBeNull();
+  });
+
+  it("only shows the languages to readers", async () => {
+    const { surveys } = withDraft(published, { languages: ["de", "en"], defaultLanguage: "de", pages: [] });
+    render(<SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit={false} onTab={vi.fn()} onBack={vi.fn()} onOpenSurvey={vi.fn()} />);
+    const main = within(await screen.findByRole("main"));
+
+    expect(await main.findByText("DE · EN")).toBeTruthy();
+    expect(main.queryByRole("radiogroup")).toBeNull();
+    expect(main.queryByRole("radio")).toBeNull();
+  });
+});
+
+describe("Focus after a dialog (AWK-99)", () => {
+  it("goes back to Save as kit when its dialog is cancelled", async () => {
+    await shown();
+    const kit = screen.getByRole("button", { name: "Save as kit" });
+    kit.focus();
+
+    fireEvent.click(kit);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Save as kit" })).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(kit));
   });
 });

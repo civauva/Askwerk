@@ -28,7 +28,9 @@ export function LookThumb({ tokens, question, choices, organisation = "Falke & C
     "--lt-card": card[tokens.corners],
   } as CSSProperties;
   const selected = tokens.components?.choices?.selected ?? "text";
-  const pattern = tokens.decoration?.pattern ?? "none";
+  // A welcome style without a pattern of its own shows a hint of itself (W55): a ticket's stripes, a letter's ground.
+  const welcome = tokens.pages?.welcome?.style;
+  const pattern = tokens.decoration?.pattern ?? (welcome === "ticket" ? "stripes" : welcome === "letter" ? "letter" : "none");
   const scene = pattern === "mountains";
   const steps = tokens.progress === "steps";
 

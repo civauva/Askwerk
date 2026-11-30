@@ -225,6 +225,22 @@ public sealed class ConnectionsApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task AWebhookMadeAConnection_ThenDeleted_LeavesAConnectionThatSaysSo()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var created = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/webhooks"), new { url = "https://crm.acme.at/hooks/askwerk", events = ResponseCompleted, description = "" }, Cancel));
+        var webhookId = created.GetProperty("webhook").GetProperty("id").GetString();
+        var made = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/connections/adopt"), new { kind = "webhook", id = webhookId }, Cancel));
+        var id = made.GetProperty("id").GetString();
+
+        (await owner.DeleteAsync(Url($"/api/app/webhooks/{webhookId}"), Cancel)).EnsureSuccessStatusCode();
+        var left = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/connections/{id}"), Cancel);
+
+        Assert.Equal(("failing", "nothing-left"), (left.GetProperty("health").GetString(), left.GetProperty("reason").GetString()));
+    }
+
+    [Fact]
     public async Task Health_WarnsBeforeTheKeyEnds()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -266,7 +282,7 @@ public sealed class ConnectionsApiTests(PostgresServer server)
         var credentials = (await CrmAsync(owner)).GetProperty("credentials");
         using var crm = Bearer(factory, await OAuthApiTests.AccessTokenAsync(factory, credentials.GetProperty("clientId").GetString()!, credentials.GetProperty("clientSecret").GetString()!));
 
-        var first = await JsonAsync(await crm.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "Lena@acme.at", name = "Lena", externalId = "CRM-10442", fields = new Dictionary<string, string> { ["department"] = "Sales" } }, new { email = "no address" } } }, Cancel));
+        var first = await JsonAsync(await crm.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "Lena@acme.at", name = "Lena Huber", externalId = "CRM-10442", fields = new Dictionary<string, string> { ["department"] = "Sales" } }, new { email = "no address" } } }, Cancel));
         var moved = await JsonAsync(await crm.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "lena.huber@acme.at", externalId = "CRM-10442" } } }, Cancel));
         var found = await crm.GetFromJsonAsync<JsonElement>(Url($"/api/v1/surveys/{surveyId}/participants?externalId=CRM-10442"), Cancel);
 
@@ -274,7 +290,7 @@ public sealed class ConnectionsApiTests(PostgresServer server)
         Assert.Equal((0, 1), (moved.GetProperty("invited").GetInt32(), moved.GetProperty("updated").GetInt32()));
         Assert.Equal(first.GetProperty("participants")[0].GetProperty("link").GetString(), moved.GetProperty("participants")[0].GetProperty("link").GetString());
         var person = Assert.Single(found.GetProperty("items").EnumerateArray());
-        Assert.Equal(("lena.huber@acme.at", "Lena", "Sales", "waiting"), (person.GetProperty("email").GetString(), person.GetProperty("name").GetString(), person.GetProperty("fields").GetProperty("department").GetString(), person.GetProperty("status").GetString()));
+        Assert.Equal(("lena.huber@acme.at", "Lena Huber", "Sales", "waiting"), (person.GetProperty("email").GetString(), person.GetProperty("name").GetString(), person.GetProperty("fields").GetProperty("department").GetString(), person.GetProperty("status").GetString()));
     }
 
     [Fact]
@@ -287,8 +303,8 @@ public sealed class ConnectionsApiTests(PostgresServer server)
         using var hr = Bearer(factory, (await JsonAsync(created)).GetProperty("credentials").GetProperty("apiKey").GetString()!);
         using var bi = Bearer(factory, (await NightlyAsync(owner)).GetProperty("credentials").GetProperty("apiKey").GetString()!);
 
-        await hr.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "lena@acme.at", externalId = "P-1" } } }, Cancel);
-        var second = await JsonAsync(await hr.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "lena.huber@acme.at", externalId = "P-1" } } }, Cancel));
+        await hr.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "lena@acme.at", firstName = "Lena", lastName = "Huber", externalId = "P-1" } } }, Cancel);
+        var second = await JsonAsync(await hr.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { send = false, participants = new object[] { new { email = "lena.huber@acme.at", firstName = "Lena", lastName = "Huber", externalId = "P-1" } } }, Cancel));
         var refused = await bi.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new { participants = new object[] { new { email = "a@acme.at" } } }, Cancel);
 
         Assert.Equal(1, second.GetProperty("invited").GetInt32());

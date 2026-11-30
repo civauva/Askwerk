@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Dates and field names as the W35 screens show them: "2 Oct", "2 Oct 09:14", "Department".
+import type { Sending } from "@askwerk/app-client";
 import type { Locale } from "@askwerk/schema";
 
 /** The formats of a language: British English for en, so "2 Oct", not "Oct 2". */
@@ -22,6 +23,18 @@ export function dayTimeText(locale: Locale, at: string, timeZone?: string): stri
 /** "23 Oct, 09:00". */
 export function whenText(locale: Locale, at: string, timeZone?: string): string {
   return new Intl.DateTimeFormat(dateLocale(locale), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(at));
+}
+
+/** What a reminder or a repeated invitation did (AWK-100): how many get it, in the singular for one, and who was left out. */
+export function sendingText(t: (key: "reminded" | "remindedOne" | "remindedNone" | "resent" | "resentOne" | "resentNone" | "leftOutUnsubscribed" | "leftOutNotSent", values?: Record<string, number>) => string, kind: "reminder" | "invitation", sending: Sending): string {
+  const [many, one, none] = kind === "reminder" ? (["reminded", "remindedOne", "remindedNone"] as const) : (["resent", "resentOne", "resentNone"] as const);
+  const notSent = kind === "reminder" ? (sending.notSent ?? 0) : 0;
+
+  return [
+    sending.sending === 0 ? t(none) : sending.sending === 1 ? t(one) : t(many, { count: sending.sending }),
+    ...(sending.unsubscribed > 0 ? [t("leftOutUnsubscribed", { count: sending.unsubscribed })] : []),
+    ...(notSent > 0 ? [t("leftOutNotSent", { count: notSent })] : []),
+  ].join(" ");
 }
 
 /** Today, yesterday, or the day. */

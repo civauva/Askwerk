@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Wide screens (W43, AWK-63, AWK-64): the W42 screens at 1920 and 2560 px, and the Cards switch timed with real-sized
-// data (nine sample surveys, about 900 answers more).
+// data (thirteen sample surveys, about 1,600 answers more).
 import { expect, test, type Page } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
-const samples = ["board", "cafe", "employees", "festival", "inspection", "kiosk", "lodge", "night", "pulse"];
+const samples = ["board", "cafe", "employees", "festival", "inspection", "kiosk", "lodge", "night", "pulse", "donors", "benefit-run", "volunteers", "appeal"];
 
 async function signIn(page: Page) {
   await page.goto("/");
@@ -72,6 +73,7 @@ test("wide screens: the Look preview fills its room, Messages fits the window, C
     await expect(page.getByRole("button", { name: "Invitation" })).toBeVisible();
     const scrolls = await page.evaluate(() => document.scrollingElement!.scrollHeight - window.innerHeight);
     expect(scrolls).toBeLessThanOrEqual(1);
+    await expectRoomInRows(page);
     await page.screenshot({ path: info.outputPath(`wide-${width}-messages.png`) });
 
     // Lists stop at 1,600 px; the row toolbar stays inside its row.
@@ -82,10 +84,12 @@ test("wide screens: the Look preview fills its room, Messages fits the window, C
     const bar = (await tools.boundingBox())!;
     expect(bar.y).toBeGreaterThan(row.y);
     expect(bar.y + bar.height).toBeLessThan(row.y + row.height);
+    await expectRoomInRows(page);
     await page.screenshot({ path: info.outputPath(`wide-${width}-organisations.png`) });
 
     await page.goto("/contacts");
     await expect(page.getByRole("heading", { level: 1, name: "Contacts" })).toBeVisible();
+    await expectRoomInRows(page);
     await page.screenshot({ path: info.outputPath(`wide-${width}-contacts.png`) });
 
     await page.goto("/");

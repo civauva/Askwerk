@@ -1,0 +1,746 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The welcome styles of W55 (AWK-87): split, cover, ticket and letter, with the facts row, key figures and the goal
+   bar; and the picture strips that go with split and cover on question pages. Colours and fonts come from the look. */
+
+.run-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--aw-muted);
+}
+
+.run-facts li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.run-facts svg {
+  width: 17px;
+  height: 17px;
+  color: var(--aw-signal);
+}
+
+.run-signature {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--aw-muted);
+}
+
+.run-welcome__go {
+  display: flex;
+}
+
+.run-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 16px;
+}
+
+.run-figure-stat {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 0 28px;
+  text-align: center;
+  border-left: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.run-figure-stat:first-child {
+  border-left: 0;
+}
+
+.run-figure-stat b {
+  font: 700 30px/1 var(--aw-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-figure-stat > span:last-child {
+  font: 500 11px/1.2 var(--aw-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.run-goal {
+  display: grid;
+  gap: 10px;
+}
+
+.run-goal__track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--aw-ink) 14%, transparent);
+}
+
+.run-goal__track i {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--aw-signal) 75%, #b2401a), color-mix(in srgb, var(--aw-signal) 55%, #ffe08a));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--aw-signal) 60%, transparent);
+  transform-origin: left;
+  transform: scaleX(var(--share, 0));
+  transition: transform 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 400ms;
+}
+
+.run-goal__numbers {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--aw-muted);
+}
+
+.run-goal__numbers b {
+  font-size: 17px;
+  color: var(--aw-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The full-width styles reach under the header bar. */
+.run[data-screen="welcome"]:is([data-welcome-style="split"], [data-welcome-style="cover"], [data-welcome-style="ticket"], [data-welcome-style="letter"]) .run-main {
+  max-width: none;
+  margin: -64px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.run[data-screen="welcome"]:is([data-welcome-style="split"], [data-welcome-style="cover"], [data-welcome-style="ticket"], [data-welcome-style="letter"]) :is(.run-pattern, .run-overtitle) {
+  display: none;
+}
+
+.run .run-welcome:is(.run-welcome--split, .run-welcome--cover, .run-welcome--ticket, .run-welcome--letter) {
+  min-height: 100vh;
+  padding: 0;
+  gap: 0;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.run-welcome__body {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+
+.run-welcome__body .run-lead {
+  max-width: 30em;
+  color: var(--aw-muted);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.run-welcome__body .run-welcome__go {
+  margin-top: 10px;
+}
+
+.run[data-fx-rise] .run-rise > * {
+  animation: run-rise calc(700ms * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.run[data-fx-rise] .run-rise > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.run[data-fx-rise] .run-rise > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.run[data-fx-rise] .run-rise > :nth-child(4) {
+  animation-delay: 240ms;
+}
+
+.run[data-fx-rise] .run-rise > :nth-child(5) {
+  animation-delay: 320ms;
+}
+
+.run[data-fx-rise] .run-rise > :nth-child(n + 6) {
+  animation-delay: 400ms;
+}
+
+/* The picture of split and cover: a slow drift, or the flicker of candlelight. */
+.run-photo {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--aw-signal) 30%, var(--aw-paper));
+}
+
+/* A little larger than its box, so the slow drift never shows an edge. */
+.run-photo__image {
+  position: absolute;
+  top: -2%;
+  left: -2%;
+  width: 104%;
+  height: 104%;
+  object-fit: cover;
+}
+
+@keyframes run-drift {
+  to {
+    transform: scale(1.04) translate(-1%, -0.5%);
+  }
+}
+
+@keyframes run-flicker {
+  50% {
+    filter: brightness(1.12) saturate(1.1);
+  }
+
+  70% {
+    filter: brightness(0.96);
+  }
+}
+
+.run[data-fx-living] .run-welcome--split .run-photo__image {
+  animation: run-drift 22s ease-in-out infinite alternate;
+}
+
+.run[data-fx-living] .run-photo--cover .run-photo__image {
+  animation: run-flicker 5s ease-in-out infinite;
+}
+
+.run-welcome--split .run-photo::after,
+.run-strip--split::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 55%, rgb(0 0 0 / 45%));
+}
+
+.run-photo__quote,
+.run-strip__quote {
+  position: absolute;
+  z-index: 1;
+  left: 32px;
+  right: 32px;
+  bottom: 28px;
+  margin: 0;
+  color: #fff;
+  font: italic 400 19px/1.45 var(--aw-font-display);
+  text-shadow: 0 1px 12px rgb(0 0 0 / 40%);
+}
+
+/* Split: picture half, text half. */
+.run-welcome--split {
+  grid-template-columns: 52% 48%;
+}
+
+.run-welcome--split .run-welcome__body {
+  align-self: center;
+  padding: 110px 52px 40px;
+}
+
+.run-welcome--split h1,
+.run-welcome--cover h1 {
+  font-size: 44px;
+  line-height: 1.1;
+}
+
+/* Cover: text over the picture on a dark gradient. */
+.run-welcome--cover {
+  position: relative;
+  align-items: center;
+}
+
+.run-photo--cover {
+  position: absolute;
+  inset: 0;
+}
+
+.run-photo--cover .run-photo__image {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.run-photo--cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--aw-paper) 95%, transparent), color-mix(in srgb, var(--aw-paper) 80%, transparent) 42%, color-mix(in srgb, var(--aw-paper) 15%, transparent) 80%);
+}
+
+.run-welcome--cover .run-welcome__body {
+  position: relative;
+  max-width: 470px;
+  padding: 96px 56px 40px;
+}
+
+.run-welcome--cover h1 {
+  font-size: 48px;
+  line-height: 1.06;
+}
+
+.run-welcome--cover .run-goal {
+  width: 100%;
+  margin: 4px 0 2px;
+}
+
+/* Ticket: a race bib on stripes of the accent colour that drops in; the figures count up below. */
+.run .run-welcome.run-welcome--ticket {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 40px;
+  padding: 96px 20px 48px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--aw-signal) 35%, #ffc21d), color-mix(in srgb, var(--aw-signal) 70%, #ffa51a) 55%, var(--aw-signal));
+}
+
+/* The stripes move by one repeat of their pattern, sideways, so the loop never jumps. */
+.run-welcome--ticket::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -640px;
+  right: 0;
+  background: repeating-linear-gradient(-58deg, transparent 0 46px, rgb(255 255 255 / 16%) 46px 54px);
+}
+
+@keyframes run-stripes {
+  to {
+    transform: translateX(636.8px);
+  }
+}
+
+.run[data-fx-living] .run-welcome--ticket::before {
+  animation: run-stripes 30s linear infinite;
+}
+
+.run-ticket {
+  position: relative;
+  width: min(540px, 100%);
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 26px 36px 30px;
+  border-radius: 14px;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  text-align: center;
+  box-shadow: 0 24px 48px rgb(120 40 0 / 28%);
+  transform: rotate(-1.2deg);
+}
+
+@keyframes run-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) rotate(-8deg);
+  }
+}
+
+.run[data-fx-rise] .run-ticket {
+  animation: run-drop calc(900ms * var(--fx-speed, 1)) cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+.run-ticket::before,
+.run-ticket::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--aw-line) 70%, var(--aw-muted));
+  box-shadow: inset 0 2px 2px rgb(0 0 0 / 25%);
+}
+
+.run-ticket::before {
+  left: 16px;
+}
+
+.run-ticket::after {
+  right: 16px;
+}
+
+.run-ticket__band {
+  justify-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 0 12px 14px;
+  border-bottom: 2px dashed color-mix(in srgb, var(--aw-signal) 25%, var(--aw-surface));
+  font: 700 12px/1 var(--aw-font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aw-signal-ink);
+}
+
+.run-ticket__number {
+  margin: 14px 0 0;
+  font: 700 104px/0.9 var(--aw-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.run-ticket h1 {
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+.run-ticket .run-lead {
+  max-width: 25em;
+  margin-bottom: 12px;
+  color: var(--aw-muted);
+}
+
+.run-ticket .run-welcome__go {
+  justify-content: center;
+}
+
+.run-welcome--ticket .run-stats {
+  position: relative;
+  color: #fff;
+  text-shadow: 0 1px 8px rgb(80 30 0 / 45%);
+}
+
+.run-welcome--ticket > .run-signature {
+  position: relative;
+  color: #fff;
+}
+
+/* Letter: a letter on the accent colour that unfolds; the first figure lands as a stamp. */
+.run .run-welcome.run-welcome--letter {
+  display: grid;
+  place-items: center;
+  padding: 96px 20px 32px;
+  background: radial-gradient(1200px 500px at 85% -10%, color-mix(in srgb, var(--aw-signal) 80%, #fff) 0, transparent 60%), var(--aw-signal);
+}
+
+.run-letter {
+  position: relative;
+  width: min(660px, 100%);
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  padding: 44px 52px 40px;
+  border-radius: 4px;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  box-shadow: 0 30px 60px rgb(0 30 25 / 35%);
+  transform-origin: top;
+}
+
+@keyframes run-unfold {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-24deg) translateY(20px);
+  }
+}
+
+.run[data-fx-rise] .run-letter {
+  animation: run-unfold calc(800ms * var(--fx-speed, 1)) cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* Airmail edge, the letter's own two colours. */
+.run-letter::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, #d9534f 0 22px, transparent 22px 30px, #2f6fa7 30px 52px, transparent 52px 60px);
+}
+
+.run-stamp {
+  position: absolute;
+  top: 34px;
+  right: 40px;
+  width: 92px;
+  height: 92px;
+  margin: 0;
+  display: grid;
+  place-content: center;
+  border: 2px solid var(--aw-signal);
+  border-radius: 50%;
+  color: var(--aw-signal);
+  font: 700 11px/1.2 var(--aw-font-display);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(10deg);
+}
+
+.run-stamp b {
+  display: block;
+  font-size: 28px;
+  letter-spacing: 0;
+}
+
+@keyframes run-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-20deg);
+  }
+}
+
+.run[data-fx-rise] .run-stamp {
+  animation: run-stamp calc(500ms * var(--fx-speed, 1)) calc(700ms * var(--fx-speed, 1)) cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+
+.run .run-letter h1 {
+  margin: 2px 0;
+  font: italic 400 48px/1.05 var(--aw-font-display);
+  color: var(--aw-signal-ink);
+}
+
+.run-letter .run-lead {
+  max-width: 30em;
+  padding-right: 60px;
+  font: 400 17px/1.6 var(--aw-font-display);
+  color: var(--aw-ink);
+}
+
+.run-letter .run-lead + .run-lead {
+  padding-right: 0;
+}
+
+.run-letter .run-signature {
+  margin: 4px 0 10px;
+  font-style: italic;
+  font-size: 15px;
+  font-family: var(--aw-font-display);
+}
+
+.run-letter__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+}
+
+.run-letter .run-stats {
+  justify-content: flex-start;
+  color: var(--aw-signal-ink);
+}
+
+.run-letter .run-stats .run-figure-stat:first-child {
+  padding-left: 0;
+}
+
+/* Question pages of split and cover: a strip of the welcome's picture. */
+.run-strip {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .run[data-screen="questions"]:has(.run-strip--split) {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .run[data-screen="questions"]:has(.run-strip--split) > :not(.run-strip) {
+    grid-column: 2;
+  }
+
+  .run[data-screen="questions"]:has(.run-strip--split) > .run-main {
+    grid-row: 2;
+  }
+
+  .run-strip--split {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: block;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .run-strip--split img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .run-strip--split .run-strip__quote {
+    font-size: 16px;
+  }
+}
+
+.run[data-screen="questions"]:has(.run-strip--cover) {
+  position: relative;
+}
+
+.run-strip--cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: block;
+  height: 240px;
+  overflow: hidden;
+}
+
+.run-strip--cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.run-strip--cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--aw-paper) 20%, transparent), var(--aw-paper));
+}
+
+.run[data-screen="questions"]:has(.run-strip--cover) > :is(.run-top, .run-main) {
+  position: relative;
+}
+
+.run[data-screen="questions"]:has(.run-strip--cover) .run-head {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+.run[data-screen="questions"]:has(.run-strip--cover) .run-main {
+  --run-ground: var(--aw-surface);
+  margin-top: 56px;
+  padding: 28px 32px 0;
+  border: 1px solid var(--aw-line);
+  border-radius: 16px;
+  background: var(--aw-surface);
+  box-shadow: 0 24px 48px rgb(0 0 0 / 50%);
+}
+
+.run[data-screen="questions"][data-cards="on"]:has(.run-strip--cover) .run-q {
+  background: color-mix(in srgb, var(--aw-surface) 70%, var(--aw-paper));
+}
+
+@media (max-width: 700px) {
+  .run[data-screen="welcome"]:is([data-welcome-style="split"], [data-welcome-style="cover"], [data-welcome-style="ticket"], [data-welcome-style="letter"]) .run-main {
+    margin-top: -56px;
+  }
+
+  .run-welcome--split {
+    grid-template-columns: 1fr;
+    grid-template-rows: 300px auto;
+  }
+
+  .run-welcome--split .run-welcome__body {
+    padding: 26px 24px 30px;
+  }
+
+  .run-welcome--cover .run-welcome__body {
+    padding: 90px 24px 30px;
+  }
+
+  .run-welcome:is(.run-welcome--split, .run-welcome--cover) h1,
+  .run .run-letter h1 {
+    font-size: 32px;
+  }
+
+  .run-welcome__body .run-welcome__go,
+  .run-welcome__body .run-welcome__go .run-button {
+    width: 100%;
+  }
+
+  .run-letter {
+    padding: 36px 24px 28px;
+  }
+
+  .run-letter .run-lead {
+    padding-right: 0;
+  }
+
+  .run .run-letter h1 {
+    padding-right: 72px;
+  }
+
+  .run-stamp {
+    top: 16px;
+    right: 16px;
+    width: 70px;
+    height: 70px;
+  }
+
+  .run-stamp b {
+    font-size: 20px;
+  }
+
+  .run-ticket {
+    padding: 22px 20px 24px;
+  }
+
+  .run-ticket__number {
+    font-size: 76px;
+  }
+
+  .run-figure-stat {
+    padding: 0 12px;
+  }
+
+  .run-figure-stat b {
+    font-size: 21px;
+  }
+
+  .run[data-screen="questions"]:has(.run-strip--cover) .run-main {
+    width: auto;
+    margin: 40px 10px 0;
+    padding: 18px 12px 0;
+  }
+}
+
+/* The editor's preview banner sits above the bar; the full-height styles still end at the bottom of the window. */
+.run:has(.run-preview) .run-welcome:is(.run-welcome--split, .run-welcome--cover, .run-welcome--ticket, .run-welcome--letter) {
+  min-height: calc(100vh - 36px);
+}
+
+/* On the full-width welcomes the bar is no band: it sits on the welcome's own ground (W55, W56). The frosted bar is for
+   question pages. On ticket, letter and cover the name and mark are light on the colour or the photo. */
+.run[data-screen="welcome"]:is([data-welcome-style="split"], [data-welcome-style="cover"], [data-welcome-style="ticket"], [data-welcome-style="letter"]) .run-head {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+
+.run[data-screen="welcome"]:is([data-welcome-style="ticket"], [data-welcome-style="letter"], [data-welcome-style="cover"]) .run-head {
+  color: #fff;
+}
+
+.run[data-screen="welcome"]:is([data-welcome-style="ticket"], [data-welcome-style="letter"]) .run-org i {
+  background: #fff;
+  color: var(--aw-signal-ink);
+}
+
+/* Split: the bar belongs to the text half; nothing lies over the photo. */
+@media (min-width: 701px) {
+  .run[data-screen="welcome"][data-welcome-style="split"] .run-head {
+    margin-left: 52%;
+    padding-left: 52px;
+  }
+}
+
+@media (max-width: 700px) {
+  .run[data-screen="welcome"][data-welcome-style="split"] .run-head {
+    color: #fff;
+    text-shadow: 0 1px 8px rgb(0 0 0 / 45%);
+  }
+}
+
+/* Phones: the text of a cover welcome fills the screen, so the photo is darkened behind all of it, the goal row too. */
+@media (max-width: 700px) {
+  .run-photo--cover::after {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--aw-paper) 55%, transparent), color-mix(in srgb, var(--aw-paper) 86%, transparent) 30%, color-mix(in srgb, var(--aw-paper) 92%, transparent));
+  }
+}

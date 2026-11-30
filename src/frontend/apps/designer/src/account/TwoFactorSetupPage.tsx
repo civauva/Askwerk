@@ -11,10 +11,12 @@ type TwoFactorSetupPageProps = {
   locale: Locale;
   onDone: () => void;
   onLocaleChange?: (locale: Locale) => void;
+  /** The way out for someone who can't set it up now, e.g. without an authenticator app at hand. */
+  onSignOut?: () => void;
 };
 
 /** Required two-factor setup for owners and admins (AWK-16 hi-fi M3): QR code or key, a code, then the recovery codes once. */
-export function TwoFactorSetupPage({ client, locale, onDone, onLocaleChange }: TwoFactorSetupPageProps) {
+export function TwoFactorSetupPage({ client, locale, onDone, onLocaleChange, onSignOut }: TwoFactorSetupPageProps) {
   const t = createTranslator(accountMessages, locale);
   const id = useId();
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
@@ -77,9 +79,16 @@ export function TwoFactorSetupPage({ client, locale, onDone, onLocaleChange }: T
           <CodeInput labelledBy={`${id}-code-label`} value={code} onChange={setCode} digitLabel={(n) => t("digitOf", { n })} invalid={invalid} />
           {invalid && <span className="auth__error">{t("codeInvalid")}</span>}
         </div>
-        <button type="submit" className="auth__button auth__button--primary">
-          {t("confirmContinue")}
-        </button>
+        <div className="auth__actions">
+          <button type="submit" className="auth__button auth__button--primary">
+            {t("confirmContinue")}
+          </button>
+          {onSignOut !== undefined && (
+            <button type="button" className="auth__button" onClick={onSignOut}>
+              {t("signOut")}
+            </button>
+          )}
+        </div>
       </form>
     </AuthLayout>
   );

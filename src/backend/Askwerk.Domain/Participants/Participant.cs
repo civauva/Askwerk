@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Askwerk.Domain.Participants;
 
@@ -8,7 +9,7 @@ namespace Askwerk.Domain.Participants;
 /// A person invited to one survey (AWK-7, W12 C; data-model.md Participant): their address, their personal link's
 /// token, and what happened to their invitation. Their response points back to them.
 /// </summary>
-public sealed class Participant
+public sealed partial class Participant
 {
     // For EF Core.
     private Participant()
@@ -67,6 +68,47 @@ public sealed class Participant
     /// <summary>Further fields as a JSON object of texts (W35), e.g. {"department":"Sales"}; placeholders in messages.</summary>
     public string Fields { get; private set; }
 
+    /// <summary>First name (W59).</summary>
+    public string? FirstName { get; private set; }
+
+    /// <summary>Last name (W59).</summary>
+    public string? LastName { get; private set; }
+
+    /// <summary>Birthdate (W59).</summary>
+    public DateOnly? Birthdate { get; private set; }
+
+    /// <summary>Street and number (W59).</summary>
+    public string? Street { get; private set; }
+
+    /// <summary>ZIP code (W59).</summary>
+    public string? Zip { get; private set; }
+
+    /// <summary>City (W59).</summary>
+    public string? City { get; private set; }
+
+    /// <summary>The External Customer ID (W59): the customer they belong to in another system.</summary>
+    public string? CustomerId { get; private set; }
+
+    /// <summary>What is known about them, as details.</summary>
+    public PersonDetails Details() => new(Email, null, Language, ExternalId, PersonDetails.ReadFields(Fields), FirstName, LastName, Birthdate, Street, Zip, City, CustomerId);
+
+    /// <summary>
+    /// A token for their link that came with them (W59), from a file or the API; unique in the survey. Their link uses
+    /// it instead of <see cref="Token"/>, which stays for the unsubscribe link.
+    /// </summary>
+    public string? OwnToken { get; private set; }
+
+    /// <summary>The token in their personal link: their own, else Askwerk's.</summary>
+    public string LinkToken => OwnToken ?? Token;
+
+    /// <summary>Whether a text can be a link token (W59): 8 to 100 letters, digits, - and _.</summary>
+    /// <param name="token">The token.</param>
+    /// <returns>True when it can.</returns>
+    public static bool IsOwnToken(string? token) => token is not null && OwnTokenPattern().IsMatch(token);
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{8,100}$")]
+    private static partial Regex OwnTokenPattern();
+
     /// <summary>The contact they came from or were saved as (W35), if any.</summary>
     public Guid? ContactId { get; private set; }
 
@@ -94,14 +136,14 @@ public sealed class Participant
         ReminderLog = "[]",
     };
 
-    /// <summary>A new participant with their details (W35): External ID, fields, and the contact they came from.</summary>
-    public static Participant Add(Guid id, Guid tenantId, Guid surveyId, Guid invitationId, PersonDetails details, Guid? contactId, DateTimeOffset now)
+    /// <summary>A new participant with their details (W35): External ID, fields, the contact they came from, and their own link token (W59) the caller has checked.</summary>
+    public static Participant Add(Guid id, Guid tenantId, Guid surveyId, Guid invitationId, PersonDetails details, Guid? contactId, DateTimeOffset now, string? ownToken = null)
     {
         ArgumentNullException.ThrowIfNull(details);
         var participant = Add(id, tenantId, surveyId, invitationId, details.Email, details.Name, details.Language, now);
-        participant.ExternalId = details.ExternalId;
-        participant.Fields = details.FieldsJson;
+        participant.Change(details);
         participant.ContactId = contactId;
+        participant.OwnToken = string.IsNullOrWhiteSpace(ownToken) ? null : ownToken.Trim();
 
         return participant;
     }
@@ -115,6 +157,13 @@ public sealed class Participant
         Language = details.Language;
         ExternalId = details.ExternalId;
         Fields = details.FieldsJson;
+        FirstName = details.FirstName;
+        LastName = details.LastName;
+        Birthdate = details.Birthdate;
+        Street = details.Street;
+        Zip = details.Zip;
+        City = details.City;
+        CustomerId = details.CustomerId;
     }
 
     /// <summary>Links them to a contact (W35).</summary>

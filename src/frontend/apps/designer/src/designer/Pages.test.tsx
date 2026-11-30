@@ -61,7 +61,7 @@ describe("Pages in the designer (AWK-29, W17 A)", () => {
     await loaded();
 
     selectPage("03 · About you");
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate page" }));
 
     expect(pageTitles()).toEqual(["01 · Welcome", "02 · Your visit", "03 · About you", "04 · About you"]);
     expect(within(screen.getByRole("complementary", { name: "Page settings" })).getByText("Page 4 of 4")).toBeTruthy();
@@ -85,7 +85,7 @@ describe("Pages in the designer (AWK-29, W17 A)", () => {
     selectPage("01 · Welcome");
 
     expect(screen.queryByRole("button", { name: "Delete page…" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Duplicate" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Duplicate page" })).toBeTruthy();
   });
 
   it("moves a page by dragging its grip in the page list, marked before the page it lands on (W34)", async () => {

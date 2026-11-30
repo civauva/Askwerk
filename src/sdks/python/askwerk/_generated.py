@@ -231,9 +231,11 @@ class PublicInvited(TypedDict):
     updated: int
     """Known people with new details."""
     skipped: int
-    """Not an address, or unsubscribed."""
+    """People left out; refused says why."""
     participants: list["PublicInvitedPerson"]
     """The invited and updated people."""
+    refused: list["PublicRefusedPerson"]
+    """Each person left out, with why."""
 
 
 class PublicInvitedPerson(TypedDict):
@@ -241,8 +243,8 @@ class PublicInvitedPerson(TypedDict):
 
     id: str
     """The participant."""
-    email: str
-    """The address."""
+    email: str | None
+    """The address; null for someone invited by letter (AWK-77)."""
     externalId: str | None
     """Their id in the other system."""
     result: str
@@ -272,7 +274,7 @@ class PublicParticipant(TypedDict):
     email: str | None
     """The invited address; null for an anonymous link."""
     externalId: str | None
-    """The host system's user id, when a host product named the respondent (AWK-13)."""
+    """The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13)."""
 
 
 class PublicParticipantPage(TypedDict):
@@ -297,6 +299,33 @@ class PublicPerson(TypedDict):
     """Their id in the other system; finds them again when the address changes."""
     fields: NotRequired[str | None]
     """Further fields, e.g. department; placeholders in messages."""
+    firstName: NotRequired[str | None]
+    """First name; a new person needs it."""
+    lastName: NotRequired[str | None]
+    """Last name; a new person needs it."""
+    birthdate: NotRequired[str | None]
+    """Birthdate."""
+    street: NotRequired[str | None]
+    """Street and number."""
+    zip: NotRequired[str | None]
+    """ZIP code."""
+    city: NotRequired[str | None]
+    """City."""
+    customerId: NotRequired[str | None]
+    """The External Customer ID: the customer they belong to in the other system."""
+    token: NotRequired[str | None]
+    """A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs."""
+
+
+class PublicRefusedPerson(TypedDict):
+    """A person left out."""
+
+    index: int
+    """Their place in the request, from 0."""
+    email: str | None
+    """The address as sent."""
+    code: str
+    """email-invalid, unsubscribed, name-required, token-invalid or token-taken."""
 
 
 class PublicResponse(TypedDict):
@@ -458,6 +487,18 @@ class PublicVariable(TypedDict):
     """Whether its values are numbers."""
     values: list["PublicValue"]
     """Its codes with labels."""
+    question: str
+    """The variable of the question it belongs to (AWK-77); the same as Variable for a whole answer."""
+    type: str
+    """The question's type as in the survey definition, e.g. single, multiple, yes-no, rating, matrix."""
+    part: str
+    """answer, option (multiple choice, ranking), row (matrix) or other ("Other, please specify")."""
+    partCode: str | None
+    """The option's or row's code for a part."""
+    page: int
+    """The question's page, 1-based."""
+    questionText: str
+    """The question's text, without the option or row."""
 
 
 class WebhookChange(TypedDict):
@@ -534,6 +575,10 @@ class ResponsesApi:
 
     def __init__(self, transport: Transport) -> None:
         self._t = transport
+
+    def file(self, survey_id: str, file_id: str) -> bytes:
+        """Downloads a file a respondent attached. Scope responses:read. The link is in an export's &lt;VARIABLE&gt;_links column and in the answer's files. The file comes as an attachment with the media type found from its content; the download is in the audit log."""
+        return self._t.request("GET", f"/api/v1/surveys/{survey_id}/files/{file_id}", binary=True)  # type: ignore[no-any-return]
 
     def list(self, survey_id: str, *, since: int | None = None, limit: int | None = None, language: str | None = None) -> PublicResponsePage:
         """Lists the survey's responses changed after a sequence, oldest change first. Scope responses:read. Every new answer, change and completion gives a response a higher changeSequence; pass nextSince as since to go on. Answers are in long format, one entry per variable of the codebook, with the value and its label in the chosen language; an option of multiple choice appears only when chosen."""
@@ -640,7 +685,7 @@ class ParticipantsApi:
         return self._t.by_cursor(lambda cursor: self.list(survey_id, external_id=external_id, limit=limit, cursor=cursor))  # type: ignore[no-any-return]
 
     def invite(self, survey_id: str, body: "PublicInviteRequest") -> PublicInvited:
-        """Adds or updates people and invites the new ones. Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails."""
+        """Adds or updates people and invites the new ones. Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails. New people need email, firstName and lastName; a token for their link may come with them, else Askwerk makes one. Each person left out is in refused with its reason."""
         return self._t.request("POST", f"/api/v1/surveys/{survey_id}/participants", body=body)  # type: ignore[no-any-return]
 
 

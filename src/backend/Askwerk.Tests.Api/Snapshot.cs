@@ -29,6 +29,26 @@ internal static class Snapshot
         Assert.Equal(expected, actual);
     }
 
+    /// <summary>
+    /// Compares a text file with one committed in the repository, e.g. an example file the documentation shows
+    /// (W49, AWK-105), so the documentation never drifts from what Askwerk really writes.
+    /// </summary>
+    public static void AssertTextMatches(string repositoryPath, string actual)
+    {
+        var path = Path.Combine(FindRepositoryRoot(), repositoryPath);
+        var text = actual.ReplaceLineEndings("\n");
+
+        if (Environment.GetEnvironmentVariable("ASKWERK_UPDATE_SNAPSHOTS") == "1")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+            return;
+        }
+
+        Assert.True(File.Exists(path), $"Snapshot {repositoryPath} does not exist. Run the tests with ASKWERK_UPDATE_SNAPSHOTS=1 and review the new file.");
+        Assert.Equal(File.ReadAllText(path).ReplaceLineEndings("\n"), text);
+    }
+
     private static string Normalize(string json) =>
         JsonNode.Parse(json)!.ToJsonString(Indented).ReplaceLineEndings("\n") + "\n";
 

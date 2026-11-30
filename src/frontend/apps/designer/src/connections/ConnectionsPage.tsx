@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../admin/admin.css";
 import "./connections.css";
-import type { ConnectionItem, ConnectionsClient } from "@askwerk/app-client";
+import type { BridgesClient, ConnectionItem, ConnectionsClient, FileDeliveriesClient, SurveysClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
+import { Tabs } from "@askwerk/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { bridgeMessages } from "./bridgeMessages";
+import { BridgesTab } from "./Bridges";
 import { ConnectionPanel } from "./ConnectionPanel";
+import { deliveryMessages } from "./deliveryMessages";
+import { FileDeliveriesTab } from "./FileDeliveries";
 import { connectionsMessages } from "./messages";
 import { Flow, goalKeys, Health, tileOf } from "./parts";
 import { PageBar } from "../shell/PageBar";
@@ -17,14 +22,27 @@ type ConnectionsPageProps = {
   /** This Askwerk's address, for the code samples. */
   baseUrl?: string;
   now?: () => Date;
+  /** File deliveries (W49, AWK-105): a second tab when given. */
+  fileDeliveries?: FileDeliveriesClient;
+  surveys?: Pick<SurveysClient, "list">;
+  /** Bridges (W50, AWK-106): a tab between Systems and File deliveries when given. */
+  bridges?: BridgesClient;
+  /** Which tab opens: systems (default), bridges or files. */
+  initialTab?: "systems" | "bridges" | "files";
+  /** Saves an exported bridge recipe; the browser's download unless given. */
+  saveFile?: (name: string, text: string) => void;
 };
 
 /**
  * Administration → Connections (W36, AWK-49): one row per system: what it does, how the two talk, and whether it
  * works, from deliveries and calls. Open shows the details, a test, new secrets, pause and remove.
  */
-export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, baseUrl = location.origin, now = () => new Date() }: ConnectionsPageProps) {
+export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, baseUrl = location.origin, now = () => new Date(), fileDeliveries, surveys, bridges, initialTab = "systems", saveFile }: ConnectionsPageProps) {
   const t = useMemo(() => createTranslator(connectionsMessages, locale), [locale]);
+  const d = useMemo(() => createTranslator(deliveryMessages, locale), [locale]);
+  const b = useMemo(() => createTranslator(bridgeMessages, locale), [locale]);
+  const [tab, setTab] = useState<"systems" | "bridges" | "files">(fileDeliveries === undefined && bridges === undefined ? "systems" : initialTab);
+  const [pairRequests, setPairRequests] = useState(0);
   const [items, setItems] = useState<ConnectionItem[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [opened, setOpened] = useState<ConnectionItem | null>(null);
@@ -46,30 +64,48 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
         path={[{ place: "administration" }]}
         title={t("title")}
         actions={
-          <button type="button" className="designer-button designer-button--primary" onClick={() => onNavigate("/connections/new")}>
-            {t("connect")}
-          </button>
+          tab === "systems" ? (
+            <button type="button" className="designer-button designer-button--primary" onClick={() => onNavigate("/connections/new")}>
+              {t("connect")}
+            </button>
+          ) : tab === "bridges" ? (
+            <button type="button" className="designer-button designer-button--primary" onClick={() => setPairRequests((count) => count + 1)}>
+              {b("pairBridge")}
+            </button>
+          ) : undefined
         }
       />
       <header className="connections__head">
         <div>
-          <h1 className="connections__title">{t("title")}</h1>
           <p className="connections__lead">{t("intro")}</p>
         </div>
       </header>
-
-      {failed && (
+      {(fileDeliveries !== undefined || bridges !== undefined) && (
+        <Tabs
+          label={d("tabs")}
+          tabs={[
+            ["systems", d("tabSystems")],
+            ...(bridges !== undefined ? [["bridges", b("tabBridges")] as ["bridges", string]] : []),
+            ...(fileDeliveries !== undefined ? [["files", d("tabFiles")] as ["files", string]] : []),
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
+      {tab === "bridges" && bridges !== undefined && surveys !== undefined && <BridgesTab client={bridges} surveys={surveys} locale={locale} pairRequests={pairRequests} now={now} {...(saveFile === undefined ? {} : { saveFile })} />}
+      {tab === "files" && fileDeliveries !== undefined && surveys !== undefined && <FileDeliveriesTab client={fileDeliveries} surveys={surveys} locale={locale} />}
+      {tab === "systems" && failed && (
         <p role="alert" className="designer-error">
           {t("failed")}
         </p>
       )}
-      {items === null && !failed && (
+      {tab === "systems" && items === null && !failed && (
         <p role="status" aria-busy="true" className="connection-muted">
           …
         </p>
       )}
-      {items !== null && items.length === 0 && <p className="connections__empty">{t("empty")}</p>}
-      {items !== null && items.length > 0 && (
+      {tab === "systems" && items !== null && items.length === 0 && <p className="connections__empty">{t("empty")}</p>}
+      {tab === "systems" && items !== null && items.length > 0 && (
         <ul className="connections__list" aria-label={t("list")}>
           {items.map((connection) => {
             const tile = tileOf(connection);
@@ -99,6 +135,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
           })}
         </ul>
       )}
+      {tab === "systems" && (
       <p className="connections__note">
         {t("noteBefore")}{" "}
         <a
@@ -112,6 +149,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
         </a>{" "}
         {t("noteAfter")}
       </p>
+      )}
 
       {opened !== null && <ConnectionPanel t={t} client={client} connection={opened} locale={locale} baseUrl={baseUrl} writeClipboard={writeClipboard} onClose={closed} now={now()} />}
     </main>

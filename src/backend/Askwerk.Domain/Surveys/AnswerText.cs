@@ -12,6 +12,15 @@ public static class AnswerText
     private static readonly TranslatedText DontKnow = new(new Dictionary<string, string> { ["de"] = "Weiß nicht", ["en"] = "Don't know" });
     private static readonly TranslatedText DefaultYes = new(new Dictionary<string, string> { ["de"] = "Ja", ["en"] = "Yes" });
     private static readonly TranslatedText DefaultNo = new(new Dictionary<string, string> { ["de"] = "Nein", ["en"] = "No" });
+    private static readonly TranslatedText AgreedText = new(new Dictionary<string, string> { ["de"] = "Zugestimmt", ["en"] = "Agreed" });
+    private static readonly TranslatedText NotAgreedText = new(new Dictionary<string, string> { ["de"] = "Nicht zugestimmt", ["en"] = "Not agreed" });
+
+    /// <summary>A privacy notice's answer as people read it (AWK-101): "Agreed" or "Not agreed".</summary>
+    /// <param name="agreed">Whether the respondent agreed.</param>
+    /// <param name="language">The language wanted.</param>
+    /// <param name="fallback">The survey's default language.</param>
+    /// <returns>The text.</returns>
+    public static string Agreement(bool agreed, string language, string fallback) => In(agreed ? AgreedText : NotAgreedText, language, fallback);
 
     /// <summary>A text in the language, else in the survey's default language, else in English.</summary>
     /// <param name="text">The translations.</param>
@@ -61,6 +70,16 @@ public static class AnswerText
         if (value.DontKnow == true)
         {
             return In(DontKnow, language, fallback);
+        }
+
+        if (question.Type == QuestionType.Privacy)
+        {
+            return value.Option == PrivacyNotice.AgreedCode ? Agreement(true, language, fallback) : null;
+        }
+
+        if (question.Type == QuestionType.File)
+        {
+            return value.Files is { Count: > 0 } files ? string.Join(", ", files.Select(file => file.Name)) : null;
         }
 
         var labels = Options(question).ToDictionary(option => option.Code, option => In(option.Label, language, fallback), StringComparer.Ordinal);

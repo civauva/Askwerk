@@ -2,7 +2,7 @@
 
 | Folder | For whom | Contents |
 |---|---|---|
-| `docs/user/` | survey authors and administrators | how to build, publish and analyse surveys; settings |
+| [`docs/user/`](user/) | survey authors and administrators | how to build, publish and analyse surveys; settings; [connecting your lead system](user/lead-systems/README.md) |
 | `docs/operations/` | people running Askwerk | install, upgrade, backup and restore, proxies, observability |
 | [`docs/api/`](api/) | integrators | Public API reference (OpenAPI), authentication, webhooks, embed events, SDKs, MCP, versioning policy |
 | [`docs/integrations/`](integrations/) | integrators | a plain curl walkthrough, then example integrations |

@@ -22,7 +22,8 @@ test("a fresh installation runs setup, requires two-factor for the owner, and si
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Skip for now" }).click();
 
-  await expect(page.getByRole("heading", { name: "Set up two-factor" })).toBeVisible();
+  // Setup also builds the demo survey with its responses; that takes several seconds on a slow machine.
+  await expect(page.getByRole("heading", { name: "Set up two-factor" })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   const key = (await page.locator(".auth__secret").textContent())!.replace(/\s/g, "");

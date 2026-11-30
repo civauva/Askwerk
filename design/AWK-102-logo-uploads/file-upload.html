@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- AWK-102 · 11: a File upload question type: the editor, answering, Results and export. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-102 File upload question</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8; --ok: #0b6e4f;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 26px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .note { font-size: 12.5px; color: var(--graphite); max-width: 300px; margin-top: 8px; }
+  .hl { outline: 2px solid var(--signal); outline-offset: 4px; border-radius: 6px; }
+  /* Type menu */
+  .menu { width: 250px; background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.12); padding: 6px; font-size: 13.5px; }
+  .menu .g { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 10px 3px; }
+  .menu div.it { padding: 6px 10px; border-radius: 5px; display: flex; gap: 9px; align-items: center; }
+  .menu div.it b { width: 18px; text-align: center; font-weight: 600; color: var(--graphite); }
+  .menu div.new { background: var(--soft); font-weight: 600; }
+  /* Canvas card and inspector */
+  .card { width: 520px; background: #fff; border: 2px solid var(--signal); border-radius: 8px; padding: 16px 18px; }
+  .card .tag { font: 600 11px/1 var(--mono); color: var(--signal); letter-spacing: .05em; margin-bottom: 8px; }
+  .card h3 { margin: 0 0 4px; font: 700 19px/1.25 var(--display); } .card .help { margin: 0 0 12px; color: var(--graphite); font-size: 13px; }
+  .drop { border: 1.5px dashed var(--line-strong); border-radius: 8px; padding: 18px; text-align: center; background: var(--paper); font-size: 13.5px; }
+  .drop b { color: var(--signal); } .drop small { display: block; color: var(--muted); margin-top: 4px; font-size: 12px; }
+  .acts { margin-top: 12px; display: flex; gap: 14px; font-size: 13px; color: var(--graphite); text-decoration: underline; }
+  .insp { width: 330px; background: #fff; border: 1px solid var(--line-strong); padding: 14px; font-size: 13px; }
+  .insp .lbl { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); margin: 12px 0 6px; }
+  .sel { display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13.5px; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; } .chk::before { content: ""; width: 15px; height: 15px; border: 1.5px solid #8a877f; border-radius: 3px; flex: none; margin-top: 2px; }
+  .chk.on::before { background: var(--signal); border-color: var(--signal); box-shadow: inset 0 0 0 2px #fff; }
+  .chk small { display: block; color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; } .seg span { padding: 5px 11px; border-right: 1px solid var(--line-strong); } .seg span:last-child { border-right: 0; } .seg span.on { background: var(--ink); color: #fff; }
+  .sw { display: flex; gap: 8px; align-items: center; margin: 10px 0; } .sw::before { content: ""; width: 30px; height: 17px; border-radius: 9px; background: #c9c4ba; flex: none; } .sw.on::before { background: var(--signal); }
+  /* Respondent */
+  .phone { width: 360px; background: #fff; border: 1px solid var(--line-strong); border-radius: 14px; overflow: hidden; }
+  .phone .bar { display: flex; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--graphite); }
+  .phone .body { padding: 18px 16px 22px; } .phone h4 { margin: 0 0 4px; font: 700 18px var(--display); } .phone p { margin: 0 0 12px; font-size: 13px; color: var(--graphite); }
+  .file { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; margin-top: 8px; font-size: 13px; }
+  .file .ic { width: 30px; height: 36px; border-radius: 4px; background: #ecebe7; display: grid; place-items: center; font: 600 9px var(--mono); color: var(--graphite); flex: none; }
+  .file .n { flex: 1; min-width: 0; } .file .n small { display: block; color: var(--muted); font-size: 11.5px; }
+  .file .x { color: var(--graphite); text-decoration: underline; font-size: 12.5px; }
+  .file.up .n small { color: var(--graphite); } .prog { height: 4px; border-radius: 2px; background: #ecebe7; margin-top: 5px; } .prog i { display: block; height: 100%; width: 62%; background: var(--signal); border-radius: 2px; }
+  .err { margin-top: 8px; color: #b42318; font-size: 12.5px; }
+  .next { margin-top: 16px; display: flex; justify-content: flex-end; } .next span { padding: 8px 16px; border-radius: 6px; background: var(--signal); color: #fff; font-weight: 600; font-size: 13px; }
+  /* Results */
+  .res { width: 560px; background: #fff; border: 1px solid var(--line-strong); padding: 16px 18px; font-size: 13px; }
+  .res h4 { margin: 0 0 2px; font: 700 17px var(--display); } .res .sub { color: var(--graphite); margin-bottom: 10px; }
+  .res table { width: 100%; border-collapse: collapse; } .res td { padding: 8px 6px; border-top: 1px solid var(--line); } .res td.r { text-align: right; } .res a { color: var(--ink); text-decoration: underline; }
+  .exp { width: 380px; background: #fff; border: 1px solid var(--line-strong); padding: 14px 16px; font-size: 12.5px; }
+  .exp code { font: 500 11.5px var(--mono); background: var(--paper); padding: 1px 4px; border-radius: 3px; }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>AWK-102 · 11 · A "File upload" question</h1>
+<p class="intro">People answering a survey can attach files: a receipt, a photo, a CV. The survey's editor chooses which kinds of files and how many. The files belong to the response: they show in Results, go into the export as links, and are deleted with the response.</p>
+
+<h2>1 · The editor: a new type, and its settings</h2>
+<div class="row">
+  <div><div class="cap">Add a question</div>
+    <div class="menu">
+      <div class="g">Text and numbers</div><div class="it"><b>Aa</b>Short text</div><div class="it"><b>¶</b>Long text</div><div class="it"><b>#</b>Number</div><div class="it"><b>▦</b>Date</div>
+      <div class="it new hl"><b>⇪</b>File upload</div>
+    </div></div>
+  <div><div class="cap">The card on the canvas</div>
+    <div class="card"><div class="tag">Q7 · FILE UPLOAD</div><h3>Please attach your donation receipt</h3><p class="help">A photo or a PDF is fine.</p>
+      <div class="drop"><b>Choose a file</b> or drop it here<small>JPEG, PNG or PDF · up to 10 MB · 1 file</small></div>
+      <div class="acts"><span>Duplicate question</span><span>Delete question</span></div></div></div>
+  <div><div class="cap">Its settings</div>
+    <div class="insp">
+      <div class="lbl">Type</div><div class="sel">File upload <span>▾</span></div>
+      <div class="lbl">Which files</div>
+      <div class="chk on"><span>Pictures<small>JPEG, PNG, WebP, HEIC from phones</small></span></div>
+      <div class="chk on"><span>PDF</span></div>
+      <div class="chk"><span>Office documents<small>Word, Excel, PowerPoint</small></span></div>
+      <div class="lbl">How many</div><div class="seg"><span class="on">1</span><span>2</span><span>3</span><span>5</span><span>10</span></div>
+      <div class="sw on">Required</div>
+      <p class="note" style="max-width:none">Up to 10 MB a file. Pictures from phones are kept as they come.</p>
+    </div></div>
+</div>
+
+<h2>2 · Answering: choose, see the upload, remove</h2>
+<div class="row">
+  <div><div class="cap">Empty</div>
+    <div class="phone"><div class="bar"><span>Acme Spendenwerk</span><span>4 of 6</span></div><div class="body"><h4>Please attach your donation receipt</h4><p>A photo or a PDF is fine.</p>
+      <div class="drop"><b>Choose a file</b><small>or take a photo · JPEG, PNG or PDF · up to 10 MB</small></div>
+      <div class="next"><span>Next</span></div></div></div></div>
+  <div><div class="cap">Uploading, then done</div>
+    <div class="phone"><div class="bar"><span>Acme Spendenwerk</span><span>4 of 6</span></div><div class="body"><h4>Please attach your donation receipts</h4><p>Up to 3 files.</p>
+      <div class="file"><span class="ic">PDF</span><span class="n">Spende-Maerz.pdf<small>240 KB</small></span><span class="x">Remove</span></div>
+      <div class="file up"><span class="ic">JPG</span><span class="n">IMG_2041.jpg<small>Uploading… 62%</small><span class="prog"><i></i></span></span><span class="x">Cancel</span></div>
+      <div class="drop" style="margin-top:10px;padding:12px"><b>Add a file</b><small>1 more</small></div>
+      <div class="next"><span>Next</span></div></div></div></div>
+  <div><div class="cap">A file that does not fit</div>
+    <div class="phone"><div class="bar"><span>Acme Spendenwerk</span><span>4 of 6</span></div><div class="body"><h4>Please attach your donation receipt</h4>
+      <div class="drop"><b>Choose a file</b><small>JPEG, PNG or PDF · up to 10 MB</small></div>
+      <p class="err" role="alert">"Kontoauszug.xlsx" can't be added: choose a JPEG, PNG or PDF.</p>
+      <p class="err">"Video.mov" is too large: up to 10 MB.</p></div></div></div>
+</div>
+
+<h2>3 · Results and export</h2>
+<div class="row">
+  <div><div class="cap">Results: the question's card</div>
+    <div class="res"><h4>Please attach your donation receipt</h4><div class="sub">31 of 40 answered · 34 files · 18 MB</div>
+      <table>
+        <tr><td>Lena Hofer</td><td><a>Spende-Maerz.pdf</a></td><td class="r">240 KB</td><td class="r">25 Nov</td></tr>
+        <tr><td>Jakob Wimmer</td><td><a>IMG_2041.jpg</a></td><td class="r">3.1 MB</td><td class="r">25 Nov</td></tr>
+        <tr><td>Anonymous</td><td><a>Beleg.pdf</a></td><td class="r">180 KB</td><td class="r">24 Nov</td></tr>
+        <tr><td colspan="4" style="color:var(--graphite)">… 31 more · <a>Download all as ZIP</a></td></tr>
+      </table></div>
+    <p class="note" style="max-width:560px">One person's answers (side by side, as today) list their files with the same links. Only members who may see results can open files; a file opens with a sign-in, never by a public address.</p></div>
+  <div><div class="cap">Export (CSV, Excel, SPSS)</div>
+    <div class="exp"><p style="margin:0 0 8px">One column per question, as now. A file question holds the file names, and a second column the links to them:</p>
+      <p style="margin:0 0 4px"><code>Q7</code> Spende-Maerz.pdf; IMG_2041.jpg</p>
+      <p style="margin:0 0 8px"><code>Q7_links</code> https://…/files/8f2c…; https://…/files/a91d…</p>
+      <p style="margin:0;color:var(--graphite)">The links need a sign-in or an API key with <code>responses:read</code>. The codebook names the question type "file".</p></div></div>
+</div>
+
+<h2>Notes</h2>
+<ul class="notes">
+  <li>Files are checked by their content, not their name: a file that only claims to be a PDF is refused. The server stores them with the organisation's other files, never runs them, and serves them as downloads.</li>
+  <li>A file is uploaded when chosen and kept with the unfinished response; one that is removed, or a response that is withdrawn or deleted, takes its files with it.</li>
+  <li>Not in emails: a file question is never answered in the invitation email. The PDF of the survey shows the question with an empty box.</li>
+  <li>Limits per installation: 10 MB a file, up to 10 files a question. These are my proposal; tell me if you want other numbers or other kinds of files.</li>
+</ul>
+</body>
+</html>

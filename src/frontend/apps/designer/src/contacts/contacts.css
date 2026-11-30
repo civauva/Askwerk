@@ -8,11 +8,6 @@
   gap: 18px;
 }
 
-.contacts__title {
-  margin: 0;
-  font: 700 28px/1.15 var(--aw-font-display);
-}
-
 .contacts__work {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -161,10 +156,6 @@
     gap: 12px;
   }
 
-  .contacts .participants__head {
-    margin-bottom: 6px;
-  }
-
   .contacts__work {
     align-items: stretch;
     min-height: 0;
@@ -216,4 +207,12 @@
   .contacts__work {
     grid-template-columns: 1fr;
   }
+}
+
+/* An empty group says so, with a way to delete it (AWK-102). */
+.contacts__empty-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
 }

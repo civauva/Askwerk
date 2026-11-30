@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A hand-written RunClient for the runner's tests: answers are set up per test, calls are recorded.
-import { ApiError, type Answers, type RunClient, type RunResponse, type RunSurvey } from "@askwerk/app-client";
+import { ApiError, type Answers, type RunClient, type RunFile, type RunResponse, type RunSurvey } from "@askwerk/app-client";
 import type { SurveyDefinition, ThemeTokens } from "@askwerk/schema";
 
 const both = (de: string, en: string) => ({ de, en });
@@ -71,10 +71,10 @@ export class FakeRunClient implements RunClient {
     return Promise.resolve(this.survey as RunSurvey<T> | null);
   };
 
-  start = (surveyId: string, language: string) => {
-    this.calls.push(["start", surveyId, language]);
+  start = (surveyId: string, language: string, answers?: Answers) => {
+    this.calls.push(answers === undefined ? ["start", surveyId, language] : ["start", surveyId, language, answers]);
     const first = this.survey?.survey.definition.pages[0]?.id ?? "p1";
-    return Promise.resolve<RunResponse>({ status: "partial", pageId: first, language, answers: {} });
+    return Promise.resolve<RunResponse>({ status: "partial", pageId: first, language, answers: answers ?? {} });
   };
 
   savePage = (surveyId: string, pageId: string, answers: Answers) => {
@@ -85,6 +85,22 @@ export class FakeRunClient implements RunClient {
   complete = (surveyId: string) => {
     this.calls.push(["complete", surveyId]);
     return next(this.completeAnswers);
+  };
+
+  withdraw = (surveyId: string) => {
+    this.calls.push(["withdraw", surveyId]);
+    return Promise.resolve();
+  };
+
+  uploadFile = (surveyId: string, questionId: string, file: File, onProgress?: (percent: number) => void) => {
+    this.calls.push(["uploadFile", surveyId, questionId, file.name]);
+    onProgress?.(100);
+    return Promise.resolve<RunFile>({ id: `f-${file.name}`, name: file.name, size: file.size, contentType: file.type });
+  };
+
+  removeFile = (surveyId: string, fileId: string) => {
+    this.calls.push(["removeFile", surveyId, fileId]);
+    return Promise.resolve();
   };
 }
 

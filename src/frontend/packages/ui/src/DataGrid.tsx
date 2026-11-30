@@ -593,6 +593,7 @@ function Pager({ id, paging, texts }: { id: string; paging: DataGridPaging; text
     <div className="aw-grid__footer">
       <span className="aw-grid__range" aria-live="polite">
         {texts.range(from, to, total)}
+        {paging.note !== undefined && ` · ${paging.note}`}
       </span>
       {total > pageSizes[0] && (
         <span className="aw-grid__size">

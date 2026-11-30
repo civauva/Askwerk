@@ -61,6 +61,7 @@ describe("createPreviewClient", () => {
     const started = await client.start("s1", "en");
     await client.savePage("s1", "p1", { q1: { number: 4 } });
     await client.complete("s1");
+    await client.withdraw("s1");
 
     expect(opened?.survey.organisation).toBe("Acme GmbH");
     expect(started).toEqual({ status: "partial", pageId: "p1", language: "en", answers: {} });
@@ -96,12 +97,63 @@ describe("surveyIdOf (AWK-7, short links)", () => {
   });
 });
 
+describe("files (AWK-102)", () => {
+  it("uploads a file for a question as a form, with the token, and removes one", async () => {
+    const { requests, fetch } = fakeFetch([
+      Response.json({ id: "f1", name: "Beleg.pdf", size: 1200, contentType: "application/pdf" }, { status: 201 }),
+      new Response(null, { status: 204 }),
+    ]);
+    const client = createRunClient({ fetch, telemetry }, "tok123");
+    const progress: number[] = [];
+
+    const uploaded = await client.uploadFile("s1", "q1", new File(["%PDF-1.7"], "Beleg.pdf", { type: "application/pdf" }), (percent) => progress.push(percent));
+    await client.removeFile("s1", "f1");
+    const form = await requests[0]!.formData();
+
+    expect(uploaded).toEqual({ id: "f1", name: "Beleg.pdf", size: 1200, contentType: "application/pdf" });
+    expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`)).toEqual([
+      "POST /api/app/run/s1/response/files?t=tok123",
+      "DELETE /api/app/run/s1/response/files/f1?t=tok123",
+    ]);
+    expect(form.get("question")).toBe("q1");
+    expect((form.get("file") as File).name).toBe("Beleg.pdf");
+    expect(progress).toEqual([100]);
+  });
+
+  it("in preview keeps files in the browser: nothing is stored", async () => {
+    const { requests, fetch } = fakeFetch([]);
+    const client = createPreviewClient({ fetch, telemetry });
+
+    const uploaded = await client.uploadFile("s1", "q1", new File(["%PDF-1.7"], "Beleg.pdf", { type: "application/pdf" }));
+    await client.removeFile("s1", uploaded.id);
+
+    expect(uploaded).toMatchObject({ name: "Beleg.pdf", size: 8, contentType: "application/pdf" });
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("withdraw (AWK-101)", () => {
+  it("deletes the caller's own response, with a personal link's token", async () => {
+    const { requests, fetch } = fakeFetch([new Response(null, { status: 204 }), new Response(null, { status: 204 })]);
+
+    await createRunClient({ fetch, telemetry }).withdraw("s1");
+    await createRunClient({ fetch, telemetry }, "tok123").withdraw("s1");
+
+    expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`)).toEqual([
+      "DELETE /api/app/run/s1/response",
+      "DELETE /api/app/run/s1/response?t=tok123",
+    ]);
+  });
+});
+
 describe("personal links (AWK-7)", () => {
-  it("opens with the token, starts the response with it, and reads and answers an unsubscribe link", async () => {
+  it("opens with the token, starts, saves and completes the response with it, and reads and answers an unsubscribe link", async () => {
     const requests: Request[] = [];
     const answers = [
       Response.json({ survey: null, response: null }),
-      Response.json({ status: "partial", pageId: "p1", language: "de", answers: {} }, { status: 201 }),
+      Response.json({ status: "partial", pageId: "p1", language: "de", answers: { q1: { number: 2 } } }, { status: 201 }),
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
       Response.json({ organisation: "Acme GmbH", email: "a***@acme.at", language: "de", done: false }),
       new Response(null, { status: 204 }),
     ];
@@ -112,17 +164,21 @@ describe("personal links (AWK-7)", () => {
     const client = createRunClient({ fetch, telemetry }, "tok123");
 
     await client.open("s1");
-    await client.start("s1", "de");
+    await client.start("s1", "de", { q1: { number: 2 } });
+    await client.savePage("s1", "p1", { q1: { number: 3 } });
+    await client.complete("s1");
     const page = await unsubscribeInfo({ fetch, telemetry }, "tok123");
     await unsubscribe({ fetch, telemetry }, "tok123");
 
     expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`)).toEqual([
       "GET /api/app/run/s1?t=tok123",
       "POST /api/app/run/s1/response",
+      "PUT /api/app/run/s1/response/pages/p1?t=tok123",
+      "POST /api/app/run/s1/response/complete?t=tok123",
       "GET /api/app/run/unsubscribe/tok123",
       "POST /api/app/run/unsubscribe/tok123",
     ]);
-    expect(await requests[1]!.json()).toEqual({ language: "de", token: "tok123" });
+    expect(await requests[1]!.json()).toEqual({ language: "de", token: "tok123", answers: { q1: { number: 2 } } });
     expect(page.email).toBe("a***@acme.at");
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A hand-written ParticipantsClient for the invite dialog's and the participants list's tests.
-import { ApiError, type ContactList, type ContactsClient, type InviteRequest, type ParticipantCheck, type ParticipantDetail, type ParticipantInput, type ParticipantList, type ParticipantQuery, type ParticipantsClient, type ParticipantSelection, type PeopleTable } from "@askwerk/app-client";
+import { ApiError, type ContactList, type ContactsClient, type InviteRequest, type ParticipantCheck, type ParticipantDetail, type ParticipantInput, type ParticipantList, type ParticipantQuery, type ParticipantsClient, type ParticipantSelection, type PeopleTable, type Sending } from "@askwerk/app-client";
 
 export const sampleList: ParticipantList = {
   items: [
@@ -32,8 +32,11 @@ export const sampleDetail: ParticipantDetail = {
   id: "p2",
   email: "josef@acme.at",
   name: "Josef Huber",
+  firstName: "Josef",
+  lastName: "Huber",
   language: "de",
   externalId: "CRM-2",
+  ownToken: true,
   fields: { department: "Sales" },
   link: "https://surveys.acme.at/s/kz26b7mq?t=bbb",
   remindersOff: false,
@@ -50,6 +53,8 @@ export const sampleDetail: ParticipantDetail = {
 export class FakeParticipantsClient implements ParticipantsClient {
   readonly calls: [string, ...unknown[]][] = [];
   emailReady = true;
+  /** What the server answers to a reminder or a repeated invitation. */
+  sending: Sending = { sending: 1, unsubscribed: 0, notSent: 0 };
   /** How many the survey has, so a test can page through more than the three shown. */
   total = sampleList.total;
   list = (surveyId: string, query?: ParticipantQuery) => {
@@ -93,7 +98,7 @@ export class FakeParticipantsClient implements ParticipantsClient {
 
   remind = (surveyId: string, selection?: ParticipantSelection) => {
     this.calls.push(selection === undefined ? ["remind", surveyId] : ["remind", surveyId, selection]);
-    return this.emailReady ? Promise.resolve() : Promise.reject(new ApiError(409, undefined, "conflict", { code: "email-not-set-up" }));
+    return this.emailReady ? Promise.resolve(this.sending) : Promise.reject(new ApiError(409, undefined, "conflict", { code: "email-not-set-up" }));
   };
 
   remove = (surveyId: string, selection: ParticipantSelection) => {
@@ -132,7 +137,7 @@ export class FakeParticipantsClient implements ParticipantsClient {
 
   resend = (surveyId: string, selection: ParticipantSelection) => {
     this.calls.push(["resend", surveyId, selection]);
-    return Promise.resolve();
+    return Promise.resolve(this.sending);
   };
 
   saveToContacts = (surveyId: string, selection: ParticipantSelection, group: string | null) => {
@@ -167,14 +172,26 @@ export const sampleContacts: ContactList = {
 /** A hand-written ContactsClient (W35). */
 export class FakeContactsClient implements ContactsClient {
   readonly calls: [string, ...unknown[]][] = [];
+  /** Groups made here with nobody in them yet (AWK-102). */
+  private kept: string[] = [];
   list = (query?: Parameters<ContactsClient["list"]>[0]) => {
     this.calls.push(["list", query]);
-    return Promise.resolve(sampleContacts);
+    const extra = this.kept.filter((name) => !sampleContacts.groups.some((group) => group.name === name)).map((name) => ({ name, count: 0 }));
+    return Promise.resolve(extra.length === 0 ? sampleContacts : { ...sampleContacts, groups: [...sampleContacts.groups, ...extra] });
   };
   create = (contact: Parameters<ContactsClient["create"]>[0]) => (this.calls.push(["create", contact]), Promise.resolve("c9"));
   change = (id: string, contact: Parameters<ContactsClient["change"]>[1]) => (this.calls.push(["change", id, contact]), Promise.resolve());
   remove = (ids: readonly string[]) => (this.calls.push(["remove", ids]), Promise.resolve({ removed: ids.length }));
-  group = (ids: readonly string[], group: string, leave?: boolean) => (this.calls.push(["group", ids, group, leave]), Promise.resolve({ changed: ids.length }));
+  group = (ids: readonly string[], group: string, leave?: boolean) => {
+    this.calls.push(["group", ids, group, leave]);
+    ids.length === 0 && (this.kept = [...this.kept, group]);
+    return Promise.resolve({ changed: ids.length });
+  };
+  deleteGroup = (group: string) => {
+    this.calls.push(["deleteGroup", group]);
+    this.kept = this.kept.filter((name) => name !== group);
+    return Promise.resolve();
+  };
   import = (people: readonly ParticipantInput[], group: string | null) => (this.calls.push(["import", people, group]), Promise.resolve({ added: people.length, updated: 0, invalid: [] }));
   exportUrl = (group?: string) => `/api/app/contacts/contacts.csv${group ? `?group=${group}` : ""}`;
   exportChosen = (ids: readonly string[]) => (this.calls.push(["exportChosen", ids]), Promise.resolve({ blob: new Blob(["email"]), fileName: "contacts.csv" }));

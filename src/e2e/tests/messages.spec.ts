@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 test("an owner sees the invitation email in the survey's look, with the first question as answers", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop-en", "Message texts are edited on a desktop.");
@@ -23,5 +24,6 @@ test("an owner sees the invitation email in the survey's look, with the first qu
   await expect(email.getByRole("link", { name: "Start the survey" })).toBeVisible();
   // The sandboxed email is the recipient's content, not the app's page; axe checks the page around it.
   expect((await new AxeBuilder({ page }).exclude('iframe[title="Email preview"]').analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("messages.png"), fullPage: true });
 });

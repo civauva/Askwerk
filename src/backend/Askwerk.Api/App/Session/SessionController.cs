@@ -53,7 +53,7 @@ public sealed class SessionController(
 
                 if (await email.FindAsync(cancellationToken) is { } settings)
                 {
-                    await sender.SendAsync(settings.Smtp, EmailTexts.Lockout(user.Email, user.LockoutEnd!.Value, settings.Language), cancellationToken);
+                    await sender.SendAsync(settings.Smtp, EmailTexts.Lockout(user.Email, user.LockoutEnd!.Value, settings.Language, EmailTexts.Product(settings.Smtp)), cancellationToken);
                 }
             }
 

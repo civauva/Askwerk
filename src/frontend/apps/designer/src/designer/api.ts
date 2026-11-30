@@ -37,11 +37,12 @@ export interface PublishedSurvey {
 }
 
 /** What the designer needs from the App API. Failures are ApiError from @askwerk/app-client (with a trace id). */
-export interface DesignerApi extends Pick<SurveysClient, "rename" | "duplicate" | "close" | "reopen" | "archive" | "approvals" | "approve" | "withdrawApproval"> {
+export interface DesignerApi extends Pick<SurveysClient, "rename" | "duplicate" | "close" | "reopen" | "archive" | "restore" | "approvals" | "approve" | "withdrawApproval"> {
   /** The survey's name, status and counts for the bar and tabs (AWK-29, W17). */
   summary(surveyId: string): Promise<SurveySummary>;
   loadDraft(surveyId: string): Promise<SurveyDraft>;
-  saveDraft(surveyId: string, definition: SurveyDefinition): Promise<void>;
+  /** leaving: the page is closing, so the save must outlive it (AWK-99). */
+  saveDraft(surveyId: string, definition: SurveyDefinition, leaving?: boolean): Promise<void>;
   publish(surveyId: string): Promise<PublishedSurvey>;
   /** The organisation's themes (AWK-17, W10 B). */
   listThemes(): Promise<ThemeChoice[]>;
@@ -77,11 +78,13 @@ export function designerApi(surveys: SurveysClient, themes: ThemesClient): Desig
     close: (surveyId) => surveys.close(surveyId),
     reopen: (surveyId) => surveys.reopen(surveyId),
     archive: (surveyId) => surveys.archive(surveyId),
+    restore: (surveyId) => surveys.restore(surveyId),
     approvals: (surveyId) => surveys.approvals(surveyId),
     approve: (surveyId, note) => surveys.approve(surveyId, note),
     withdrawApproval: (surveyId, approvalId) => surveys.withdrawApproval(surveyId, approvalId),
     loadDraft: (surveyId) => surveys.loadDraft<SurveyDefinition>(surveyId),
-    saveDraft: (surveyId, definition) => surveys.saveDraft(surveyId, definition),
+    saveDraft: (surveyId, definition, leaving) => surveys.saveDraft(surveyId, definition, leaving),
+
     publish: (surveyId) => surveys.publish(surveyId),
     listThemes: () => themes.list<ThemeTokens>().then((list) => list.map(({ id, name, isDefault, tokens }) => ({ id, name, isDefault, tokens }))),
     look: (surveyId) => surveys.look<ThemeTokens>(surveyId),

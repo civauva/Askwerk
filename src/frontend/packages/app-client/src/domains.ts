@@ -77,8 +77,8 @@ export interface SurveyEmbedding {
   readonly organisation: string[];
 }
 
-/** What an embedded session shows: the designer, Results, the survey list or one key result (W37). */
-export type EmbedView = "designer" | "results" | "list" | "result";
+/** What an embedded session shows: the designer, Results, the survey list, one key result (W37) or one person's answers (W48). */
+export type EmbedView = "designer" | "results" | "list" | "result" | "person";
 
 /** An embedded session of the designer or Results (AWK-13): its bearer token stays in memory. */
 export interface EmbedSession {
@@ -90,7 +90,7 @@ export interface EmbedSession {
   readonly language: string | null;
 }
 
-/** Starts an embedded session from the host's token; failures are ApiError with code token-invalid, embedding-off, no-access or survey-not-found. */
+/** Starts an embedded session from the host's token; failures are ApiError with code token-invalid, embedding-off, no-access, survey-not-found or person-missing. */
 export function startEmbedSession(options: AppClientOptions, token: string, view: EmbedView): Promise<EmbedSession> {
   return createRequest(options)<EmbedSession>("POST", "/api/app/embed/session", { token, view });
 }
@@ -110,6 +110,55 @@ export interface SurveyKeyResult {
 
 export function getKeyResult(options: AppClientOptions, surveyId: string, question?: string | null): Promise<SurveyKeyResult> {
   return createRequest(options)<SurveyKeyResult>("GET", `/api/app/surveys/${encodeURIComponent(surveyId)}/key-result${question ? `?question=${encodeURIComponent(question)}` : ""}`);
+}
+
+/** One person's questionnaires (W48, <askwerk-person>): the person comes from the session, never from the address. */
+export interface PersonResponses {
+  readonly person: string;
+  readonly items: readonly PersonResponseItem[];
+}
+
+export interface PersonResponseItem {
+  readonly id: string;
+  readonly surveyId: string;
+  readonly survey: string;
+  readonly status: "complete" | "partial";
+  readonly startedAt: string;
+  readonly completedAt?: string | null;
+  readonly answered: number;
+  readonly questions: number;
+}
+
+/** One of the person's questionnaires, read-only: every question with the answer as given. */
+export interface PersonResponse {
+  readonly id: string;
+  readonly surveyId: string;
+  readonly survey: string;
+  readonly status: "complete" | "partial";
+  readonly language: string;
+  readonly startedAt: string;
+  readonly completedAt?: string | null;
+  readonly answers: readonly PersonAnswer[];
+}
+
+/** A question and the person's answer: a scale with its range, the chosen options, text, or none. */
+export interface PersonAnswer {
+  readonly id: string;
+  /** Its number among the questions; null for the privacy notice, which takes none (AWK-101). */
+  readonly number: number | null;
+  readonly text: string;
+  readonly kind: "scale" | "choice" | "text" | "none";
+  readonly value?: string | null;
+  readonly chosen?: readonly string[] | null;
+  readonly scale?: { readonly min: number; readonly max: number; readonly value: number } | null;
+}
+
+export function getPersonResponses(options: AppClientOptions): Promise<PersonResponses> {
+  return createRequest(options)<PersonResponses>("GET", "/api/app/embed/person");
+}
+
+export function getPersonResponse(options: AppClientOptions, responseId: string): Promise<PersonResponse> {
+  return createRequest(options)<PersonResponse>("GET", `/api/app/embed/person/responses/${encodeURIComponent(responseId)}`);
 }
 
 /** The host look (W37): accent, background, font and corners in px; null where not set. */

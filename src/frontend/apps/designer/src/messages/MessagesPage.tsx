@@ -2,7 +2,7 @@
 import "../look/look.css";
 import "./messages.css";
 import { DeviceSwitch, deviceWidth, ZoomBox, type Device } from "../designer/ZoomBox";
-import { ApiError, type EmailPreview, type MessageKind, type MessageText, type MessagesClient, type Texts } from "@askwerk/app-client";
+import { ApiError, type EmailPreview, type MessageKind, type MessageList, type MessagesClient, type Texts } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, LanguageMenu } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -26,11 +26,15 @@ const kinds: readonly (readonly [MessageKind, MessagesMessageKey, MessagesMessag
   ["thanks", "thanks", "thanksWhen"],
 ];
 
-const placeholders = ["name", "link", "deadline", "duration", "organisation", "survey"] as const;
+/** The placeholders about the message itself; every other one the server names is about the person (W59). Only for grouping the chips. */
+const aboutMessage = ["name", "link", "deadline", "duration", "organisation", "survey"];
 const languages = ["de", "en"] as const;
 
-/** Placeholders in a text that Askwerk does not fill in. */
-const unknownIn = (text: string) => [...text.matchAll(/\{([a-zA-Z]+)\}/g)].map((match) => match[1]!).filter((name) => !(placeholders as readonly string[]).includes(name));
+/**
+ * Placeholders in a text that Askwerk does not fill in. The known ones come from the server (AWK-100), the same list
+ * its Save checks against, so the page never refuses what the server accepts; the pattern is the server's too.
+ */
+const unknownIn = (text: string, known: readonly string[]) => [...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map((match) => match[1]!).filter((name) => !known.includes(name));
 
 /**
  * Organisation → Messages (AWK-17 step 6, W10 D), stupid simple: the three message texts per language with one-click
@@ -38,19 +42,19 @@ const unknownIn = (text: string) => [...text.matchAll(/\{([a-zA-Z]+)\}/g)].map((
  */
 export function MessagesPage({ client, surveys, locale, saveDelayMs = 600 }: MessagesPageProps) {
   const t: T = useMemo(() => createTranslator(messagesMessages, locale), [locale]);
-  const [messages, setMessages] = useState<MessageText[] | null>(null);
+  const [list, setList] = useState<MessageList | null>(null);
+  const messages = list?.items ?? null;
   const [kind, setKind] = useState<MessageKind>("invitation");
 
   useEffect(() => {
-    client.list().then(setMessages, () => setMessages([]));
+    client.list().then(setList, () => setList({ items: [], placeholders: [] }));
   }, [client]);
 
   const message = messages?.find((each) => each.kind === kind);
 
   return (
     <main className="look messages-page" lang={locale}>
-      <PageBar path={[{ place: "administration" }]} title={t("title")} />
-      <h1>{t("title")}</h1>
+      <PageBar path={[{ place: "library" }]} title={t("title")} />
       <p className="look-lead">{t("lead")}</p>
       {messages === null ? (
         <p role="status" aria-busy="true">
@@ -73,9 +77,10 @@ export function MessagesPage({ client, surveys, locale, saveDelayMs = 600 }: Mes
               locale={locale}
               client={client}
               message={message}
+              placeholders={list?.placeholders ?? []}
               surveys={surveys}
               saveDelayMs={saveDelayMs}
-              onSaved={(saved) => setMessages((current) => current?.map((each) => (each.kind === kind ? { ...each, ...saved, isDefault: false } : each)) ?? null)}
+              onSaved={(saved) => setList((current) => (current === null ? null : { ...current, items: current.items.map((each) => (each.kind === kind ? { ...each, ...saved, isDefault: false } : each)) }))}
             />
           )}
         </div>
@@ -88,13 +93,15 @@ type EditorProps = {
   t: T;
   locale: Locale;
   client: MessagesClient;
-  message: MessageText;
+  message: MessageList["items"][number];
+  /** Every placeholder the server fills, without braces. */
+  placeholders: readonly string[];
   surveys: MessagesPageProps["surveys"];
   saveDelayMs: number;
   onSaved: (saved: { subject: Texts; body: Texts; answerInEmail: boolean }) => void;
 };
 
-function Editor({ t, locale, client, message, surveys, saveDelayMs, onSaved }: EditorProps) {
+function Editor({ t, locale, client, message, placeholders, surveys, saveDelayMs, onSaved }: EditorProps) {
   const [language, setLanguage] = useState<string>(languages.includes(locale as "de") ? locale : "de");
   const [subject, setSubject] = useState<Texts>(message.subject);
   const [body, setBody] = useState<Texts>(message.body);
@@ -103,7 +110,11 @@ function Editor({ t, locale, client, message, surveys, saveDelayMs, onSaved }: E
   const first = useRef(true);
   const latestSaved = useRef(onSaved);
   latestSaved.current = onSaved;
-  const unknown = [...new Set([...Object.values(subject), ...Object.values(body)].flatMap(unknownIn))];
+  const unknown = [...new Set([...Object.values(subject), ...Object.values(body)].flatMap((text) => unknownIn(text, placeholders)))];
+  const groups = [
+    { key: "message", label: t("placeholders"), names: placeholders.filter((name) => aboutMessage.includes(name)) },
+    { key: "person", label: t("personPlaceholders"), names: placeholders.filter((name) => !aboutMessage.includes(name)) },
+  ].filter((group) => group.names.length > 0);
   const id = useId();
 
   useEffect(() => {
@@ -112,7 +123,7 @@ function Editor({ t, locale, client, message, surveys, saveDelayMs, onSaved }: E
       return undefined;
     }
 
-    if ([...Object.values(subject), ...Object.values(body)].some((text) => unknownIn(text).length > 0)) {
+    if ([...Object.values(subject), ...Object.values(body)].some((text) => unknownIn(text, placeholders).length > 0)) {
       return undefined;
     }
 
@@ -129,7 +140,7 @@ function Editor({ t, locale, client, message, surveys, saveDelayMs, onSaved }: E
     }, saveDelayMs);
 
     return () => clearTimeout(timer);
-  }, [client, message.kind, subject, body, answerInEmail, saveDelayMs]);
+  }, [client, message.kind, subject, body, answerInEmail, saveDelayMs, placeholders]);
 
   const asks = message.kind !== "thanks";
 
@@ -148,16 +159,20 @@ function Editor({ t, locale, client, message, surveys, saveDelayMs, onSaved }: E
           <label htmlFor={`${id}-body`}>{t("text")}</label>
           <textarea id={`${id}-body`} className="look-input messages-body" rows={10} value={body[language] ?? ""} onChange={(event) => setBody({ ...body, [language]: event.target.value })} />
         </div>
-        <div className="look-field">
-          <span className="look-label">{t("placeholders")}</span>
-          <div className="look-row">
-            {placeholders.map((name) => (
-              <button key={name} type="button" className="messages-chip" onClick={() => setBody({ ...body, [language]: `${body[language] ?? ""}{${name}}` })}>
-                {`{${name}}`}
-              </button>
-            ))}
+        {groups.map((group) => (
+          <div key={group.key} className="look-field">
+            <span className="look-label" id={`${id}-${group.key}`}>
+              {group.label}
+            </span>
+            <div className="look-row" role="group" aria-labelledby={`${id}-${group.key}`}>
+              {group.names.map((name) => (
+                <button key={name} type="button" className="messages-chip" onClick={() => setBody({ ...body, [language]: `${body[language] ?? ""}{${name}}` })}>
+                  {`{${name}}`}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        ))}
         {unknown.length > 0 && (
           <p className="look-error" role="alert">
             {t("unknownPlaceholder", { found: `{${unknown[0]}}` })}

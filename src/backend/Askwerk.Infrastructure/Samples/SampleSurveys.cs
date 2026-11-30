@@ -16,8 +16,11 @@ namespace Askwerk.Infrastructure.Samples;
 /// <param name="Look">The id of its look in packages/schema/presets.</param>
 /// <param name="Responses">How many sample answers it comes with.</param>
 /// <param name="Texts">Sample text answers by question id, per language.</param>
-/// <param name="Definition">The survey; pictures are written "{picture:name}".</param>
+/// <param name="Definition">
+/// The survey; drawn pictures are written "{picture:name}", Askwerk's photos "{photo:id}" (W54, AWK-87).
+/// </param>
 /// <param name="Title">Seeded demos (AWK-36): the survey's internal name in the list.</param>
+/// <param name="LookPicture">One of Askwerk's photos in the sample's look (W54, AWK-87): behind the page or above it.</param>
 public sealed record SampleSurvey(
     string Id,
     int Order,
@@ -28,7 +31,26 @@ public sealed record SampleSurvey(
     int Responses,
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> Texts,
     SurveyDefinition Definition,
-    TranslatedText? Title = null);
+    TranslatedText? Title = null,
+    SampleLookPicture? LookPicture = null);
+
+/// <summary>Where a sample's look shows its photo (W54, AWK-87).</summary>
+public enum SampleLookPlace
+{
+    /// <summary>Behind the page, under the look's background colour.</summary>
+    Background,
+
+    /// <summary>Above the page, as the look's header picture.</summary>
+    Header,
+}
+
+/// <summary>One of Askwerk's photos in a sample's look (W54, AWK-87).</summary>
+/// <param name="Photo">The photo's key in Askwerk's pictures, e.g. "charity-61847601".</param>
+/// <param name="Place">Behind the page or above it.</param>
+/// <param name="OverlayOpacity">Behind the page: how much of the look's background colour lies over it, 0–1; 0.7 when not given.</param>
+/// <param name="FocalX">The part that stays visible when cropped, 0–1 from the left.</param>
+/// <param name="FocalY">The part that stays visible when cropped, 0–1 from the top.</param>
+public sealed record SampleLookPicture(string Photo, SampleLookPlace Place = SampleLookPlace.Background, double? OverlayOpacity = null, double? FocalX = null, double? FocalY = null);
 
 /// <summary>A picture a sample survey shows, drawn here.</summary>
 /// <param name="Name">Its name in the definition.</param>
@@ -44,6 +66,7 @@ public sealed record SamplePicture(string Name, byte[] Png, int Width, int Heigh
 public static class SampleSurveys
 {
     private const string PicturePrefix = "{picture:";
+    private const string PhotoPrefix = "{photo:";
 
     private static readonly Lazy<IReadOnlyList<SampleSurvey>> Loaded = new(() => Load("Askwerk.Infrastructure.Samples."));
     private static readonly Lazy<IReadOnlyList<SampleSurvey>> LoadedDemos = new(() => Load("Askwerk.Infrastructure.Demos."));
@@ -69,31 +92,38 @@ public static class SampleSurveys
     public static IReadOnlyList<string> PictureNames(SampleSurvey sample)
     {
         ArgumentNullException.ThrowIfNull(sample);
-        var json = JsonSerializer.Serialize(sample.Definition, SurveyDefinitionJson.Options);
-        var names = new List<string>();
 
-        for (var at = json.IndexOf(PicturePrefix, StringComparison.Ordinal); at >= 0; at = json.IndexOf(PicturePrefix, at + 1, StringComparison.Ordinal))
-        {
-            var end = json.IndexOf('}', at);
-            var name = json[(at + PicturePrefix.Length)..end];
+        return Placeholders(sample.Definition, PicturePrefix);
+    }
 
-            if (!names.Contains(name))
-            {
-                names.Add(name);
-            }
-        }
+    /// <summary>The keys of Askwerk's photos the sample shows (W54, AWK-87): in its definition, then in its look.</summary>
+    /// <param name="sample">The sample.</param>
+    /// <returns>Photo keys, each once.</returns>
+    public static IReadOnlyList<string> PhotoIds(SampleSurvey sample)
+    {
+        ArgumentNullException.ThrowIfNull(sample);
+        var ids = Placeholders(sample.Definition, PhotoPrefix);
 
-        return names;
+        return sample.LookPicture is { } look && !ids.Contains(look.Photo) ? [.. ids, look.Photo] : ids;
     }
 
     /// <summary>The definition with the pictures' files filled in.</summary>
     /// <param name="sample">The sample.</param>
     /// <param name="assets">The file of each picture by name.</param>
     /// <returns>The definition.</returns>
-    public static SurveyDefinition DefinitionWith(SampleSurvey sample, IReadOnlyDictionary<string, Guid> assets)
+    public static SurveyDefinition DefinitionWith(SampleSurvey sample, IReadOnlyDictionary<string, Guid> assets) =>
+        DefinitionWith(sample, assets, new Dictionary<string, Guid>());
+
+    /// <summary>The definition with the files of the pictures and of Askwerk's photos filled in (W54, AWK-87).</summary>
+    /// <param name="sample">The sample.</param>
+    /// <param name="assets">The file of each picture by name.</param>
+    /// <param name="photos">The file of each photo by its key.</param>
+    /// <returns>The definition.</returns>
+    public static SurveyDefinition DefinitionWith(SampleSurvey sample, IReadOnlyDictionary<string, Guid> assets, IReadOnlyDictionary<string, Guid> photos)
     {
         ArgumentNullException.ThrowIfNull(sample);
         ArgumentNullException.ThrowIfNull(assets);
+        ArgumentNullException.ThrowIfNull(photos);
         var json = JsonSerializer.Serialize(sample.Definition, SurveyDefinitionJson.Options);
 
         foreach (var (name, asset) in assets)
@@ -101,7 +131,59 @@ public static class SampleSurveys
             json = json.Replace($"{PicturePrefix}{name}}}", asset.ToString(), StringComparison.Ordinal);
         }
 
+        foreach (var (id, asset) in photos)
+        {
+            json = json.Replace($"{PhotoPrefix}{id}}}", asset.ToString(), StringComparison.Ordinal);
+        }
+
         return JsonSerializer.Deserialize<SurveyDefinition>(json, SurveyDefinitionJson.Options)!;
+    }
+
+    /// <summary>
+    /// The sample's look (W54, AWK-87): its Askwerk look, with its photo behind the page under the look's background
+    /// colour (no pattern over it), or above the page as the header picture.
+    /// </summary>
+    /// <param name="sample">The sample.</param>
+    /// <param name="photos">The file of each photo by its key.</param>
+    /// <returns>The look's tokens.</returns>
+    public static ThemeTokens LookWith(SampleSurvey sample, IReadOnlyDictionary<string, Guid> photos)
+    {
+        ArgumentNullException.ThrowIfNull(sample);
+        ArgumentNullException.ThrowIfNull(photos);
+        var look = Looks[sample.Look];
+
+        if (sample.LookPicture is not { } picture)
+        {
+            return look;
+        }
+
+        var image = new ThemeImage(photos[picture.Photo].ToString(), picture.FocalX, picture.FocalY);
+
+        // A split or cover welcome (W55) shows the photo itself; any other look gets it as the header picture.
+        var ownPhoto = look.Pages?.Welcome?.Style is WelcomeStyle.Split or WelcomeStyle.Cover;
+
+        return picture.Place == SampleLookPlace.Header
+            ? look with { Layout = ownPhoto ? look.Layout : ThemeLayout.HeaderImage, HeaderImage = image }
+            : look with { Background = new ThemeBackground(BackgroundKind.ImageOverlay, image, BackgroundFit.Cover, look.Colours.Background, picture.OverlayOpacity ?? 0.7), Decoration = null };
+    }
+
+    private static List<string> Placeholders(SurveyDefinition definition, string prefix)
+    {
+        var json = JsonSerializer.Serialize(definition, SurveyDefinitionJson.Options);
+        var found = new List<string>();
+
+        for (var at = json.IndexOf(prefix, StringComparison.Ordinal); at >= 0; at = json.IndexOf(prefix, at + 1, StringComparison.Ordinal))
+        {
+            var end = json.IndexOf('}', at);
+            var name = json[(at + prefix.Length)..end];
+
+            if (!found.Contains(name))
+            {
+                found.Add(name);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>A picture drawn for the samples: cakes, drinks, a café garden, a team.</summary>
@@ -201,6 +283,9 @@ public static class SampleSurveys
 
                 // Earlier options a little more often.
                 return new AnswerValue(Option: codes[Math.Min(codes.Count - 1, (int)Math.Floor(Math.Pow(random.NextDouble(), 1.3) * codes.Count))]);
+            case QuestionType.MultipleChoice when codes.Count == 1:
+                // A single option is a consent switch (W56): about half say yes.
+                return random.NextDouble() < 0.55 ? new AnswerValue(Options: [codes[0]]) : null;
             case QuestionType.MultipleChoice when codes.Count > 0:
                 return new AnswerValue(Options: [.. codes.OrderBy(_ => random.Next()).Take(1 + random.Next(Math.Min(3, codes.Count)))]);
             case QuestionType.YesNo:
@@ -600,7 +685,7 @@ public static class SampleSurveys
                 using var stream = assembly.GetManifestResourceStream(name)!;
                 var file = JsonSerializer.Deserialize<SampleFile>(stream, SurveyDefinitionJson.Options)!;
 
-                return new SampleSurvey(name[prefix.Length..^".json".Length], file.Order, file.Names, file.Kind, file.Features, file.Look, file.Responses, file.Texts ?? new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(), file.Definition, file.Title);
+                return new SampleSurvey(name[prefix.Length..^".json".Length], file.Order, file.Names, file.Kind, file.Features, file.Look, file.Responses, file.Texts ?? new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(), file.Definition, file.Title, file.LookPicture);
             })
             .OrderBy(sample => sample.Order)];
     }
@@ -630,5 +715,6 @@ public static class SampleSurveys
         int Responses,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>? Texts,
         SurveyDefinition Definition,
-        TranslatedText? Title = null);
+        TranslatedText? Title = null,
+        SampleLookPicture? LookPicture = null);
 }

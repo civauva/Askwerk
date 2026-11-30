@@ -18,15 +18,10 @@
   margin-bottom: 24px;
 }
 
-.api-keys h1 {
-  font: 600 28px/1.2 var(--aw-font-display);
-  margin: 0 0 6px;
-}
-
 .api-keys__lead {
   max-width: 680px;
   margin: 0 0 6px;
-  color: var(--aw-graphite);
+  color: var(--aw-muted);
 }
 
 .api-keys__docs {
@@ -254,4 +249,18 @@
 
 .api-keys__log li:first-child {
   border-top: 0;
+}
+
+.api-keys__log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.api-keys__log-head h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

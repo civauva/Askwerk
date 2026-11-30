@@ -1,0 +1,384 @@
+{
+  "order": 13,
+  "look": "kerzenlicht",
+  "lookPicture": {
+    "photo": "charity-62156601",
+    "place": "header",
+    "focalX": 0.5,
+    "focalY": 0.6
+  },
+  "responses": 152,
+  "names": {
+    "de": "Winteraufruf",
+    "en": "Winter appeal"
+  },
+  "kind": {
+    "de": "Fundraising",
+    "en": "Fundraising"
+  },
+  "features": {
+    "de": [
+      "Text auf dem Foto",
+      "Spendenziel",
+      "Rangfolge mit Notizen",
+      "dunkel"
+    ],
+    "en": [
+      "text over the photo",
+      "fundraising goal",
+      "ranking with notes",
+      "dark"
+    ]
+  },
+  "texts": {
+    "message": {
+      "de": [
+        "Bleibt stark, der Frühling kommt",
+        "Danke, dass ihr da seid",
+        "Ich war selbst einmal Gast, danke",
+        "Einen warmen Winter allen",
+        "Ihr macht unsere Stadt besser"
+      ],
+      "en": [
+        "Stay strong, spring is coming",
+        "Thank you for being there",
+        "I was a guest once myself, thank you",
+        "A warm winter to everyone",
+        "You make our town better"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "layout": "classic",
+    "welcome": {
+      "eyebrow": {
+        "de": "Winteraufruf 2026",
+        "en": "Winter appeal 2026"
+      },
+      "title": {
+        "de": "Niemand sollte diesen Winter frieren.",
+        "en": "No one should spend this winter in the cold."
+      },
+      "text": {
+        "de": "Bevor unser Aufruf startet: Sagen Sie uns, was Ihnen am wichtigsten ist. Acht Fragen, zwei Minuten.",
+        "en": "Before our appeal starts, tell us what matters most to you. Eight questions, two minutes."
+      },
+      "quote": {
+        "de": "„Ein warmer Raum, eine warme Mahlzeit, jemand, der zuhört.“",
+        "en": "“A warm room, a warm meal, someone who listens.”"
+      },
+      "goal": {
+        "raised": 31200,
+        "target": 50000,
+        "currency": "EUR"
+      }
+    },
+    "endPage": {
+      "text": {
+        "de": "Danke, dass Sie jemanden warm halten. Ihre Antworten sind angekommen.",
+        "en": "Thank you for keeping someone warm. Your answers are in."
+      }
+    },
+    "pages": [
+      {
+        "id": "matters",
+        "title": {
+          "de": "Was Ihnen wichtig ist",
+          "en": "What matters to you"
+        },
+        "questions": [
+          {
+            "id": "heard",
+            "variable": "HEARD",
+            "type": "single",
+            "text": {
+              "de": "Wie haben Sie von uns erfahren?",
+              "en": "How did you hear about us?"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "1",
+                "icon": "mail",
+                "label": {
+                  "de": "Per Brief oder E-Mail",
+                  "en": "By letter or email"
+                }
+              },
+              {
+                "code": "2",
+                "icon": "chat",
+                "label": {
+                  "de": "Von Freunden oder Familie",
+                  "en": "From friends or family"
+                }
+              },
+              {
+                "code": "3",
+                "icon": "screen",
+                "label": {
+                  "de": "Online",
+                  "en": "Online"
+                }
+              },
+              {
+                "code": "4",
+                "icon": "news",
+                "label": {
+                  "de": "Aus der Zeitung",
+                  "en": "From the paper"
+                }
+              },
+              {
+                "code": "5",
+                "icon": "home",
+                "label": {
+                  "de": "Ich war selbst schon hier",
+                  "en": "I have been here myself"
+                }
+              }
+            ]
+          },
+          {
+            "id": "help",
+            "variable": "HELP",
+            "type": "ranking",
+            "text": {
+              "de": "Welche Hilfe ist Ihnen am wichtigsten?",
+              "en": "Which help matters most to you?"
+            },
+            "required": false,
+            "help": {
+              "de": "Verschieben Sie die Einträge, das Wichtigste zuerst.",
+              "en": "Move them up or down, the most important first."
+            },
+            "options": [
+              {
+                "code": "meals",
+                "icon": "meal",
+                "label": {
+                  "de": "Warme Mahlzeiten",
+                  "en": "Warm meals"
+                },
+                "note": {
+                  "de": "2.300 im letzten Winter",
+                  "en": "2,300 last winter"
+                }
+              },
+              {
+                "code": "beds",
+                "icon": "bed",
+                "label": {
+                  "de": "Ein warmes Bett für die Nacht",
+                  "en": "A warm bed for the night"
+                },
+                "note": {
+                  "de": "410 Nächte",
+                  "en": "410 nights"
+                }
+              },
+              {
+                "code": "clothes",
+                "icon": "gift",
+                "label": {
+                  "de": "Winterkleidung",
+                  "en": "Winter clothes"
+                }
+              },
+              {
+                "code": "talk",
+                "icon": "chat",
+                "label": {
+                  "de": "Jemand zum Reden",
+                  "en": "Someone to talk to"
+                }
+              }
+            ]
+          },
+          {
+            "id": "trust",
+            "variable": "TRUST",
+            "type": "rating",
+            "text": {
+              "de": "Wie sicher sind Sie, dass Ihre Spende ankommt?",
+              "en": "How sure are you that your gift arrives where it should?"
+            },
+            "required": true,
+            "key": true,
+            "scale": {
+              "min": 1,
+              "max": 5,
+              "minLabel": {
+                "de": "Gar nicht",
+                "en": "Not at all"
+              },
+              "maxLabel": {
+                "de": "Ganz sicher",
+                "en": "Completely"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "gift",
+        "title": {
+          "de": "Ihre Hilfe",
+          "en": "Your help"
+        },
+        "questions": [
+          {
+            "id": "recommend",
+            "variable": "RECOMMEND",
+            "type": "nps",
+            "text": {
+              "de": "Wie wahrscheinlich ist es, dass Sie den Wärmeraum weiterempfehlen?",
+              "en": "How likely are you to recommend the Warm Room to a friend?"
+            },
+            "required": false,
+            "help": {
+              "de": "0 heißt gar nicht, 10 sehr wahrscheinlich.",
+              "en": "0 is not at all, 10 is very likely."
+            },
+            "key": true,
+            "scale": {
+              "min": 0,
+              "max": 10,
+              "minLabel": {
+                "de": "Gar nicht",
+                "en": "Not at all"
+              },
+              "maxLabel": {
+                "de": "Sehr wahrscheinlich",
+                "en": "Very likely"
+              }
+            }
+          },
+          {
+            "id": "ways",
+            "variable": "WAYS",
+            "type": "multiple",
+            "text": {
+              "de": "Wie würden Sie am liebsten helfen?",
+              "en": "How would you most like to help?"
+            },
+            "required": false,
+            "help": {
+              "de": "Alles Zutreffende auswählen.",
+              "en": "Pick all that apply."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Geld spenden",
+                  "en": "Give money"
+                }
+              },
+              {
+                "code": "2",
+                "label": {
+                  "de": "Kleidung bringen",
+                  "en": "Bring clothes"
+                }
+              },
+              {
+                "code": "3",
+                "label": {
+                  "de": "Kochen",
+                  "en": "Cook"
+                }
+              },
+              {
+                "code": "4",
+                "label": {
+                  "de": "Eine Nacht begleiten",
+                  "en": "Stay a night"
+                }
+              },
+              {
+                "code": "5",
+                "label": {
+                  "de": "Weitersagen",
+                  "en": "Spread the word"
+                }
+              }
+            ]
+          },
+          {
+            "id": "amount",
+            "variable": "AMOUNT",
+            "type": "slider",
+            "text": {
+              "de": "Wie viel möchten Sie diesen Winter etwa geben?",
+              "en": "About how much would you like to give this winter?"
+            },
+            "required": false,
+            "help": {
+              "de": "In Euro, eine Schätzung genügt.",
+              "en": "In euros, a guess is fine."
+            },
+            "scale": {
+              "min": 0,
+              "max": 100,
+              "maxLabel": {
+                "de": "100 € oder mehr",
+                "en": "€100 or more"
+              },
+              "step": 10,
+              "showValue": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "word",
+        "title": {
+          "de": "Noch ein Wort",
+          "en": "One last word"
+        },
+        "questions": [
+          {
+            "id": "message",
+            "variable": "MESSAGE",
+            "type": "long-text",
+            "text": {
+              "de": "Möchten Sie unseren Gästen etwas sagen?",
+              "en": "Would you like to say something to our guests?"
+            },
+            "required": false,
+            "help": {
+              "de": "Freiwillig. Ein Satz genügt.",
+              "en": "Optional. A sentence is plenty."
+            }
+          },
+          {
+            "id": "posted",
+            "variable": "POSTED",
+            "type": "multiple",
+            "text": {
+              "de": "Dürfen wir Sie auf dem Laufenden halten?",
+              "en": "May we keep you posted?"
+            },
+            "required": false,
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Sie dürfen mir erzählen, wie meine Antworten den Aufruf geprägt haben (per E-Mail, höchstens zweimal).",
+                  "en": "You may tell me how my answers shaped the appeal (by email, at most twice)."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -73,12 +73,28 @@ describe("Invite participants (AWK-7, W12 C): two steps", () => {
     await pasted(dialog, "anna@acme.at");
     fireEvent.click(await dialog().findByRole("button", { name: "Next" }));
 
-    fireEvent.click(dialog().getByRole("radio", { name: "Later" }));
+    // The second step comes after Next; wait for it when the machine is busy (it flaked under the full run).
+    fireEvent.click(await dialog().findByRole("radio", { name: "Later" }, { timeout: 5000 }));
     fireEvent.change(dialog().getByLabelText("Send on"), { target: { value: "2026-10-21T09:00" } });
-    fireEvent.click(dialog().getByRole("button", { name: "Send 1 invitation" }));
-    await dialog().findByRole("status");
+    fireEvent.click(dialog().getByRole("button", { name: "Plan 1 invitation" }));
 
+    // AWK-100: one invitation, the day first and the 24-hour clock.
+    expect((await dialog().findByRole("status")).textContent).toBe("1 invitation will go out on 21 Oct 2026, 09:00.");
     expect((client.calls.at(-1)![2] as { sendAt: string }).sendAt).toBe(new Date("2026-10-21T09:00").toISOString());
+  });
+
+  it("shows the invitation in the survey's language, not the screen's, and says how to write people (AWK-100)", async () => {
+    const languages: string[] = [];
+    const client = new FakeParticipantsClient();
+    render(<InviteDialog client={client} surveyId="s1" locale="en" preview={(language) => (languages.push(language), Promise.resolve({ subject: "Ihre Meinung zählt", text: "Guten Tag" }))} checkDelayMs={0} onClose={() => undefined} />);
+    const dialog = within(screen.getByRole("dialog", { name: "Invite participants" }));
+
+    expect(dialog.getByText(/one person per line, as an email address or First Last <email>/)).toBeTruthy();
+    await pasted(() => dialog, "anna@acme.at");
+    fireEvent.click(await dialog.findByRole("button", { name: "Next" }));
+
+    expect(await dialog.findByText("Ihre Meinung zählt")).toBeTruthy();
+    expect(languages).toEqual([""]);
   });
 
   it("makes personal links while email is not set up", async () => {

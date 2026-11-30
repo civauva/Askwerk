@@ -161,4 +161,33 @@ public sealed class SurveyTests
 
         Assert.Equal((true, false), (before, survey.OneResponsePerPerson));
     }
+    [Fact]
+    public void Restore_APublishedSurvey_BringsItBackClosed()
+    {
+        var survey = Published();
+        survey.Archive(Now);
+
+        survey.Restore(Now.AddDays(1));
+
+        Assert.Equal((SurveyStatus.Closed, Now.AddDays(1)), (survey.Status, survey.UpdatedAt));
+    }
+
+    [Fact]
+    public void Restore_ADraftNeverPublished_BringsItBackAsDraft()
+    {
+        var (survey, _) = Survey.Create(Guid.CreateVersion7(Now), Tenant, "Survey", ["de"], "de", Anna, Now);
+        survey.Archive(Now);
+
+        survey.Restore(Now);
+
+        Assert.Equal(SurveyStatus.Draft, survey.Status);
+    }
+
+    [Fact]
+    public void Restore_ASurveyNotArchived_IsRefused()
+    {
+        var survey = Published();
+
+        Assert.Throws<InvalidOperationException>(() => survey.Restore(Now));
+    }
 }

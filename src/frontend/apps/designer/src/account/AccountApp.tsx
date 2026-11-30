@@ -25,6 +25,8 @@ export type HomeProps = {
   onSignedOut: () => void;
   onSwitched: () => void;
   onOpenAccount: () => void;
+  /** Something of the person or organisation changed (a new name, Contacts on or off): read it again, stay on the page. */
+  onMeChanged?: () => void;
 };
 
 type AccountAppProps = {
@@ -259,7 +261,7 @@ export function AccountApp({ client, initialLocale, location, navigate, home: Ho
     case "reset":
       return <ResetPasswordPage {...common} link={view.link} onBack={reload} />;
     case "two-factor-setup":
-      return <TwoFactorSetupPage {...common} onDone={reload} />;
+      return <TwoFactorSetupPage {...common} onDone={reload} onSignOut={signOut} />;
     case "no-access":
       return (
         <AuthLayout locale={locale} onLocaleChange={setLocale}>
@@ -297,6 +299,7 @@ export function AccountApp({ client, initialLocale, location, navigate, home: Ho
           onSignedOut={reload}
           onSwitched={reload}
           onOpenAccount={() => go(accountPath)}
+          onMeChanged={() => void client.me().then((me) => me !== null && setView((current) => (current.kind === "home" ? { kind: "home", me } : current)), () => undefined)}
         />
       );
     case "account":
@@ -310,6 +313,7 @@ export function AccountApp({ client, initialLocale, location, navigate, home: Ho
             locale={locale}
             onLocaleChange={setLocale}
             onThemeChange={(theme: Theme) => applyTheme(theme)}
+            onPlayChange={(playOpens) => setView({ ...view, me: { ...view.me, playOpens } })}
             onSessionChanged={(state) => (state === "two-factor-setup-required" ? setView({ kind: "two-factor-setup" }) : reload())}
             timeZone={timeZone}
           />

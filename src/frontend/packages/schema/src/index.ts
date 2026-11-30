@@ -5,3 +5,6 @@ export * from "./definition";
 export * from "./definition-checks";
 export * from "./theme";
 export * from "./theme-checks";
+export * from "./counts";
+export * from "./privacy";
+export * from "./files";

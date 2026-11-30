@@ -1,0 +1,63 @@
+{
+  "name": "A template placeholder left in the notice blocks publishing, per language; in the heading too (AWK-101)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "n",
+            "variable": "PRIVACY",
+            "type": "privacy",
+            "text": {
+              "de": "Datenschutz bei [Organisation]",
+              "en": "Information on data protection"
+            },
+            "notice": {
+              "de": "Wir speichern Ihre Antworten.",
+              "en": "See [Link to the privacy policy]."
+            },
+            "required": false,
+            "privacy": {
+              "mode": "inform"
+            }
+          },
+          {
+            "id": "q1",
+            "variable": "Q1",
+            "type": "rating",
+            "text": {
+              "de": "Frage q1",
+              "en": "Question q1"
+            },
+            "required": false,
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "privacy-placeholder",
+      "severity": "error",
+      "path": "pages/0/questions/0/text",
+      "language": "de"
+    },
+    {
+      "code": "privacy-placeholder",
+      "severity": "error",
+      "path": "pages/0/questions/0/notice",
+      "language": "en"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 const both = (de: string, en: string) => ({ de, en });
 
@@ -26,8 +27,8 @@ const definition = {
 };
 
 const text = {
-  "desktop-en": { total: "1 response", card: "1 How satisfied are you?", responses: "Responses", panel: "Response", preview: /^Preview/, sidePanel: /In a side panel/, previewPanel: "Preview", closePreview: "Close preview", status: "Complete", export: "Export", dialog: "Export responses", download: "Download", close: "Close" },
-  "phone-de": { total: "1 Antwort", card: "1 Wie zufrieden sind Sie?", responses: "Antworten", panel: "Antwort", preview: /^Vorschau/, sidePanel: /In einem Seitenbereich/, previewPanel: "Vorschau", closePreview: "Vorschau schließen", status: "Vollständig", export: "Exportieren", dialog: "Antworten exportieren", download: "Herunterladen", close: "Schließen" },
+  "desktop-en": { total: "1 response", card: "1 How satisfied are you?", responses: "Responses", panel: "Response", preview: /^Play/, sidePanel: /In a side panel/, more: "More ways to play", previewPanel: "Preview", closePreview: "Close preview", status: "Complete", export: "Export", dialog: "Export responses", download: "Download", close: "Close" },
+  "phone-de": { total: "1 Antwort", card: "1 Wie zufrieden sind Sie?", responses: "Antworten", panel: "Antwort", preview: /^Abspielen/, sidePanel: /In einem Seitenbereich/, more: "Weitere Arten abzuspielen", previewPanel: "Vorschau", closePreview: "Vorschau schließen", status: "Vollständig", export: "Exportieren", dialog: "Antworten exportieren", download: "Herunterladen", close: "Schließen" },
 } as const;
 
 test("an owner sees the overview per question and opens a response", async ({ page, browser }, info) => {
@@ -65,12 +66,13 @@ test("an owner sees the overview per question and opens a response", async ({ pa
   const panel = page.getByRole("complementary", { name: t.panel });
   await expect(panel.getByText("Kürzere Wartezeiten")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath(`results-responses-${info.project.name}.png`), fullPage: true });
 
   await panel.getByRole("button", { name: t.close }).click();
 
   // AWK-27: Preview is in the Results bar too.
-  await page.getByRole("button", { name: t.preview }).click();
+  await page.getByRole("button", { name: t.more }).click();
   await page.getByRole("menuitem", { name: t.sidePanel }).click();
   await expect(page.getByRole("complementary", { name: t.previewPanel }).frameLocator("iframe").getByRole("heading").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath(`results-preview-${info.project.name}.png`), fullPage: true });

@@ -72,4 +72,23 @@ public sealed class CodebookTests
         Assert.Equal([null, null], Cells("q2", null, labels: false));
         Assert.Equal([null], Cells("q3", null, labels: true));
     }
+
+    [Fact]
+    public void FileUpload_HoldsTheNames_AndASecondVariableWithTheLinks()
+    {
+        var definition = JsonSerializer.Deserialize<SurveyDefinition>(
+            """{"schemaVersion":1,"languages":["en"],"defaultLanguage":"en","pages":[{"id":"p1","questions":[{"id":"q1","variable":"RECEIPT","type":"file","text":{"en":"Your receipt"},"required":false}]}]}""",
+            SurveyDefinitionJson.Options)!;
+        var book = Codebook.Of(definition, "en", id => $"https://surveys.example.org/files/{id:N}");
+        var value = new AnswerValue(Files: [new AnswerFile(Guid.Parse("0199a0b0-0000-7000-8000-000000000001"), "Spende-Maerz.pdf", 240), new AnswerFile(Guid.Parse("0199a0b0-0000-7000-8000-000000000002"), "IMG_2041.jpg", 3100)]);
+
+        var cells = book.Variables.Select(variable => book.Cell(variable, value, labels: true)).ToList();
+
+        Assert.Equal(["RECEIPT", "RECEIPT_links"], book.Variables.Select(variable => variable.Name));
+        Assert.Equal(["Your receipt", "Your receipt – Links"], book.Variables.Select(variable => variable.Label));
+        Assert.Equal([VariablePart.Answer, VariablePart.Links], book.Variables.Select(variable => variable.Part));
+        Assert.Equal(
+            ["Spende-Maerz.pdf; IMG_2041.jpg", "https://surveys.example.org/files/0199a0b0000070008000000000000001; https://surveys.example.org/files/0199a0b0000070008000000000000002"],
+            cells);
+    }
 }

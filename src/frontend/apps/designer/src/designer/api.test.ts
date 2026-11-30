@@ -16,6 +16,7 @@ describe("designerApi", () => {
       close: () => Promise.reject(new Error("not used")),
       reopen: () => Promise.reject(new Error("not used")),
       archive: () => Promise.reject(new Error("not used")),
+      restore: () => Promise.reject(new Error("not used")),
       setClosingDate: () => Promise.reject(new Error("not used")),
       setOneResponse: () => Promise.reject(new Error("not used")),
       links: () => Promise.reject(new Error("not used")),
@@ -49,6 +50,7 @@ describe("designerApi", () => {
       editTemplate: () => Promise.reject(new Error("not used")),
       copyTemplate: () => Promise.reject(new Error("not used")),
       newTemplate: () => Promise.reject(new Error("not used")),
+      offerTemplate: () => Promise.reject(new Error("not used")),
     };
     const themes = {
       list: () => Promise.resolve([{ id: "t1", name: "Acme", isDefault: true, tokens: {} }]),

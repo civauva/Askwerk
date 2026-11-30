@@ -1,0 +1,20 @@
+{
+  "Bridge": {
+    "AskwerkUrl": "https://surveys.example.org",
+    "KeyFile": "data/bridge.key",
+    "PollSeconds": 30,
+    "AllowCustomSql": false,
+    "Connections": {
+      "crm": {
+        "Provider": "sqlserver",
+        "ConnectionString": "Server=crm-db;Database=Crm;User Id=askwerk_bridge;Password=change-me;TrustServerCertificate=true"
+      }
+    }
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft": "Warning"
+    }
+  }
+}

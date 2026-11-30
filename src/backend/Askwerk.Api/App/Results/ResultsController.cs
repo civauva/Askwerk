@@ -35,6 +35,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
     private const int LatestTexts = 3;
+    private const int LatestFiles = 3;
     private static readonly DateTimeOffset Beginning = new(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset End = new(9999, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -75,7 +76,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             return new ResultsResponse(survey.Title, survey.Languages, survey.Languages.FirstOrDefault() ?? "en", false, Totals(totals), [.. versions.Select(version => version.Number)], []);
         }
 
-        var definition = shown.ReadDefinition();
+        var definition = Followed(versions, shown, filter.Version);
         var chosen = definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage;
         var stats = (await QueryAsync<StatsRow>(
             """
@@ -119,7 +120,11 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             filter,
             cancellationToken)).ToLookup(row => row.Key, StringComparer.Ordinal);
 
+        var files = await FilesAsync(Questions(definition).Where(question => question.Type == QuestionType.File).Select(question => question.Id).ToList(), filter, cancellationToken);
+
         string In(TranslatedText? text) => AnswerText.In(text, chosen, definition.DefaultLanguage);
+        var notice = PrivacyNotice.Of(definition);
+        var privacy = notice is null ? null : await PrivacyAsync(notice, versions, filter, options[notice.Id].FirstOrDefault(row => row.Code == PrivacyNotice.AgreedCode)?.Count ?? 0, cancellationToken);
 
         var questions = Questions(definition).Select(question =>
         {
@@ -148,7 +153,11 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
                         new OptionCount(option.Code, In(option.Label), cells[question.Id].Where(cell => cell.Row == row.Code && cell.Code == option.Code).Sum(cell => cell.Count), null))]))]
                     : null,
                 question.Type is QuestionType.ShortText or QuestionType.LongText ? [.. texts[question.Id].Select(text => new TextAnswer(text.Text, text.At))] : null,
-                question.Type == QuestionType.Date && stat?.Earliest is not null ? new DateSummary(stat.Earliest, stat.Latest ?? stat.Earliest) : null);
+                question.Type == QuestionType.Date && stat?.Earliest is not null ? new DateSummary(stat.Earliest, stat.Latest ?? stat.Earliest) : null,
+                question.Type != QuestionType.Privacy ? null
+                    : question.Id == notice?.Id ? privacy
+                    : new PrivacyResult(Lower(question.Privacy?.Mode ?? PrivacyMode.Inform), 0, null),
+                question.Type == QuestionType.File ? files.GetValueOrDefault(question.Id) ?? new FileSummary(0, 0, []) : null);
         });
 
         return new ResultsResponse(survey.Title, definition.Languages, definition.DefaultLanguage, true, Totals(totals), [.. versions.Select(version => version.Number)], [.. questions]);
@@ -186,7 +195,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
 
         var versions = await PublishedVersionsAsync(surveyId, cancellationToken);
         var shown = Shown(versions, filter.Version);
-        var columns = shown is null ? [] : Questions(shown.ReadDefinition()).ToList();
+        var columns = shown is null ? [] : Columns(Followed(versions, shown, filter.Version)).ToList();
         var pattern = string.IsNullOrWhiteSpace(search)
             ? ""
             : "%" + search.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
@@ -218,18 +227,25 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             var response = responses[id];
             var questions = Questions(definitions[response.SurveyVersionId]).ToDictionary(question => question.Id, StringComparer.Ordinal);
             var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            bool? agreed = null;
 
             foreach (var column in columns)
             {
-                if (questions.TryGetValue(column.Id, out var question)
-                    && answers[id].Where(answer => answer.Key == column.Id).Select(answer => answer.Answer).FirstOrDefault() is { } answer
-                    && AnswerText.Format(question, answer.ToValue(question.Type), chosen, fallback) is { } text)
+                if (!questions.TryGetValue(column.Id, out var question))
+                {
+                    continue;
+                }
+
+                var value = answers[id].Where(answer => answer.Key == column.Id).Select(answer => answer.Answer).FirstOrDefault()?.ToValue(question.Type);
+
+                if (Text(question, value, chosen, fallback) is { } text)
                 {
                     texts[column.Variable] = text;
+                    agreed = question.Type == QuestionType.Privacy ? value?.Option == PrivacyNotice.AgreedCode : agreed;
                 }
             }
 
-            return new ResponseRow(response.Id, Lower(response.Status), versions.Single(version => version.Id == response.SurveyVersionId).Number, response.Language, response.StartedAt, response.CompletedAt, Duration(response), texts);
+            return new ResponseRow(response.Id, Lower(response.Status), versions.Single(version => version.Id == response.SurveyVersionId).Number, response.Language, response.StartedAt, response.CompletedAt, Duration(response), texts, agreed);
         });
         var last = page.Count > 0 && ids.Count > size ? responses[page[^1]] : null;
 
@@ -264,7 +280,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         var fallback = definition.DefaultLanguage;
         var items = new List<AnsweredQuestion>();
 
-        foreach (var question in Questions(definition))
+        foreach (var question in Columns(definition))
         {
             var text = AnswerText.In(question.Text, language, fallback);
             var value = answers.GetValueOrDefault(question.Id)?.ToValue(question.Type);
@@ -275,7 +291,14 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
                 continue;
             }
 
-            items.Add(new AnsweredQuestion(question.Id, question.Variable, text, value is null ? null : AnswerText.Format(question, value, language, fallback)));
+            var answered = Text(question, value, language, fallback);
+            items.Add(new AnsweredQuestion(
+                question.Id,
+                question.Variable,
+                text,
+                answered,
+                question.Type == QuestionType.Privacy && answered is not null ? value?.Option == PrivacyNotice.AgreedCode : null,
+                question.Type == QuestionType.File && value?.Files is { Count: > 0 } attached ? attached : null));
         }
 
         return new ResponseDetail(response.Id, Lower(response.Status), version.Number, language, response.StartedAt, response.CompletedAt, Duration(response), items);
@@ -310,6 +333,25 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
 
     private static IEnumerable<Question> Questions(SurveyDefinition definition) =>
         definition.Pages.SelectMany(page => page.Questions).Where(question => question.Type is not (QuestionType.TextBlock or QuestionType.Image));
+
+    /// <summary>The questions with a column: not an "Information only" privacy notice, which stores nothing (AWK-101).</summary>
+    private static IEnumerable<Question> Columns(SurveyDefinition definition) =>
+        Questions(definition).Where(question => question.Type != QuestionType.Privacy || PrivacyNotice.Recorded(question));
+
+    /// <summary>
+    /// The definition Results follow: the shown version's; for all versions with an earlier privacy notice kept, so
+    /// responses that agreed to a notice removed later still show it (AWK-101).
+    /// </summary>
+    private static SurveyDefinition Followed(List<SurveyVersion> versions, SurveyVersion shown, int? number) =>
+        number is > 0
+            ? shown.ReadDefinition()
+            : PrivacyNotice.WithEarlierNotice(shown.ReadDefinition(), versions.Where(version => version.Id != shown.Id).Select(version => version.ReadDefinition()));
+
+    /// <summary>An answer as text; a "May agree to contact" notice without agreement reads "Not agreed" (AWK-101).</summary>
+    private static string? Text(Question question, AnswerValue? value, string language, string fallback) =>
+        value is not null && AnswerText.Format(question, value, language, fallback) is { } text ? text
+        : question.Type == QuestionType.Privacy && question.Privacy?.Mode == PrivacyMode.Contact ? AnswerText.Agreement(false, language, fallback)
+        : null;
 
     private static SurveyVersion? Shown(List<SurveyVersion> versions, int? number) =>
         number is > 0 ? versions.FirstOrDefault(version => version.Number == number) : versions.LastOrDefault();
@@ -388,6 +430,80 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             .ToListAsync(cancellationToken);
 
         return rows.ToLookup(row => row.answer.ResponseId, row => (row.QuestionKey, row.answer));
+    }
+
+    /// <summary>
+    /// The privacy notice's card (AWK-101): how many agreed; in "May agree to contact" also how many did not, counted
+    /// over the responses of the versions where the notice had that mode. "Must agree" keeps no one who declined.
+    /// </summary>
+    private async Task<PrivacyResult> PrivacyAsync(Question notice, List<SurveyVersion> versions, ResultsFilter filter, int agreed, CancellationToken cancellationToken)
+    {
+        var mode = notice.Privacy?.Mode ?? PrivacyMode.Inform;
+
+        if (mode != PrivacyMode.Contact)
+        {
+            return new PrivacyResult(Lower(mode), mode == PrivacyMode.Inform ? 0 : agreed, null);
+        }
+
+        var contact = versions
+            .Where(version => PrivacyNotice.Of(version.ReadDefinition()) is { Privacy.Mode: PrivacyMode.Contact } each && each.Id == notice.Id)
+            .Select(version => version.Number)
+            .ToArray();
+        var notAgreed = (await QueryAsync<CountRow>(
+            "SELECT count(*)::int AS \"Value\"" + Responses
+            + " AND v.number = ANY(@contact) AND NOT EXISTS (SELECT 1 FROM answer a JOIN survey_question q ON q.id = a.question_id"
+            + " WHERE a.response_id = r.id AND q.question_key = @notice AND @agreed = ANY(a.option_codes))",
+            filter,
+            cancellationToken,
+            new NpgsqlParameter("contact", contact),
+            new NpgsqlParameter("notice", notice.Id),
+            new NpgsqlParameter("agreed", PrivacyNotice.AgreedCode))).Single().Value;
+
+        return new PrivacyResult(Lower(mode), agreed, notAgreed);
+    }
+
+    /// <summary>
+    /// File uploads' cards (AWK-102): per question, how many files and bytes the filtered responses hold, and the latest
+    /// few with the person who sent them, when the response is an invited or identified person's.
+    /// </summary>
+    private async Task<Dictionary<string, FileSummary>> FilesAsync(List<string> questionIds, ResultsFilter filter, CancellationToken cancellationToken)
+    {
+        if (questionIds.Count == 0)
+        {
+            return [];
+        }
+
+        const string Files =
+            """
+
+            FROM response_file f JOIN response r ON r.id = f.response_id JOIN survey_version v ON v.id = r.survey_version_id
+            WHERE r.survey_id = @survey AND (@status = 'all' OR r.status = @status)
+              AND r.started_at >= @from AND r.started_at < @to AND (@version = 0 OR v.number = @version)
+              AND f.question_key = ANY(@questions)
+            """;
+        var questions = new NpgsqlParameter("questions", questionIds.ToArray());
+        var totals = await QueryAsync<FileTotalRow>(
+            "SELECT f.question_key AS \"Key\", count(*)::int AS \"Count\", sum(f.size)::bigint AS \"Bytes\"" + Files + " GROUP BY f.question_key",
+            filter,
+            cancellationToken,
+            questions);
+        var latest = (await QueryAsync<FileRow>(
+            $"""
+            SELECT t."Key", t."Id", t."ResponseId", t."Name", t."Size", t."CreatedAt", t."Person" FROM (
+                SELECT f.question_key AS "Key", f.id AS "Id", f.response_id AS "ResponseId", f.original_name AS "Name", f.size AS "Size",
+                       f.created_at AS "CreatedAt", coalesce(p.name, p.email, r.respondent_email) AS "Person",
+                       row_number() OVER (PARTITION BY f.question_key ORDER BY f.created_at DESC, f.id DESC) AS n
+                {Files.Replace("JOIN survey_version v", "LEFT JOIN participant p ON p.id = r.participant_id JOIN survey_version v", StringComparison.Ordinal)}
+            ) t WHERE t.n <= {LatestFiles} ORDER BY t."Key", t."CreatedAt" DESC
+            """,
+            filter,
+            cancellationToken,
+            new NpgsqlParameter("questions", questionIds.ToArray()))).ToLookup(row => row.Key, StringComparer.Ordinal);
+
+        return totals.ToDictionary(
+            total => total.Key,
+            total => new FileSummary(total.Count, total.Bytes, [.. latest[total.Key].Select(row => new ResultFile(row.Id, row.ResponseId, row.Name, row.Size, row.CreatedAt, string.IsNullOrWhiteSpace(row.Person) ? null : row.Person))]),
+            StringComparer.Ordinal);
     }
 
     private Task<List<T>> QueryAsync<T>(string sql, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
@@ -480,6 +596,32 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public DateTimeOffset At { get; set; }
     }
 
+    private sealed class FileTotalRow
+    {
+        public string Key { get; set; } = "";
+
+        public int Count { get; set; }
+
+        public long Bytes { get; set; }
+    }
+
+    private sealed class FileRow
+    {
+        public string Key { get; set; } = "";
+
+        public Guid Id { get; set; }
+
+        public Guid ResponseId { get; set; }
+
+        public string Name { get; set; } = "";
+
+        public long Size { get; set; }
+
+        public DateTimeOffset CreatedAt { get; set; }
+
+        public string? Person { get; set; }
+    }
+
     private sealed class CountRow
     {
         public int Value { get; set; }
@@ -546,6 +688,8 @@ public sealed record ResultTotals(int Responses, int Complete, int Partial, doub
 /// <param name="Rows">Matrix: counts per row.</param>
 /// <param name="Latest">Texts: the latest answers.</param>
 /// <param name="Dates">Dates: earliest and latest.</param>
+/// <param name="Privacy">Privacy notices: the mode and how many agreed (AWK-101).</param>
+/// <param name="Files">File uploads: how many files and bytes, and the latest files (AWK-102).</param>
 public sealed record QuestionResult(
     string Id,
     string Variable,
@@ -559,7 +703,30 @@ public sealed record QuestionResult(
     NpsSummary? Nps,
     IReadOnlyList<MatrixRowResult>? Rows,
     IReadOnlyList<TextAnswer>? Latest,
-    DateSummary? Dates);
+    DateSummary? Dates,
+    PrivacyResult? Privacy,
+    FileSummary? Files = null);
+
+/// <summary>A file upload's files (AWK-102).</summary>
+/// <param name="Count">Files the responses hold.</param>
+/// <param name="Bytes">Their size together.</param>
+/// <param name="Latest">The latest few, newest first.</param>
+public sealed record FileSummary(int Count, long Bytes, IReadOnlyList<ResultFile> Latest);
+
+/// <summary>A file in Results (AWK-102).</summary>
+/// <param name="Id">The file; downloaded at /api/app/surveys/{surveyId}/files/{id}.</param>
+/// <param name="ResponseId">The response it belongs to.</param>
+/// <param name="Name">Its name as uploaded.</param>
+/// <param name="Size">Bytes.</param>
+/// <param name="CreatedAt">When it was uploaded.</param>
+/// <param name="Person">The invited or identified person who sent it; null when anonymous.</param>
+public sealed record ResultFile(Guid Id, Guid ResponseId, string Name, long Size, DateTimeOffset CreatedAt, string? Person);
+
+/// <summary>A privacy notice's agreement (AWK-101).</summary>
+/// <param name="Mode">inform, required or contact.</param>
+/// <param name="Agreed">Responses that agreed; 0 for inform, which asks nothing.</param>
+/// <param name="NotAgreed">Contact only: responses that did not agree; null otherwise ("Must agree" keeps no one who declined).</param>
+public sealed record PrivacyResult(string Mode, int Agreed, int? NotAgreed);
 
 /// <summary>How often an option was chosen.</summary>
 /// <param name="Code">The option's code.</param>
@@ -626,7 +793,8 @@ public sealed record ResponseColumn(string Id, string Variable, string Type, str
 /// <param name="CompletedAt">Finished (UTC).</param>
 /// <param name="DurationSeconds">Time to finish.</param>
 /// <param name="Answers">Answers as text, by the column's variable name.</param>
-public sealed record ResponseRow(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyDictionary<string, string> Answers);
+/// <param name="Agreed">Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101).</param>
+public sealed record ResponseRow(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyDictionary<string, string> Answers, bool? Agreed);
 
 /// <summary>One response with all its answers.</summary>
 /// <param name="Id">The response.</param>
@@ -644,4 +812,6 @@ public sealed record ResponseDetail(Guid Id, string Status, int Version, string 
 /// <param name="Variable">Its variable name.</param>
 /// <param name="Text">Its text.</param>
 /// <param name="Value">The answer as text; null when not answered.</param>
-public sealed record AnsweredQuestion(string Id, string Variable, string Text, string? Value);
+/// <param name="Agreed">The privacy notice: whether agreed; null for every other question (AWK-101).</param>
+/// <param name="Files">File uploads: the attached files, each downloaded at /api/app/surveys/{surveyId}/files/{id} (AWK-102).</param>
+public sealed record AnsweredQuestion(string Id, string Variable, string Text, string? Value, bool? Agreed = null, IReadOnlyList<AnswerFile>? Files = null);

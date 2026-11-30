@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWK-101 privacy notice</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --soft: #fbe6da; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 8px; color: var(--muted); max-width: 1180px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+.row { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.12); overflow: hidden; }
+.muted { color: var(--muted); font-size: 13px; }
+.mono { font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ph { background: #fff1c2; border: 1px dashed #c99a06; border-radius: 4px; padding: 0 4px; color: #6b4e00; font-weight: 600; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); font: 600 13px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.callout { font: 600 12px/1.4 "IBM Plex Mono"; color: #8f360a; background: #fff; border: 1px solid #f0c9b2; border-radius: 6px; padding: 7px 10px; max-width: 360px; margin-top: 10px; }
+/* Editor */
+.editor { display: grid; grid-template-columns: 210px 1fr 340px; width: 1180px; min-height: 560px; }
+.outline { border-right: 1px solid var(--line); padding: 16px; background: #fbfaf8; font-size: 13px; }
+.outline div { padding: 6px 8px; border-radius: 6px; }
+.outline .on { background: var(--soft); font-weight: 600; }
+.canvas { background: #f3f0eb; padding: 22px 26px; }
+.qcard { background: #fff; border: 2px solid var(--signal); border-radius: 8px; padding: 16px 18px; }
+.qcard .tag { font: 600 11px/1 "IBM Plex Mono"; color: var(--signal); letter-spacing: .05em; margin-bottom: 8px; }
+.qcard h3 { margin: 0 0 8px; font: 700 19px/1.25 "IBM Plex Sans Condensed"; }
+.qcard p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.55; }
+.switch { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+.sw { width: 38px; height: 22px; border-radius: 11px; background: #cfc9c0; position: relative; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.sw.on { background: var(--signal); } .sw.on::after { left: 19px; }
+.modeline { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--muted); }
+.next { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.inspector { border-left: 1px solid var(--line); padding: 16px 18px; font-size: 13px; }
+.inspector h4 { margin: 16px 0 6px; font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.field { border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: #fff; }
+.choice { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+.choice.on { border-color: var(--signal); background: #fff8f4; }
+.dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #8a837a; margin-top: 3px; }
+.on .dot { border-color: var(--signal); box-shadow: inset 0 0 0 3px #fff; background: var(--signal); }
+.choice b { font-size: 13.5px; } .choice small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.cq { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+.box { width: 14px; height: 14px; border: 1.5px solid #8a837a; border-radius: 3px; }
+.box.on { background: var(--signal); border-color: var(--signal); }
+.box.fixed { background: #b8b1a8; border-color: #b8b1a8; }
+.problem { margin-top: 12px; padding: 8px 10px; background: #fff3f3; border: 1px solid #f1c4c4; border-radius: 6px; color: #8e1f1f; font-size: 12.5px; }
+/* Runner */
+.phone { width: 360px; background: #f6f5f2; border-radius: 22px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 16px 14px 22px; }
+.phone .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.phone .logo { width: 26px; height: 26px; border-radius: 50%; background: #c2410c; color: #fff; font: 700 11px/26px "IBM Plex Sans"; text-align: center; }
+.phone .prog { flex: 1; height: 4px; background: #e6dcd2; border-radius: 2px; } .phone .prog i { display: block; width: 20%; height: 4px; background: var(--signal); border-radius: 2px; }
+.rcard { background: #fff; border-radius: 12px; padding: 18px 16px; }
+.rcard h3 { margin: 0 0 8px; font: 700 20px/1.2 "IBM Plex Sans Condensed"; }
+.rcard p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; color: #2b2825; }
+.rcard a { color: var(--signal); }
+.agree { display: flex; align-items: center; gap: 10px; border: 1px solid #e0d8cf; border-radius: 10px; padding: 10px 12px; margin: 6px 0 14px; font-weight: 600; font-size: 14px; }
+.nav { display: flex; justify-content: flex-end; }
+.go { background: var(--signal); color: #fff; font-weight: 700; padding: 10px 18px; border-radius: 8px; font-size: 14px; }
+.cap { font: 600 12px/1.4 "IBM Plex Sans"; margin: 0 0 6px; }
+.cap small { display: block; color: var(--muted); font-weight: 400; }
+.hidden-q { border: 1px dashed #c9c1b7; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.q { border-top: 1px solid #eee7df; padding-top: 10px; margin-top: 10px; font-size: 13px; }
+.q b { display: block; margin-bottom: 6px; } .input { border: 1px solid #d8cfc5; border-radius: 8px; height: 34px; }
+/* Results */
+.results { width: 1180px; display: grid; grid-template-columns: 380px 1fr; }
+.rescard { padding: 18px 20px; border-right: 1px solid var(--line); }
+.bars div { display: grid; grid-template-columns: 110px 1fr 46px; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0; }
+.bars i { display: block; height: 12px; border-radius: 3px; background: var(--signal); }
+table { border-collapse: collapse; font-size: 13px; width: 100%; }
+th { text-align: left; font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 10px; border-bottom: 1px solid var(--line); background: #faf9f6; }
+td { padding: 9px 10px; border-bottom: 1px solid #f0ece6; }
+.ok { color: #2f8a4c; font-weight: 600; } .no { color: var(--muted); }
+.publish { width: 460px; padding: 18px 20px; font-size: 13.5px; }
+.publish h3 { margin: 0 0 10px; font: 600 18px/1.2 "IBM Plex Sans"; }
+.issue { display: flex; gap: 10px; padding: 9px 10px; border: 1px solid #f1c4c4; background: #fff6f6; border-radius: 6px; margin-bottom: 6px; }
+.issue b { color: #8e1f1f; }
+</style>
+</head>
+<body>
+<h1 class="sheet">AWK-101 · Privacy notice (Datenschutzhinweis)</h1>
+<p class="sheet">A question type at the very beginning of a survey: a ready-made notice in English and German with <span class="ph">[placeholders]</span> the author replaces, and one setting for what the respondent does: <b>Information only</b>, <b>Must agree</b>, or <b>May agree to contact</b>. Editor in English, respondent in German, as the two product languages.</p>
+
+<!-- 1 Editor -->
+<div class="label"><b>1 · Editor</b> — added from the type menu, it goes first on page 1 with the template; placeholders are highlighted and named as a problem until replaced</div>
+<div class="card editor">
+  <div class="outline">
+    <div class="mono" style="padding:0 8px 8px">Page 1</div>
+    <div class="on">🔒 Privacy notice</div>
+    <div>Q1 · How did you hear about us?</div>
+    <div>Q2 · Your email address</div>
+    <div>Q3 · Your phone number</div>
+    <div>Q4 · May we call you?</div>
+    <div class="mono" style="padding:14px 8px 8px">Page 2</div>
+    <div>Q5 · How satisfied are you?</div>
+  </div>
+  <div class="canvas">
+    <div class="qcard">
+      <div class="tag">PRIVACY NOTICE · ALWAYS FIRST</div>
+      <h3>Information on data protection</h3>
+      <p>Because your opinion matters to us, we will store your answers to this questionnaire so that we can report on our topics even better and more specifically in future. The email address and phone number you give are used for <span class="ph">[purpose of the contact data, e.g. future donor communication]</span>. Under Article 15 GDPR you have the right to information about the personal data stored about you, and under Articles 16 ff. GDPR you may at any time request the correction, deletion and blocking of individual personal data. Information on data protection: <span class="ph">[Link to the privacy policy]</span>. You may also request it in writing from <span class="ph">[Organisation]</span> and object to the use of your data at any time. For data protection requests please use <span class="ph">[Link to the data protection web service]</span> – a letter or an email is just as fine.</p>
+      <span class="switch"><span class="sw"></span> I agree</span>
+      <div class="modeline">May agree to contact · without it, Q2, Q3 and Q4 are not shown and not stored</div>
+    </div>
+    <div class="next">Q1 · How did you hear about us? …</div>
+  </div>
+  <div class="inspector">
+    <div class="mono">Privacy notice</div>
+    <h4>Heading</h4>
+    <div class="field">Information on data protection</div>
+    <h4>Notice</h4>
+    <div class="field" style="height:64px;color:#6b655e">Because your opinion matters to us, we will store … <span class="ph">[Organisation]</span> …</div>
+    <h4>What the respondent does</h4>
+    <div class="choice"><span class="dot"></span><b>Information only</b><small>The notice, nothing to tick.</small></div>
+    <div class="choice"><span class="dot"></span><b>Must agree</b><small>Without “I agree” they can't take part; nothing is stored.</small></div>
+    <div class="choice on"><span class="dot"></span><b>May agree to contact</b><small>Without “I agree” the contact questions are skipped.</small></div>
+    <h4>Switch label</h4>
+    <div class="field">I agree</div>
+    <h4>Contact questions</h4>
+    <div class="cq"><span class="box fixed"></span> Q2 · Your email address <span class="muted">· always (Email)</span></div>
+    <div class="cq"><span class="box fixed"></span> Q3 · Your phone number <span class="muted">· always (Phone)</span></div>
+    <div class="cq"><span class="box on"></span> Q4 · May we call you?</div>
+    <div class="cq"><span class="box"></span> Q1 · How did you hear about us?</div>
+    <div class="cq"><span class="box"></span> Q5 · How satisfied are you?</div>
+    <div class="problem">4 placeholders left in English: replace them before publishing.</div>
+  </div>
+</div>
+<div class="callout">The notice can't be moved below another question; Delete removes it like any question (with Undo).</div>
+
+<!-- 2 Respondent -->
+<div class="label"><b>2 · Respondent</b> — the same notice in each mode (German; placeholders replaced by the organisation)</div>
+<div class="row">
+  <div>
+    <p class="cap">Information only<small>Read, then Weiter.</small></p>
+    <div class="phone"><div class="bar"><span class="logo">NB</span><span class="prog"><i></i></span><span class="muted">1 von 5</span></div>
+      <div class="rcard"><h3>Informationen zum Datenschutz</h3>
+        <p>Da uns Ihre Meinung wichtig ist, werden wir die Antworten auf dem Fragebogen speichern … Informationen zum Datenschutz: <a>www.nordbach.example/datenschutz</a> …</p>
+        <div class="nav"><span class="go">Weiter</span></div></div></div>
+  </div>
+  <div>
+    <p class="cap">Must agree<small>Weiter without the switch → the closing screen.</small></p>
+    <div class="phone"><div class="bar"><span class="logo">NB</span><span class="prog"><i></i></span><span class="muted">1 von 5</span></div>
+      <div class="rcard"><h3>Informationen zum Datenschutz</h3>
+        <p>Da uns Ihre Meinung wichtig ist, werden wir die Antworten … speichern …</p>
+        <div class="agree"><span class="sw"></span> Ich stimme zu</div>
+        <div class="nav"><span class="go">Weiter</span></div></div></div>
+    <div class="phone" style="margin-top:14px"><div class="rcard"><h3>Danke für Ihre Zeit</h3>
+        <p>Ohne Ihre Zustimmung können wir Ihre Antworten nicht aufnehmen. Es wurde nichts gespeichert.</p>
+        <div class="nav" style="justify-content:space-between"><span class="btn">‹ Zurück</span></div></div></div>
+  </div>
+  <div>
+    <p class="cap">May agree to contact<small>Without the switch, Email, Phone and “May we call you?” don't appear.</small></p>
+    <div class="phone"><div class="bar"><span class="logo">NB</span><span class="prog"><i></i></span><span class="muted">1 von 5</span></div>
+      <div class="rcard"><h3>Informationen zum Datenschutz</h3>
+        <p>… Die Bekanntgabe der E-Mail-Adresse und der Telefonnummer dient der künftigen Spendenkommunikation …</p>
+        <div class="agree"><span class="sw"></span> Ich stimme zu</div>
+        <div class="q"><b>Wie haben Sie von uns erfahren?</b><div class="input"></div></div>
+        <div class="nav" style="margin-top:12px"><span class="go">Weiter</span></div></div></div>
+  </div>
+</div>
+
+<!-- 3 Publish -->
+<div class="label"><b>3 · Publish</b> — placeholders block publishing, with a jump to the notice</div>
+<div class="card publish">
+  <h3>Publish “Spenderumfrage 2026”?</h3>
+  <div class="issue"><b>!</b><div><b>Privacy notice: 4 placeholders left (English, German)</b><br><span class="muted">[Organisation], [Link to the privacy policy] … · <u>Go to the notice</u></span></div></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span class="btn">Cancel</span><span class="btn primary" style="opacity:.45">Publish</span></div>
+</div>
+
+<!-- 4 Results -->
+<div class="label"><b>4 · Results and export</b> — agreement per response; the export has one column (1 = agreed)</div>
+<div class="card results">
+  <div class="rescard">
+    <div class="mono">Privacy notice · May agree to contact</div>
+    <h3 style="margin:6px 0 4px;font:600 16px/1.3 'IBM Plex Sans'">Information on data protection</h3>
+    <div class="bars">
+      <div><span>Agreed</span><i style="width:72%"></i><span>72 %</span></div>
+      <div><span>Not agreed</span><i style="width:28%;background:#b8b1a8"></i><span>28 %</span></div>
+    </div>
+    <div class="muted">412 responses · contact questions shown to 297</div>
+  </div>
+  <table>
+    <tr><th>Response</th><th>Completed</th><th>Privacy</th><th>Email</th><th>Phone</th></tr>
+    <tr><td>#412</td><td>25 Nov 2026, 14:31</td><td class="ok">Agreed</td><td>lena.hofer@example.at</td><td>+43 1 234 5678</td></tr>
+    <tr><td>#411</td><td>25 Nov 2026, 14:02</td><td class="no">Not agreed</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>#410</td><td>25 Nov 2026, 13:47</td><td class="ok">Agreed</td><td>jakob.wimmer@example.at</td><td class="no">—</td></tr>
+  </table>
+</div>
+<div class="callout">Must agree: only those who agreed are stored, so the card shows “Agreed 100 %” and the number who left at the notice is not kept. Information only: the card says “Shown to everyone”.</div>
+</body>
+</html>

@@ -27,6 +27,9 @@ public sealed record HandoverClaims(Guid TenantId, string Subject, string Email,
 
     /// <summary>Gets the host's language (claim locale), which wins over the browser's.</summary>
     public string? Locale { get; init; }
+
+    /// <summary>Gets the External ID of the person whose answers an embedded person view shows (W48), from the claim person.</summary>
+    public string? Person { get; init; }
 }
 
 /// <summary>Reads and checks hand-over tokens.</summary>
@@ -129,6 +132,7 @@ public static class HandoverTokens
             {
                 Survey = Guid.TryParse(Text(payload, "survey"), out var survey) ? survey : null,
                 Locale = Text(payload, "locale") is { Length: > 0 and <= 10 } locale ? locale : null,
+                Person = Text(payload, "person")?.Trim() is { Length: > 0 and <= 200 } person ? person : null,
             };
         }
         catch (Exception error) when (error is FormatException or JsonException or CryptographicException or InvalidOperationException)

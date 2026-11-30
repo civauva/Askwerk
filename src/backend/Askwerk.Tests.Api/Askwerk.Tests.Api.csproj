@@ -5,12 +5,15 @@
     <ProjectReference Include="../Askwerk.HealthProbe/Askwerk.HealthProbe.csproj" />
     <!-- The C# SDK, tested against this API with the TypeScript and Python SDKs (AWK-26). -->
     <ProjectReference Include="../../sdks/csharp/Askwerk.Sdk/Askwerk.Sdk.csproj" />
+    <!-- The bridge, run against this API and real SQL Server, PostgreSQL and MySQL databases (AWK-106). -->
+    <ProjectReference Include="../../bridge/Askwerk.Bridge/Askwerk.Bridge.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="MySqlConnector" />
   </ItemGroup>
   <ItemGroup>
     <!-- The same PostgreSQL fixture as the integration tests. -->

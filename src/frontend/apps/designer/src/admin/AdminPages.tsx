@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./admin.css";
-import { ApiError, type CreatedOrganisation, type InstallationAdministrator, type InstallationClient, type InstallationInfo, type InstallationOrganisations, type MembersClient, type OrganisationClient, type OrganisationDetails, type RemovalCounts } from "@askwerk/app-client";
+import { ApiError, organisationLogoUrl, type CreatedOrganisation, type InstallationAdministrator, type InstallationClient, type InstallationInfo, type InstallationOrganisations, type MembersClient, type OrganisationClient, type OrganisationDetails, type RemovalCounts } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog, DialogActions, Field, RowTools, type DataGridColumn, type RowTool } from "@askwerk/ui";
+import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog, DialogActions, Field, RowTools, Switch, type DataGridColumn, type RowTool } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { adminMessages, type AdminMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { suggestSlug } from "../partners/CustomersPage";
+import { initialsOf } from "../account/ProfileMenu";
 
 type T = (key: AdminMessageKey, values?: Record<string, string | number>) => string;
 const useT = (locale: Locale): T => useMemo(() => createTranslator(adminMessages, locale), [locale]);
@@ -16,7 +18,87 @@ const fieldCode = (error: unknown, field: string) => (error instanceof ApiError 
  * Administration → Organisation (AWK-38, W29): the organisation's name and short name, its time zone, and for owners
  * transferring ownership and deleting it.
  */
-export function OrganisationPage({ client, members, locale, onDeleted }: { client: OrganisationClient; members: Pick<MembersClient, "list">; locale: Locale; onDeleted: () => void }) {
+/**
+ * The organisation's logo (AWK-102): shown beside its name in the sidebar, and the logo of its surveys, emails and PDFs
+ * whose theme has none. Owners and admins upload, replace and remove it; everyone else sees it.
+ */
+function LogoSection({ t, details, manager, client, onChanged }: { t: T; details: OrganisationDetails; manager: boolean; client: Pick<OrganisationClient, "uploadLogo" | "removeLogo">; onChanged: () => void }) {
+  const id = useId();
+  const [problem, setProblem] = useState<AdminMessageKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const logo = details.logo ?? null;
+  const upload = (file: File | undefined) => {
+    if (file === undefined) {
+      return;
+    }
+
+    setProblem(null);
+    setBusy(true);
+    client.uploadLogo(file).then(
+      () => (setBusy(false), onChanged()),
+      (error: unknown) => {
+        const code = fieldCode(error, "file");
+        setBusy(false);
+        setProblem(code === "file-too-large" ? "logoTooLarge" : code === "file-type-not-allowed" ? "logoNotImage" : "logoFailed");
+      },
+    );
+  };
+
+  return (
+    <section className="admin__section" aria-labelledby={`${id}-logo`}>
+      <div>
+        <h2 id={`${id}-logo`}>{t("logo")}</h2>
+        <p>{t("logoText")}</p>
+      </div>
+      <div className="admin__form">
+        <div className="admin__logo">
+          <div className={logo === null ? "admin__logo-well admin__logo-well--empty" : "admin__logo-well"}>{logo === null ? t("noLogo") : <img src={organisationLogoUrl(details.id, logo)} alt={t("logoOf", { name: details.name })} />}</div>
+          {manager && (
+            <div className="admin__row">
+              <label className="admin__button admin__file" aria-busy={busy}>
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="admin__file-input" aria-describedby={`${id}-logo-hint`} onChange={(event) => (upload(event.target.files?.[0]), (event.target.value = ""))} />
+                {t(logo === null ? "uploadLogo" : "replaceLogo")}
+              </label>
+              {logo !== null && (
+                <button type="button" className="admin__plain-link" onClick={() => void client.removeLogo().then(onChanged, () => setProblem("logoFailed"))}>
+                  {t("removeLogo")}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {problem !== null && (
+          <p className="admin__problem" role="alert">
+            {t(problem)}
+          </p>
+        )}
+        {manager && (
+          <p className="admin__hint" id={`${id}-logo-hint`}>
+            {t("logoHint")}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function OrganisationPage({
+  client,
+  members,
+  locale,
+  onDeleted,
+  onContactsChanged = () => undefined,
+  onRenamed = () => undefined,
+}: {
+  client: OrganisationClient;
+  members: Pick<MembersClient, "list">;
+  locale: Locale;
+  onDeleted: () => void;
+  /** Contacts were switched on or off (W59): the menu follows. */
+  onContactsChanged?: () => void;
+  /** The name was saved: the sidebar follows. */
+  onRenamed?: () => void;
+}) {
   const t = useT(locale);
   const id = useId();
   const [details, setDetails] = useState<OrganisationDetails | null>(null);
@@ -51,7 +133,7 @@ export function OrganisationPage({ client, members, locale, onDeleted }: { clien
     setSaved(false);
     setErrors({});
     client.change(name.trim(), slug.trim()).then(
-      () => (setSaved(true), load()),
+      () => (setSaved(true), load(), onRenamed()),
       (error: unknown) => {
         const nameCode = fieldCode(error, "name");
         const slugCode = fieldCode(error, "slug");
@@ -67,8 +149,7 @@ export function OrganisationPage({ client, members, locale, onDeleted }: { clien
   return (
     <main className="admin" lang={locale}>
       <PageBar path={[{ place: "administration" }]} title={t("organisation")} />
-      <h1>{t("organisation")}</h1>
-      <p className="admin__lead">{t("organisationLead", { name: details.name, date: day(locale, details.createdAt), members: details.members, surveys: details.surveys })}</p>
+      <p className="admin__lead">{t("organisationLead", { name: details.name, date: day(locale, details.createdAt), members: details.members === 1 ? t("oneMember") : t("manyMembers", { count: details.members }), surveys: details.surveys === 1 ? t("oneSurvey") : t("manySurveys", { count: details.surveys }) })}</p>
 
       <section className="admin__section" aria-labelledby={`${id}-name`}>
         <div>
@@ -100,6 +181,7 @@ export function OrganisationPage({ client, members, locale, onDeleted }: { clien
           )}
         </div>
       </section>
+      <LogoSection t={t} details={details} manager={manager} client={client} onChanged={() => (load(), onRenamed())} />
       <section className="admin__section" aria-labelledby={`${id}-zone`}>
         <div>
           <h2 id={`${id}-zone`}>{t("defaults")}</h2>
@@ -107,6 +189,31 @@ export function OrganisationPage({ client, members, locale, onDeleted }: { clien
         </div>
         <div className="admin__form">
           <p className="admin__value admin__mono">{details.timeZone}</p>
+        </div>
+      </section>
+      <section className="admin__section" aria-labelledby={`${id}-contacts`}>
+        <div>
+          <h2 id={`${id}-contacts`}>{t("contacts")}</h2>
+          <p>{t("contactsText")}</p>
+        </div>
+        <div className="admin__form">
+          <label className="admin__checkbox">
+            <input
+              type="checkbox"
+              checked={details.contactsOn !== false}
+              disabled={!manager || details.contactsSetBy != null}
+              onChange={(event) => {
+                const on = event.target.checked;
+                setDetails({ ...details, contactsOn: on });
+                void client.setContacts(on).then(onContactsChanged, () => (setDetails(details), setFailed(true)));
+              }}
+            />
+            <span>
+              <b>{t("contactsOn")}</b>
+              {details.contactsSetBy != null && <span className="admin__pill">{t("contactsSetBy", { partner: details.contactsSetBy })}</span>}
+              <small>{details.contactsSetBy != null ? t("contactsPartnerDecides") : details.isPartner === true ? t("contactsForCustomers") : t("contactsOffText")}</small>
+            </span>
+          </label>
         </div>
       </section>
       {details.role === "owner" && (
@@ -171,7 +278,7 @@ export function OrganisationPage({ client, members, locale, onDeleted }: { clien
 /** Whole days until a deleted organisation's data is removed, at least 0. */
 const daysUntil = (at: string) => Math.max(0, Math.ceil((new Date(at).getTime() - Date.now()) / 86_400_000));
 
-export function OrganisationsPage({ client, locale, startNew = false }: { client: Pick<InstallationClient, "organisations" | "createOrganisation" | "suspend" | "resume" | "deleteOrganisation" | "restore" | "removal" | "removeData">; locale: Locale; startNew?: boolean }) {
+export function OrganisationsPage({ client, locale, startNew = false }: { client: Pick<InstallationClient, "organisations" | "createOrganisation" | "suspend" | "resume" | "deleteOrganisation" | "restore" | "removal" | "removeData" | "markPartner" | "supportedBy">; locale: Locale; startNew?: boolean }) {
   const t = useT(locale);
   const id = useId();
   const [list, setList] = useState<InstallationOrganisations | null>(null);
@@ -181,6 +288,7 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
   const [created, setCreated] = useState<{ name: string; answer: CreatedOrganisation } | null>(null);
   const [purging, setPurging] = useState<{ id: string; name: string; slug: string } | null>(null);
   const [purged, setPurged] = useState<string | null>(null);
+  const [partnerProblem, setPartnerProblem] = useState<string | null>(null);
   const load = useCallback(() => {
     client.organisations().then(setList, () => setFailed(true));
   }, [client]);
@@ -188,6 +296,13 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
   useEffect(load, [load]);
 
   type Row = InstallationOrganisations["items"][number];
+  // Partners (W52, AWK-85): who is one, and which partner supports each other organisation.
+  const partners = (list?.items ?? []).filter((item) => item.isPartner === true && item.status !== "deleted");
+  const partnerChange = (work: Promise<void>) =>
+    work.then(
+      () => (setPartnerProblem(null), load()),
+      (error: unknown) => setPartnerProblem(error instanceof ApiError && error.problem.code === "has-customers" ? t("partnerHasCustomers") : t("failed")),
+    );
   const columns: DataGridColumn<Row>[] = [
     {
       key: "name",
@@ -196,18 +311,48 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
       cell: (row) => (
         <span className="admin__org">
           <span className="admin__mark" aria-hidden="true">
-            {row.name.slice(0, 2).toUpperCase()}
+            {/* The same initials as the sidebar's organisation menu (AWK-100). */}
+            {initialsOf(row.name)}
           </span>
-          <b>{row.name}</b>
+          {/* The short name under the name, not a column of its own, so the table fits beside the sidebar (AWK-100). */}
+          <span className="admin__org-name">
+            <b>{row.name}</b>
+            <span className="admin__mono admin__muted">{row.slug}</span>
+          </span>
         </span>
       ),
     },
-    { key: "slug", header: t("colShortName"), cell: (row) => <span className="admin__mono">{row.slug}</span> },
     { key: "owner", header: t("colOwner"), cell: (row) => row.owner ?? <span className="admin__muted">{t("ownerPending")}</span> },
     { key: "members", header: t("colMembers"), align: "end", cell: (row) => row.members },
     { key: "surveys", header: t("colSurveys"), align: "end", cell: (row) => row.surveys },
     { key: "responses", header: t("colResponses"), align: "end", cell: (row) => row.responses.toLocaleString(locale === "de" ? "de" : "en-GB") },
     { key: "created", header: t("colCreated"), cell: (row) => new Intl.DateTimeFormat(locale === "de" ? "de" : "en-GB", { day: "numeric", month: "short" }).format(new Date(row.createdAt)) },
+    {
+      key: "partner",
+      header: t("colPartner"),
+      cell: (row) =>
+        row.status === "deleted" ? null : (
+          // The column says Partner; a label on every row read as a fact ("has customers") and widened the table (AWK-100).
+          <Switch
+            label={<span className="admin__hidden">{t("partnerOf", { name: row.name })}</span>}
+            checked={row.isPartner === true}
+            disabled={row.partnerId != null}
+            onChange={(on) => void partnerChange(client.markPartner(row.id, on))}
+          />
+        ),
+    },
+    {
+      key: "supportedBy",
+      header: t("colSupportedBy"),
+      cell: (row) =>
+        row.isPartner === true ? (
+          <span className="admin__muted">{Number(row.customers ?? 0) === 1 ? t("customerCountOne") : t("customerCount", { count: Number(row.customers ?? 0) })}</span>
+        ) : row.status === "deleted" || partners.length === 0 ? (
+          (row.partnerName ?? <span className="admin__muted">{t("noPartner")}</span>)
+        ) : (
+          <SupportedBy t={t} row={row} partners={partners} onChange={(partnerId) => void partnerChange(client.supportedBy(row.id, partnerId))} />
+        ),
+    },
     {
       key: "status",
       header: t("colStatus"),
@@ -254,12 +399,7 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
           </button>
         }
       />
-      <div className="admin__head">
-        <div>
-          <h1>{t("organisations")}</h1>
-          <p className="admin__lead">{t("organisationsLead")}</p>
-        </div>
-      </div>
+      <p className="admin__lead">{t("organisationsLead")}</p>
       {created !== null && (
         <p className="admin__done" role="status">
           {created.answer.ownerJoined
@@ -273,6 +413,11 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
       {purged !== null && (
         <p className="admin__done" role="status">
           {t("removedData", { name: purged })}
+        </p>
+      )}
+      {partnerProblem !== null && (
+        <p className="admin__problem" role="alert">
+          {partnerProblem}
         </p>
       )}
       {list !== null && (
@@ -339,6 +484,27 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
   );
 }
 
+/** Which partner supports an organisation (W52): a choice of the partners, or none. */
+function SupportedBy({ t, row, partners, onChange }: { t: T; row: InstallationOrganisations["items"][number]; partners: InstallationOrganisations["items"]; onChange: (partnerId: string | null) => void }) {
+  const id = useId();
+  const none = "none";
+
+  return (
+    <span className="admin__choice">
+      <span id={id} className="admin__hidden">
+        {t("supportedByOf", { name: row.name })}
+      </span>
+      <ComboBox
+        labelledBy={id}
+        options={[{ value: none, label: t("noPartner") }, ...partners.filter((partner) => partner.id !== row.id).map((partner) => ({ value: partner.id, label: partner.name }))]}
+        value={row.partnerId ?? none}
+        onChange={(value) => value !== (row.partnerId ?? none) && onChange(value === none ? null : value)}
+        texts={{ choose: t("colSupportedBy") }}
+      />
+    </span>
+  );
+}
+
 /** Removing a deleted organisation's data now (AWK-39, W30): what goes, confirmed by typing the short name. */
 function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: T; organisation: { name: string; slug: string }; counts: () => Promise<RemovalCounts>; onCancel: () => void; onRemove: () => Promise<void> }) {
   const id = useId();
@@ -398,7 +564,9 @@ function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: 
 
 function NewOrganisationDialog({ t, id, onCancel, onCreate }: { t: T; id: string; onCancel: () => void; onCreate: (name: string, slug: string, owner: string) => Promise<void> }) {
   const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
+  // The short name follows the name while typing (AWK-100), until it is changed by hand.
+  const [typedSlug, setSlug] = useState<string | null>(null);
+  const slug = typedSlug ?? suggestSlug(name);
   const [owner, setOwner] = useState("");
   const [errors, setErrors] = useState<{ name?: string; slug?: string; owner?: string }>({});
 
@@ -424,7 +592,7 @@ function NewOrganisationDialog({ t, id, onCancel, onCreate }: { t: T; id: string
           <input id={`${id}-new-name`} className="admin__input" maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
         <Field label={t("shortName")} {...(errors.slug !== undefined && { error: errors.slug })}>
-          <input className="admin__input admin__mono" maxLength={40} value={slug} placeholder={name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")} onChange={(event) => setSlug(event.target.value)} />
+          <input className="admin__input admin__mono" maxLength={40} value={slug} onChange={(event) => setSlug(event.target.value)} />
         </Field>
         <Field label={t("ownerEmail")} hint={t("ownerEmailNote")} {...(errors.owner !== undefined && { error: errors.owner })}>
           <input className="admin__input" type="email" value={owner} onChange={(event) => setOwner(event.target.value)} />
@@ -470,7 +638,6 @@ export function AdministratorsPage({ client, locale }: { client: Pick<Installati
   return (
     <main className="admin" lang={locale}>
       <PageBar path={[{ place: "thisAskwerk" }]} title={t("administrators")} />
-      <h1>{t("administrators")}</h1>
       <p className="admin__lead">{t("administratorsLead")}</p>
       <form
         className="admin__row admin__add"
@@ -522,7 +689,7 @@ function timeZones(current: string): string[] {
   return known.includes(current) || current === "" ? known : [current, ...known];
 }
 
-type InstallationForm = { name: string; defaultLanguage: string; timeZone: string; smtpHost: string; smtpPort: string; smtpUserName: string; smtpPassword: string; smtpSender: string };
+type InstallationForm = { name: string; defaultLanguage: string; timeZone: string; smtpHost: string; smtpPort: string; smtpUserName: string; smtpPassword: string; smtpSender: string; smtpPlain: boolean };
 
 const formOf = (info: InstallationInfo): InstallationForm => ({
   name: info.name,
@@ -533,6 +700,7 @@ const formOf = (info: InstallationInfo): InstallationForm => ({
   smtpUserName: info.smtpUserName ?? "",
   smtpPassword: "",
   smtpSender: info.smtpSender ?? "",
+  smtpPlain: info.smtpPlain === true,
 });
 
 /**
@@ -566,16 +734,18 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
 
   const locked = new Set(info.locked ?? ["baseAddress"]);
   const emailLocked = locked.has("email");
-  const set = (key: keyof InstallationForm) => (value: string) => (setForm({ ...form, [key]: value }), setSaved(false));
+  // Nothing left to change here when the configuration sets it all (AWK-100): Save is off then.
+  const allLocked = ["name", "defaultLanguage", "timeZone", "email"].every((key) => locked.has(key));
+  const set = (key: keyof InstallationForm) => (value: string | boolean) => (setForm({ ...form, [key]: value }), setSaved(false));
   const lock = (key: string) => locked.has(key) && <span className="admin__lock">{t("lockedByConfiguration")}</span>;
   const port = Number.parseInt(form.smtpPort, 10);
-  const email = { host: form.smtpHost.trim(), port: Number.isNaN(port) ? null : port, userName: form.smtpUserName.trim() || null, password: form.smtpPassword === "" ? null : form.smtpPassword, sender: form.smtpSender.trim() };
+  const email = { host: form.smtpHost.trim(), port: Number.isNaN(port) ? null : port, userName: form.smtpUserName.trim() || null, password: form.smtpPassword === "" ? null : form.smtpPassword, sender: form.smtpSender.trim(), plain: form.smtpPlain };
 
   const save = () => {
     setSaved(false);
     setErrors({});
     client
-      .change({ name: form.name.trim(), defaultLanguage: form.defaultLanguage, timeZone: form.timeZone, smtpHost: email.host, smtpPort: email.port, smtpUserName: email.userName, smtpPassword: email.password, smtpSender: email.sender })
+      .change({ name: form.name.trim(), defaultLanguage: form.defaultLanguage, timeZone: form.timeZone, smtpHost: email.host, smtpPort: email.port, smtpUserName: email.userName, smtpPassword: email.password, smtpSender: email.sender, smtpPlain: email.plain })
       .then(
         () => (setSaved(true), load()),
         (error: unknown) => {
@@ -593,7 +763,6 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
   return (
     <main className="admin" lang={locale}>
       <PageBar path={[{ place: "thisAskwerk" }]} title={t("installation")} />
-      <h1>{t("installation")}</h1>
       <p className="admin__lead">{t("installationVersionLead", { version: info.version })}</p>
 
       <section className="admin__section" aria-labelledby={`${id}-name`}>
@@ -656,7 +825,6 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
           <p>{t("emailText")}</p>
         </div>
         <div className="admin__form">
-          {lock("email")}
           <div className="admin__pair">
             <Field label={t("smtpServer")}>
               <input className="admin__input admin__mono" value={form.smtpHost} readOnly={emailLocked} onChange={(event) => set("smtpHost")(event.target.value)} />
@@ -676,6 +844,16 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
           <Field label={t("smtpSender")} {...(errors.smtpSender !== undefined && { error: errors.smtpSender })}>
             <input className="admin__input" value={form.smtpSender} readOnly={emailLocked} onChange={(event) => set("smtpSender")(event.target.value)} />
           </Field>
+          {/* STARTTLS is required; plain mail only when an administrator allows it, for a relay inside the network (AWK-102). */}
+          <label className="admin__checkbox">
+            <input type="checkbox" checked={form.smtpPlain} disabled={emailLocked} onChange={(event) => set("smtpPlain")(event.target.checked)} />
+            <span>
+              <b>{t("smtpPlain")}</b>
+              <small>{t("smtpPlainText")}</small>
+            </span>
+          </label>
+          {/* Below the fields, as under Name and Address (AWK-100). */}
+          {lock("email")}
           <div className="admin__row">
             <button
               type="button"
@@ -700,7 +878,7 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
             )}
             <span className="admin__grow" />
             {saved && <span role="status">{t("saved")}</span>}
-            <button type="button" className="admin__button admin__button--primary" onClick={save}>
+            <button type="button" className="admin__button admin__button--primary" disabled={allLocked} onClick={save}>
               {t("save")}
             </button>
           </div>

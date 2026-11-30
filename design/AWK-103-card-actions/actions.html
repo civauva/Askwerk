@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- AWK-103: question and page actions as buttons with glyphs, outside the card. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-103 Question and page actions</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --error: #b42318; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 28px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 28px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .note { font-size: 12.5px; color: var(--graphite); max-width: 330px; margin-top: 10px; }
+  .canvas { width: 640px; background: #f3f0eb; background-image: linear-gradient(#e9e5de 1px, transparent 1px), linear-gradient(90deg, #e9e5de 1px, transparent 1px); background-size: 24px 24px; padding: 18px 26px 22px; border: 1px solid var(--line-strong); }
+  .pagehead { display: flex; align-items: center; gap: 10px; font: 500 11px var(--mono); letter-spacing: .06em; color: var(--graphite); }
+  .pagehead .t { border: 1px solid var(--line-strong); background: #fff; height: 30px; padding: 0 10px; display: flex; align-items: center; font: 400 13.5px var(--font); letter-spacing: 0; color: var(--ink); flex: 1; }
+  .bar { height: 3px; background: var(--signal); margin: 8px 0 14px; }
+  .card { background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; padding: 16px 20px; }
+  .card.sel { border: 2px solid var(--signal); box-shadow: 0 8px 22px rgba(0,0,0,.08); }
+  .tag { font: 600 11px/1 var(--mono); color: var(--signal); letter-spacing: .05em; margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .card h3 { margin: 0 0 10px; font: 700 20px/1.25 var(--display); }
+  .opts { display: flex; gap: 8px; } .opts span { border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 18px; font-weight: 600; font-size: 13px; }
+  .foot { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line-strong); font: 500 11px var(--mono); letter-spacing: .05em; color: var(--graphite); }
+  .old { margin-left: auto; float: right; font: 600 13px var(--font); letter-spacing: 0; color: var(--signal); text-decoration: underline; }
+  .old b { color: var(--error); margin-left: 12px; }
+  .gone { text-decoration: line-through; color: var(--signal); }
+  /* Buttons with glyphs */
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 0; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; font: 600 13px var(--font); letter-spacing: 0; color: var(--ink); white-space: nowrap; margin-right: 10px; }
+  .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .btn.danger { color: var(--error); }
+  .btn.hover { background: #f6f5f2; border-color: var(--graphite); }
+  .btn.dhover { background: #fdecea; border-color: var(--error); }
+  .btn.focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .btn.icon { width: 32px; padding: 0; justify-content: center; }
+  .rail { position: absolute; right: -50px; top: 0; display: grid; gap: 6px; }
+  .wrap { position: relative; }
+  .tip { position: absolute; right: -6px; top: -34px; background: var(--ink); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; }
+  .pgacts { display: flex; gap: 0; }
+  .acts .btn:last-child, .pgacts .btn:last-child { margin-right: 0; }
+  .addq { display: inline-flex; margin-top: 12px; height: 34px; align-items: center; padding: 0 12px; border: 1px solid var(--line-strong); background: #fff; border-radius: 6px; font: 600 13px var(--font); }
+  .legend { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--graphite); }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+  .rec { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--signal); color: #fff; font: 600 11px var(--font); vertical-align: 3px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="dup" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+  <symbol id="del" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+</svg>
+<h1>AWK-103 · Question and page actions: buttons with a glyph, outside the card</h1>
+<p class="intro">Today "Duplicate question" and "Delete question" are underlined links inside the selected card's footer, and the page's "Duplicate" and "Delete page…" are links in the page head. They become real buttons with a glyph (two sheets for Duplicate, a bin for Delete), and the question's buttons leave the card. Two ways to place them; I recommend A.</p>
+
+<h2>Today</h2>
+<div class="row">
+  <div class="canvas">
+    <div class="card sel"><div class="tag"><span>Q2 · AGAIN</span></div><h3>Will you give again?</h3><div class="opts"><span>Yes</span><span>No</span></div>
+      <div class="foot">YES/NO · AGAIN <span class="old">Duplicate question <b>Delete question</b></span></div></div>
+  </div>
+  <p class="note">Links inside the card, under the dashed line: they look like text and sit among the question's content.</p>
+</div>
+
+<h2>A · A button row right under the selected card <span class="rec">Recommended</span></h2>
+<div class="row">
+  <div><div class="cap">Selected question</div>
+  <div class="canvas">
+    <div class="pagehead">PAGE 1 / 2 <span class="t">Your visit</span>
+      <span class="pgacts"><span class="btn"><svg><use href="#dup"/></svg>Duplicate page</span><span class="btn danger"><svg><use href="#del"/></svg>Delete page…</span></span></div>
+    <div class="bar"></div>
+    <div class="card sel"><div class="tag"><span>Q2 · AGAIN</span><span>★ Required</span></div><h3>Will you give again?</h3><div class="opts"><span>Yes</span><span>No</span></div>
+      <div class="foot">YES/NO · AGAIN</div></div>
+    <div class="acts"><span class="btn"><svg><use href="#dup"/></svg>Duplicate question</span><span class="btn danger"><svg><use href="#del"/></svg>Delete question</span></div>
+    <span class="addq">+ Add question</span>
+  </div></div>
+  <div><div class="cap">States</div>
+    <div class="legend" style="display:grid;gap:10px">
+      <span><span class="btn hover"><svg><use href="#dup"/></svg>Duplicate question</span> pointer over it</span>
+      <span><span class="btn danger dhover"><svg><use href="#del"/></svg>Delete question</span> pointer over Delete</span>
+      <span><span class="btn focus"><svg><use href="#dup"/></svg>Duplicate question</span> keyboard focus</span>
+    </div>
+    <p class="note">The row belongs to the selected card only, right-aligned under it, outside its border; "+ Add question" stays below. Words stay beside the glyphs, so nothing has to be guessed. The page's buttons are the same kind, in the page head of the selected page (as the links are today), with "Delete page…" only when there is more than one page.</p></div>
+</div>
+
+<h2>B · Glyph buttons on a rail beside the card</h2>
+<div class="row">
+  <div class="canvas" style="width:700px;padding-right:70px">
+    <div class="wrap"><div class="card sel"><div class="tag"><span>Q2 · AGAIN</span><span>★ Required</span></div><h3>Will you give again?</h3><div class="opts"><span>Yes</span><span>No</span></div>
+      <div class="foot">YES/NO · AGAIN</div></div>
+      <div class="rail"><span class="btn icon hover"><svg><use href="#dup"/></svg></span><span class="btn icon danger"><svg><use href="#del"/></svg></span><span class="tip">Duplicate question</span></div></div>
+    <span class="addq">+ Add question</span>
+  </div>
+  <p class="note">Tighter: glyphs only, the name shows as a tooltip and to screen readers. Needs room right of the card, so on a narrow window or a phone the rail moves under the card as in A.</p>
+</div>
+
+<h2>Notes</h2>
+<ul class="notes">
+  <li>Same behaviour as now: Duplicate puts the copy right after the question and selects it; Delete removes it with Undo, and asks first when rules use the question. The privacy notice has no Duplicate (one per survey).</li>
+  <li>Buttons are real buttons (Tab, Enter, Space) with names "Duplicate question" / "Delete question"; Delete in red with a red hover, as other destructive buttons.</li>
+  <li>German: "Frage duplizieren", "Frage löschen", "Seite duplizieren", "Seite löschen…".</li>
+</ul>
+</body>
+</html>

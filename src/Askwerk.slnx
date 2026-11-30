@@ -10,6 +10,11 @@
     <Project Path="backend/Askwerk.Tests.Domain/Askwerk.Tests.Domain.csproj" />
     <Project Path="backend/Askwerk.Tests.Integration/Askwerk.Tests.Integration.csproj" />
   </Folder>
+  <Folder Name="/bridge/">
+    <Project Path="bridge/Askwerk.Bridge.Recipes/Askwerk.Bridge.Recipes.csproj" />
+    <Project Path="bridge/Askwerk.Bridge/Askwerk.Bridge.csproj" />
+    <Project Path="bridge/Askwerk.Tests.Bridge/Askwerk.Tests.Bridge.csproj" />
+  </Folder>
   <Folder Name="/sdks/">
     <Project Path="sdks/csharp/Askwerk.Sdk/Askwerk.Sdk.csproj" />
   </Folder>

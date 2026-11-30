@@ -19,6 +19,8 @@ type ImportDialogProps = {
   check?: (people: readonly ParticipantInput[]) => Promise<ParticipantCheck>;
   /** The fields the people already have, so a new one says so. */
   knownFields?: readonly string[];
+  /** Contacts are on (W59): offer to keep the people there too. */
+  contacts?: boolean;
   /** Imports the people; resolves with what to tell the user. */
   onImport: (people: readonly ParticipantInput[], choice: ImportChoice) => Promise<string>;
   onClose: (notice?: string) => void;
@@ -31,7 +33,7 @@ const address = /^[^@\s<>",;]+@[^@\s<>",;]+\.[a-z]{2,}$/i;
  * (Askwerk guesses, extra columns become fields), what the check found and, for a survey, whether to send now and
  * keep them in Contacts.
  */
-export function ImportDialog({ locale, mode, read, check, knownFields = [], onImport, onClose }: ImportDialogProps) {
+export function ImportDialog({ locale, mode, read, check, knownFields = [], contacts = true, onImport, onClose }: ImportDialogProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [table, setTable] = useState<PeopleTable | null>(null);
@@ -43,6 +45,7 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
   const [showInvalid, setShowInvalid] = useState(false);
   const [sendNow, setSendNow] = useState(true);
   const [saveToContacts, setSaveToContacts] = useState(mode === "contacts");
+  const keepInContacts = contacts && saveToContacts;
   const [group, setGroup] = useState("");
 
   const load = (source: File | string) => {
@@ -71,15 +74,31 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
     const at = (target: Target) => targets.indexOf(target);
     const cell = (row: readonly string[], index: number) => (index >= 0 ? (row[index] ?? "").trim() : "");
 
+    const value = (row: readonly string[], target: Target) => cell(row, at(target)) || null;
+
     return table.rows.map((row) => {
-      const name = cell(row, at("name")) || [cell(row, at("firstName")), cell(row, at("lastName"))].filter(Boolean).join(" ");
       const fields: Record<string, string> = {};
       targets.forEach((target, index) => {
         const value = cell(row, index);
         target === "field" && value !== "" && (fields[table.columns[index]!] = value);
       });
 
-      return { email: cell(row, at("email")), name: name || null, language: cell(row, at("language")) || null, externalId: cell(row, at("externalId")) || null, fields };
+      // W59: first and last name, or a whole name the server splits at its last space.
+      return {
+        email: cell(row, at("email")),
+        name: value(row, "name"),
+        firstName: value(row, "firstName"),
+        lastName: value(row, "lastName"),
+        birthdate: value(row, "birthdate"),
+        street: value(row, "street"),
+        zip: value(row, "zip"),
+        city: value(row, "city"),
+        language: value(row, "language"),
+        externalId: value(row, "externalId"),
+        customerId: value(row, "customerId"),
+        token: value(row, "token"),
+        fields,
+      };
     });
   };
 
@@ -124,7 +143,7 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
 
     setBusy(true);
     setError(null);
-    onImport(checked.participants, { sendNow, saveToContacts, group: group.trim(), fileName: table?.fileName ?? null }).then(onClose, (caught: unknown) => {
+    onImport(checked.participants, { sendNow, saveToContacts: keepInContacts, group: group.trim(), fileName: table?.fileName ?? null }).then(onClose, (caught: unknown) => {
       setError(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("noEmail") : t("failed"));
       setBusy(false);
     });
@@ -136,8 +155,14 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
     { value: "firstName", label: t("asFirstName") },
     { value: "lastName", label: t("asLastName") },
     { value: "name", label: t("asName") },
+    { value: "birthdate", label: t("asBirthdate") },
+    { value: "street", label: t("asStreet") },
+    { value: "zip", label: t("asZip") },
+    { value: "city", label: t("asCity") },
     { value: "language", label: t("asLanguage") },
     { value: "externalId", label: t("asExternalId") },
+    { value: "customerId", label: t("asCustomerId") },
+    ...(mode === "participants" ? [{ value: "token", label: t("asToken") }] : []),
     { value: "field", label: known.has(fieldKey(column)) ? t("asField", { name: column }) : t("asFieldNew", { name: column }) },
     { value: "skip", label: t("leaveOut") },
   ];
@@ -160,6 +185,9 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
         <button type="button" className="participants__button" onClick={() => (setTable(null), setChecked(null))}>
           {t("back")}
         </button>
+        <button type="button" className="participants__button" onClick={() => onClose()}>
+          {t("cancel")}
+        </button>
         <span className="participants__grow" />
         {fieldExample !== undefined && <span className="participants__small">{t("placeholdersHint", { placeholder: `{${fieldKey(fieldExample)}}` })}</span>}
         <button type="button" className="participants__button participants__button--primary" disabled={busy || count === 0} onClick={submit}>
@@ -172,6 +200,7 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
     <Dialog
       title={mode === "contacts" ? t("importToContacts") : t("importTitle")}
       onClose={() => onClose()}
+      closeLabel={t("close")}
       wide
       className="import-dialog"
       head={
@@ -179,9 +208,11 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
           <ol className="import-steps" aria-label={t("importTitle")}>
             {steps.map((label, index) => {
               const at = table === null ? 0 : 1;
+              // Columns, check and invite are one screen (W35): all three are the step you are on.
+              const on = table === null ? index === 0 : index >= 1;
 
               return (
-                <li key={label} className={index === at ? "import-steps__on" : index < at ? "import-steps__done" : undefined} aria-current={index === at ? "step" : undefined}>
+                <li key={label} className={on ? "import-steps__on" : index < at ? "import-steps__done" : undefined} aria-current={index === at ? "step" : undefined}>
                   {index < at ? `✓ ${label}` : `${index + 1} ${label}`}
                 </li>
               );
@@ -283,6 +314,24 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
                   {t("skippedUnsubscribed")}
                 </span>
               )}
+              {(checked?.missingNames ?? 0) > 0 && (
+                <span className="import-check__bad">
+                  <b>{checked!.missingNames}</b>
+                  {t("skippedNoName")}
+                </span>
+              )}
+              {(checked?.tokensTaken ?? 0) > 0 && (
+                <span className="import-check__bad">
+                  <b>{checked!.tokensTaken}</b>
+                  {t("skippedToken")}
+                </span>
+              )}
+              {(checked?.badBirthdates ?? 0) > 0 && (
+                <span className="import-check__warn">
+                  <b>{checked!.badBirthdates}</b>
+                  {t("badBirthdates")}
+                </span>
+              )}
               {(checked?.duplicates ?? 0) > 0 && (
                 <span className="import-check__warn">
                   <b>{checked!.duplicates}</b>
@@ -310,13 +359,15 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], onIm
                   <small>{t("sendLaterHint")}</small>
                 </span>
               </label>
-              <span className="import-then__choice">
-                <input id={`${id}-contacts`} type="checkbox" checked={saveToContacts} onChange={(event) => setSaveToContacts(event.target.checked)} />
-                <label htmlFor={`${id}-contacts`}>
-                  <b>{t("saveContacts")}</b>
-                </label>
-                <GroupTag id={id} t={t} value={group} onChange={setGroup} />
-              </span>
+              {contacts && (
+                <span className="import-then__choice">
+                  <input id={`${id}-contacts`} type="checkbox" checked={saveToContacts} onChange={(event) => setSaveToContacts(event.target.checked)} />
+                  <label htmlFor={`${id}-contacts`}>
+                    <b>{t("saveContacts")}</b>
+                  </label>
+                  <GroupTag id={id} t={t} value={group} onChange={setGroup} />
+                </span>
+              )}
             </fieldset>
           ) : (
             <span className="import-then__choice">

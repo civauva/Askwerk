@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 const text = {
   "desktop-en": { organisation: /^Organisation: /, create: "Create key", name: "Name", confirm: "Create", created: "Key created", done: "Done", keys: "API keys" },
@@ -37,6 +38,7 @@ test("an owner creates an API key, and another system reads the surveys with it"
   await created.getByRole("button", { name: t.done }).click();
   await expect(page.getByRole("grid", { name: t.keys })).toContainText(name);
   await expect(page.getByText(secret)).toHaveCount(0);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath(`api-keys-${info.project.name}.png`), fullPage: true });
 
   const api = await playwright.request.newContext({ baseURL: info.project.use.baseURL, extraHTTPHeaders: { Authorization: `Bearer ${secret}` } });

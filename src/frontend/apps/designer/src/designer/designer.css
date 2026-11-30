@@ -4,11 +4,23 @@
   --designer-grid: color-mix(in srgb, var(--aw-ink) 5%, transparent);
   --designer-shadow: 0 8px 24px color-mix(in srgb, var(--aw-ink) 12%, transparent);
   height: 100vh;
-  display: grid;
-  grid-template-rows: auto auto 1fr;
+  /* A column: the bar (and the tabs and notes there are) on top, the work filling the rest. Inside the app the tabs
+     are in the sidebar, so the work is whichever child comes last, never a row sized to its content. */
+  display: flex;
+  flex-direction: column;
   background: var(--aw-paper);
   color: var(--aw-ink);
   font: 400 14px/1.5 var(--aw-font);
+}
+
+.designer > * {
+  flex-shrink: 0;
+}
+
+.designer > .designer-work,
+.designer > .sl {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 /* Zero specificity, so every component class below can set its own type. */
@@ -216,8 +228,10 @@
   height: 100%;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: 30px 24px 72px;
+  /* Room at the bottom, so the floating Grid switch never sits on the last card's Delete (AWK-99). */
+  padding: 30px 24px 96px;
 }
+
 
 /* The 24 px grid is optional: off by default, switched on per user (agents/ui-design-system.md). */
 .designer-canvas--grid {
@@ -315,8 +329,13 @@
 }
 
 .designer-card__title-input {
+  display: block;
   font: 600 22px/1.2 var(--aw-font-display);
   margin-bottom: 6px;
+  /* A long question wraps and the field grows with it (AWK-100). */
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .designer-card__help-input {
@@ -400,6 +419,14 @@
   border: 1px solid var(--aw-line-strong);
   border-radius: var(--aw-radius-control);
   padding: 10px 12px;
+}
+
+.designer-options__picture {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--aw-radius-control);
 }
 
 .designer-options i {
@@ -762,17 +789,12 @@
   color: var(--aw-muted);
 }
 
-.designer-card__actions button {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  font: 400 11.5px/1 var(--aw-font-mono);
-  color: var(--aw-graphite);
-  cursor: pointer;
-}
-
-.designer-card__actions button:hover {
-  color: var(--aw-signal-ink);
+/* A selected question's links, as a page's: "Duplicate question", "Delete question". */
+.designer-card__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 14px;
 }
 
 .designer-empty {
@@ -1313,7 +1335,8 @@
   top: 56px;
   right: 0;
   bottom: 0;
-  z-index: 10;
+  /* Above the survey bar (20), which wraps and grows on phones; below the phone menu's drawer (40). */
+  z-index: 30;
   width: min(620px, 100vw);
   display: flex;
   flex-direction: column;
@@ -1331,14 +1354,69 @@
   border-bottom: 1px solid var(--aw-line);
 }
 
+/* One font in the preview's bar: the note, the widths and the buttons all in the app's font, 32px high. */
 .designer-preview__tag {
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-radius: var(--aw-radius-control);
   background: var(--aw-signal-soft);
   color: var(--aw-signal-ink);
-  font: 600 11.5px/1 var(--aw-font-mono);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font: 600 13px/1 var(--aw-font);
+}
+
+.designer-preview__head .designer-button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding-block: 0;
+}
+
+.designer-preview__head .aw-stage__seg button {
+  height: 30px;
+  padding: 0 12px;
+  font: 600 13px/1 var(--aw-font);
+}
+
+/* The side panel's left edge: drag it to make the panel wider or narrower. */
+.designer-preview__resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.designer-preview__resize:hover,
+.designer-preview__resize:focus-visible {
+  background: color-mix(in srgb, var(--aw-signal) 35%, transparent);
+  outline: none;
+}
+
+/* While dragging, the survey's frame must not catch the pointer. */
+.designer-preview--resizing iframe {
+  pointer-events: none;
+}
+
+/* Play in a tab of its own: the same panel, filling the window. */
+.play-page {
+  height: 100vh;
+  background: var(--aw-surface);
+}
+
+.designer-preview.designer-preview--page {
+  position: static;
+  width: auto;
+  height: 100%;
+  border-left: 0;
+  box-shadow: none;
+}
+
+.designer-preview__title {
+  margin: 0;
+  font: 700 17px/1.2 var(--aw-font-display);
 }
 
 .designer-preview__close {
@@ -1391,6 +1469,10 @@
 
 .designer-visually-hidden {
   position: absolute;
+  /* At the top of its box (AWK-88): inside a scrolling list it otherwise sits where the list ends, outside the
+     scroll box, and stretches the page. */
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   /* Pulled back inside its box, so it never makes the page scroll by a pixel. */
@@ -1447,6 +1529,35 @@
   color: var(--aw-graphite);
   font-size: 18px;
   cursor: pointer;
+}
+
+/* An option's picture replaces itself when clicked (AWK-100). */
+.designer-items__replace-picture {
+  display: block;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.designer-items__replace-picture:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+/* Why an upload was not used (AWK-100), under the button that started it. */
+.designer-upload-error {
+  display: block;
+  flex-basis: 100%;
+  margin: 6px 0 0;
+  color: var(--aw-error);
+  font-size: 13px;
+}
+
+.designer-image-actions {
+  margin: 8px 0 14px;
 }
 
 .designer-items__picture-remove {
@@ -2094,4 +2205,629 @@ button.designer-grip:focus-visible {
   color: var(--aw-signal);
   font-size: 13px;
   line-height: 1;
+}
+
+/* More settings (W50, AWK-83): the rarer settings of a question below a hairline, folded with a hint of what is inside. */
+.designer-more {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--aw-line);
+}
+
+.designer-more__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.designer-more__toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: 600 13.5px/1.3 var(--aw-font);
+  cursor: pointer;
+}
+
+.designer-more__toggle:hover {
+  color: var(--aw-signal);
+}
+
+.designer-more__toggle:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The marker: pointing right folded, down open. */
+.designer-more__marker::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 8px;
+  font-size: 9px;
+}
+
+.designer-more__toggle[aria-expanded="true"] .designer-more__marker::before {
+  content: "\25BE";
+}
+
+.designer-more__hint {
+  color: var(--aw-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.designer-more__panel {
+  margin-top: 10px;
+}
+
+/* Open: the fields one below the other with room between them, like the rest of the inspector. */
+.designer-more__panel:not([hidden]) {
+  display: grid;
+  gap: 14px;
+}
+
+.designer-more__panel .designer-note {
+  margin: 0;
+}
+
+.designer-more__panel .designer-items > .designer-outline__add {
+  justify-self: start;
+  padding-inline: 0;
+}
+
+/* A key figure (W55): its number, unit and × on one line, its label below them, then a hairline to the next. */
+.designer-items__row--figure {
+  grid-template-columns: minmax(0, 1fr) 64px 24px;
+  grid-template-areas:
+    "value unit remove"
+    "label label label";
+  row-gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.designer-items__row--figure > :nth-child(1) {
+  grid-area: value;
+}
+
+.designer-items__row--figure > :nth-child(2) {
+  grid-area: unit;
+}
+
+.designer-items__row--figure > :nth-child(3) {
+  grid-area: label;
+}
+
+.designer-items__row--figure > :nth-child(4) {
+  grid-area: remove;
+}
+
+/* Play ▾ (W58): the icon beside the word, on one line. */
+.designer-button--play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Play as a split button (W58): the action, and ▾ for the rest, joined. */
+.designer-split {
+  display: inline-flex;
+}
+
+.designer-split > .designer-button--play {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.designer-split__more {
+  margin-left: -1px;
+  padding-inline: 9px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Undo after a delete (AWK-99): stays a little longer, its button reads as a link on the dark notice. */
+.designer-notice--undo {
+  display: flex;
+  align-items: center;
+  gap: var(--aw-space-3);
+  animation-duration: 10s;
+}
+
+.designer-notice--undo button {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Ranking and matrix on the canvas (AWK-99): numbered places with a handle; rows by columns. */
+.designer-options--ranking b {
+  min-width: 20px;
+  font: 600 13px/1 var(--aw-font-mono);
+  color: var(--aw-muted);
+}
+
+.designer-options__handle {
+  margin-left: auto;
+  color: var(--aw-muted);
+  letter-spacing: -2px;
+}
+
+.designer-matrix {
+  overflow-x: auto;
+}
+
+.designer-matrix table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.designer-matrix th,
+.designer-matrix td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--aw-line);
+  text-align: center;
+  font-weight: 400;
+}
+
+.designer-matrix tbody th {
+  text-align: left;
+}
+
+.designer-matrix thead th {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.designer-matrix i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--aw-line-strong);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+/* A question's settings that publishing would refuse (AWK-99), right where they are set. */
+.designer-problems {
+  margin: 0;
+  padding: 10px 12px 10px 14px;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  border-left: 3px solid var(--aw-error);
+  color: var(--aw-error);
+  font-size: 13px;
+}
+
+/* Icons and notes (AWK-99): the option's name, then its icon and a full-width note under it. */
+.designer-items__row--extras {
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-areas:
+    "for for"
+    "icon note";
+  row-gap: 4px;
+}
+
+.designer-items__row--extras + .designer-items__row--extras {
+  margin-top: 6px;
+}
+
+.designer-items__for {
+  grid-area: for;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--aw-graphite);
+}
+
+.designer-items__row--extras > .aw-menu-anchor {
+  grid-area: icon;
+  position: relative;
+}
+
+.designer-items__row--extras > input {
+  grid-area: note;
+}
+
+.designer-items__icon {
+  width: 40px;
+  display: inline-grid;
+  place-items: center;
+}
+
+/* The icon picker: a compact grid that fits beside the inspector, not a long list. */
+.aw-menu.designer-icon-menu {
+  min-width: 0;
+  width: max-content;
+  grid-template-columns: repeat(7, 36px);
+  gap: 2px;
+}
+
+.designer-icon-menu .aw-menu__item {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Earliest and latest (AWK-99): the calendar opens in the flow of the inspector and pushes "Today" and Latest
+   down, instead of covering them. */
+.designer-inspector .aw-date__popup {
+  position: static;
+  margin-top: 4px;
+  box-shadow: none;
+}
+
+/* The side preview (AWK-99): the outline, canvas and inspector make room for it instead of lying under it. */
+@media (min-width: 761px) {
+  .designer--previewing > .designer-work {
+    margin-right: min(var(--designer-preview-width, 620px), 100vw);
+    grid-template-columns: minmax(180px, 280px) minmax(240px, 1fr) minmax(260px, 340px);
+  }
+
+  .designer--previewing[data-preview-tight] > .designer-work {
+    grid-template-columns: minmax(240px, 1fr) minmax(260px, 300px);
+  }
+
+  .designer--previewing[data-preview-tight] .designer-work .designer-outline {
+    display: none;
+  }
+}
+
+
+/* Phones (AWK-99): one column. The canvas first, the outline under it, and the selected question's settings in a
+   sheet at the bottom that scrolls on its own; nothing wider than the screen. */
+@media (max-width: 760px) {
+  .designer {
+    height: auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .designer > .designer-work {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 46vh;
+  }
+
+  .designer-work .designer-canvas {
+    order: 1;
+  }
+
+  .designer-work .designer-outline {
+    order: 2;
+    border-right: 0;
+    border-top: 1px solid var(--aw-line);
+  }
+
+  .designer-canvas__scroll {
+    height: auto;
+    overflow: visible;
+    padding: 20px 12px 64px;
+  }
+
+  .designer-work .designer-inspector {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    max-height: 44vh;
+    box-sizing: border-box;
+    border-left: 0;
+    border-top: 1px solid var(--aw-ink);
+    box-shadow: 0 -8px 24px color-mix(in srgb, var(--aw-ink) 12%, transparent);
+  }
+
+  .designer-grid-toggle {
+    display: none;
+  }
+
+  /* The bar wraps to two rows on phones; the shell's fixed bar height would let the second row lie on the canvas. */
+  .shell-main .designer > .survey-bar {
+    height: auto;
+    min-height: var(--aw-bar-height, 56px);
+  }
+}
+
+.designer-icon-menu svg,
+.designer-items__icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* The privacy notice (AWK-101): a card that always stands first, its placeholders as tinted chips. */
+.designer-card--privacy .designer-card__number {
+  text-transform: uppercase;
+  color: var(--aw-signal);
+}
+
+.designer-privacy__notice {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.designer-ph {
+  padding: 0 3px;
+  border: 1px dashed var(--aw-warning);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--aw-warning) 16%, var(--aw-surface));
+  color: inherit;
+  font-weight: 600;
+}
+
+/* On the selected notice a chip is a button that opens the replace box under it; the one being replaced is outlined. */
+.designer-privacy {
+  position: relative;
+}
+
+.designer-ph__button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.designer-ph:has(.designer-ph__button--on) {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 1px;
+}
+
+.designer-ph-box {
+  position: absolute;
+  z-index: 3;
+  width: 340px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  background: var(--aw-surface);
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-card);
+  box-shadow: var(--designer-shadow);
+  font-size: 13.5px;
+  cursor: default;
+}
+
+.designer-ph-box__title {
+  margin: 0 0 4px;
+  font: 600 14px/1.3 var(--aw-font);
+}
+
+.designer-ph-box__hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--aw-graphite);
+}
+
+.designer-ph-box__field {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 12px;
+}
+
+.designer-ph-box__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.designer-privacy__switch {
+  margin-top: 16px;
+}
+
+.designer-privacy__mode {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--aw-line-strong);
+  font-size: 12.5px;
+  color: var(--aw-graphite);
+}
+
+.designer-privacy__text {
+  min-height: 9em;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.designer-privacy__modes .aw-check--radio {
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+}
+
+.designer-privacy__modes .aw-check--radio:has(input:checked) {
+  border-color: var(--aw-signal);
+  background: var(--aw-signal-soft);
+}
+
+.designer-privacy__contacts .aw-check__hint {
+  display: inline;
+  margin-left: 6px;
+}
+
+.designer-privacy__left {
+  margin-top: 4px;
+}
+
+.designer-typemenu__list li:has(.designer-typemenu__icon) {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.designer-typemenu__icon,
+.designer-outline__lock {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+/* The publish check's "· Go to the notice" stays on one line (AWK-101). */
+.designer-privacy__goto {
+  white-space: nowrap;
+}
+
+/* File upload (AWK-102): the drop zone on the card, the kinds of files and how many in the inspector. */
+.designer-upload-drop {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 18px;
+  border: 1.5px dashed var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-paper);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.designer-upload-drop b {
+  color: var(--aw-signal);
+}
+
+.designer-upload-drop small {
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.designer-filekinds {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.designer-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.designer-check input {
+  accent-color: var(--aw-signal);
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  flex: none;
+}
+
+.designer-check__hint {
+  display: block;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.designer-typemenu__sign {
+  display: inline-block;
+  width: 14px;
+  margin-right: 4px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--aw-graphite);
+}
+
+/* AWK-103: the selected question's buttons, under its card and outside it; the page's buttons in its head. */
+.designer-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.designer-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 600 13px/1 var(--aw-font);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.designer-action:hover {
+  border-color: var(--aw-graphite);
+  background: var(--aw-paper);
+}
+
+.designer-action:focus-visible {
+  outline: 2px solid var(--aw-focus, var(--aw-signal));
+  outline-offset: 2px;
+}
+
+.designer-action--danger {
+  color: var(--aw-error);
+}
+
+.designer-action--danger:hover {
+  border-color: var(--aw-error);
+  background: color-mix(in srgb, var(--aw-error) 8%, var(--aw-surface));
+}
+
+.designer-action__glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.designer-page__tools {
+  gap: 8px;
+}
+
+/* The selected page's head (AWK-103): the title, with its buttons on the same line where there is room. */
+.designer-page__progress--selected {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+
+.designer-page__progress--selected > span:first-child {
+  grid-column: 1 / -1;
+}
+
+.designer-page__progress--selected .designer-page__tools {
+  margin-left: 0;
+}
+
+.designer-action {
+  text-transform: none;
+}
+
+@container (max-width: 560px) {
+  .designer-page__progress--selected {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

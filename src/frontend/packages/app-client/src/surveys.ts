@@ -42,16 +42,17 @@ export type KeyResult = {
   top: Record<string, string> | null;
   spread: { code: string; label: Record<string, string> | null; count: number }[];
 };
-export type SurveyListItem = Omit<Schemas["SurveyListItem"], "status" | "front"> & { status: SurveyStatus; front?: SurveyFront | null };
+export type SurveyListItem = Omit<Schemas["SurveyListItem"], "status" | "front" | "isDemo"> & { status: SurveyStatus; front?: SurveyFront | null; /** One of Askwerk's demos (W48, AWK-78). */ isDemo?: boolean };
 /** One page of the survey list (W13 A); total counts every survey that matches the status and search. */
-export type SurveyList = { items: SurveyListItem[]; counts: Record<"all" | "draft" | "published" | "closed", number>; total: number };
+export type SurveyList = { items: SurveyListItem[]; counts: Record<"all" | "draft" | "published" | "closed", number> & { /** Archived surveys, not part of all (AWK-100). */ archived?: number }; total: number; /** How many demos the organisation has, shown or not (W48). */ demos?: number };
 /** sort: title, status, responses or changed; a leading minus sorts descending (-changed by default). */
-export type SurveyListQuery = { status?: SurveyStatus; search?: string; sort?: string; offset?: number; limit?: number; cards?: boolean };
+export type SurveyListQuery = { status?: SurveyStatus; search?: string; sort?: string; offset?: number; limit?: number; cards?: boolean; /** false leaves the demo surveys out (W48, AWK-78). */ demos?: boolean };
 export type NewSurvey = { title: string; languages: string[]; defaultLanguage: string; templateId?: string };
 /** A template to start a survey from (AWK-17): Askwerk's have names per language, the organisation's one name. */
 export type SurveyTemplate = {
   id: string;
-  scope: "askwerk" | "organisation";
+  /** partner: a partner's offered kit (W52), read-only here. */
+  scope: "askwerk" | "organisation" | "partner";
   name: string | null;
   names: Record<string, string> | null;
   questions: number;
@@ -60,11 +61,36 @@ export type SurveyTemplate = {
   surveyId?: string | null;
   /** The front page a card draws (W32). */
   front?: SurveyFront | null;
+  /** The organisation's kits: the theme the kit picked (W49c); null for the organisation's default. */
+  theme?: KitTheme | null;
+  /** The organisation's kits: how many surveys were made from it (W49c). */
+  surveysMade?: number | null;
+  /** The organisation's kits: when the kit last changed (W49c). */
+  changedAt?: string | null;
+  /** A partner's kit: the partner's name (W52). */
+  from?: string | null;
+  /** In a partner: whether it offers the kit to its customers (W52). */
+  offered?: boolean | null;
 };
+/** The theme a kit picked (W49c): its name and accent colour for the chip. */
+export type KitTheme = { id: string; name: string; accent: string | null };
+/** A kit being edited (W49c): it picks a theme, and so many surveys were made from it. */
+export type KitInfo = { id: string; name: string; surveysMade: number };
+/** The kit a survey was made from (W49c); Askwerk's have names per language. */
+export type KitLink = { id: string; name: string; names?: Record<string, string> | null };
 /** A template opened for editing (W32): the survey the designer edits it in. */
 export type TemplateEdit = { id: string; surveyId: string };
 /** A survey's look (W26): the tokens it is shown with, whether they are its own, and the look they started from. */
-export type SurveyLook<TTokens = unknown> = { tokens: TTokens; own: boolean; lookBase: string | null; themeId: string | null };
+export type SurveyLook<TTokens = unknown> = {
+  tokens: TTokens;
+  own: boolean;
+  lookBase: string | null;
+  themeId: string | null;
+  /** Set when the survey is where a kit is edited (W49c): the kit picks a theme instead of a look. */
+  kit?: KitInfo | null;
+  /** The kit the survey was made from, while it exists (W49c). */
+  madeFromKit?: KitLink | null;
+};
 /** One of Askwerk's sample surveys (W26), with its look's tokens and a question to draw its card. */
 export type SampleSurvey<TTokens = unknown> = {
   id: string;
@@ -112,7 +138,18 @@ export type SurveySummary = {
   oneResponsePerPerson?: boolean;
   /** Set when the survey is where a template is edited (W32): no publishing, no results. */
   templateId?: string | null;
+  /** When the version now published was published, ISO 8601 in UTC; null for a draft (W57). */
+  publishedAt?: string | null;
+  /** Who published it last, by name (AWK-93). */
+  publishedBy?: string | null;
+  /** The last time it was closed by hand, and by whom (AWK-93). */
+  closed?: SurveyChange | null;
+  /** The last time it was archived, and by whom (AWK-93). */
+  archived?: SurveyChange | null;
 };
+
+/** A change of a survey's state (AWK-93): when, ISO 8601 in UTC, and who by name, null when not known. */
+export type SurveyChange = { at: string; by?: string | null };
 
 /** One approval of a survey's draft (AWK-28, W16). */
 export type SurveyApproval = {
@@ -137,7 +174,8 @@ export interface SurveysClient {
   list(query: SurveyListQuery): Promise<SurveyList>;
   create(survey: NewSurvey): Promise<string>;
   loadDraft<TDefinition = unknown>(surveyId: string): Promise<SurveyDraftResponse<TDefinition>>;
-  saveDraft(surveyId: string, definition: unknown): Promise<void>;
+  /** Saves the draft; leaving: the page is closing, so the call may outlive it (keepalive). */
+  saveDraft(surveyId: string, definition: unknown, leaving?: boolean): Promise<void>;
   publish(surveyId: string): Promise<PublishedSurvey>;
   /** Chooses the survey's theme, or the organisation's default with null (AWK-17). */
   setTheme(surveyId: string, themeId: string | null): Promise<void>;
@@ -162,6 +200,8 @@ export interface SurveysClient {
   copyTemplate(templateId: string, language: string): Promise<TemplateEdit>;
   /** A new, empty template of the organisation's (W32), ready to edit; 400 name-required at the field. */
   newTemplate(name: string, language: string): Promise<TemplateEdit>;
+  /** A partner offers a kit to its customers, or stops (W52); 409 not-a-partner. */
+  offerTemplate(templateId: string, offered: boolean): Promise<void>;
   /** The bar's status and the tabs' counts (AWK-29); every member reads it. */
   summary(surveyId: string): Promise<SurveySummary>;
   /** The survey's menu (W17 D); editors only, 403 role-not-allowed otherwise. */
@@ -172,6 +212,8 @@ export interface SurveysClient {
   close(surveyId: string): Promise<void>;
   reopen(surveyId: string): Promise<void>;
   archive(surveyId: string): Promise<void>;
+  /** Brings an archived survey back: closed when it was ever published, else a draft (AWK-100); 409 not-archived. */
+  restore(surveyId: string): Promise<void>;
   /** Sets the closing date as a local date and time in the instance's time zone (2026-10-31T18:00), or removes it with null; 400 closing-date-past (W24). */
   setClosingDate(surveyId: string, closesAt: string | null): Promise<void>;
   /** One response per person on or off (W24). */
@@ -191,7 +233,7 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
   const at = (surveyId: string) => `/api/app/surveys/${encodeURIComponent(surveyId)}`;
 
   return {
-    list: ({ status, search, sort, offset, limit, cards }) => {
+    list: ({ status, search, sort, offset, limit, cards, demos }) => {
       const query = new URLSearchParams();
       status && query.set("status", status);
       search?.trim() && query.set("search", search.trim());
@@ -199,13 +241,14 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
       offset && query.set("offset", String(offset));
       limit && query.set("limit", String(limit));
       cards && query.set("cards", "true");
+      demos === false && query.set("demos", "false");
       const text = query.toString();
 
       return request<SurveyList>("GET", `/api/app/surveys${text ? `?${text}` : ""}`);
     },
     create: (survey) => request<{ id: string }>("POST", "/api/app/surveys", survey).then((created) => created.id),
     loadDraft: <TDefinition>(surveyId: string) => request<SurveyDraftResponse<TDefinition>>("GET", `${at(surveyId)}/draft`),
-    saveDraft: (surveyId, definition) => request("PUT", `${at(surveyId)}/draft`, { definition }),
+    saveDraft: (surveyId, definition, leaving) => request("PUT", `${at(surveyId)}/draft`, { definition }, leaving === true ? { keepalive: true } : undefined),
     publish: (surveyId) => request<PublishedSurvey>("POST", `${at(surveyId)}/publish`),
     setTheme: (surveyId, themeId) => request("PUT", `${at(surveyId)}/theme`, { themeId }),
     look: <TTokens>(surveyId: string) => request<SurveyLook<TTokens>>("GET", `${at(surveyId)}/look`),
@@ -219,12 +262,14 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
     editTemplate: (templateId) => request<TemplateEdit>("POST", `/api/app/templates/${encodeURIComponent(templateId)}/edit`),
     copyTemplate: (templateId, language) => request<TemplateEdit>("POST", `/api/app/templates/${encodeURIComponent(templateId)}/copy`, { language }),
     newTemplate: (name, language) => request<TemplateEdit>("POST", "/api/app/templates/new", { name, language }),
+    offerTemplate: (templateId, offered) => request("POST", `/api/app/templates/${encodeURIComponent(templateId)}/offer`, { offered }),
     summary: (surveyId) => request<SurveySummary>("GET", `${at(surveyId)}/summary`),
     rename: (surveyId, title) => request("PUT", `${at(surveyId)}/title`, { title }),
     duplicate: (surveyId, title) => request<{ id: string }>("POST", `${at(surveyId)}/duplicate`, { title }).then((created) => created.id),
     close: (surveyId) => request("POST", `${at(surveyId)}/close`),
     reopen: (surveyId) => request("POST", `${at(surveyId)}/reopen`),
     archive: (surveyId) => request("POST", `${at(surveyId)}/archive`),
+    restore: (surveyId) => request("POST", `${at(surveyId)}/restore`),
     setClosingDate: (surveyId, closesAt) => request("PUT", `${at(surveyId)}/closing-date`, { closesAt }),
     setOneResponse: (surveyId, on) => request("PUT", `${at(surveyId)}/one-response`, { on }),
     approvals: (surveyId) => request<SurveyApprovals>("GET", `${at(surveyId)}/approvals`),

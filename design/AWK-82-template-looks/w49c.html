@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W49c (AWK-82): Survey kits (was Templates) and Themes (was Looks); a kit picks a theme that its surveys follow. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W49c Survey kits and Themes</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 22px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro, .sub { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .frame { display: flex; background: var(--paper); border: 1px solid var(--line-strong); }
+  .side { width: 200px; background: #fff; border-right: 1px solid var(--line); padding: 12px 10px; font-size: 13.5px; }
+  .side .logo { font: 700 17px var(--font); margin: 0 6px 14px; } .side .logo b { color: var(--signal); }
+  .side .h { margin: 12px 6px 4px; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .side div.i { padding: 6px 8px; border-radius: 5px; color: var(--ink); }
+  .side div.i.on { background: #ecebe7; font-weight: 600; }
+  .side div.i.new::after { content: " NEW NAME"; margin-left: 6px; padding: 0 5px; border-radius: 3px; background: var(--soft); color: var(--signal); font: 500 9px/14px var(--mono); }
+  .main { padding: 16px 20px; flex: 1; }
+  .crumbs { font-size: 13px; color: var(--graphite); margin-bottom: 10px; } .crumbs b { color: var(--ink); }
+  .page-h { font: 700 26px/1.1 var(--display); margin: 0; } .page-sub { margin: 4px 0 14px; color: var(--graphite); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); font-size: 13px; }
+  th { text-align: left; padding: 7px 10px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  td b { font-weight: 600; } td span.m { display: block; color: var(--graphite); font-size: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 3px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; background: #fff; }
+  .chip i { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, #b4532a 50%, #26323a 50%); }
+  .chip i.k { background: linear-gradient(135deg, #1f5f8b 50%, #f3f1ec 50%); } .chip i.w { background: linear-gradient(135deg, #d1440f 50%, #1a1917 50%); }
+  .panel { width: 340px; background: #fff; border-left: 1px solid var(--line); padding: 14px; }
+  .lbl { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); margin: 0 0 6px; }
+  .sel { display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13.5px; }
+  .note { margin-top: 10px; padding: 9px 11px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12.5px; color: var(--graphite); }
+  .link { color: var(--signal); text-decoration: underline; }
+  .btn { display: inline-block; margin-top: 10px; padding: 5px 11px; border: 1px solid var(--ink); border-radius: 4px; font-weight: 600; font-size: 12.5px; background: #fff; }
+  .btn.p { background: var(--signal); border-color: var(--signal); color: #fff; }
+  .look-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .sw { width: 38px; height: 38px; border-radius: 6px; background: linear-gradient(135deg, #b4532a 50%, #26323a 50%); flex: none; }
+  .look-head b { display: block; } .look-head span { color: var(--graphite); font-size: 12.5px; }
+  .stage { flex: 1; min-height: 250px; background: repeating-linear-gradient(45deg, #efede8 0 8px, #f5f3ef 8px 16px); display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+  .names { font-size: 13px; } .names td:first-child { color: var(--graphite); }
+  .old { color: var(--muted); text-decoration: line-through; }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>W49c · AWK-82 · Survey kits and Themes</h1>
+<p class="intro"><b>Templates</b> become <b>Survey kits</b>: ready-made surveys to start from, with their questions, pages and texts. <b>Looks</b> become <b>Themes</b>: how surveys look.
+  A kit has no look of its own any more. It picks one of the organisation's themes, and every survey made from it follows that theme: changing the theme in Themes
+  changes them all. Inside a survey, the place called Look becomes Theme too.</p>
+
+<h2>1 · The menu and the new names</h2>
+<div class="row">
+  <div class="frame" style="width:430px"><div class="side" style="width:210px;border-right:0">
+    <div class="logo">ask<b>werk</b></div>
+    <div class="i on">Surveys</div><div class="i">Contacts</div>
+    <div class="h">Library</div>
+    <div class="i new">Survey kits</div><div class="i new">Themes</div><div class="i">Messages</div>
+    <div class="h">Administration</div>
+    <div class="i">Organisation</div><div class="i">Members</div><div class="i">Connections</div><div class="i">Domains</div>
+  </div><div style="padding:14px 10px;font-size:12.5px;color:var(--graphite)">Inside a survey:<br><br>Create<br>· Questions<br>· <b style="color:var(--ink)">Theme</b> <span class="old">Look</span><br>Collect<br>· Share …</div></div>
+  <table class="names" style="width:560px">
+    <tr><th>Where</th><th>English</th><th>Deutsch</th></tr>
+    <tr><td>Menu, page, crumbs</td><td><span class="old">Templates</span> <b>Survey kits</b></td><td><span class="old">Vorlagen</span> <b>Umfrage-Kits</b></td></tr>
+    <tr><td>One of them</td><td><b>kit</b> ("Use kit", "Edit kit")</td><td><b>Kit</b> („Kit verwenden“)</td></tr>
+    <tr><td>Menu group</td><td><b>Library</b>: Survey kits, Themes, Messages</td><td><b>Bibliothek</b>: Umfrage-Kits, Themes, Nachrichten</td></tr>
+    <tr><td>Was "Looks"</td><td><span class="old">Looks</span> <b>Themes</b></td><td><span class="old">Looks</span> <b>Themes</b></td></tr>
+    <tr><td>In a survey</td><td><span class="old">Look</span> <b>Theme</b></td><td><span class="old">Look</span> <b>Theme</b></td></tr>
+    <tr><td>New survey</td><td>"Start from a kit"</td><td>„Mit einem Kit starten“</td></tr>
+  </table>
+</div>
+
+<h2>2 · Survey kits: each kit shows the theme it uses</h2>
+<div class="frame" style="width:1100px"><div class="side"><div class="logo">ask<b>werk</b></div><div class="i">Surveys</div><div class="i">Contacts</div><div class="h">Library</div><div class="i on">Survey kits</div><div class="i">Themes</div><div class="i">Messages</div></div>
+  <div class="main"><p class="page-h">Survey kits</p><p class="page-sub">Ready-made surveys to start from: questions, pages and texts. How they look comes from their theme.</p>
+    <table><tr><th>Kit</th><th>Theme</th><th>Questions</th><th>Surveys made</th><th>Changed</th><th></th></tr>
+      <tr><td><b>Employee pulse</b><span class="m">by Acme GmbH</span></td><td><span class="chip"><i></i>Panorama</span></td><td>9</td><td>4</td><td>today 16:20</td><td><span class="btn p" style="margin:0">Use kit</span></td></tr>
+      <tr><td><b>Customer check-in</b><span class="m">by Acme GmbH</span></td><td><span class="chip"><i class="w"></i>Werkstatt</span></td><td>6</td><td>1</td><td>12 Nov</td><td><span class="btn" style="margin:0">Use kit</span></td></tr>
+      <tr><td><b>Event feedback</b><span class="m">by Acme GmbH</span></td><td><span class="chip"><i class="k"></i>Event feedback</span></td><td>7</td><td>2</td><td>2 Nov</td><td><span class="btn" style="margin:0">Use kit</span></td></tr>
+      <tr><td><b>NPS, short</b><span class="m">by Askwerk</span></td><td><span class="chip"><i class="w"></i>Werkstatt</span></td><td>3</td><td>—</td><td>—</td><td><span class="btn" style="margin:0">Use kit</span></td></tr>
+    </table></div></div>
+
+<h2>3 · Editing a kit: Theme picks one of the organisation's themes</h2>
+<div class="row">
+  <div class="frame" style="width:880px"><div class="side"><div class="logo">ask<b>werk</b></div><div class="i">All survey kits</div><div class="h">Create</div><div class="i">Questions</div><div class="i on">Theme</div><div class="i">Settings</div></div>
+    <div class="stage">preview of the kit in Panorama</div>
+    <div class="panel"><div class="crumbs">Survey kits › Employee pulse › <b>Theme</b></div>
+      <p class="lbl">Theme</p><div class="sel">Panorama <span>▾</span></div>
+      <div class="note">Surveys made from this kit use this theme and follow its changes. <b>4 surveys</b> use it now.</div>
+      <span class="btn">Edit Panorama in Themes</span>
+    </div></div>
+  <p class="sub" style="width:420px;margin-top:6px">No colours or fonts here: a kit only <i>chooses</i> a theme. To change how the kit looks, edit the theme (it changes every survey using it) or
+    pick another one. Kits whose look was changed earlier become a theme named after the kit, so nothing looks different after the update.</p>
+</div>
+
+<h2>4 · A survey made from a kit, and the Themes page</h2>
+<div class="row">
+  <div class="frame" style="width:560px"><div class="side" style="width:150px"><div class="logo">ask<b>werk</b></div><div class="h">Create</div><div class="i">Questions</div><div class="i on">Theme</div></div>
+    <div class="panel" style="width:410px;border-left:0"><div class="look-head"><i class="sw"></i><div><b>Panorama</b><span>from kit <span class="link">Employee pulse</span> · follows changes to Panorama</span></div></div>
+      <div class="note">Changes to Panorama in Themes reach this survey. To change only this survey, give it its own theme.</div>
+      <span class="btn">Make it this survey's own</span> <span class="btn">Choose another theme</span></div></div>
+  <div class="frame" style="width:760px"><div class="side" style="width:150px"><div class="logo">ask<b>werk</b></div><div class="h">Library</div><div class="i on">Themes</div></div>
+    <div class="main"><p class="page-h">Themes</p><p class="page-sub">How your surveys look. A change reaches every survey and kit that uses the theme.</p>
+      <table><tr><th>Theme</th><th>Used by</th><th>Changed</th></tr>
+        <tr><td><span class="chip"><i></i>Panorama</span></td><td>1 kit · 4 surveys</td><td>today</td></tr>
+        <tr><td><span class="chip"><i class="w"></i>Werkstatt</span> <span style="font-size:11px;color:var(--muted)">default</span></td><td>2 kits · 9 surveys</td><td>12 Nov</td></tr>
+        <tr><td><span class="chip"><i class="k"></i>Event feedback</span> <span style="font-size:11px;color:var(--muted)">was the kit's own look</span></td><td>1 kit · 2 surveys</td><td>today</td></tr>
+      </table></div></div>
+</div>
+
+<div class="notes"><b>To decide</b><ul>
+    <li>Surveys made from a kit before this change were copies and don't remember their kit. They keep their look as it is.</li>
+  <li>The API and the data keep their technical names (templates, themes); only what people read changes.</li>
+</ul></div>
+</body>
+</html>

@@ -22,7 +22,7 @@ namespace Askwerk.Infrastructure.Seeding;
 public static class DemoSurvey
 {
     /// <summary>The survey's internal name in the list.</summary>
-    public const string Title = "Demo: Customer satisfaction 2026";
+    public const string Title = "Customer satisfaction 2026";
 
     private const int PictureWidth = 1600;
     private const int PictureHeight = 600;
@@ -99,6 +99,8 @@ public static class DemoSurvey
         var wanted = owners.ToDictionary(owner => IdFor(owner.TenantId));
         var existing = await context.Surveys.Where(survey => wanted.Keys.Contains(survey.Id)).Select(survey => survey.Id).ToListAsync(cancellationToken);
         var missing = wanted.Where(pair => !existing.Contains(pair.Key)).ToList();
+        // A demo made before demos carried a mark (W48, AWK-78) gets it now.
+        await context.Surveys.Where(survey => existing.Contains(survey.Id) && !survey.IsDemo).ExecuteUpdateAsync(setters => setters.SetProperty(survey => survey.IsDemo, true), cancellationToken);
 
         if (missing.Count == 0)
         {
@@ -121,6 +123,7 @@ public static class DemoSurvey
             context.Assets.Add(Asset.Create(assetId, owner.TenantId, AssetKind.Image, "image/png", picture.LongLength, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(picture)), "askwerk-demo.png", key, owner.UserId, now, PictureWidth, PictureHeight));
             var definition = Definition(assetId);
             var (survey, draft) = Survey.Create(surveyId, owner.TenantId, Title, definition.Languages, definition.DefaultLanguage, owner.UserId, now);
+            survey.MarkAsDemo();
             draft.ReplaceDefinition(definition, now);
             survey.DraftSaved(definition, now);
             context.Surveys.Add(survey);

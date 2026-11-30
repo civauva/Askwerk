@@ -45,7 +45,7 @@ public sealed partial class FolderFileStorage(string root) : IFileStorage
         return Path.Combine(root, key.Replace('/', Path.DirectorySeparatorChar));
     }
 
-    // An upload, a resized copy of one (-w960), or an export's file (-export, AWK-25).
-    [GeneratedRegex("^[0-9a-f]{32}/[0-9a-f]{32}(-w[0-9]{3,4}|-export)?$")]
+    // An upload, a resized copy of one (-w960), an export's file (-export, AWK-25), or a respondent's file (-response, AWK-102).
+    [GeneratedRegex("^[0-9a-f]{32}/[0-9a-f]{32}(-w[0-9]{3,4}|-export|-response)?$")]
     private static partial Regex Key();
 }

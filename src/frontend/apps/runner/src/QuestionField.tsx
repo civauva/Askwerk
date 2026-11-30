@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AnswerValue } from "@askwerk/app-client";
-import type { Question, SurveyDefinition, Translate, TranslatedText } from "@askwerk/schema";
-import { ComboBox, DatePicker, TimeField } from "@askwerk/ui";
-import { createContext, useContext, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { privacyAgreedCode, type AnswerOption, type Question, type SurveyDefinition, type Translate, type TranslatedText } from "@askwerk/schema";
+import { ComboBox, DatePicker, LineIcon, TimeField } from "@askwerk/ui";
+import { createContext, lazy, Suspense, useContext, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import type { FileTransferCalls } from "./fileTransfer";
 import type { RunnerMessageKey } from "./messages";
+import { Motion, speedFactor } from "./motion";
 
 export type FieldProps = {
   t: Translate<RunnerMessageKey>;
@@ -16,7 +18,18 @@ export type FieldProps = {
   error?: string | undefined;
   onKeyDown?: (event: KeyboardEvent) => void;
   big?: boolean;
+  /** Classic layout (W56): the question in focus glows, the others step back. */
+  focus?: boolean;
+  /** Its place among the page's questions, so they rise in one after another (W56). */
+  order?: number;
+  /** The privacy notice (AWK-101): shown under its switch, e.g. the question whether to withdraw the agreement. */
+  children?: ReactNode;
+  /** File uploads (AWK-102): how a file reaches the server. */
+  transfer?: FileTransferCalls;
 };
+
+/** File uploads (AWK-102) load when a survey has one, so the first page stays within its budget. */
+const FileAnswer = lazy(() => import("./FileAnswer"));
 
 /** Where the page loads a file of this survey; a width asks for a smaller copy (AWK-17). */
 export const AssetUrl = createContext<(assetId: string, width?: number) => string>((assetId) => assetId);
@@ -27,6 +40,31 @@ const srcSet = (url: (assetId: string, width?: number) => string, asset: string)
 export function textOf(text: TranslatedText | undefined, language: string, definition: SurveyDefinition): string {
   return text?.[language]?.trim() || text?.[definition.defaultLanguage] || "";
 }
+
+/** Whether an answer holds anything; an emptied one counts as not answered. */
+export function isAnswered(value: AnswerValue | undefined): boolean {
+  return (
+    value !== undefined &&
+    (value.option !== undefined ||
+      (value.options?.length ?? 0) > 0 ||
+      value.number !== undefined ||
+      (value.text ?? "").trim() !== "" ||
+      (value.date ?? "") !== "" ||
+      Object.keys(value.rows ?? {}).length > 0 ||
+      (value.order?.length ?? 0) > 0 ||
+      (value.files?.length ?? 0) > 0 ||
+      value.dontKnow === true)
+  );
+}
+
+/** Answers that are one choice; after them the classic layout moves on to the next question by itself (W56). */
+export const choosesOnce = (question: Question) => ["single", "yes-no", "rating", "nps"].includes(question.type);
+
+/** A multiple choice with one option is a yes box (W56), drawn as a switch: consent, "keep me posted". */
+const isConsent = (question: Question) => question.type === "multiple" && question.options?.length === 1 && question.other === undefined;
+
+/** Whether any option of the question has an icon (W56): its choices are then drawn as tiles with the icon on top. */
+const hasIcons = (question: Question) => question.options?.some((option) => option.icon !== undefined) === true;
 
 /** Colour emoji faces, from very unhappy to very happy; all five from the emoji block, so none falls back to a plain outline. */
 const faces = ["\u{1F61E}", "\u{1F641}", "\u{1F610}", "\u{1F642}", "\u{1F600}"];
@@ -59,20 +97,45 @@ function choiceForKey(question: Question, key: string, language: string): string
   return undefined;
 }
 
-/** One question as respondents see it (W8 A, D, G; M4): a group named by its text, the answer, and its error. */
+/** The answer a key gives (W8 C, W56): a choice, a step, or an option of a multiple choice switched on or off. */
+export function answerForKey(question: Question, key: string, language: string, value: AnswerValue | undefined): AnswerValue | undefined {
+  if (question.type === "multiple") {
+    const index = Number(key) - 1;
+    const code = Number.isInteger(index) && index >= 0 && index <= 8 ? question.options?.[index]?.code : undefined;
+
+    if (code === undefined) {
+      return undefined;
+    }
+
+    const chosen = value?.options ?? [];
+
+    return { ...value, options: chosen.includes(code) ? chosen.filter((each) => each !== code) : [...chosen, code] };
+  }
+
+  const choice = choiceForKey(question, key, language);
+
+  return choice === undefined ? undefined : typeof choice === "number" ? { number: choice } : { option: choice };
+}
+
+/** One question as respondents see it (W8 A, D, G; M4, W56): a group named by its text, the answer, and its error. */
 export function QuestionField(props: FieldProps) {
-  const { t, definition, language, question, value, onChange, error, onKeyDown, big } = props;
+  const { t, definition, language, question, value, onChange, error, onKeyDown, big, focus, order } = props;
   const id = `q-${question.id}`;
   const text = textOf(question.text, language, definition);
   const help = textOf(question.help, language, definition);
+  const rise = order === undefined ? undefined : ({ "--i": order } as CSSProperties);
 
   if (question.type === "image" && question.image !== undefined) {
     return <ImageBlock {...props} />;
   }
 
+  if (question.type === "privacy") {
+    return <PrivacyNotice {...props} />;
+  }
+
   if (question.type === "text-block") {
     return (
-      <section className={`run-q run-q--block${big ? " run-q--big" : ""}`} id={id} tabIndex={-1} onKeyDown={onKeyDown}>
+      <section className={`run-q run-q--block${big ? " run-q--big" : ""}`} id={id} tabIndex={-1} onKeyDown={onKeyDown} style={rise}>
         <p className="run-q__block">{text}</p>
       </section>
     );
@@ -83,11 +146,11 @@ export function QuestionField(props: FieldProps) {
     const typing = target.tagName === "TEXTAREA" || (target.tagName === "INPUT" && !["radio", "checkbox"].includes((target as HTMLInputElement).type));
 
     if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const choice = choiceForKey(question, event.key, language);
+      const answer = answerForKey(question, event.key, language, value);
 
-      if (choice !== undefined) {
+      if (answer !== undefined) {
         event.preventDefault();
-        onChange(typeof choice === "number" ? { number: choice } : { option: choice });
+        onChange(answer.options?.length === 0 ? undefined : answer);
         return;
       }
     }
@@ -95,8 +158,16 @@ export function QuestionField(props: FieldProps) {
     onKeyDown?.(event);
   }
 
+  const classes = ["run-q", error && "run-q--bad", big && "run-q--big", focus && "run-q--focus", isAnswered(value) && "run-q--done"].filter(Boolean).join(" ");
+
   return (
-    <fieldset className={`run-q${error ? " run-q--bad" : ""}${big ? " run-q--big" : ""}`} id={id} tabIndex={-1} aria-describedby={error ? `${id}-error` : undefined} onKeyDown={onGroupKeyDown}>
+    <fieldset className={classes} id={id} tabIndex={-1} aria-describedby={error ? `${id}-error` : undefined} onKeyDown={onGroupKeyDown} style={rise}>
+      {/* The number badge (W56): numbered by the page's counter; its check draws itself once the question is answered. */}
+      <span className="run-q__num" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 12l5 5 9-10" />
+        </svg>
+      </span>
       <legend id={`${id}-legend`} className="run-q__title">
         {text}
         {question.required && (
@@ -124,7 +195,7 @@ export function QuestionField(props: FieldProps) {
   );
 }
 
-function Answer({ t, definition, language, question, value, onChange }: FieldProps) {
+function Answer({ t, definition, language, question, value, onChange, transfer }: FieldProps) {
   const name = `answer-${question.id}`;
   const labelOf = (label: TranslatedText) => textOf(label, language, definition);
   const otherField = (chosen: boolean) =>
@@ -151,11 +222,20 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
       const max = question.type === "nps" ? 10 : (question.scale?.max ?? 5);
       const steps = Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
       const display = question.type === "rating" ? (question.display ?? "numbers") : "numbers";
+      const kind = question.type === "nps" ? "nps" : display;
       const chosen = value?.number;
+      const chosenIndex = chosen === undefined ? -1 : steps.indexOf(chosen);
+      // Numbers slide one marker to the chosen step (W56); 0–10 colours the chosen step from red to green.
+      const scaleStyle = { "--steps": steps.length, "--v": Math.max(0, chosenIndex) } as CSSProperties;
       const symbol = (step: number, index: number): ReactNode => {
         switch (display) {
           case "stars":
-            return chosen !== undefined && step <= chosen ? "★" : "☆";
+            // A filled star (W55): in the accent up to the chosen step, the line colour after it.
+            return (
+              <svg className={chosen !== undefined && step <= chosen ? "run-star run-star--on" : "run-star"} viewBox="0 0 24 24">
+                <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+              </svg>
+            );
           case "dots":
             return <i className="run-dot" style={{ width: 12 + index * 3, height: 12 + index * 3 }} />;
           case "faces":
@@ -167,16 +247,11 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
 
       return (
         <>
-          <div className={`run-scale run-scale--${display}`} style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+          <div className={`run-scale run-scale--${kind}${chosenIndex >= 0 ? " run-scale--set" : ""}`} style={scaleStyle}>
+            {kind === "numbers" && <span className="run-scale__marker" aria-hidden="true" />}
             {steps.map((step, index) => (
-              <label key={step} className={chosen === step ? "run-scale__step run-scale__step--on" : "run-scale__step"}>
-                <input
-                  type="radio"
-                  className="run-visually-hidden"
-                  name={name}
-                  checked={chosen === step}
-                  onChange={() => onChange({ number: step })}
-                />
+              <label key={step} className={chosen === step ? "run-scale__step run-scale__step--on" : "run-scale__step"} style={kind === "nps" ? ({ "--n": step - min } as CSSProperties) : undefined}>
+                <input type="radio" className="run-visually-hidden" name={name} checked={chosen === step} onChange={() => onChange({ number: step })} />
                 <span className="run-visually-hidden">{step}</span>
                 <span aria-hidden="true">{symbol(step, index)}</span>
               </label>
@@ -200,11 +275,15 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
       const maxLabel = labelOf(scale.maxLabel ?? {});
       const stepCount = Math.round((scale.max - scale.min) / (scale.step ?? 1)) + 1;
       const ticks = stepCount <= 21 ? stepCount : 11;
+      const bubble = answered && question.scale?.showValue !== false;
+      const shown = value?.number === scale.min && minLabel ? minLabel : value?.number === scale.max && maxLabel ? maxLabel : value?.number;
+      // The bubble rides above the handle (W56): its centre follows the thumb, which stops 12 px inside each end.
+      const position = { "--p": `calc(${fill}% + ${((0.5 - fill / 100) * 24).toFixed(1)}px)` } as CSSProperties;
 
       return (
-        <div className={answered ? "run-slider" : "run-slider run-slider--untouched"}>
-          <output className="run-slider__value" aria-hidden="true">
-            {answered && question.scale?.showValue !== false ? value?.number : answered ? "" : t("sliderHint")}
+        <div className={answered ? "run-slider" : "run-slider run-slider--untouched"} style={position}>
+          <output className={bubble ? "run-slider__value run-slider__value--bubble" : "run-slider__value"} aria-hidden="true">
+            {bubble ? shown : answered ? "" : t("sliderHint")}
           </output>
           <input
             type="range"
@@ -246,13 +325,7 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
         <div className="run-yesno">
           {answers.map(([code, label, key]) => (
             <label key={code} className={value?.option === code ? "run-yesno__answer run-yesno__answer--on" : "run-yesno__answer"}>
-              <input
-                type="radio"
-                className="run-visually-hidden"
-                name={name}
-                checked={value?.option === code}
-                onChange={() => onChange({ option: code })}
-              />
+              <input type="radio" className="run-visually-hidden" name={name} checked={value?.option === code} onChange={() => onChange({ option: code })} />
               <span>{label}</span>
               <kbd aria-hidden="true">{key}</kbd>
             </label>
@@ -262,17 +335,12 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
     }
     case "single":
       return (
-        <div className="run-choices">
+        <div className={hasIcons(question) ? "run-choices run-choices--icons" : "run-choices"}>
           {question.options?.map((option, index) => (
             <label key={option.code} className={value?.option === option.code ? "run-choice run-choice--on" : "run-choice"}>
-              <input
-                type="radio"
-                name={name}
-                checked={value?.option === option.code}
-                onChange={() => onChange({ option: option.code })}
-              />
+              <input type="radio" name={name} checked={value?.option === option.code} onChange={() => onChange({ option: option.code })} />
               <Picture asset={option.image?.asset} />
-              <span>{labelOf(option.label)}</span>
+              <OptionText option={option} labelOf={labelOf} />
               {index < 9 && (
                 <kbd aria-hidden="true" className="run-choice__key">
                   {index + 1}
@@ -297,13 +365,28 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
         onChange(next.length === 0 ? undefined : { options: next, ...keepOther });
       };
 
+      if (isConsent(question)) {
+        const option = question.options![0]!;
+
+        return (
+          <label className={chosen.includes(option.code) ? "run-consent run-consent--on" : "run-consent"}>
+            <input type="checkbox" role="switch" className="run-visually-hidden" checked={chosen.includes(option.code)} onChange={(event) => toggle(option.code, event.target.checked)} />
+            <span className="run-switch" aria-hidden="true" />
+            <span>{labelOf(option.label)}</span>
+          </label>
+        );
+      }
+
+      // Plain options are chips with a check (W56); options with icons, notes or pictures stay tiles.
+      const chips = !hasIcons(question) && question.options?.every((option) => option.image === undefined && option.note === undefined) === true;
+
       return (
-        <div className="run-choices">
+        <div className={`run-choices${chips ? " run-choices--chips" : ""}${hasIcons(question) ? " run-choices--icons" : ""}`}>
           {question.options?.map((option) => (
             <label key={option.code} className={chosen.includes(option.code) ? "run-choice run-choice--on" : "run-choice"}>
               <input type="checkbox" checked={chosen.includes(option.code)} onChange={(event) => toggle(option.code, event.target.checked)} />
               <Picture asset={option.image?.asset} />
-              <span>{labelOf(option.label)}</span>
+              <OptionText option={option} labelOf={labelOf} />
             </label>
           ))}
           {question.other !== undefined && (
@@ -363,7 +446,7 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
     }
     case "long-text":
       return (
-        <>
+        <div className="run-field">
           <textarea
             className="run-input run-input--long"
             aria-labelledby={`q-${question.id}-legend`}
@@ -375,7 +458,7 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
           <span className="run-count" aria-hidden="true">
             {t("characters", { count: (value?.text ?? "").length, max: 2000 })}
           </span>
-        </>
+        </div>
       );
     case "date":
       return <DateAnswer t={t} definition={definition} language={language} question={question} value={value} onChange={onChange} />;
@@ -411,6 +494,12 @@ function Answer({ t, definition, language, question, value, onChange }: FieldPro
             ))}
           </tbody>
         </table>
+      );
+    case "file":
+      return (
+        <Suspense fallback={null}>
+          <FileAnswer transfer={transfer!} language={language} question={question} value={value} onChange={onChange} />
+        </Suspense>
       );
     case "ranking":
       return <RankingAnswer t={t} definition={definition} language={language} question={question} value={value} onChange={onChange} />;
@@ -468,10 +557,34 @@ function DateAnswer({ t, language, question, value, onChange }: FieldProps) {
 }
 
 function RankingAnswer({ t, definition, language, question, value, onChange }: FieldProps) {
+  const motion = useContext(Motion);
   const codes = (question.options ?? []).map((option) => option.code);
   const order = value?.order ?? codes;
-  const labelOf = (code: string) => textOf(question.options?.find((option) => option.code === code)?.label, language, definition);
+  const optionOf = (code: string) => question.options?.find((option) => option.code === code);
+  const labelOf = (code: string) => textOf(optionOf(code)?.label, language, definition);
+  const items = useRef(new Map<string, HTMLLIElement>());
+  const before = useRef<Map<string, number> | null>(null);
+
+  // FLIP (W56): each item starts where it was and glides to its new place; only transform moves.
+  useLayoutEffect(() => {
+    const first = before.current;
+    before.current = null;
+
+    if (first === null || !motion.feedback) {
+      return;
+    }
+
+    for (const [code, element] of items.current) {
+      const moved = (first.get(code) ?? 0) - element.getBoundingClientRect().top;
+
+      if (moved !== 0) {
+        element.animate?.([{ transform: `translateY(${moved}px)` }, { transform: "none" }], { duration: 380 * speedFactor(motion), easing: "cubic-bezier(.2,.8,.2,1)" });
+      }
+    }
+  }, [order, motion]);
+
   const move = (index: number, by: number) => {
+    before.current = new Map([...items.current].map(([code, element]) => [code, element.getBoundingClientRect().top]));
     const next = [...order];
     const [item] = next.splice(index, 1);
     next.splice(index + by, 0, item!);
@@ -480,32 +593,52 @@ function RankingAnswer({ t, definition, language, question, value, onChange }: F
 
   return (
     <ol className="run-ranking">
-      {order.map((code, index) => (
-        <li key={code} className="run-choice">
-          <span className="run-ranking__place" aria-hidden="true">
-            {index + 1}
-          </span>
-          <span className="run-ranking__label">{labelOf(code)}</span>
-          <button type="button" className="run-icon-button" aria-label={t("moveUp", { item: labelOf(code) })} disabled={index === 0} onClick={() => move(index, -1)}>
-            ↑
-          </button>
-          <button type="button" className="run-icon-button" aria-label={t("moveDown", { item: labelOf(code) })} disabled={index === order.length - 1} onClick={() => move(index, 1)}>
-            ↓
-          </button>
-        </li>
-      ))}
+      {order.map((code, index) => {
+        const option = optionOf(code);
+        const note = option?.note === undefined ? "" : textOf(option.note, language, definition);
+
+        return (
+          <li
+            key={code}
+            className="run-choice"
+            ref={(element) => {
+              if (element === null) {
+                items.current.delete(code);
+              } else {
+                items.current.set(code, element);
+              }
+            }}
+          >
+            <span className="run-ranking__place" aria-hidden="true">
+              {index + 1}
+            </span>
+            <span className="run-ranking__label">
+              {labelOf(code)}
+              {note && <small className="run-choice__note"> · {note}</small>}
+            </span>
+            <span className="run-ranking__moves">
+              <button type="button" className="run-icon-button" aria-label={t("moveUp", { item: labelOf(code) })} disabled={index === 0} onClick={() => move(index, -1)}>
+                ↑
+              </button>
+              <button type="button" className="run-icon-button" aria-label={t("moveDown", { item: labelOf(code) })} disabled={index === order.length - 1} onClick={() => move(index, 1)}>
+                ↓
+              </button>
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 /** An image block (AWK-17, W10 F1): the image with its alt text, an optional caption, size and alignment. */
-function ImageBlock({ question, language, definition, big }: FieldProps) {
+function ImageBlock({ question, language, definition, big, order }: FieldProps) {
   const url = useContext(AssetUrl);
   const image = question.image!;
   const caption = textOf(question.text, language, definition);
 
   return (
-    <section className={`run-q run-q--block${big ? " run-q--big" : ""}`} id={`q-${question.id}`} tabIndex={-1}>
+    <section className={`run-q run-q--block${big ? " run-q--big" : ""}`} id={`q-${question.id}`} tabIndex={-1} style={order === undefined ? undefined : ({ "--i": order } as CSSProperties)}>
       <figure className={`run-figure run-figure--${image.size ?? "full"} run-figure--${image.align ?? "centre"}`}>
         <img src={url(image.asset, 960)} srcSet={srcSet(url, image.asset)} sizes="(max-width: 700px) 100vw, 640px" alt={textOf(image.alt, language, definition)} />
         {caption && <figcaption>{caption}</figcaption>}
@@ -521,9 +654,80 @@ function QuestionImage({ image, alt }: { image: { readonly asset: string }; alt:
   return <img className="run-q__image" src={url(image.asset, 960)} srcSet={srcSet(url, image.asset)} sizes="(max-width: 700px) 100vw, 640px" alt={alt} />;
 }
 
+/** An option's icon, label and short note (W56); the icon is decorative, the label names the option. */
+function OptionText({ option, labelOf }: { option: AnswerOption; labelOf: (label: TranslatedText) => string }) {
+  const note = option.note === undefined ? "" : labelOf(option.note);
+
+  return (
+    <>
+      {option.icon !== undefined && <LineIcon name={option.icon} className="run-choice__icon" />}
+      <span className="run-choice__text">
+        {labelOf(option.label)}
+        {note && (
+          <>
+            {" "}
+            <small className="run-choice__note">{note}</small>
+          </>
+        )}
+      </span>
+    </>
+  );
+}
+
 /** An option's picture; the option's label names it, so the image itself is decorative. */
 function Picture({ asset }: { asset: string | undefined }) {
   const url = useContext(AssetUrl);
 
   return asset === undefined ? null : <img className="run-choice__picture" src={url(asset, 480)} alt="" />;
+}
+
+/** Web addresses in a privacy notice (AWK-101): with http(s) or www., without the punctuation that ends a sentence. */
+const webAddress = /(?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]'»“”]/g;
+
+/** A paragraph of a notice with its web addresses as links that open beside the survey. */
+function withLinks(paragraph: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let at = 0;
+
+  for (const match of paragraph.matchAll(webAddress)) {
+    parts.push(paragraph.slice(at, match.index));
+    parts.push(
+      <a key={match.index} href={match[0].startsWith("www.") ? `https://${match[0]}` : match[0]} target="_blank" rel="noopener noreferrer">
+        {match[0]}
+      </a>,
+    );
+    at = match.index + match[0].length;
+  }
+
+  parts.push(paragraph.slice(at));
+
+  return parts;
+}
+
+/** The privacy notice (AWK-101): its heading, the notice, and the "I agree" switch unless it is information only. */
+function PrivacyNotice({ definition, language, question, value, onChange, onKeyDown, big, order, children }: FieldProps) {
+  const id = `q-${question.id}`;
+  const agreed = value?.option === privacyAgreedCode;
+  const paragraphs = textOf(question.notice, language, definition).split(/\n+/).filter((paragraph) => paragraph.trim() !== "");
+
+  return (
+    <section className={`run-q run-q--privacy${big ? " run-q--big" : ""}`} id={id} tabIndex={-1} aria-labelledby={`${id}-legend`} onKeyDown={onKeyDown} style={order === undefined ? undefined : ({ "--i": order } as CSSProperties)}>
+      <h2 id={`${id}-legend`} className="run-q__title">
+        {textOf(question.text, language, definition)}
+      </h2>
+      {paragraphs.map((paragraph, index) => (
+        <p key={index} className="run-q__block">
+          {withLinks(paragraph)}
+        </p>
+      ))}
+      {(question.privacy?.mode ?? "inform") !== "inform" && (
+        <label className={agreed ? "run-consent run-consent--on run-q__agree" : "run-consent run-q__agree"}>
+          <input type="checkbox" role="switch" className="run-visually-hidden" checked={agreed} onChange={(event) => onChange(event.target.checked ? { option: privacyAgreedCode } : undefined)} />
+          <span className="run-switch" aria-hidden="true" />
+          <span>{textOf(question.privacy?.agree, language, definition)}</span>
+        </label>
+      )}
+      {children}
+    </section>
+  );
 }

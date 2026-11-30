@@ -104,12 +104,13 @@ public sealed class ParticipantsController(
     /// <param name="surveyId">The survey.</param>
     /// <param name="request">The people and how to invite them.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>202 with how many were invited and skipped; 403 for analysts and viewers; 404; 409 not-published or email-not-set-up.</returns>
+    /// <returns>202 with how many were invited and skipped; 403 for analysts and viewers; 404; 409 not-published, email-not-set-up or contacts-off.</returns>
     [HttpPost("invitations")]
     [ProducesResponseType<InvitedResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public async Task<IActionResult> Invite(Guid surveyId, InviteRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -136,13 +137,19 @@ public sealed class ParticipantsController(
             return Problem(StatusCodes.Status409Conflict, "email-not-set-up");
         }
 
+        // Contacts off (W59): neither from nor into the address book.
+        if ((request.ContactIds is { Count: > 0 } || request.SaveToContacts == true) && !await PartnerLibrary.ContactsOnAsync(context, cancellationToken))
+        {
+            return Problem(StatusCodes.Status409Conflict, RefusedWhenContactsOffAttribute.Code);
+        }
+
         // From the address book (W35): the chosen contacts, with their fields.
         var inputs = (request.Participants ?? []).ToList();
 
         if (request.ContactIds is { Count: > 0 } contactIds)
         {
             inputs.AddRange((await context.Contacts.Where(row => contactIds.Contains(row.Id)).ToListAsync(cancellationToken))
-                .Select(contact => new ParticipantInput(contact.Email, contact.Name, contact.Language, contact.ExternalId, PersonDetails.ReadFields(contact.Fields))));
+                .Select(contact => ParticipantInput.From(contact.Details())));
         }
 
         var check = await CheckPeopleAsync(surveyId, inputs, cancellationToken);
@@ -169,7 +176,7 @@ public sealed class ParticipantsController(
                 contact.Join(request.ContactGroup is { } group ? [group] : [], now);
             }
 
-            context.Participants.Add(Participant.Add(Guid.CreateVersion7(now), survey.TenantId, survey.Id, invitation.Id, details, contact?.Id, now));
+            context.Participants.Add(Participant.Add(Guid.CreateVersion7(now), survey.TenantId, survey.Id, invitation.Id, details, contact?.Id, now, person.Token));
         }
 
         if (send && check.Participants.Count > 0)
@@ -214,11 +221,12 @@ public sealed class ParticipantsController(
         // The status is worked out in the database, so the list can sort and count by it.
         var rows = context.Participants
             .Where(row => row.SurveyId == surveyId)
-            .Join(context.Invitations, participant => participant.InvitationId, invitation => invitation.Id, (participant, invitation) => new { participant, invitation.Send, invitation.Host })
+            .Join(context.Invitations, participant => participant.InvitationId, invitation => invitation.Id, (participant, invitation) => new { participant, invitation.Send, invitation.Host, invitation.SendAt })
             .Select(row => new ListedParticipant
             {
                 Participant = row.participant,
                 Host = row.Host,
+                SendAt = row.SendAt,
                 Rank = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.participant.Email) ? 7
                 : row.participant.BouncedAt != null ? 6
                 : context.Responses.Any(response => response.ParticipantId == row.participant.Id && response.Status == ResponseStatus.Complete) ? 5
@@ -229,6 +237,8 @@ public sealed class ParticipantsController(
                 : 1,
             });
         var counts = await rows.GroupBy(row => row.Rank).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
+        // Everyone the invitation went to (AWK-100), also those who unsubscribed or bounced since.
+        var sent = await context.Participants.CountAsync(row => row.SurveyId == surveyId && row.SentAt != null, cancellationToken);
         var shown = Filtered(context, rows, search, status, field);
         var matching = await shown.CountAsync(cancellationToken);
         var page = await Sorted(shown, sort).Skip(Math.Max(0, offset)).Take(Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit)).ToListAsync(cancellationToken);
@@ -286,7 +296,7 @@ public sealed class ParticipantsController(
                 Statuses[row.Rank],
                 person.SentAt,
                 person.Reminders,
-                PersonalLink(links, row.Host, person.Token),
+                PersonalLink(links, row.Host, person.LinkToken),
                 person.ExternalId,
                 PersonDetails.ReadFields(person.Fields),
                 when,
@@ -298,7 +308,16 @@ public sealed class ParticipantsController(
                 person.BounceReason,
                 unsubscribed,
                 place.Page,
-                place.Pages);
+                place.Pages,
+                person.FirstName,
+                person.LastName,
+                person.Birthdate,
+                person.Street,
+                person.Zip,
+                person.City,
+                person.CustomerId,
+                person.OwnToken is not null,
+                Statuses[row.Rank] == "waiting" && row.SendAt > now ? row.SendAt : null);
         }
 
         return new ParticipantListResponse(
@@ -308,19 +327,21 @@ public sealed class ParticipantsController(
             reminderAt,
             matching,
             fieldKeys,
-            await AutoReminders.SettingsAsync(context, survey, time.GetUtcNow(), cancellationToken));
+            await AutoReminders.SettingsAsync(context, survey, time.GetUtcNow(), cancellationToken),
+            sent);
     }
 
     /// <summary>Reminds those invited who have not answered, now (W12 D: Send reminder now; W13 C: the chosen ones).</summary>
     /// <param name="surveyId">The survey.</param>
     /// <param name="selection">The chosen participants; everyone when empty.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>202; 403; 404; 409 email-not-set-up.</returns>
+    /// <returns>202 with how many get a reminder and who is left out; 403; 404; 409 email-not-set-up.</returns>
     [HttpPost("participants/remind")]
-    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<SendingResponse>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public async Task<IActionResult> Remind(Guid surveyId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ParticipantSelection? selection, CancellationToken cancellationToken)
     {
         if (await SurveyAsync(surveyId, cancellationToken) is not { } survey)
@@ -340,13 +361,27 @@ public sealed class ParticipantsController(
 
         var now = time.GetUtcNow();
         var chosen = selection is { All: not true, ParticipantIds: { } ids } ? ids : null;
-        JobRunner.Enqueue(context, survey.TenantId, SendReminders, new SendRemindersPayload(survey.Id, InvitationId: null, chosen), now, now);
+        // Who the reminder job will write to (AWK-100), so the answer says what really happens: those who got the
+        // invitation and have not answered; the unsubscribed and those not sent anything yet are counted apart.
+        var people = await context.Participants
+            .Where(row => row.SurveyId == surveyId && row.BouncedAt == null && row.Email != "")
+            .Where(row => chosen == null || chosen.Contains(row.Id))
+            .Where(row => !context.Responses.Any(response => response.ParticipantId == row.Id && response.Status == ResponseStatus.Complete))
+            .Select(row => new { Sent = row.SentAt != null, Unsubscribed = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.Email) })
+            .ToListAsync(cancellationToken);
+        var answer = new SendingResponse(people.Count(row => row.Sent && !row.Unsubscribed), people.Count(row => row.Unsubscribed), people.Count(row => !row.Sent && !row.Unsubscribed));
+
+        if (answer.Sending > 0)
+        {
+            JobRunner.Enqueue(context, survey.TenantId, SendReminders, new SendRemindersPayload(survey.Id, InvitationId: null, chosen), now, now);
+        }
+
         await audit.WriteAsync(
             new AuditContent(now, survey.TenantId, AuditActorKind.User, User.UserId().ToString(), "participants.reminded", "Survey", survey.Id.ToString(), chosen is null ? null : $"{chosen.Count} chosen", trace.CurrentTraceId),
             cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return StatusCode(StatusCodes.Status202Accepted);
+        return StatusCode(StatusCodes.Status202Accepted, answer);
     }
 
     /// <summary>
@@ -361,6 +396,8 @@ public sealed class ParticipantsController(
     [ProducesResponseType<RemovedResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Remove(Guid surveyId, ParticipantSelection selection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(selection);
@@ -407,7 +444,7 @@ public sealed class ParticipantsController(
 
         foreach (var participant in await context.Participants.Where(row => row.SurveyId == surveyId).OrderBy(row => row.CreatedAt).ThenBy(row => row.Email).ToListAsync(cancellationToken))
         {
-            csv.Append(string.Join(',', new[] { participant.Email, participant.Name ?? "", participant.Language ?? "", PersonalLink(links, invitations[participant.InvitationId], participant.Token) }.Select(Field))).Append("\r\n");
+            csv.Append(string.Join(',', new[] { participant.Email, participant.Name ?? "", participant.Language ?? "", PersonalLink(links, invitations[participant.InvitationId], participant.LinkToken) }.Select(Field))).Append("\r\n");
         }
 
         await audit.WriteAsync(new AuditContent(time.GetUtcNow(), survey.TenantId, AuditActorKind.User, User.UserId().ToString(), "participants.links-exported", "Survey", survey.Id.ToString(), Diff: null, trace.CurrentTraceId), cancellationToken);
@@ -436,7 +473,7 @@ public sealed class ParticipantsController(
         {
             var pattern = "%" + search.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
             var inFields = context.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM participant WHERE EXISTS (SELECT 1 FROM jsonb_each_text(fields) AS field WHERE field.value ILIKE {pattern})");
-            rows = rows.Where(row => EF.Functions.ILike(row.Participant.Email, pattern) || EF.Functions.ILike(row.Participant.Name ?? "", pattern) || EF.Functions.ILike(row.Participant.ExternalId ?? "", pattern) || inFields.Contains(row.Participant.Id));
+            rows = rows.Where(row => EF.Functions.ILike(row.Participant.Email, pattern) || EF.Functions.ILike(row.Participant.Name ?? "", pattern) || EF.Functions.ILike(row.Participant.ExternalId ?? "", pattern) || EF.Functions.ILike(row.Participant.CustomerId ?? "", pattern) || inFields.Contains(row.Participant.Id));
         }
 
         if (status == "not-answered")
@@ -467,7 +504,7 @@ public sealed class ParticipantsController(
 
         var ordered = sort?.TrimStart('-') switch
         {
-            "name" => By(row => row.Participant.Name ?? row.Participant.Email),
+            "name" => By(row => row.Participant.LastName ?? row.Participant.Name ?? row.Participant.Email),
             "status" => By(row => row.Rank),
             "sent" => By(row => row.Participant.SentAt),
             _ => By(row => row.Participant.CreatedAt),
@@ -482,17 +519,34 @@ public sealed class ParticipantsController(
 
     /// <summary>
     /// The people who are new to this survey and have not unsubscribed (W35): the same External ID, else the same
-    /// email, counts as already invited; a person twice in the list counts once.
+    /// email, counts as already invited; a person twice in the list counts once. Each left-out person is counted once,
+    /// for the first reason: not an address, twice, unsubscribed, already invited, then (only for new people) a link
+    /// token that is not one or is taken. Names are optional (AWK-102): a bare address is enough. A whole name is split
+    /// into first and last name (AWK-100); an unreadable birthdate is left out.
     /// </summary>
     internal async Task<ParticipantCheckResponse> CheckPeopleAsync(Guid surveyId, IReadOnlyList<ParticipantInput> people, CancellationToken cancellationToken, int duplicates = 0, IReadOnlyList<ListLine>? invalid = null)
     {
         var lines = (invalid ?? []).ToList();
         var valid = new List<ParticipantInput>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var (tokensTaken, badBirthdates, alreadyInvited, unsubscribedCount) = (0, 0, 0, 0);
+        var givenTokens = people.Select(person => person.Token?.Trim()).OfType<string>().Where(token => token.Length > 0).ToList();
+        var usedTokens = (await context.Participants.Where(row => row.SurveyId == surveyId && row.OwnToken != null && givenTokens.Contains(row.OwnToken)).Select(row => row.OwnToken!).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
+        var emails = people.Select(person => (person.Email ?? "").Trim().ToLowerInvariant()).Where(ParticipantList.IsAddress).Distinct(StringComparer.Ordinal).ToList();
+        var ids = people.Where(person => !string.IsNullOrWhiteSpace(person.ExternalId)).Select(person => person.ExternalId!.Trim()).Distinct(StringComparer.Ordinal).ToList();
+        var known = await context.Participants
+            .Where(row => row.SurveyId == surveyId && (emails.Contains(row.Email) || (row.ExternalId != null && ids.Contains(row.ExternalId))))
+            .Select(row => new { row.Email, row.ExternalId })
+            .ToListAsync(cancellationToken);
+        var knownEmails = known.Select(row => row.Email).ToHashSet(StringComparer.Ordinal);
+        var knownIds = known.Where(row => row.ExternalId != null).Select(row => row.ExternalId!).ToHashSet(StringComparer.Ordinal);
+        var unsubscribed = (await context.Unsubscribes.Where(row => emails.Contains(row.Email)).Select(row => row.Email).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
 
         foreach (var (person, index) in people.Select((person, index) => (person, index)))
         {
             var email = (person.Email ?? "").Trim().ToLowerInvariant();
+            var token = string.IsNullOrWhiteSpace(person.Token) ? null : person.Token.Trim();
+            var details = person.Details();
 
             if (!ParticipantList.IsAddress(email))
             {
@@ -502,29 +556,27 @@ public sealed class ParticipantsController(
             {
                 duplicates++;
             }
+            else if (unsubscribed.Contains(email))
+            {
+                unsubscribedCount++;
+            }
+            else if (knownEmails.Contains(email) || (person.ExternalId is { Length: > 0 } externalId && knownIds.Contains(externalId.Trim())))
+            {
+                alreadyInvited++;
+            }
+            else if (token is not null && (!Participant.IsOwnToken(token) || !usedTokens.Add(token)))
+            {
+                tokensTaken++;
+            }
             else
             {
-                valid.Add(person with { Email = email });
+                var unreadable = !string.IsNullOrWhiteSpace(person.Birthdate) && PersonDetails.ReadDate(person.Birthdate) is null;
+                badBirthdates += unreadable ? 1 : 0;
+                valid.Add(person with { Email = email, Token = token, Birthdate = unreadable ? null : person.Birthdate, FirstName = details.FirstName, LastName = details.LastName });
             }
         }
 
-        var emails = valid.Select(person => person.Email!).ToList();
-        var ids = valid.Where(person => !string.IsNullOrWhiteSpace(person.ExternalId)).Select(person => person.ExternalId!.Trim()).ToList();
-        var known = await context.Participants
-            .Where(row => row.SurveyId == surveyId && (emails.Contains(row.Email) || (row.ExternalId != null && ids.Contains(row.ExternalId))))
-            .Select(row => new { row.Email, row.ExternalId })
-            .ToListAsync(cancellationToken);
-        var knownEmails = known.Select(row => row.Email).ToHashSet(StringComparer.Ordinal);
-        var knownIds = known.Where(row => row.ExternalId != null).Select(row => row.ExternalId!).ToHashSet(StringComparer.Ordinal);
-        var unsubscribed = (await context.Unsubscribes.Where(row => emails.Contains(row.Email)).Select(row => row.Email).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        bool Invited(ParticipantInput person) => knownEmails.Contains(person.Email!) || (person.ExternalId is { Length: > 0 } id && knownIds.Contains(id.Trim()));
-
-        return new ParticipantCheckResponse(
-            [.. valid.Where(person => !Invited(person) && !unsubscribed.Contains(person.Email!))],
-            duplicates,
-            valid.Count(Invited),
-            valid.Count(person => unsubscribed.Contains(person.Email!)),
-            lines);
+        return new ParticipantCheckResponse(valid, duplicates, alreadyInvited, unsubscribedCount, lines, 0, tokensTaken, badBirthdates);
     }
 
     private Task<Survey?> SurveyAsync(Guid surveyId, CancellationToken cancellationToken) =>
@@ -551,14 +603,32 @@ public sealed record ParticipantCheckRequest(string? Text);
 
 /// <summary>A person to invite.</summary>
 /// <param name="Email">The address.</param>
-/// <param name="Name">For {name}.</param>
+/// <param name="Name">First and last name together; split at the last space when they are not given (before W59).</param>
 /// <param name="Language">Their language, e.g. de.</param>
-/// <param name="ExternalId">Their id in another system (W35); matches them before the email.</param>
+/// <param name="ExternalId">The External Person ID (W35): their id in another system; matches them before the email.</param>
 /// <param name="Fields">Further fields (W35), e.g. department; placeholders in messages.</param>
-public sealed record ParticipantInput(string? Email, string? Name, string? Language, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null)
+/// <param name="FirstName">First name (W59); a participant needs it.</param>
+/// <param name="LastName">Last name (W59); a participant needs it.</param>
+/// <param name="Birthdate">Birthdate (W59): 1986-03-14, 14.03.1986, 14/03/1986 or an Excel date number.</param>
+/// <param name="Street">Street and number (W59).</param>
+/// <param name="Zip">ZIP code (W59).</param>
+/// <param name="City">City (W59).</param>
+/// <param name="CustomerId">The External Customer ID (W59).</param>
+/// <param name="Token">A token for their link (W59): 8 to 100 letters, digits, - and _, new to the survey; Askwerk makes one when empty.</param>
+public sealed record ParticipantInput(string? Email, string? Name, string? Language, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, string? FirstName = null, string? LastName = null, string? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, string? Token = null)
 {
     /// <summary>The cleaned-up details.</summary>
-    public PersonDetails Details() => new(Email ?? "", Name, Language is { Length: 2 } ? Language : null, ExternalId, Fields);
+    public PersonDetails Details() => new(Email ?? "", Name, Language is { Length: 2 } ? Language : null, ExternalId, Fields, FirstName, LastName, PersonDetails.ReadDate(Birthdate), Street, Zip, City, CustomerId);
+
+    /// <summary>A person from known details, e.g. a contact.</summary>
+    /// <param name="details">The details.</param>
+    /// <returns>The person.</returns>
+    public static ParticipantInput From(PersonDetails details)
+    {
+        ArgumentNullException.ThrowIfNull(details);
+
+        return new(details.Email, details.Name, details.Language, details.ExternalId, details.Fields, details.FirstName, details.LastName, details.Birthdate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), details.Street, details.Zip, details.City, details.CustomerId);
+    }
 }
 
 /// <summary>A line that is not an address.</summary>
@@ -572,7 +642,10 @@ public sealed record ListLine(int Line, string Text);
 /// <param name="AlreadyInvited">Addresses already invited to the survey.</param>
 /// <param name="Unsubscribed">Addresses that asked for no more invitations.</param>
 /// <param name="Invalid">Lines that are not addresses.</param>
-public sealed record ParticipantCheckResponse(IReadOnlyList<ParticipantInput> Participants, int Duplicates, int AlreadyInvited, int Unsubscribed, IReadOnlyList<ListLine> Invalid);
+/// <param name="MissingNames">Always 0 since names are optional (AWK-102); kept for older clients.</param>
+/// <param name="TokensTaken">People whose link token is not one or is already used in the survey (W59), left out.</param>
+/// <param name="BadBirthdates">Birthdates that could not be read (W59); the people come without them.</param>
+public sealed record ParticipantCheckResponse(IReadOnlyList<ParticipantInput> Participants, int Duplicates, int AlreadyInvited, int Unsubscribed, IReadOnlyList<ListLine> Invalid, int MissingNames = 0, int TokensTaken = 0, int BadBirthdates = 0);
 
 /// <summary>An invitation to send.</summary>
 /// <param name="Participants">The people, usually from the check.</param>
@@ -613,7 +686,16 @@ public sealed record InvitedResponse(int Invited, int Skipped);
 /// <param name="UnsubscribedAt">When they unsubscribed (UTC, W35).</param>
 /// <param name="Page">Started: the page they are on, from 1 (W35).</param>
 /// <param name="Pages">Started: how many pages the survey has (W35).</param>
-public sealed record ParticipantItem(Guid Id, string Email, string? Name, string? Language, string Status, DateTimeOffset? SentAt, int Reminders, string Link, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, DateTimeOffset? LastActivity = null, DateTimeOffset? RemindedAt = null, bool RemindersOff = false, Guid? ContactId = null, DateTimeOffset? InvitedAt = null, string? LastActivityKind = null, string? BounceReason = null, DateTimeOffset? UnsubscribedAt = null, int? Page = null, int? Pages = null);
+/// <param name="FirstName">First name (W59).</param>
+/// <param name="LastName">Last name (W59).</param>
+/// <param name="Birthdate">Birthdate (W59).</param>
+/// <param name="Street">Street and number (W59).</param>
+/// <param name="Zip">ZIP code (W59).</param>
+/// <param name="City">City (W59).</param>
+/// <param name="CustomerId">The External Customer ID (W59).</param>
+/// <param name="OwnToken">Their link uses a token that came with them (W59).</param>
+/// <param name="SendAt">Waiting: when their invitation goes out (UTC, AWK-100).</param>
+public sealed record ParticipantItem(Guid Id, string Email, string? Name, string? Language, string Status, DateTimeOffset? SentAt, int Reminders, string Link, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, DateTimeOffset? LastActivity = null, DateTimeOffset? RemindedAt = null, bool RemindersOff = false, Guid? ContactId = null, DateTimeOffset? InvitedAt = null, string? LastActivityKind = null, string? BounceReason = null, DateTimeOffset? UnsubscribedAt = null, int? Page = null, int? Pages = null, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, bool OwnToken = false, DateTimeOffset? SendAt = null);
 
 /// <summary>One page of the participants of a survey.</summary>
 /// <param name="Items">The page.</param>
@@ -623,7 +705,8 @@ public sealed record ParticipantItem(Guid Id, string Email, string? Name, string
 /// <param name="Matching">How many the search and filters choose (W35); the pages count these.</param>
 /// <param name="FieldKeys">The fields the survey's participants have (W35), to filter by.</param>
 /// <param name="AutoReminders">The automatic reminders (W35) and the next one.</param>
-public sealed record ParticipantListResponse(IReadOnlyList<ParticipantItem> Items, int Total, IReadOnlyDictionary<string, int> Counts, DateTimeOffset? ReminderAt, int Matching = 0, IReadOnlyList<string>? FieldKeys = null, AutoReminderSettings? AutoReminders = null);
+/// <param name="Sent">How many were sent the invitation (AWK-100), also those who unsubscribed or bounced since.</param>
+public sealed record ParticipantListResponse(IReadOnlyList<ParticipantItem> Items, int Total, IReadOnlyDictionary<string, int> Counts, DateTimeOffset? ReminderAt, int Matching = 0, IReadOnlyList<string>? FieldKeys = null, AutoReminderSettings? AutoReminders = null, int Sent = 0);
 
 /// <summary>A participant with what the list needs to show and sort it.</summary>
 public sealed class ListedParticipant
@@ -634,6 +717,9 @@ public sealed class ListedParticipant
     /// <summary>Their invitation's address.</summary>
     public string? Host { get; init; }
 
+    /// <summary>When their invitation goes out.</summary>
+    public DateTimeOffset? SendAt { get; init; }
+
     /// <summary>Their status as an index into the statuses.</summary>
     public int Rank { get; init; }
 }
@@ -643,13 +729,19 @@ public sealed class ListedParticipant
 /// <param name="All">Every participant of the survey instead.</param>
 public sealed record ParticipantSelection(IReadOnlyList<Guid>? ParticipantIds, bool? All = null);
 
+/// <summary>What a reminder or a repeated invitation does (AWK-100).</summary>
+/// <param name="Sending">People who get the email.</param>
+/// <param name="Unsubscribed">Chosen, but unsubscribed: they get nothing.</param>
+/// <param name="NotSent">Chosen for a reminder, but not sent the invitation yet: they get nothing.</param>
+public sealed record SendingResponse(int Sending, int Unsubscribed, int NotSent = 0);
+
 /// <summary>What a removal did.</summary>
 /// <param name="Removed">Participants removed.</param>
 /// <param name="Kept">Chosen but kept, because they started or sent a response.</param>
 public sealed record RemovedResponse(int Removed, int Kept);
 
 /// <summary>Why an invitation was refused.</summary>
-/// <param name="Code">role-not-allowed, not-published or email-not-set-up.</param>
+/// <param name="Code">role-not-allowed, not-published, email-not-set-up, archived or contacts-off.</param>
 /// <param name="TraceId">The request's trace.</param>
 public sealed record ParticipantProblem(string Code, string? TraceId);
 

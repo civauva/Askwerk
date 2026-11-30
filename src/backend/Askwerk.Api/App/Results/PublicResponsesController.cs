@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Text.Json;
 using Askwerk.Api.Integrations;
 using Askwerk.Application.Exports;
 using Askwerk.Domain.Surveys;
@@ -64,13 +65,30 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
             return Ok(new PublicResponsePage([], after));
         }
 
+        var items = await ItemsAsync(context, responses, language, cancellationToken);
+
+        return Ok(new PublicResponsePage(items, responses[^1].ChangeSeq));
+    }
+
+    /// <summary>
+    /// Responses as the Public API shows them: long format in a language, with the invited person's address and
+    /// External ID. Also the bridge's live preview (W50, AWK-106), so it shows exactly what a bridge reads.
+    /// </summary>
+    /// <param name="context">A context in the organisation.</param>
+    /// <param name="responses">The responses, in the order wanted.</param>
+    /// <param name="language">Labels in this language; the default when the survey has it not.</param>
+    /// <param name="cancellationToken">Cancels the queries.</param>
+    /// <returns>The responses.</returns>
+    internal static async Task<List<PublicResponse>> ItemsAsync(AskwerkDbContext context, List<SurveyResponse> responses, string? language, CancellationToken cancellationToken)
+    {
         var ids = responses.Select(response => response.Id).ToList();
         var versionIds = responses.Select(response => response.SurveyVersionId).Distinct().ToList();
         var versions = await context.SurveyVersions.AsNoTracking().Where(version => versionIds.Contains(version.Id)).ToDictionaryAsync(version => version.Id, cancellationToken);
         var questionKeys = await context.SurveyQuestions.AsNoTracking().Where(question => versionIds.Contains(question.SurveyVersionId)).ToDictionaryAsync(question => question.Id, question => question.QuestionKey, cancellationToken);
         var answers = (await context.Answers.AsNoTracking().Where(answer => ids.Contains(answer.ResponseId)).ToListAsync(cancellationToken)).ToLookup(answer => answer.ResponseId);
         var participantIds = responses.Where(response => response.ParticipantId is not null).Select(response => response.ParticipantId!.Value).ToList();
-        var emails = await context.Participants.AsNoTracking().Where(participant => participantIds.Contains(participant.Id)).ToDictionaryAsync(participant => participant.Id, participant => participant.Email, cancellationToken);
+        // An invited person's address and External ID (AWK-77: the host system finds them by it).
+        var invited = await context.Participants.AsNoTracking().Where(participant => participantIds.Contains(participant.Id)).ToDictionaryAsync(participant => participant.Id, participant => (participant.Email, participant.ExternalId), cancellationToken);
         var codebooks = new Dictionary<Guid, (Domain.Surveys.Codebook Codebook, SurveyDefinition Definition)>();
 
         var items = new List<PublicResponse>();
@@ -80,7 +98,8 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
             if (!codebooks.TryGetValue(response.SurveyVersionId, out var book))
             {
                 var definition = versions[response.SurveyVersionId].ReadDefinition();
-                book = (Domain.Surveys.Codebook.Of(definition, definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage), definition);
+                // Attached files (AWK-102) link to their download in this API.
+                book = (Domain.Surveys.Codebook.Of(definition, definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage, fileId => $"/api/v1/surveys/{response.SurveyId}/files/{fileId}"), definition);
                 codebooks[response.SurveyVersionId] = book;
             }
 
@@ -106,14 +125,16 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
                 response.Status.ToString().ToLowerInvariant(),
                 versions[response.SurveyVersionId].Number,
                 response.Language,
-                new PublicParticipant(response.ParticipantId is { } participant ? emails.GetValueOrDefault(participant) : response.RespondentEmail, response.RespondentExternalId),
+                response.ParticipantId is { } participant && invited.TryGetValue(participant, out var person)
+                    ? new PublicParticipant(person.Email.Length == 0 ? null : person.Email, person.ExternalId ?? response.RespondentExternalId)
+                    : new PublicParticipant(response.RespondentEmail, response.RespondentExternalId),
                 response.StartedAt,
                 response.CompletedAt,
                 response.ChangeSeq,
                 longFormat));
         }
 
-        return Ok(new PublicResponsePage(items, responses[^1].ChangeSeq));
+        return items;
     }
 
     /// <summary>The codebook of the survey's latest published version: every variable with its label and values.</summary>
@@ -149,11 +170,28 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
         var definition = version.ReadDefinition();
         var chosen = definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage;
         var codebook = Domain.Surveys.Codebook.Of(definition, chosen);
+        // Each question with its page (1-based), for the variables' question, type and page (AWK-77).
+        var questions = definition.Pages.SelectMany((page, index) => page.Questions.Select(question => (Page: index + 1, Question: question))).ToDictionary(entry => entry.Question.Id);
 
         return Ok(new PublicCodebook(
             number,
             chosen,
-            [.. codebook.Variables.Select(variable => new PublicVariable(variable.Name, variable.Label, variable.Numeric, [.. variable.Values.Select(value => new PublicValue(value.Code, value.Label))]))]));
+            [.. codebook.Variables.Select(variable =>
+            {
+                var (page, question) = questions[variable.QuestionKey];
+
+                return new PublicVariable(
+                    variable.Name,
+                    variable.Label,
+                    variable.Numeric,
+                    [.. variable.Values.Select(value => new PublicValue(value.Code, value.Label))],
+                    question.Variable,
+                    JsonSerializer.Serialize(question.Type, SurveyDefinitionJson.Options).Trim('"'),
+                    variable.Part.ToString().ToLowerInvariant(),
+                    variable.PartCode,
+                    page,
+                    AnswerText.In(question.Text, chosen, definition.DefaultLanguage));
+            })]));
     }
 }
 
@@ -176,7 +214,7 @@ public sealed record PublicResponse(Guid Id, string Status, int Version, string 
 
 /// <summary>Who answered.</summary>
 /// <param name="Email">The invited address; null for an anonymous link.</param>
-/// <param name="ExternalId">The host system's user id, when a host product named the respondent (AWK-13).</param>
+/// <param name="ExternalId">The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13).</param>
 public sealed record PublicParticipant(string? Email, string? ExternalId);
 
 /// <summary>One variable's answer.</summary>
@@ -196,7 +234,13 @@ public sealed record PublicCodebook(int Version, string Language, IReadOnlyList<
 /// <param name="Label">The question (and option or row) it stands for.</param>
 /// <param name="Numeric">Whether its values are numbers.</param>
 /// <param name="Values">Its codes with labels.</param>
-public sealed record PublicVariable(string Variable, string Label, bool Numeric, IReadOnlyList<PublicValue> Values);
+/// <param name="Question">The variable of the question it belongs to (AWK-77); the same as Variable for a whole answer.</param>
+/// <param name="Type">The question's type as in the survey definition, e.g. single, multiple, yes-no, rating, matrix.</param>
+/// <param name="Part">answer, option (multiple choice, ranking), row (matrix) or other ("Other, please specify").</param>
+/// <param name="PartCode">The option's or row's code for a part.</param>
+/// <param name="Page">The question's page, 1-based.</param>
+/// <param name="QuestionText">The question's text, without the option or row.</param>
+public sealed record PublicVariable(string Variable, string Label, bool Numeric, IReadOnlyList<PublicValue> Values, string Question, string Type, string Part, string? PartCode, int Page, string QuestionText);
 
 /// <summary>A code and its label.</summary>
 /// <param name="Code">The code.</param>

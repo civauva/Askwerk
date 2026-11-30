@@ -1,0 +1,66 @@
+{
+  "name": "The notice and its switch label are texts like others: missing in a survey language is a translation finding (AWK-101)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "n",
+            "variable": "PRIVACY",
+            "type": "privacy",
+            "text": {
+              "de": "Informationen zum Datenschutz",
+              "en": "Information on data protection"
+            },
+            "notice": {
+              "de": "Wir speichern Ihre Antworten.",
+              "en": ""
+            },
+            "required": false,
+            "privacy": {
+              "mode": "required",
+              "agree": {
+                "de": "Ich stimme zu"
+              }
+            }
+          },
+          {
+            "id": "q1",
+            "variable": "Q1",
+            "type": "rating",
+            "text": {
+              "de": "Frage q1",
+              "en": "Question q1"
+            },
+            "required": false,
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "translation-missing",
+      "severity": "warning",
+      "path": "pages/0/questions/0/notice",
+      "language": "en"
+    },
+    {
+      "code": "translation-missing",
+      "severity": "warning",
+      "path": "pages/0/questions/0/privacy/agree",
+      "language": "en"
+    }
+  ]
+}

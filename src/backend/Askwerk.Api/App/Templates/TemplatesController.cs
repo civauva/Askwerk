@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
 using Askwerk.Api.App.Surveys;
+using Askwerk.Api.App.Themes;
 using Askwerk.Api.Identity;
 using Askwerk.Application.Auditing;
 using Askwerk.Application.Persistence;
@@ -30,7 +31,7 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
 {
     private static readonly TenantRole[] Editors = [TenantRole.Owner, TenantRole.Admin, TenantRole.Editor];
 
-    /// <summary>Askwerk's templates, then the organisation's by age.</summary>
+    /// <summary>Askwerk's templates, then the organisation's by age; ours with their theme and how many surveys were made from them (W49c).</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The templates.</returns>
     [HttpGet]
@@ -43,10 +44,12 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
             .Select(template => new
             {
                 template,
-                Survey = context.Surveys.Where(survey => survey.Id == template.SurveyId).Select(survey => new { survey.Look, survey.ThemeId, survey.LookBase }).FirstOrDefault(),
+                Survey = context.Surveys.Where(survey => survey.Id == template.SurveyId).Select(survey => new { survey.Look, survey.ThemeId, survey.LookBase, survey.UpdatedAt }).FirstOrDefault(),
                 Draft = context.SurveyVersions.Where(draft => draft.SurveyId == template.SurveyId && draft.State == SurveyVersionState.Draft).Select(draft => draft.Definition).FirstOrDefault(),
+                SurveysMade = context.Surveys.Count(made => made.MadeFromTemplate == template.Id.ToString() && made.DeletedAt == null),
             })
             .ToListAsync(cancellationToken);
+        var themes = await context.Themes.Select(theme => new { theme.Id, theme.Name, theme.Tokens }).ToDictionaryAsync(theme => theme.Id, cancellationToken);
         var fronts = await SurveyFronts.LoadAsync(context, cancellationToken);
         var askwerk = SystemTemplates.All.Select(template =>
             new TemplateResponse(template.Id, "askwerk", null, template.Names, Count(template.Definition), template.Definition.Languages, null, fronts.Of(template.Definition, null, null)));
@@ -54,10 +57,76 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
         {
             var definition = JsonSerializer.Deserialize<SurveyDefinition>(row.Draft ?? row.template.Definition, SurveyDefinitionJson.Options)!;
 
-            return new TemplateResponse(row.template.Id.ToString(), "organisation", row.template.Name, null, Count(definition), definition.Languages, row.template.SurveyId, fronts.Of(definition, row.Survey?.Look, row.Survey?.ThemeId, row.Survey?.LookBase));
+            var theme = row.Survey?.ThemeId is { } themeId && themes.TryGetValue(themeId, out var found)
+                ? new KitThemeResponse(found.Id, found.Name, ThemeTokensJson.Read(found.Tokens)?.Colours.Accent)
+                : null;
+
+            return new TemplateResponse(row.template.Id.ToString(), "organisation", row.template.Name, null, Count(definition), definition.Languages, row.template.SurveyId, fronts.Of(definition, row.Survey?.Look, row.Survey?.ThemeId, row.Survey?.LookBase))
+            {
+                Theme = theme,
+                SurveysMade = row.SurveysMade,
+                ChangedAt = row.Survey?.UpdatedAt ?? row.template.CreatedAt,
+            };
         });
 
-        return new TemplateListResponse([.. askwerk, .. organisation]);
+        // A partner's offered kits (W52, AWK-85): read-only here, used and copied like Askwerk's.
+        var partnerKits = await PartnerLibrary.KitsAsync(context, cancellationToken);
+        var partnerThemes = partnerKits.Count > 0 ? (await PartnerLibrary.ThemesAsync(context, cancellationToken)).ToDictionary(theme => theme.Id) : [];
+        var isPartner = await context.Tenants.AnyAsync(tenant => tenant.Id == User.TenantId() && tenant.IsPartner, cancellationToken);
+        var partner = partnerKits.Select(kit =>
+        {
+            var definition = JsonSerializer.Deserialize<SurveyDefinition>(kit.Definition, SurveyDefinitionJson.Options)!;
+            var theme = kit.ThemeId is { } themeId && partnerThemes.TryGetValue(themeId, out var found)
+                ? new KitThemeResponse(found.Id, found.Name, ThemeTokensJson.Read(found.Tokens)?.Colours.Accent)
+                : null;
+
+            return new TemplateResponse(kit.Id.ToString(), "partner", kit.Name, null, Count(definition), definition.Languages, null, fronts.Of(definition, null, theme?.Id))
+            {
+                Theme = theme,
+                ChangedAt = kit.ChangedAt,
+                From = kit.PartnerName,
+            };
+        });
+
+        return new TemplateListResponse([.. askwerk, .. organisation.Select(kit => isPartner ? kit with { Offered = own.First(row => row.template.Id.ToString() == kit.Id).template.Offered } : kit), .. partner]);
+    }
+
+    /// <summary>A partner offers one of its kits to its customers, or stops (W52, AWK-85); they read its current version.</summary>
+    /// <param name="id">The kit.</param>
+    /// <param name="request">Whether it is offered.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403 for everyone but owners and admins; 404 when not the organisation's; 409 not-a-partner.</returns>
+    [HttpPost("{id}/offer")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<Askwerk.Api.App.Themes.ThemeProblem>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Offer(string id, Askwerk.Api.App.Themes.OfferRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (User.TenantId() is not { } tenantId || await RoleAsync(tenantId, cancellationToken) is not (TenantRole.Owner or TenantRole.Admin))
+        {
+            return Forbid();
+        }
+
+        if (!await context.Tenants.AnyAsync(tenant => tenant.Id == tenantId && tenant.IsPartner, cancellationToken))
+        {
+            return Conflict(new Askwerk.Api.App.Themes.ThemeProblem("not-a-partner", [], System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
+        }
+
+        var template = Guid.TryParse(id, out var templateId) ? await context.SurveyTemplates.FirstOrDefaultAsync(row => row.Id == templateId, cancellationToken) : null;
+
+        if (template is null)
+        {
+            return NotFound();
+        }
+
+        template.Offer(request.Offered);
+        await AuditAsync(template, request.Offered ? "template.offered" : "template.withdrawn", cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>
@@ -100,7 +169,7 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
 
     /// <summary>Copies one of Askwerk's templates to the organisation's (W32), ready to edit; Askwerk's stays as it is.</summary>
     /// <param name="id">"askwerk:…", or a sample's id.</param>
-    /// <param name="request">The copy's name; the template's own when empty.</param>
+    /// <param name="request">The copy's name; the template's own with "(copy)" or "(Kopie)" when empty.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>201 with the copy and its editing survey; 403 for viewers and analysts; 404 for an unknown template.</returns>
     [HttpPost("{id}/copy")]
@@ -117,6 +186,7 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
         var now = time.GetUtcNow();
         IReadOnlyDictionary<string, string> names;
         SurveyDefinition definition;
+        Guid? copiedTheme = null;
 
         if (SystemTemplates.Find(id) is { } system)
         {
@@ -129,14 +199,29 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
             names = sample.Names;
             definition = await SampleSurveyBuilder.OwnDefinitionAsync(context, storage, sample, tenantId, User.UserId()!.Value, now, cancellationToken);
         }
+        else if (Guid.TryParse(id, out var partnerKitId) && (await PartnerLibrary.KitsAsync(context, cancellationToken)).FirstOrDefault(kit => kit.Id == partnerKitId) is { } partnerKit)
+        {
+            // A partner's kit becomes the organisation's own, to change as it likes (W52, AWK-85).
+            names = new Dictionary<string, string> { ["en"] = partnerKit.Name };
+            definition = JsonSerializer.Deserialize<SurveyDefinition>(partnerKit.Definition, SurveyDefinitionJson.Options)!;
+            copiedTheme = partnerKit.ThemeId;
+        }
         else
         {
             return NotFound();
         }
 
-        var name = !string.IsNullOrWhiteSpace(request?.Name) ? request.Name : names.TryGetValue(request?.Language ?? "en", out var named) ? named : names.Values.First();
+        // A copy says so in its name, so the list never shows two kits of the same name (AWK-99).
+        var name = !string.IsNullOrWhiteSpace(request?.Name)
+            ? request.Name
+            : $"{(names.TryGetValue(request?.Language ?? "en", out var named) ? named : names.Values.First())} {(request?.Language == "de" ? "(Kopie)" : "(copy)")}";
         var template = SurveyTemplate.Create(Guid.CreateVersion7(now), tenantId, name, JsonSerializer.Serialize(definition, SurveyDefinitionJson.Options), User.UserId()!.Value, now);
         var surveyId = EditingSurvey(tenantId, template.Name, definition);
+
+        if (copiedTheme is not null)
+        {
+            context.Surveys.Local.First(survey => survey.Id == surveyId).UseTheme(copiedTheme, now);
+        }
         template.EditIn(surveyId);
         context.SurveyTemplates.Add(template);
         await AuditAsync(template, "template.saved", cancellationToken);
@@ -268,14 +353,14 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
     }
 
     /// <summary>
-    /// A template's definition and look: Askwerk's by "askwerk:…", the organisation's by its id, from its editing survey
+    /// A template's definition and theme: Askwerk's by "askwerk:…", the organisation's by its id, from its editing survey
     /// once edited (W32); a null definition when there is none.
     /// </summary>
     /// <param name="context">A context in the user's organisation.</param>
     /// <param name="id">The template id.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
-    /// <returns>The definition or null, and the look if the template has one.</returns>
-    internal static async Task<(SurveyDefinition? Definition, TemplateLook? Look)> SourceOfAsync(AskwerkDbContext context, string id, CancellationToken cancellationToken)
+    /// <returns>The definition or null, and the kit's theme if it picked one (W49c).</returns>
+    internal static async Task<(SurveyDefinition? Definition, Guid? ThemeId)> SourceOfAsync(AskwerkDbContext context, string id, CancellationToken cancellationToken)
     {
         if (SystemTemplates.Find(id) is { } system)
         {
@@ -293,11 +378,19 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
             {
                 template.Definition,
                 Draft = context.SurveyVersions.Where(draft => draft.SurveyId == template.SurveyId && draft.State == SurveyVersionState.Draft).Select(draft => draft.Definition).FirstOrDefault(),
-                Look = context.Surveys.Where(survey => survey.Id == template.SurveyId).Select(survey => new TemplateLook(survey.Look, survey.LookBase, survey.ThemeId)).FirstOrDefault(),
+                ThemeId = context.Surveys.Where(survey => survey.Id == template.SurveyId).Select(survey => survey.ThemeId).FirstOrDefault(),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? (null, null) : (JsonSerializer.Deserialize<SurveyDefinition>(row.Draft ?? row.Definition, SurveyDefinitionJson.Options), row.Look);
+        if (row is null)
+        {
+            // A partner's offered kit (W52, AWK-85), in its current version.
+            var kit = (await PartnerLibrary.KitsAsync(context, cancellationToken)).FirstOrDefault(kit => kit.Id == templateId);
+
+            return kit is null ? (null, null) : (JsonSerializer.Deserialize<SurveyDefinition>(kit.Definition, SurveyDefinitionJson.Options), kit.ThemeId);
+        }
+
+        return (JsonSerializer.Deserialize<SurveyDefinition>(row.Draft ?? row.Definition, SurveyDefinitionJson.Options), row.ThemeId);
     }
 
     /// <summary>A survey a template is edited in (W32), with the template's definition as its draft.</summary>
@@ -315,15 +408,17 @@ public sealed class TemplatesController(AskwerkDbContext context, IFileStorage s
 
     private static int Count(SurveyDefinition definition) => definition.Pages.Sum(page => page.Questions.Count);
 
-    private async Task<bool> MayEditAsync(Guid tenantId, CancellationToken cancellationToken)
+    private async Task<bool> MayEditAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        await RoleAsync(tenantId, cancellationToken) is { } known && Editors.Contains(known);
+
+    private Task<TenantRole?> RoleAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         var userId = User.UserId();
-        var role = await context.Memberships
+
+        return context.Memberships
             .Where(membership => membership.UserId == userId && membership.TenantId == tenantId)
             .Select(membership => (TenantRole?)membership.Role)
             .FirstOrDefaultAsync(cancellationToken);
-
-        return role is { } known && Editors.Contains(known);
     }
 
     private Task AuditAsync(SurveyTemplate template, string action, CancellationToken cancellationToken) =>
@@ -338,14 +433,36 @@ public sealed record TemplateListResponse(IReadOnlyList<TemplateResponse> Items)
 
 /// <summary>One template.</summary>
 /// <param name="Id">"askwerk:…" or the organisation's template id.</param>
-/// <param name="Scope">askwerk or organisation.</param>
+/// <param name="Scope">askwerk, organisation, or partner for a partner's offered kit (W52).</param>
 /// <param name="Name">The organisation's templates: its name.</param>
 /// <param name="Names">Askwerk's templates: the name per language.</param>
 /// <param name="Questions">How many questions it has.</param>
 /// <param name="Languages">Its languages.</param>
 /// <param name="SurveyId">The organisation's templates, once edited: the survey the designer edits it in (W32).</param>
 /// <param name="Front">The front page a card draws (W32).</param>
-public sealed record TemplateResponse(string Id, string Scope, string? Name, TranslatedText? Names, int Questions, IReadOnlyList<string> Languages, Guid? SurveyId = null, SurveyFront? Front = null);
+public sealed record TemplateResponse(string Id, string Scope, string? Name, TranslatedText? Names, int Questions, IReadOnlyList<string> Languages, Guid? SurveyId = null, SurveyFront? Front = null)
+{
+    /// <summary>Gets the organisation's kits: the theme the kit picked (W49c); null for the organisation's default.</summary>
+    public KitThemeResponse? Theme { get; init; }
+
+    /// <summary>Gets the organisation's kits: how many surveys, not deleted, were made from it (W49c).</summary>
+    public int? SurveysMade { get; init; }
+
+    /// <summary>Gets the organisation's kits: when the kit last changed (W49c).</summary>
+    public DateTimeOffset? ChangedAt { get; init; }
+
+    /// <summary>Gets a partner's kits (scope partner): the partner's name; such kits are read-only here (W52, AWK-85).</summary>
+    public string? From { get; init; }
+
+    /// <summary>Gets, in a partner, whether it offers the kit to its customers (W52); null elsewhere.</summary>
+    public bool? Offered { get; init; }
+}
+
+/// <summary>The theme a kit picked (W49c).</summary>
+/// <param name="Id">The theme.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Accent">Its accent colour, for the chip's dot.</param>
+public sealed record KitThemeResponse(Guid Id, string Name, string? Accent);
 
 /// <summary>A template to edit in the designer (W32).</summary>
 /// <param name="Id">The template.</param>
@@ -356,12 +473,6 @@ public sealed record TemplateEditResponse(string Id, Guid SurveyId);
 /// <param name="Name">The copy's name; the template's own when empty.</param>
 /// <param name="Language">The language of the template's own name to take.</param>
 public sealed record CopyTemplateRequest(string? Name, string? Language);
-
-/// <summary>The look a template brings to a new survey (W32).</summary>
-/// <param name="Tokens">Its own look as tokens JSON, if any.</param>
-/// <param name="LookBase">Where that look started.</param>
-/// <param name="ThemeId">Its theme, if any.</param>
-public sealed record TemplateLook(string? Tokens, string? LookBase, Guid? ThemeId);
 
 /// <summary>A new, empty template (W32).</summary>
 /// <param name="Name">Its name.</param>

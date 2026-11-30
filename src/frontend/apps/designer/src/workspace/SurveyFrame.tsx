@@ -5,14 +5,20 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { createPortal } from "react-dom";
 import { useShellSlot } from "../shell/AppShell";
 import { designerMessages } from "../designer/messages";
-import { pdfUrl, PreviewPanel, previewUrl } from "../designer/Preview";
+import { pdfUrl, playUrl, PreviewPanel } from "../designer/Preview";
 import { Published } from "../designer/Published";
 import { ParticipantsPanel } from "../participants/ParticipantsPanel";
 import { ApprovalPill, ApprovalSlot, useApprovals, type ApprovalClient } from "./Approvals";
+import { ArchivedNote, isArchived } from "./Archived";
 import { SurveyBar, SurveyPlaces, SurveyTabs, workspaceText, type SurveyActions, type SurveyTab, type WorkspaceText } from "./SurveyBar";
 
 /** The survey endpoints the workspace's screens use. */
-export type WorkspaceSurveys = SurveyActions & ApprovalClient & Pick<SurveysClient, "summary" | "links" | "setClosingDate" | "setOneResponse">;
+export type WorkspaceSurveys = SurveyActions &
+  ApprovalClient &
+  Pick<SurveysClient, "summary" | "links" | "setClosingDate" | "setOneResponse"> &
+  // The draft's languages, added and the default chosen in Settings (AWK-99).
+  Partial<Pick<SurveysClient, "loadDraft" | "saveDraft">>;
+
 
 /** How a screen of a survey leads to the others. */
 export type WorkspaceNavigation = {
@@ -28,7 +34,17 @@ export type WorkspaceNavigation = {
   openWindow?: (url: string) => void;
   /** The profile menu at the bar's far right (W23). */
   profile?: ReactNode;
+  /** Opens Questions with the publish checks (W57): from Settings → Status and the bar's Publish button. */
+  onPublish?: () => void;
 };
+
+/** Brings Settings → Status into view when the bar's chip is clicked on Settings itself (W57). */
+export function showStatus() {
+  const status = document.getElementById("status");
+
+  status?.scrollIntoView?.({ block: "start" });
+  status?.focus({ preventScroll: true });
+}
 
 type SurveyFrameProps = WorkspaceNavigation & {
   active: SurveyTab;
@@ -63,6 +79,7 @@ export function SurveyFrame({
   onBack,
   onOpenSurvey,
   onTemplates,
+  onPublish,
   openWindow = (url) => void window.open(url, "_blank", "noopener"),
   profile,
   active,
@@ -93,18 +110,20 @@ export function SurveyFrame({
         {...(languages === undefined ? {} : { languages })}
         {...(language === undefined ? {} : { language })}
         {...(onLanguage === undefined ? {} : { onLanguage })}
-        onPreview={(where) => (where === "panel" ? setPreviewing(true) : openWindow(where === "pdf" ? pdf : previewUrl(surveyId)))}
-        onPrimary={(action) => onTab(action === "share" ? "share" : "build")}
+        onPreview={(where) => (where === "panel" ? setPreviewing(true) : openWindow(where === "pdf" ? pdf : playUrl(surveyId)))}
+        onPrimary={(action) => (action === "share" ? onTab("share") : onPublish !== undefined ? onPublish() : onTab("build"))}
         showShare={active !== "share"}
         actions={actions}
-        approval={canEdit && approvals !== null && <ApprovalPill t={t} approvals={approvals} />}
+        approval={canEdit && !isArchived(summary) && approvals !== null && <ApprovalPill t={t} approvals={approvals} />}
         onBack={onBack}
         {...(onTemplates === undefined ? {} : { onTemplates })}
         {...(onOpenSurvey === undefined ? {} : { onOpenSurvey })}
         onChanged={reload}
+        onStatus={active === "survey-settings" ? showStatus : () => onTab("survey-settings")}
         {...(slot === null ? { profile } : { place: t(active), onHome: () => select("build") })}
       />
       {slot === null ? <SurveyTabs t={t} active={active} canEdit={canEdit} summary={summary} onSelect={select} /> : createPortal(<SurveyPlaces t={t} active={active} canEdit={canEdit} summary={summary} onSelect={select} />, slot)}
+      {canEdit && isArchived(summary) && <ArchivedNote t={t} title={summary!.title} onRestore={() => surveys.restore(surveyId).then(reload)} onDuplicate={(title) => surveys.duplicate(surveyId, title).then((copy) => onOpenSurvey?.(copy))} />}
       {children({ t, summary, reload })}
       {previewing && (
         <PreviewPanel
@@ -112,7 +131,7 @@ export function SurveyFrame({
           surveyId={surveyId}
           onClose={() => setPreviewing(false)}
           approval={
-            <ApprovalSlot
+            !isArchived(summary) && <ApprovalSlot
               t={t}
               approvals={approvals}
               title={summary?.title ?? ""}
@@ -173,10 +192,10 @@ export function SharePage({ participants, preview, writeClipboard = (text) => na
                     links={links}
                     writeClipboard={writeClipboard}
                     saveFile={saveFile}
-                    participants={participants}
+                    participants={isArchived(summary) ? undefined : participants}
                     preview={preview}
                     locale={locale}
-                    embedSites={sites}
+                    embedSites={isArchived(summary) ? undefined : sites}
                   />
                 )}
               </>
@@ -201,13 +220,14 @@ type ParticipantsPageProps = WorkspaceNavigation & {
 export function ParticipantsPage({ participants, contacts, saveFile, preview, timeZone, ...navigation }: ParticipantsPageProps) {
   return (
     <SurveyFrame {...navigation} active="participants" className="participants-frame">
-      {({ reload }) => (
+      {({ summary, reload }) => (
         <main className="survey-page survey-page--wide">
           <ParticipantsPanel
             client={participants}
             surveyId={navigation.surveyId}
             locale={navigation.locale}
             onLoaded={reload}
+            readOnly={isArchived(summary)}
             {...(contacts === undefined ? {} : { contacts })}
             {...(saveFile === undefined ? {} : { saveFile })}
             {...(preview === undefined ? {} : { preview })}

@@ -10,5 +10,6 @@
     <None Include="../../frontend/packages/schema/tests/corpus/theme-checks/*.json" LinkBase="corpus/theme-checks" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../frontend/packages/schema/tests/corpus/logic/*.json" LinkBase="corpus/logic" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../frontend/packages/schema/presets/*.json" LinkBase="presets" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../frontend/packages/schema/src/privacy-template.json" Link="privacy-template.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

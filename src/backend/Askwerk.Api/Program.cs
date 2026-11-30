@@ -35,6 +35,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DatabaseState>();
 builder.Services.AddHostedService<DatabaseStartupService>();
 
+// Release notes (W51, AWK-84): releases/ next to the app in the image; ASKWERK_RELEASES_DIR points elsewhere.
+builder.Services.AddSingleton(new Askwerk.Application.Releases.ReleaseLibrary(builder.Configuration["ASKWERK_RELEASES_DIR"] ?? Path.Combine(AppContext.BaseDirectory, "releases")));
+
 // Persistence: one context per request, connected as the restricted app role once first start is done.
 builder.Services.AddScoped(services => AskwerkDbContext.Create(
     services.GetRequiredService<DatabaseState>().RequireAppConnectionString(),
@@ -52,6 +55,7 @@ builder.Services.AddHostedService<Askwerk.Api.App.Domains.DomainChecksService>()
 
 // Removing deleted organisations' data after 30 days (AWK-39).
 builder.Services.AddSingleton<Askwerk.Api.App.Installation.TenantRemoval>();
+builder.Services.AddScoped<Askwerk.Api.App.Partners.PartnerTeam>();
 builder.Services.AddHostedService<Askwerk.Api.App.Installation.TenantRemovalService>();
 
 // Background jobs (AWK-7): the job table, run every 15 seconds; invitations and reminders are the first kinds.
@@ -60,6 +64,9 @@ builder.Services.AddHostedService<Askwerk.Api.App.Jobs.JobService>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.SendInvitationsJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.SendRemindersJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.AutoRemindersJob>();
+builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Deliveries.FileDeliveryJob>();
+// File deliveries (W49, AWK-105): SFTP through SSH.NET; tests replace it with an in-memory folder.
+builder.Services.AddSingleton<Askwerk.Application.Deliveries.ISftpTransfer, Askwerk.Infrastructure.Deliveries.SshNetSftpTransfer>();
 
 // Result exports (AWK-24): one exporter per format.
 builder.Services.AddSingleton<IExporter, XlsxExporter>();
@@ -71,6 +78,7 @@ builder.Services.AddSingleton<IExporter, JsonExporter>();
 // Exports as jobs (AWK-25): prepared in the background, kept 7 days, then deleted.
 builder.Services.AddScoped<Askwerk.Api.App.Exports.ExportWriter>();
 builder.Services.AddScoped<Askwerk.Api.App.Exports.ExportService>();
+builder.Services.AddScoped<Askwerk.Api.App.Results.ResponseFileDownloads>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Exports.PrepareExportJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Exports.DeleteExportJob>();
 builder.Services.AddScoped<Askwerk.Api.Integrations.WebhookService>();

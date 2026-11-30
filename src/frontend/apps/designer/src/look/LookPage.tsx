@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./look.css";
-import { ApiError, type StoredTheme, type ThemesClient } from "@askwerk/app-client";
+import "../partners/partners.css";
+import type { StoredTheme, ThemesClient } from "@askwerk/app-client";
 import { checkTheme, contrastRatio, createTranslator, themePresets, type Locale, type ThemeIssue, type ThemeTokens } from "@askwerk/schema";
-import { ComboBox } from "@askwerk/ui";
+import { ComboBox, Switch } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { DeviceSwitch, deviceWidth, ZoomBox, type Device } from "../designer/ZoomBox";
 import { lookMessages, type LookMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { checkFont, checkImage, fontAccept, imageAccept, uploadChecked } from "../designer/uploads";
 
 type T = (key: LookMessageKey, values?: Record<string, string | number>) => string;
 type Theme = StoredTheme<ThemeTokens>;
@@ -17,6 +19,8 @@ type LookPageProps = {
   locale: Locale;
   /** Pause after the last change before saving; tests use 0. */
   saveDelayMs?: number;
+  /** The theme to open on (W49c: "Edit Panorama in Themes" from a kit, /look?theme=…); the first otherwise. */
+  initialThemeId?: string | null;
 };
 
 /** Self-hosted font families every theme can use; uploaded fonts come on top (decisions.md, AWK-17). */
@@ -26,22 +30,33 @@ const dark = "#1a1917";
 const white = "#ffffff";
 
 /**
- * Administration → Looks (AWK-17, W10 A, W32), stupid simple: pick a preset, set name, logo and accent colour;
+ * Library → Themes (AWK-17, W10 A, W32, W49c), stupid simple: pick a preset, set name, logo and accent colour;
  * everything else waits under More. Changes save by themselves once the theme checks pass. Laid out like a survey's
  * Look: the settings in a column beside the page on its stage.
  */
-export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
+export function LookPage({ client, locale, saveDelayMs = 600, initialThemeId = null }: LookPageProps) {
   const t: T = useMemo(() => createTranslator(lookMessages, locale), [locale]);
   const [themes, setThemes] = useState<Theme[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // Where the focus goes once a step is closed or a theme is gone (AWK-99): the list's New theme, or its first theme.
+  const list = useRef<HTMLElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const focusLater = (find: () => HTMLElement | null | undefined) => window.setTimeout(() => find()?.focus(), 0);
 
   useEffect(() => {
     client.list<ThemeTokens>().then((loaded) => {
       setThemes(loaded);
-      setSelectedId(loaded[0]?.id ?? null);
+      setSelectedId((loaded.find((theme) => theme.id === initialThemeId) ?? loaded[0])?.id ?? null);
     }, () => setThemes([]));
-  }, [client]);
+  }, [client, initialThemeId]);
+  const usedBy = (theme: Theme) =>
+    theme.usedBy == null
+      ? null
+      : t("usedBy", {
+          kits: theme.usedBy.kits === 1 ? t("kitsOne") : t("kitsMany", { count: theme.usedBy.kits }),
+          surveys: theme.usedBy.surveys === 1 ? t("surveysOne") : t("surveysMany", { count: theme.usedBy.surveys }),
+        });
 
   async function startFrom(presetId: string) {
     const preset = themePresets.find((each) => each.id === presetId)!;
@@ -64,8 +79,7 @@ export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
   const selected = themes?.find((theme) => theme.id === selectedId);
   const head = (
     <>
-      <PageBar path={[{ place: "administration" }]} title={t("title")} />
-      <h1>{t("title")}</h1>
+      <PageBar path={[{ place: "library" }]} title={t("title")} />
       <p className="look-lead">{t("lead")}</p>
       {themes === null ? (
         <p role="status" aria-busy="true">
@@ -73,7 +87,7 @@ export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
         </p>
       ) : (
         themes.length > 0 && (
-          <nav className="look-list" aria-label={t("themes")}>
+          <nav className="look-list" aria-label={t("themes")} ref={list}>
             {themes.map((theme) => (
               <button
                 key={theme.id}
@@ -86,7 +100,16 @@ export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
                 }}
               >
                 <i className="look-swatch" style={{ background: theme.tokens.colours.accent }} aria-hidden="true" />
-                <span>{theme.name}</span>
+                <span>
+                  {theme.name}
+                  {usedBy(theme) !== null && <small className="look-list__used">{usedBy(theme)}</small>}
+                </span>
+                {theme.from != null && (
+                  <>
+                    {" "}
+                    <span className="partner-chip">{theme.from}</span>
+                  </>
+                )}
                 {theme.isDefault && (
                   <>
                     {" "}
@@ -106,8 +129,22 @@ export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
 
   // The same layout as a survey's Look (W32): the settings in a column, the page on a stage that fills the height.
   return (
-    <main className="look look--stage" lang={locale}>
-      {themes !== null && selected !== undefined && themes.length > 0 && !choosing ? (
+    <main className="look look--stage" lang={locale} ref={page}>
+      {themes !== null && selected !== undefined && selected.from != null && !choosing ? (
+        <PartnerTheme
+          key={selected.id}
+          t={t}
+          theme={selected}
+          head={head}
+          logoUrl={selected.tokens.logo?.asset !== undefined ? client.assetUrl(selected.tokens.logo.asset) : undefined}
+          onCopy={() =>
+            void client.copy(selected.id).then(async (id) => {
+              setThemes(await client.list<ThemeTokens>());
+              setSelectedId(id);
+            })
+          }
+        />
+      ) : themes !== null && selected !== undefined && themes.length > 0 && !choosing ? (
         <Editor
           key={selected.id}
           t={t}
@@ -117,22 +154,67 @@ export function LookPage({ client, locale, saveDelayMs = 600 }: LookPageProps) {
           head={head}
           saveDelayMs={saveDelayMs}
           onSaved={(name, tokens) => setThemes((current) => current?.map((theme) => (theme.id === selected.id ? { ...theme, name, tokens } : theme)) ?? null)}
-          onMadeDefault={() => setThemes((current) => current?.map((theme) => ({ ...theme, isDefault: theme.id === selected.id })) ?? null)}
+          onMadeDefault={(on) => setThemes((current) => current?.map((theme) => ({ ...theme, isDefault: on && theme.id === selected.id })) ?? null)}
           onDeleted={() => {
             const rest = themes.filter((theme) => theme.id !== selected.id);
             setThemes(rest);
             setSelectedId(rest[0]?.id ?? null);
+            focusLater(() => list.current?.querySelector<HTMLElement>(".look-list__theme") ?? page.current?.querySelector<HTMLElement>(".look-presets__card"));
           }}
         />
       ) : (
         <>
           <div className="look-side">{head}</div>
           {themes !== null && (
-            <Presets t={t} locale={locale} empty={themes.length === 0} onPick={(id) => void startFrom(id)} onCancel={themes.length > 0 ? () => setChoosing(false) : undefined} />
+            <Presets
+              t={t}
+              locale={locale}
+              empty={themes.length === 0}
+              onPick={(id) => void startFrom(id)}
+              onCancel={
+                themes.length > 0
+                  ? () => {
+                      setChoosing(false);
+                      focusLater(() => list.current?.querySelector<HTMLElement>(".look-list__new"));
+                    }
+                  : undefined
+              }
+            />
           )}
         </>
       )}
     </main>
+  );
+}
+
+/**
+ * A theme the organisation's partner offers (W52, AWK-85): read-only here and kept up to date; surveys can use it, and
+ * "Make a copy" gives the organisation its own to change.
+ */
+function PartnerTheme({ t, theme, head, logoUrl, onCopy }: { t: T; theme: Theme; head: ReactNode; logoUrl: string | undefined; onCopy: () => void }) {
+  const partner = theme.from ?? "";
+
+  return (
+    <>
+      <div className="look-side">
+        {head}
+        <section className="look-editor" aria-label={t("theme")}>
+          <h2 className="look-partner__name">
+            {theme.name} <span className="partner-chip">{t("fromPartner", { partner })}</span>
+          </h2>
+          <p className="look-note">{t("partnerReadOnly", { partner })}</p>
+          {theme.isDefault && <p className="look-note">{t("partnerDefault")}</p>}
+          <div className="look-actions">
+            <button type="button" className="look-button look-button--primary" onClick={onCopy}>
+              {t("makeCopy")}
+            </button>
+          </div>
+        </section>
+      </div>
+      <section className="look-stage" aria-label={t("preview")}>
+        <Preview t={t} tokens={theme.tokens} logoUrl={logoUrl} />
+      </section>
+    </>
   );
 }
 
@@ -171,7 +253,8 @@ type EditorProps = {
   head: ReactNode;
   saveDelayMs: number;
   onSaved: (name: string, tokens: ThemeTokens) => void;
-  onMadeDefault: () => void;
+  /** The theme became the default (true), or is no longer: the organisation then has none (AWK-99). */
+  onMadeDefault: (on: boolean) => void;
   onDeleted: () => void;
 };
 
@@ -181,8 +264,11 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
   const [tokens, setTokens] = useState(theme.tokens);
   const [more, setMore] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<"saved" | "saving" | "failed">("saved");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // In a partner (W52): whether the theme is offered to its customers; null elsewhere.
+  const [offered, setOffered] = useState(theme.offered ?? null);
   const first = useRef(true);
   const errors = checkTheme(tokens).filter((issue) => issue.severity === "error");
   const blocked = errors.length > 0 || name.trim() === "";
@@ -223,12 +309,13 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
 
     setUploadError(null);
 
-    try {
-      const stored = await client.upload(file, kind);
-      use(stored.id, file);
-    } catch (error) {
-      const code = error instanceof ApiError ? (error.problem.errors as Record<string, string[]> | undefined)?.file?.[0] : undefined;
-      setUploadError(t("uploadFailed", { reason: code === "file-too-large" ? t("fileTooLarge") : t("fileTypeNotAllowed") }));
+    // The same checks and words as every upload (AWK-100); a file that isn't a real font is refused by the server.
+    const result = await uploadChecked(file, kind === "font" ? checkFont : checkImage, (chosen) => client.upload(chosen, kind).then((stored) => stored.id));
+
+    if ("id" in result) {
+      use(result.id, file);
+    } else {
+      setUploadError(t("uploadFailed", { reason: t(result.problem === "size" ? "fileTooLarge" : result.problem === "failed" ? "fileNotStored" : kind === "font" ? "fontNotAllowed" : "fileTypeNotAllowed") }));
     }
   }
 
@@ -265,7 +352,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
             <span className="look-label">{t("logo")}</span>
             <div className="look-row">
               {logoUrl !== undefined && <img className="look-logo" src={logoUrl} alt="" />}
-              <FileButton label={t("uploadLogo")} fileLabel={t("logoFile")} accept="image/png,image/jpeg,image/webp" onFile={(file) => void upload(file, "image", (asset) => set("logo", { asset }))} />
+              <FileButton label={t("uploadLogo")} fileLabel={t("logoFile")} accept={imageAccept} onFile={(file) => void upload(file, "image", (asset) => set("logo", { asset }))} />
               {tokens.logo !== undefined && (
                 <button type="button" className="look-link" onClick={() => setTokens(({ logo: _, ...rest }) => rest as ThemeTokens)}>
                   {t("removeLogo")}
@@ -283,7 +370,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
           />
           <p className="look-note">{t("accentNote")}</p>
           {uploadError !== null && (
-            <p className="look-error" role="status">
+            <p className="look-error" role="alert">
               {uploadError}
             </p>
           )}
@@ -301,30 +388,47 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
             {more ? t("less") : t("more")} <span aria-hidden="true">{more ? "▴" : "▾"}</span>
           </button>
           {more && <More t={t} tokens={tokens} setColours={setColours} set={set} upload={upload} />}
+          {offered !== null && (
+            <div className="look-field look-offer">
+              <Switch label={t("offer")} checked={offered} onChange={(on) => void client.offer(theme.id, on).then(() => setOffered(on))} />
+              <p className="look-note">{t("offerHint")}</p>
+            </div>
+          )}
           <div className="look-actions">
             <span className="look-status" role="status">
               {!blocked && (status === "saved" ? t("saved") : status === "saving" ? t("saving") : t("saveFailed"))}
             </span>
+            {/* The default can be given up (AWK-99): surveys without a theme then use Askwerk's. */}
             {theme.isDefault ? (
-              <p className="look-note">{t("isDefault")}</p>
-            ) : (
               <>
-                <button type="button" className="look-button" onClick={() => void client.makeDefault(theme.id).then(onMadeDefault)}>
-                  {t("makeDefault")}
-                </button>
-                <button type="button" className="look-link" onClick={() => setConfirmDelete(true)}>
-                  {t("delete")}
+                <p className="look-note">{t("isDefault")}</p>
+                <button type="button" className="look-button" onClick={() => void client.removeDefault(theme.id).then(() => onMadeDefault(false))}>
+                  {t("noDefault")}
                 </button>
               </>
+            ) : (
+              <button type="button" className="look-button" onClick={() => void client.makeDefault(theme.id).then(() => onMadeDefault(true))}>
+                {t("makeDefault")}
+              </button>
             )}
+            <button type="button" className="look-link" ref={deleteButton} onClick={() => setConfirmDelete(true)}>
+              {t("delete")}
+            </button>
           </div>
           {confirmDelete && (
             <div className="look-confirm">
-              <p>{t("deleteQuestion", { name: theme.name })}</p>
+              <p>{t(theme.isDefault ? "deleteDefaultQuestion" : "deleteQuestion", { name: theme.name })}</p>
               <button type="button" className="look-button look-button--primary" onClick={() => void client.remove(theme.id).then(onDeleted)}>
                 {t("deleteTheme")}
               </button>
-              <button type="button" className="look-button" onClick={() => setConfirmDelete(false)}>
+              <button
+                type="button"
+                className="look-button"
+                onClick={() => {
+                  setConfirmDelete(false);
+                  window.setTimeout(() => deleteButton.current?.focus(), 0);
+                }}
+              >
                 {t("cancel")}
               </button>
             </div>
@@ -342,6 +446,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
             tokens={tokens}
             logoUrl={logoUrl}
             headerUrl={tokens.headerImage?.asset !== undefined ? client.assetUrl(tokens.headerImage.asset) : undefined}
+            fontUrl={client.assetUrl}
             onPick={(field) => {
               // Logo and accent are always shown; the rest live under More.
               if (field !== "logo" && field !== "accent") {
@@ -406,7 +511,7 @@ function More({ t, tokens, setColours, set, upload }: MoreProps) {
         <FileButton
           label={t("uploadFont")}
           fileLabel={t("fontFile")}
-          accept=".woff2,.woff,.ttf,.otf"
+          accept={fontAccept}
           onFile={(file) =>
             void upload(file, "font", (asset, chosen) => set("fonts", { ...tokens.fonts, heading: { family: chosen.name.replace(/\.[^.]+$/, ""), asset } }))
           }
@@ -417,14 +522,14 @@ function More({ t, tokens, setColours, set, upload }: MoreProps) {
       {(tokens.layout === "header-image" || tokens.layout === "split-image") && (
         <div className="look-field" data-field="headerImage">
           <span className="look-label">{t("headerImage")}</span>
-          <FileButton label={t("uploadImage")} fileLabel={t("headerFile")} accept="image/png,image/jpeg,image/webp" onFile={(file) => void upload(file, "image", (asset) => set("headerImage", { asset }))} />
+          <FileButton label={t("uploadImage")} fileLabel={t("headerFile")} accept={imageAccept} onFile={(file) => void upload(file, "image", (asset) => set("headerImage", { asset }))} />
         </div>
       )}
       <Choice t={t} legend="corners" value={tokens.corners} options={[["sharp", "cornersSharp"], ["rounded", "cornersRounded"], ["pill", "cornersPill"]]} onChange={(value) => set("corners", value)} />
       <Choice t={t} legend="buttons" value={tokens.buttons} options={[["filled", "buttonsFilled"], ["outline", "buttonsOutline"]]} onChange={(value) => set("buttons", value)} />
       <Choice t={t} legend="controls" value={tokens.controls} options={[["boxes", "controlsBoxes"], ["pills", "controlsPills"], ["underline", "controlsUnderline"]]} onChange={(value) => set("controls", value)} />
       <Choice t={t} legend="progress" value={tokens.progress} options={[["ruler", "progressRuler"], ["bar", "progressBar"], ["steps", "progressSteps"], ["none", "progressNone"]]} onChange={(value) => set("progress", value)} />
-      <Choice t={t} legend="scale" value={tokens.scale} options={[["s", "scaleS"], ["m", "scaleM"], ["l", "scaleL"]]} onChange={(value) => set("scale", value)} />
+      <Choice t={t} legend="scale" value={tokens.scale} options={[["xs", "scaleXs"], ["s", "scaleS"], ["m", "scaleM"], ["l", "scaleL"], ["xl", "scaleXl"], ["xxl", "scaleXxl"]]} onChange={(value) => set("scale", value)} />
       <Choice t={t} legend="spacing" value={tokens.spacing} options={[["compact", "spacingCompact"], ["normal", "spacingNormal"], ["airy", "spacingAiry"]]} onChange={(value) => set("spacing", value)} />
       <Choice
         t={t}
@@ -438,7 +543,7 @@ function More({ t, tokens, setColours, set, upload }: MoreProps) {
           <FileButton
             label={t("uploadImage")}
             fileLabel={t("backgroundFile")}
-            accept="image/png,image/jpeg,image/webp"
+            accept={imageAccept}
             onFile={(file) => void upload(file, "image", (asset) => set("background", { ...background, image: { asset } }))}
           />
           <Choice
@@ -568,7 +673,18 @@ const previewParts = {
 
 type PreviewPart = keyof typeof previewParts;
 
-function Preview({ t, tokens, logoUrl, headerUrl, small = false, onPick }: { t: T; tokens: ThemeTokens; logoUrl: string | undefined; headerUrl?: string | undefined; small?: boolean; onPick?: (part: PreviewPart) => void }) {
+/** Uploaded fonts as @font-face rules (AWK-100), so the preview shows them as surveys do. */
+export function fontFaces(tokens: ThemeTokens, fontUrl: (assetId: string) => string): string {
+  const safe = (text: string) => text.replace(/["\\<>]/g, "");
+
+  return [tokens.fonts.heading, tokens.fonts.body]
+    .filter((font) => font.asset !== undefined)
+    .map((font) => `@font-face { font-family: "${safe(font.family)}"; src: url("${safe(fontUrl(font.asset!))}"); font-display: swap; }`)
+    .join("\n");
+}
+
+function Preview({ t, tokens, logoUrl, headerUrl, fontUrl, small = false, onPick }: { t: T; tokens: ThemeTokens; logoUrl: string | undefined; headerUrl?: string | undefined; fontUrl?: (assetId: string) => string; small?: boolean; onPick?: (part: PreviewPart) => void }) {
+  const faces = fontUrl === undefined ? "" : fontFaces(tokens, fontUrl);
   // Without onPick (the small cards of the gallery) nothing is marked.
   const part = (name: PreviewPart) => (onPick === undefined ? {} : { "data-pick": name, "data-pick-label": t("clickToEdit", { part: t(previewParts[name]) }) });
   const style = {
@@ -579,8 +695,8 @@ function Preview({ t, tokens, logoUrl, headerUrl, small = false, onPick }: { t: 
     "--look-text": tokens.colours.text,
     "--look-muted": tokens.colours.muted,
     "--look-line": tokens.colours.line,
-    "--look-heading-font": `"${tokens.fonts.heading.family}", system-ui, sans-serif`,
-    "--look-body-font": `"${tokens.fonts.body.family}", system-ui, sans-serif`,
+    "--look-heading-font": `"${tokens.fonts.heading.family.replace(/["\\]/g, "")}", system-ui, sans-serif`,
+    "--look-body-font": `"${tokens.fonts.body.family.replace(/["\\]/g, "")}", system-ui, sans-serif`,
   } as CSSProperties;
   const showsHeader = tokens.layout === "header-image" || tokens.layout === "split-image";
 
@@ -608,6 +724,7 @@ function Preview({ t, tokens, logoUrl, headerUrl, small = false, onPick }: { t: 
       data-spacing={tokens.spacing}
       aria-hidden={small ? true : undefined}
     >
+      {faces !== "" && <style>{faces}</style>}
       {showsHeader && <div className="look-preview__header" {...part("headerImage")} style={headerUrl !== undefined ? { backgroundImage: `url("${headerUrl}")` } : undefined} />}
       <div className="look-preview__card" {...part("surface")}>
         <div className="look-preview__org" {...part("logo")}>{logoUrl !== undefined ? <img src={logoUrl} alt={t("logo")} /> : <i>{t("previewOrganisation")}</i>}</div>

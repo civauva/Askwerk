@@ -3,7 +3,7 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { MessagesPage } from "./MessagesPage";
-import { emailNotSetUp, FakeMessagesClient } from "./testing";
+import { emailNotSetUp, FakeMessagesClient, serverPlaceholders } from "./testing";
 
 afterEach(cleanup);
 
@@ -39,7 +39,7 @@ describe("Messages (AWK-17 step 6, W10 D): stupid simple", () => {
     const { client } = await shown();
 
     fireEvent.change(editor().getByRole("textbox", { name: "Text" }), { target: { value: "Bitte bis {frist}: {link}" } });
-    expect(editor().getByRole("alert").textContent).toBe("Unknown placeholder {frist}. Use {name}, {link}, {deadline}, {duration}, {organisation} or {survey}.");
+    expect(editor().getByRole("alert").textContent).toBe("Unknown placeholder {frist}. Use the placeholders below.");
     expect(client.calls.some(([name]) => name === "save")).toBe(false);
     fireEvent.change(editor().getByRole("textbox", { name: "Text" }), { target: { value: "Please by {deadline}: {link}" } });
 
@@ -50,6 +50,19 @@ describe("Messages (AWK-17 step 6, W10 D): stupid simple", () => {
         { subject: { de: "{organisation}: Ihre Meinung zählt", en: "{organisation}: your opinion counts" }, body: { de: "Guten Tag {name},\n\n{link}", en: "Please by {deadline}: {link}" }, answerInEmail: true },
       ]),
     );
+  });
+
+  it("accepts and offers every placeholder the server fills, the person's fields too (AWK-100)", async () => {
+    const { client } = await shown();
+
+    fireEvent.change(editor().getByRole("textbox", { name: "Text" }), { target: { value: "Hi {first_name} from {city}, {department}! {link}" } });
+
+    expect(editor().queryByRole("alert")).toBeNull();
+    await waitFor(() => expect(client.calls.some(([name, , saved]) => name === "save" && (saved as { body: Record<string, string> }).body.en === "Hi {first_name} from {city}, {department}! {link}")).toBe(true));
+    const person = within(editor().getByRole("group", { name: "About the person (empty when they have none)" }));
+    expect(person.getAllByRole("button").map((button) => button.textContent)).toEqual(["{first_name}", "{last_name}", "{external_id}", "{customer_id}", "{birthdate}", "{street}", "{zip}", "{city}", "{department}"]);
+    // Every placeholder the server names gets a chip, so the page and the server cannot drift apart.
+    expect(editor().getAllByRole("button", { name: /^\{/ }).map((button) => button.textContent!.slice(1, -1)).sort()).toEqual([...serverPlaceholders].sort());
   });
 
   it("adds a placeholder to the text with one click", async () => {

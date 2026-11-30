@@ -1,0 +1,469 @@
+{
+  "order": 10,
+  "look": "hoffnung",
+  "lookPicture": {
+    "photo": "charity-61705068",
+    "place": "header",
+    "focalX": 0.3,
+    "focalY": 0.5
+  },
+  "responses": 184,
+  "names": {
+    "de": "Spendenerlebnis",
+    "en": "Donor experience"
+  },
+  "kind": {
+    "de": "Fundraising",
+    "en": "Fundraising"
+  },
+  "features": {
+    "de": [
+      "Foto zur Hälfte",
+      "Symbole an den Antworten",
+      "NPS mit Nachfrage",
+      "Rangfolge"
+    ],
+    "en": [
+      "photo on one half",
+      "icons on the answers",
+      "NPS with a follow-up",
+      "ranking"
+    ]
+  },
+  "texts": {
+    "why-not": {
+      "de": [
+        "Gerade knapp bei Kasse",
+        "Ich spende lieber vor Ort",
+        "Zu viele Briefe danach",
+        "Ich möchte erst Ergebnisse sehen",
+        "Ich wechsle jedes Jahr die Organisation"
+      ],
+      "en": [
+        "Money is tight right now",
+        "I prefer to give locally",
+        "Too many letters afterwards",
+        "I want to see results first",
+        "I pick a different charity each year"
+      ]
+    },
+    "wish": {
+      "de": [
+        "Mehr Geschichten aus den Projekten, bitte",
+        "Die Spendenquittung kam schnell, danke",
+        "Das Formular am Handy war etwas lang",
+        "Ein Foto vom Projekt wäre schön",
+        "Weniger Post, dafür einmal im Jahr ein Bericht",
+        "Alles bestens, weiter so"
+      ],
+      "en": [
+        "More stories from the projects, please",
+        "The receipt came quickly, thank you",
+        "The form was a bit long on my phone",
+        "A photo from the project would be lovely",
+        "Less post, but a yearly report",
+        "All great, keep it up"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "layout": "classic",
+    "welcome": {
+      "eyebrow": {
+        "de": "Für unsere Spender · 2026",
+        "en": "For our donors · 2026"
+      },
+      "title": {
+        "de": "Wie war Ihre Spende?",
+        "en": "How was your giving experience?"
+      },
+      "text": {
+        "de": "Danke, dass Sie an unserer Seite stehen. Drei kurze Seiten helfen uns, das Spenden einfach und jeden Dank persönlich zu machen.",
+        "en": "Thank you for standing with us. Three short pages help us make giving simple and every thank-you personal."
+      },
+      "quote": {
+        "de": "„Jede Spende erreicht eine Familie in unserer Stadt.“",
+        "en": "“Every gift reaches a family in our town.”"
+      },
+      "signature": {
+        "de": "Ihre Antworten gehen nur an die Stiftung Helfende Hände.",
+        "en": "Your answers go only to the Helping Hands Foundation."
+      }
+    },
+    "endPage": {
+      "text": {
+        "de": "Danke für Ihre Spende! Ihre Antworten gehen direkt an das Team und helfen, das nächste Jahr zu gestalten.",
+        "en": "Thank you for giving! Your answers go straight to the team and help shape next year."
+      }
+    },
+    "pages": [
+      {
+        "id": "gift",
+        "title": {
+          "de": "Ihre Spende",
+          "en": "Your gift"
+        },
+        "questions": [
+          {
+            "id": "channel",
+            "variable": "CHANNEL",
+            "type": "single",
+            "text": {
+              "de": "Wie haben Sie gespendet?",
+              "en": "How did you give?"
+            },
+            "required": true,
+            "help": {
+              "de": "Wählen Sie den Weg, den Sie am meisten genutzt haben.",
+              "en": "Choose the way you used most."
+            },
+            "key": true,
+            "options": [
+              {
+                "code": "1",
+                "icon": "screen",
+                "label": {
+                  "de": "Online-Formular",
+                  "en": "Online form"
+                },
+                "note": {
+                  "de": "Auf unserer Website",
+                  "en": "On our website"
+                }
+              },
+              {
+                "code": "2",
+                "icon": "bank",
+                "label": {
+                  "de": "Überweisung",
+                  "en": "Bank transfer"
+                },
+                "note": {
+                  "de": "Einmal oder per Dauerauftrag",
+                  "en": "Once or by standing order"
+                }
+              },
+              {
+                "code": "3",
+                "icon": "repeat",
+                "label": {
+                  "de": "Lastschrift",
+                  "en": "Direct debit"
+                },
+                "note": {
+                  "de": "Jeden Monat",
+                  "en": "Every month"
+                }
+              },
+              {
+                "code": "4",
+                "icon": "star",
+                "label": {
+                  "de": "Bei einer Veranstaltung",
+                  "en": "At an event"
+                },
+                "note": {
+                  "de": "Lauf, Basar, Konzert",
+                  "en": "Run, fair, concert"
+                }
+              },
+              {
+                "code": "5",
+                "icon": "box",
+                "label": {
+                  "de": "Sammeldose",
+                  "en": "Collection box"
+                },
+                "note": {
+                  "de": "Im Laden oder auf dem Fest",
+                  "en": "In a shop or at a fête"
+                }
+              },
+              {
+                "code": "6",
+                "icon": "heart",
+                "label": {
+                  "de": "Auf anderem Weg",
+                  "en": "Another way"
+                }
+              }
+            ]
+          },
+          {
+            "id": "ease",
+            "variable": "EASE",
+            "type": "rating",
+            "text": {
+              "de": "Wie einfach war es?",
+              "en": "How easy was it?"
+            },
+            "required": true,
+            "help": {
+              "de": "1 ist schwer, 5 ist mühelos.",
+              "en": "1 is hard, 5 is effortless."
+            },
+            "key": true,
+            "scale": {
+              "min": 1,
+              "max": 5,
+              "minLabel": {
+                "de": "Schwer",
+                "en": "Hard"
+              },
+              "maxLabel": {
+                "de": "Mühelos",
+                "en": "Effortless"
+              }
+            }
+          },
+          {
+            "id": "recommend",
+            "variable": "RECOMMEND",
+            "type": "nps",
+            "text": {
+              "de": "Wie wahrscheinlich ist es, dass Sie uns einer Freundin oder einem Freund empfehlen?",
+              "en": "How likely are you to recommend us to a friend?"
+            },
+            "required": false,
+            "help": {
+              "de": "0 heißt gar nicht, 10 sehr wahrscheinlich.",
+              "en": "0 is not at all, 10 is very likely."
+            },
+            "key": true,
+            "scale": {
+              "min": 0,
+              "max": 10,
+              "minLabel": {
+                "de": "Gar nicht",
+                "en": "Not at all"
+              },
+              "maxLabel": {
+                "de": "Sehr wahrscheinlich",
+                "en": "Very likely"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "you",
+        "title": {
+          "de": "Sie und wir",
+          "en": "You and us"
+        },
+        "questions": [
+          {
+            "id": "topics",
+            "variable": "TOPICS",
+            "type": "multiple",
+            "text": {
+              "de": "Worüber sollen wir Ihnen mehr erzählen?",
+              "en": "What should we tell you more about?"
+            },
+            "required": false,
+            "help": {
+              "de": "Alles Zutreffende auswählen.",
+              "en": "Pick all that apply."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Wohin das Geld geht",
+                  "en": "Where the money goes"
+                }
+              },
+              {
+                "code": "2",
+                "label": {
+                  "de": "Familien, denen wir geholfen haben",
+                  "en": "Families we helped"
+                }
+              },
+              {
+                "code": "3",
+                "label": {
+                  "de": "Veranstaltungen",
+                  "en": "Events"
+                }
+              },
+              {
+                "code": "4",
+                "label": {
+                  "de": "Ehrenamt",
+                  "en": "Volunteering"
+                }
+              },
+              {
+                "code": "5",
+                "label": {
+                  "de": "Spendenquittungen",
+                  "en": "Tax receipts"
+                }
+              },
+              {
+                "code": "6",
+                "label": {
+                  "de": "Unser Team",
+                  "en": "Our team"
+                }
+              }
+            ]
+          },
+          {
+            "id": "emails",
+            "variable": "EMAILS",
+            "type": "slider",
+            "text": {
+              "de": "Wie oft möchten Sie von uns hören?",
+              "en": "How often would you like to hear from us?"
+            },
+            "required": false,
+            "help": {
+              "de": "E-Mails pro Jahr.",
+              "en": "Emails per year."
+            },
+            "scale": {
+              "min": 0,
+              "max": 12,
+              "minLabel": {
+                "de": "Nie",
+                "en": "Never"
+              },
+              "maxLabel": {
+                "de": "Monatlich",
+                "en": "Monthly"
+              },
+              "step": 1,
+              "showValue": true
+            }
+          },
+          {
+            "id": "help",
+            "variable": "HELP",
+            "type": "ranking",
+            "text": {
+              "de": "Welche Hilfe ist Ihnen am wichtigsten?",
+              "en": "Which help matters most to you?"
+            },
+            "required": false,
+            "help": {
+              "de": "Verschieben Sie die Einträge, das Wichtigste zuerst.",
+              "en": "Move them up or down, the most important first."
+            },
+            "options": [
+              {
+                "code": "meals",
+                "icon": "meal",
+                "label": {
+                  "de": "Warme Mahlzeiten",
+                  "en": "Warm meals"
+                }
+              },
+              {
+                "code": "beds",
+                "icon": "bed",
+                "label": {
+                  "de": "Ein Bett für die Nacht",
+                  "en": "A bed for the night"
+                }
+              },
+              {
+                "code": "school",
+                "icon": "book",
+                "label": {
+                  "de": "Hilfe bei der Schule",
+                  "en": "Help with school"
+                }
+              },
+              {
+                "code": "talk",
+                "icon": "chat",
+                "label": {
+                  "de": "Jemand zum Reden",
+                  "en": "Someone to talk to"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "more",
+        "title": {
+          "de": "Noch eine Sache",
+          "en": "One more thing"
+        },
+        "questions": [
+          {
+            "id": "why-not",
+            "variable": "WHY_NOT",
+            "type": "long-text",
+            "text": {
+              "de": "Was hält Sie davon ab, uns zu empfehlen?",
+              "en": "What keeps you from recommending us?"
+            },
+            "required": false,
+            "help": {
+              "de": "Freiwillig. Ein Satz genügt.",
+              "en": "Optional. A sentence is plenty."
+            },
+            "showWhen": {
+              "match": "all",
+              "conditions": [
+                {
+                  "question": "recommend",
+                  "op": "at-most",
+                  "number": 6
+                }
+              ]
+            }
+          },
+          {
+            "id": "wish",
+            "variable": "WISH",
+            "type": "long-text",
+            "text": {
+              "de": "Was könnten wir besser machen?",
+              "en": "What could we do better?"
+            },
+            "required": false,
+            "help": {
+              "de": "Freiwillig. Ein Satz genügt.",
+              "en": "Optional. A sentence is plenty."
+            }
+          },
+          {
+            "id": "consent",
+            "variable": "CONSENT",
+            "type": "multiple",
+            "text": {
+              "de": "Dürfen wir Ihnen zeigen, was Ihre Antworten verändert haben?",
+              "en": "May we show you what your answers changed?"
+            },
+            "required": false,
+            "help": {
+              "de": "Per E-Mail, höchstens zweimal. Sie können jederzeit Nein sagen.",
+              "en": "By email, at most twice. You can say no any time."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Ja, zeigen Sie mir, was sich geändert hat",
+                  "en": "Yes, tell me what changed"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

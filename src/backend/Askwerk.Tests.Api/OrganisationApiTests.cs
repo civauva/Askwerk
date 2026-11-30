@@ -172,6 +172,27 @@ public sealed class OrganisationApiTests(PostgresServer server)
         Assert.Equal(("anna@acme.at", "s3cret"), (message.To, smtp.Password));
         Assert.Equal(HttpStatusCode.NoContent, keptPassword.StatusCode);
         Assert.True(after.GetProperty("smtpPasswordSet").GetBoolean());
+        Assert.False(after.GetProperty("smtpPlain").GetBoolean());
+        Assert.False(smtp.Plain);
+    }
+
+    [Fact]
+    public async Task PlainMail_IsUsedOnlyWhenAnAdministratorAllowsIt()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+
+        var saved = await owner.PutAsJsonAsync(Url("/api/app/installation"), new { name = "Acme Surveys", defaultLanguage = "de", timeZone = "Europe/Vienna", smtpHost = "relay.acme.local", smtpPort = 25, smtpSender = "surveys@acme.at", smtpPlain = true }, Cancel);
+        var settings = await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/installation"), Cancel);
+        (await owner.PostAsJsonAsync(Url("/api/app/installation/test-email"), new { host = "relay.acme.local", port = 25, sender = "surveys@acme.at", plain = true }, Cancel)).EnsureSuccessStatusCode();
+        var tested = factory.Emails.Sent[^1].Smtp;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var provided = await scope.ServiceProvider.GetRequiredService<Askwerk.Api.Identity.EmailSettingsProvider>().FindAsync(Cancel);
+
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        Assert.True(settings.GetProperty("smtpPlain").GetBoolean());
+        Assert.True(tested.Plain);
+        Assert.True(provided!.Value.Smtp.Plain);
     }
 
     [Fact]

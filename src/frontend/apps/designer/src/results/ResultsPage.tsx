@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../designer/designer.css";
 import "./results.css";
-import type { ExportItem, QuestionResult, ResponseDetail, ResponsePage, ResponseRow, Results, ResultsClient, ResultsFilter } from "@askwerk/app-client";
-import { createTranslator, type Locale } from "@askwerk/schema";
+import type { ExportItem, FileSummary, QuestionResult, ResponseDetail, ResponsePage, ResponseRow, Results, ResultsClient, ResultsFilter } from "@askwerk/app-client";
+import { createTranslator, formatFileSize, type Locale } from "@askwerk/schema";
 import { ComboBox, Skeleton, DataGrid, dataGridTexts, type DataGridColumn, Tabs as SharedTabs } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { SurveyFrame, type SurveyTab, type WorkspaceSurveys } from "../workspace";
 import { ExportDialog, fileSize } from "./ExportDialog";
 import { resultsMessages, type ResultsMessageKey } from "./messages";
+import { dateLocale } from "../participants/peopleFormat";
 
 type T = (key: ResultsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -43,6 +44,11 @@ type Tab = "overview" | "responses";
 type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; results: Results };
 
 const choiceTypes = new Set(["single", "multiple", "dropdown", "yes-no"]);
+
+/** Question numbers as everywhere (AWK-101): the privacy notice takes none. */
+function numbersOf(questions: readonly QuestionResult[]): Map<string, number> {
+  return new Map(questions.filter((question) => question.type !== "privacy").map((question, index) => [question.id, index + 1]));
+}
 
 /** Start of the chosen time range (UTC, ISO); none for all time. */
 function fromOf(time: Time, now: Date): string | undefined {
@@ -128,6 +134,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
   }, [client, surveyId, base, overviewStatus, language, attempt]);
 
   const results = loaded.kind === "ready" ? loaded.results : null;
+  const numbers = useMemo(() => numbersOf(results?.questions ?? []), [results]);
   const shownLanguage = results === null || results.languages.includes(language) ? language : results.defaultLanguage;
 
   return (
@@ -271,19 +278,34 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
               <div id={`${surveyId}-panel-overview`} role="tabpanel" aria-labelledby={`${surveyId}-tab-overview`} className="results-overview">
                 <nav className="results-outline" aria-label={t("questions")}>
                   <ol>
-                    {results.questions.map((question, index) => (
+                    {results.questions.map((question) => (
                       <li key={question.id}>
-                        <a href={`#result-${question.id}`}>
-                          {index + 1} {question.variable}
-                        </a>
+                        <a href={`#result-${question.id}`}>{[numbers.get(question.id), question.variable].filter((part) => part !== undefined).join(" ")}</a>
                       </li>
                     ))}
                   </ol>
                 </nav>
                 <div className="results-cards">
-                  {results.questions.map((question, index) => (
-                    <QuestionCard key={question.id} t={t} locale={locale} question={question} number={index + 1} timeZone={timeZone} onShowAll={() => setTab("responses")} />
-                  ))}
+                  {results.questions.map((question) =>
+                    question.privacy !== null ? (
+                      <PrivacyCard key={question.id} t={t} question={question} privacy={question.privacy} />
+                    ) : question.files !== undefined && question.files !== null ? (
+                      <FilesCard
+                        key={question.id}
+                        t={t}
+                        locale={locale}
+                        question={question}
+                        files={question.files}
+                        number={numbers.get(question.id) ?? 0}
+                        total={results.totals.responses}
+                        timeZone={timeZone}
+                        fileUrl={(fileId) => client.fileUrl(surveyId, fileId)}
+                        zipUrl={client.filesZipUrl(surveyId, question.id)}
+                      />
+                    ) : (
+                      <QuestionCard key={question.id} t={t} locale={locale} question={question} number={numbers.get(question.id) ?? 0} timeZone={timeZone} onShowAll={() => setTab("responses")} />
+                    ),
+                  )}
                 </div>
               </div>
             ) : (
@@ -353,6 +375,42 @@ function Tabs({ t, tab, onTab, surveyId, tabs }: { t: T; tab: Tab; onTab: (tab: 
 }
 
 const percent = (count: number, of: number) => (of === 0 ? 0 : Math.round((count * 100) / of));
+
+/**
+ * The privacy notice's card (AWK-101), without a number: its mode, and the share that agreed. "Must agree" keeps no
+ * one who declined, so it shows the agreed only; "Information only" asks nothing and says it was shown to everyone.
+ */
+function PrivacyCard({ t, question, privacy }: { t: T; question: QuestionResult; privacy: NonNullable<QuestionResult["privacy"]> }) {
+  const all = privacy.agreed + (privacy.notAgreed ?? 0);
+  const bars: [string, number, string][] = [["agreed", privacy.agreed, t("agreed")], ...(privacy.notAgreed === null ? [] : [["not-agreed", privacy.notAgreed, t("notAgreed")] as [string, number, string]])];
+
+  return (
+    <section id={`result-${question.id}`} className="results-card results-card--privacy" aria-label={question.text}>
+      <p className="results-card__tag">{t(privacy.mode === "inform" ? "privacyInform" : privacy.mode === "required" ? "privacyRequired" : "privacyContact")}</p>
+      <h3>{question.text}</h3>
+      {privacy.mode === "inform" ? (
+        <p className="results-card__muted">{t("shownToEveryone")}</p>
+      ) : (
+        <>
+          <ul className="results-bars">
+            {bars.map(([key, count, label]) => (
+              <li key={key}>
+                <span className="results-bars__label">{label}</span>
+                <span className="results-bars__track" aria-hidden="true">
+                  <span className={`results-bars__fill results-bars__fill--${key}`} style={{ width: `${percent(count, all)}%` }} />
+                </span>
+                <span className="results-bars__value">{percent(count, all)} %</span>
+              </li>
+            ))}
+          </ul>
+          <p className="results-card__muted results-card__foot">
+            {privacy.mode === "contact" ? t("contactShownTo", { count: all, agreed: privacy.agreed }) : all === 1 ? t("responsesOne") : t("responsesMany", { count: all })}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
 
 function QuestionCard({ t, locale, question, number, timeZone, onShowAll }: { t: T; locale: Locale; question: QuestionResult; number: number; timeZone: string | undefined; onShowAll: () => void }) {
   const name = `${number} ${question.text}`;
@@ -448,7 +506,7 @@ function QuestionCard({ t, locale, question, number, timeZone, onShowAll }: { t:
             {question.latest.map((text) => (
               <li key={`${text.at}-${text.text}`}>
                 <span>{text.text}</span>
-                <time dateTime={text.at}>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(text.at))}</time>
+                <time dateTime={text.at}>{new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(text.at))}</time>
               </li>
             ))}
           </ul>
@@ -459,12 +517,100 @@ function QuestionCard({ t, locale, question, number, timeZone, onShowAll }: { t:
           )}
         </>
       )}
-      {question.dates !== null && <p className="results-card__muted">{t("dates", question.dates)}</p>}
+      {question.dates !== null && <p className="results-card__muted">{t("dates", { earliest: dateAnswer(question.dates.earliest, locale), latest: dateAnswer(question.dates.latest, locale) })}</p>}
     </section>
   );
 }
 
+/**
+ * A file upload's card (AWK-102, mockup section 3): how many answered, files and their size; the latest files with who
+ * sent them, as downloads behind the sign-in; the rest as one ZIP.
+ */
+function FilesCard({
+  t,
+  locale,
+  question,
+  files,
+  number,
+  total,
+  timeZone,
+  fileUrl,
+  zipUrl,
+}: {
+  t: T;
+  locale: Locale;
+  question: QuestionResult;
+  files: FileSummary;
+  number: number;
+  total: number;
+  timeZone: string | undefined;
+  fileUrl: (fileId: string) => string;
+  zipUrl: string;
+}) {
+  const day = new Intl.DateTimeFormat(dateLocale(locale), { day: "numeric", month: "short", ...(timeZone === undefined ? {} : { timeZone }) });
+  const more = files.count - files.latest.length;
+
+  return (
+    <section id={`result-${question.id}`} className="results-card" aria-label={`${number} ${question.text}`}>
+      <h3>
+        <span className="results-card__number">{number}</span> {question.text}
+      </h3>
+      <p className="results-card__meta">
+        {[t("answeredOf", { count: question.answered, total }), files.count === 1 ? t("filesOne") : t("filesMany", { count: files.count }), formatFileSize(files.bytes, locale)].join(" · ")}
+      </p>
+      {files.latest.length > 0 && (
+        <table className="results-files">
+          <tbody>
+            {files.latest.map((file) => (
+              <tr key={file.id}>
+                <td>{file.person ?? t("anonymous")}</td>
+                <td>
+                  <a href={fileUrl(file.id)} download={file.name}>
+                    {file.name}
+                  </a>
+                </td>
+                <td className="results-files__number">{formatFileSize(file.size, locale)}</td>
+                <td className="results-files__number">{day.format(new Date(file.createdAt))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {files.count > 0 && (
+        <p className="results-files__more">
+          {more > 0 && `${t("filesMore", { count: more })} · `}
+          <a href={zipUrl} download>
+            {t("downloadZip")}
+          </a>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The privacy notice's answer as in the mockup (AWK-101): "Agreed" in the good-state green, "Not agreed" muted. */
+function Agreement({ agreed, text }: { agreed: boolean | null | undefined; text: string }) {
+  return agreed === true || agreed === false ? <span className={agreed ? "results-agreed" : "results-not-agreed"}>{text}</span> : <>{text}</>;
+}
+
 type ListState = { rows: ResponseRow[]; page: ResponsePage | null; loading: boolean; failed: boolean };
+
+/**
+ * A date answer as people read it (AWK-100): "24 Dec 2026", "1 Feb 2026, 14:30"; German "24. Dez. 2026". It is the
+ * respondent's own day and time, so no time zone moves it. A time alone, or anything else, stays as it is.
+ */
+export function dateAnswer(value: string, locale: Locale): string {
+  const found = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(value);
+
+  if (found === null) {
+    return value;
+  }
+
+  const [, year, month, day, hour, minute] = found;
+  const at = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour ?? 0), Number(minute ?? 0)));
+
+  return new Intl.DateTimeFormat(dateLocale(locale), { day: "numeric", month: "short", year: "numeric", ...(hour === undefined ? {} : { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), timeZone: "UTC" }).format(at);
+}
 
 function ResponseList({
   t,
@@ -530,7 +676,7 @@ function ResponseList({
     );
   };
 
-  const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", ...(timeZone === undefined ? {} : { timeZone }) });
+  const dateTime = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeStyle: "short", ...(timeZone === undefined ? {} : { timeZone }) });
   const duration = (seconds: number | null) => (seconds === null ? "—" : seconds < 60 ? t("seconds", { count: seconds }) : t("minutes", { count: Math.round(seconds / 60) }));
   const columns = list.page?.columns ?? [];
   const index = open === null ? -1 : list.rows.findIndex((row) => row.id === open);
@@ -545,7 +691,14 @@ function ResponseList({
       key: column.id,
       header: column.variable,
       ...(position >= 3 ? { phone: "hidden" as const } : {}),
-      cell: (row) => row.answers[column.variable] ?? "",
+      cell: (row) =>
+        column.type === "privacy" ? (
+          <Agreement agreed={row.agreed} text={row.answers[column.variable] ?? ""} />
+        ) : column.type === "date" ? (
+          dateAnswer(row.answers[column.variable] ?? "", locale)
+        ) : (
+          (row.answers[column.variable] ?? "")
+        ),
     })),
   ];
 
@@ -583,6 +736,7 @@ function ResponseList({
           responseId={open}
           statusText={statusText}
           dateTime={dateTime}
+          answerText={(id, value) => (columns.find((column) => column.id === id)?.type === "date" ? dateAnswer(value, locale) : value)}
           duration={duration}
           onPrevious={index > 0 ? () => setOpen(list.rows[index - 1]!.id) : undefined}
           onNext={index >= 0 && index < list.rows.length - 1 ? () => setOpen(list.rows[index + 1]!.id) : undefined}
@@ -600,6 +754,7 @@ function ResponsePanel({
   responseId,
   statusText,
   dateTime,
+  answerText,
   duration,
   onPrevious,
   onNext,
@@ -611,6 +766,8 @@ function ResponsePanel({
   responseId: string;
   statusText: (status: ResponseRow["status"]) => string;
   dateTime: Intl.DateTimeFormat;
+  /** An answer as people read it: dates and times in the page's language. */
+  answerText: (id: string, value: string) => string;
   duration: (seconds: number | null) => string;
   onPrevious: (() => void) | undefined;
   onNext: (() => void) | undefined;
@@ -677,7 +834,23 @@ function ResponsePanel({
             {detail.answers.map((answer, position) => (
               <div key={`${answer.id}-${position}`}>
                 <dt>{answer.text}</dt>
-                <dd>{answer.value ?? "—"}</dd>
+                <dd>
+                  {answer.files !== undefined && answer.files !== null && answer.files.length > 0 ? (
+                    <span className="results-answer-files">
+                      {answer.files.map((file) => (
+                        <a key={file.id} href={client.fileUrl(surveyId, file.id)} download={file.name}>
+                          {file.name}
+                        </a>
+                      ))}
+                    </span>
+                  ) : answer.value === null ? (
+                    "—"
+                  ) : answer.agreed === true || answer.agreed === false ? (
+                    <Agreement agreed={answer.agreed} text={answer.value} />
+                  ) : (
+                    answerText(answer.id, answer.value)
+                  )}
+                </dd>
               </div>
             ))}
           </dl>

@@ -98,7 +98,7 @@ describe("Connections (W36)", () => {
     expect(row("Personio (HR)").getByText("key expires in 6 days · last call 2 h ago")).toBeTruthy();
     expect(row("Personio (HR)").getByText(/OpenID Connect · login\.acme\.at/)).toBeTruthy();
     expect(row("Power BI nightly").getByText(/^last export \d\d:\d\d · 2\.4 MB$/)).toBeTruthy();
-    expect(row("Customer portal").getByText("since Oct 10 by Anna Berger")).toBeTruthy();
+    expect(row("Customer portal").getByText("since 10 Oct by Anna Berger")).toBeTruthy();
     expect(row("Customer portal").getByText(/portal\.acme\.at · signed hand-over of who is answering/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "+ Connect a system" }));
     expect(onNavigate).toHaveBeenCalledWith("/connections/new");
@@ -203,6 +203,15 @@ describe("Connections (W36)", () => {
     await waitFor(() => expect(client.calls).toContainEqual(["remove", "c1"]));
     await act(async () => {});
     expect(screen.queryByRole("dialog", { name: "Acme CRM" })).toBeNull();
+  });
+
+  it("closes a connection with its ✕", async () => {
+    await list();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open: Acme CRM" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Acme CRM" }));
+    fireEvent.click(panel.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Acme CRM" })).toBeNull());
   });
 });
 

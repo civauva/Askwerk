@@ -42,8 +42,11 @@ export type AppClient = {
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** Extra settings for one call. keepalive: the call may outlive the page (a save while the tab closes). */
+export type RequestOptions = { readonly keepalive?: boolean };
+
 /** One call to the App API; resolves with the JSON body, or undefined when the answer has none. */
-export type Request = <T>(method: HttpMethod, path: string, body?: unknown) => Promise<T>;
+export type Request = <T>(method: HttpMethod, path: string, body?: unknown, init?: RequestOptions) => Promise<T>;
 
 /** A file the App API answered with, and the name the server gave it. */
 export type DownloadedFile = { readonly blob: Blob; readonly fileName: string };
@@ -58,8 +61,8 @@ export type Download = (method: HttpMethod, path: string, body?: unknown) => Pro
 export function createRequest(options: AppClientOptions): Request {
   const send = createSend(options);
 
-  return async <T>(method: HttpMethod, path: string, body?: unknown): Promise<T> => {
-    const text = await (await send(method, path, body, "application/json")).text();
+  return async <T>(method: HttpMethod, path: string, body?: unknown, init?: RequestOptions): Promise<T> => {
+    const text = await (await send(method, path, body, "application/json", init)).text();
 
     return (text === "" ? undefined : JSON.parse(text)) as T;
   };
@@ -87,12 +90,15 @@ function fileNameOf(header: string | null): string {
   return /filename="?([^";]+)"?/i.exec(header ?? "")?.[1]?.trim() ?? "download";
 }
 
+/** Below the browsers' 64 KB limit for keepalive bodies, with room for multi-byte characters. */
+const keepaliveLimit = 30_000;
+
 function createSend(options: AppClientOptions) {
   const fetchFunction = options.fetch ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? (() => performance.now());
   const baseUrl = options.baseUrl ?? "";
 
-  return async (method: HttpMethod, path: string, body: unknown, accept: string): Promise<Response> => {
+  return async (method: HttpMethod, path: string, body: unknown, accept: string, init?: RequestOptions): Promise<Response> => {
     const { traceparent, traceId } = newTraceparent();
     const startedAt = now();
     const headers: Record<string, string> = { ...options.headers?.(), traceparent, Accept: accept };
@@ -105,12 +111,17 @@ function createSend(options: AppClientOptions) {
       headers["Content-Type"] = "application/json";
     }
 
+    const sent = body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body);
+    // Browsers refuse a keepalive body over 64 KB; a larger one goes as a normal call.
+    const keepalive = init?.keepalive === true && (typeof sent !== "string" || sent.length < keepaliveLimit);
+
     try {
       response = await fetchFunction(baseUrl + path, {
         method,
         headers,
         credentials: "same-origin",
-        ...(body !== undefined && { body: isForm ? (body as FormData) : JSON.stringify(body) }),
+        ...(keepalive && { keepalive }),
+        ...(sent !== undefined && { body: sent }),
       });
     } catch {
       options.telemetry.error("api.failed", `${method} ${path} network error`, traceId);

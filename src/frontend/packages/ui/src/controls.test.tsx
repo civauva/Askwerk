@@ -242,7 +242,19 @@ describe("DatePicker", () => {
     expect(screen.getByTestId("value").textContent).toBe("none");
   });
 
+  it("closes the calendar with its ✕ when given a name for it, and the focus goes back to the opener (AWK-99)", () => {
+    render(<DatePicker id="d" locale="en" value={null} onChange={() => undefined} texts={{ ...dateTexts, close: "Close calendar" }} />);
+    const opener = screen.getByRole("button", { name: "Choose a date" });
+
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole("button", { name: "Close calendar" }));
+
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("picks from the calendar: weeks start on Monday, arrows move by day and week, Enter picks", () => {
+
     render(<Picker initial="2026-10-14" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Choose a date" }));

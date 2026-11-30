@@ -59,7 +59,7 @@ describe("A question's logic (AWK-31, W19 A)", () => {
     const { api } = await loaded(new FakeDesignerApi({ ...sampleDraft, definition: withRule }));
 
     fireEvent.click(outline().getByRole("button", { name: /How satisfied/ }));
-    fireEvent.click(within(screen.getByRole("article", { name: /SAT_1/ })).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("group", { name: /SAT_1/ })).getByRole("button", { name: "Delete question" }));
     const ask = within(screen.getByRole("dialog", { name: "Delete question" }));
     expect(ask.getByText("SAT_1 is used in 1 rule. Delete the question and those conditions?")).toBeTruthy();
     fireEvent.click(ask.getByRole("button", { name: "Delete" }));

@@ -5,7 +5,11 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
-  retries: 0,
+  // One test server for every flow: six browsers at a time keep it answering within the timeouts on a busy machine.
+  workers: Number(process.env.ASKWERK_E2E_WORKERS ?? 6),
+  // One retry (AWK-91): on a busy machine the very first page load of a test can stall until the timeout; a test that
+  // passes on its retry is listed as flaky in the report, so the stall stays visible without failing the run.
+  retries: 1,
   reporter: [["list"]],
   use: {
     baseURL: process.env.ASKWERK_E2E_URL ?? "http://localhost:18080",

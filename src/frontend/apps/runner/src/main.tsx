@@ -9,6 +9,7 @@ import { postHeight, withEmbedEvents, type EmbedEvent } from "./embed";
 import { readHostLook } from "@askwerk/ui";
 import { HostStyle, Runner } from "./Runner";
 import { Unsubscribe } from "./Unsubscribe";
+import { isPlayableEffect, type PlayableEffect } from "./motion";
 
 const telemetry = createTelemetry({ service: "runner", transport: beaconTransport(), route: () => "/s/:survey" });
 installGlobalErrorHandlers(window, telemetry);
@@ -28,7 +29,9 @@ if (unsubscribeToken !== undefined) {
     </StrictMode>,
   );
 } else {
-  await runSurvey();
+  // Not awaited at the top level: a top-level await turns off the bundler's chunk merging, and the file upload's
+  // lazy chunk (AWK-102) would then pull React out of the first page into a chunk of its own.
+  void runSurvey();
 }
 
 async function runSurvey() {
@@ -76,6 +79,9 @@ async function runSurvey() {
         surveyId={surveyId}
         initialLocale={language}
         reducedMotion={matchMedia("(prefers-reduced-motion: reduce)").matches}
+        // ?play=rise: the editor's Play runs one motion effect in its preview (W58).
+        {...(preview && isPlayableEffect(query.get("play")) && { play: query.get("play") as PlayableEffect })}
+        personal={query.has("t") || identity !== undefined}
       />
       </HostStyle.Provider>
     </StrictMode>,

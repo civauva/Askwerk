@@ -18,6 +18,7 @@ namespace Askwerk.Api.Configuration;
 /// <param name="SmtpUserName">ASKWERK_SMTP_USER.</param>
 /// <param name="SmtpPassword">ASKWERK_SMTP_PASSWORD, in plain text.</param>
 /// <param name="SmtpSender">ASKWERK_SMTP_SENDER.</param>
+/// <param name="SmtpPlain">ASKWERK_SMTP_PLAIN: true sends without STARTTLS (AWK-102).</param>
 public sealed record InstallationOverrides(
     string? Name = null,
     string? DefaultLanguage = null,
@@ -26,10 +27,11 @@ public sealed record InstallationOverrides(
     int? SmtpPort = null,
     string? SmtpUserName = null,
     string? SmtpPassword = null,
-    string? SmtpSender = null)
+    string? SmtpSender = null,
+    bool? SmtpPlain = null)
 {
     /// <summary>Gets whether any email value comes from the configuration.</summary>
-    public bool LocksEmail => SmtpHost is not null || SmtpPort is not null || SmtpUserName is not null || SmtpPassword is not null || SmtpSender is not null;
+    public bool LocksEmail => SmtpHost is not null || SmtpPort is not null || SmtpUserName is not null || SmtpPassword is not null || SmtpSender is not null || SmtpPlain is not null;
 
     /// <summary>Gets the settings the app cannot change: the address always, and whatever the configuration sets.</summary>
     public IReadOnlyList<string> Locked =>
@@ -57,7 +59,8 @@ public sealed record InstallationOverrides(
             int.TryParse(Value("ASKWERK_SMTP_PORT"), NumberStyles.None, CultureInfo.InvariantCulture, out var port) ? port : null,
             Value("ASKWERK_SMTP_USER"),
             Value("ASKWERK_SMTP_PASSWORD"),
-            Value("ASKWERK_SMTP_SENDER"));
+            Value("ASKWERK_SMTP_SENDER"),
+            bool.TryParse(Value("ASKWERK_SMTP_PLAIN"), out var plain) ? plain : null);
     }
 
     /// <summary>The stored settings with the configured values over them.</summary>
@@ -84,6 +87,7 @@ public sealed record InstallationOverrides(
                 SmtpUserName = SmtpUserName,
                 SmtpPassword = SmtpPassword is null ? null : secrets.Protect(SmtpPassword),
                 SmtpSender = SmtpSender,
+                SmtpPlain = SmtpPlain ?? false,
             }
             : settings;
     }

@@ -47,11 +47,11 @@ public abstract class InvitationJob(AskwerkDbContext context, EmailSettingsProvi
         foreach (var person in people.Where(person => person.BouncedAt is null && !unsubscribed.Contains(person.Email)))
         {
             var invitation = invitations[person.InvitationId];
-            var link = ParticipantsController.PersonalLink(links, invitation.Host, person.Token);
+            var link = ParticipantsController.PersonalLink(links, invitation.Host, person.LinkToken);
             var message = await MessageComposer.ComposeAsync(
                 context,
                 baseAddress.TrimEnd('/'),
-                new MessageFor(kind, survey, person.Language, person.Name ?? "", link, invitation.Deadline, $"{new Uri(link).GetLeftPart(UriPartial.Authority)}/s/u/{person.Token}", Fields: PersonDetails.ReadFields(person.Fields), ExternalId: person.ExternalId),
+                new MessageFor(kind, survey, person.Language, person.Name ?? "", link, invitation.Deadline, $"{new Uri(link).GetLeftPart(UriPartial.Authority)}/s/u/{person.Token}", Fields: PersonPlaceholders.PersonFields(person), ExternalId: person.ExternalId),
                 cancellationToken);
 
             try
@@ -86,7 +86,7 @@ public sealed class SendInvitationsJob(AskwerkDbContext context, EmailSettingsPr
         // Again to the chosen people (W35), whichever invitation they came with.
         if (work.ParticipantIds is { Count: > 0 } chosen)
         {
-            var again = await context.Participants.Where(row => chosen.Contains(row.Id) && row.BouncedAt == null).OrderBy(row => row.Email).ToListAsync(cancellationToken);
+            var again = await context.Participants.Where(row => chosen.Contains(row.Id) && row.BouncedAt == null && row.Email != "").OrderBy(row => row.Email).ToListAsync(cancellationToken);
             var surveyIds = again.Select(row => row.SurveyId).Distinct().ToList();
             var first = await context.Surveys.SingleAsync(row => row.Id == surveyIds.Single(), cancellationToken);
             var theirs = await context.Invitations.Where(row => row.SurveyId == first.Id).ToDictionaryAsync(row => row.Id, cancellationToken);
@@ -97,7 +97,8 @@ public sealed class SendInvitationsJob(AskwerkDbContext context, EmailSettingsPr
 
         var invitation = await context.Invitations.SingleAsync(row => row.Id == work.InvitationId, cancellationToken);
         var survey = await context.Surveys.SingleAsync(row => row.Id == invitation.SurveyId, cancellationToken);
-        var people = await context.Participants.Where(row => row.InvitationId == invitation.Id && row.SentAt == null && row.BouncedAt == null).OrderBy(row => row.Email).ToListAsync(cancellationToken);
+        // People invited by letter (AWK-77) have no address and get no email.
+        var people = await context.Participants.Where(row => row.InvitationId == invitation.Id && row.SentAt == null && row.BouncedAt == null && row.Email != "").OrderBy(row => row.Email).ToListAsync(cancellationToken);
 
         await SendAsync(MessageKind.Invitation, survey, people, new Dictionary<Guid, Invitation> { [invitation.Id] = invitation }, person => person.Sent(time.GetUtcNow()), cancellationToken);
     }
@@ -148,5 +149,36 @@ public static class BounceReasons
         return text.Contains("unavailable", StringComparison.Ordinal) || text.Contains("unknown", StringComparison.Ordinal) || text.Contains("not exist", StringComparison.Ordinal) || text.Contains("no such", StringComparison.Ordinal) || text.Contains("not allowed", StringComparison.Ordinal)
             ? "unknown-address"
             : "refused";
+    }
+}
+
+/// <summary>The placeholders a person brings to their messages (W59).</summary>
+public static class PersonPlaceholders
+{
+    /// <summary>A person's placeholders: their further fields, then first and last name, birthdate, address and External Customer ID.</summary>
+    /// <param name="person">The person.</param>
+    /// <returns>The placeholders.</returns>
+    public static Dictionary<string, string> PersonFields(Participant person)
+    {
+        var fields = PersonDetails.ReadFields(person.Fields);
+
+        foreach (var (key, value) in new (string, string?)[]
+        {
+            ("first_name", person.FirstName),
+            ("last_name", person.LastName),
+            ("birthdate", person.Birthdate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+            ("street", person.Street),
+            ("zip", person.Zip),
+            ("city", person.City),
+            ("customer_id", person.CustomerId),
+        })
+        {
+            if (value is not null)
+            {
+                fields[key] = value;
+            }
+        }
+
+        return fields;
     }
 }

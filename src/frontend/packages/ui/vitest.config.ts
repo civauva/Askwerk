@@ -2,5 +2,6 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { environment: "jsdom" },
+  // The stylesheet is read by the tests that check its rules in the page (AWK-80); other CSS stays out.
+  test: { environment: "jsdom", css: { include: /tokens\.css/ } },
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// W44 (AWK-69, AWK-70): a click on a part of the Look preview opens its settings, in the survey and in Administration;
+// W44 (AWK-69, AWK-70): a click on a part of the Look preview opens its settings, in the survey and in Themes;
 // the language switch is a menu with each language's own name.
 import { expect, test } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
@@ -20,7 +20,7 @@ test("a click on a part of the preview opens its settings, and the language menu
 
   // The survey's Look: the welcome page opens Pages; a choice opens Parts → Components → Choices.
   await page.goto(`/surveys/${id}/look`);
-  const settings = page.getByRole("complementary", { name: "Look settings" });
+  const settings = page.getByRole("complementary", { name: "Theme settings" });
   const frame = page.frameLocator("iframe[title='Survey preview']");
   await expect(frame.locator(".run-welcome")).toBeVisible();
   await frame.locator(".run-welcome h1, .run-welcome h2").first().hover();
@@ -51,8 +51,10 @@ test("a click on a part of the preview opens its settings, and the language menu
   await expect(settings.getByRole("button", { name: /^Choices/ })).toHaveAttribute("aria-expanded", "true");
   await page.screenshot({ path: info.outputPath("look-pick-choices.png") });
 
-  // The option groups as even tracks or menus, and the picture panel (W46 B2, B).
+  // The option groups as even tracks or menus, and the picture panel (W46 B2, B). The menus are compact (W48, AWK-80).
   await page.screenshot({ path: info.outputPath("look-options.png") });
+  const menu = settings.locator(".aw-combo__button").first();
+  expect(await menu.evaluate((button) => [button.getBoundingClientRect().height, getComputedStyle(button).fontSize])).toEqual([32, "13.5px"]);
   await settings.getByRole("tab", { name: "Style" }).click();
   await settings.getByRole("button", { name: "Picture", exact: true }).click();
   const pictures = settings.getByRole("region", { name: "Picture" });
@@ -73,27 +75,30 @@ test("a click on a part of the preview opens its settings, and the language menu
   await page.screenshot({ path: info.outputPath("look-picture-pick.png") });
   await settings.getByRole("button", { name: "Done" }).click();
 
-  // Administration → Looks: the card opens its colour under More.
+  // Library → Themes: the card opens its colour under More.
+  // Themes shows its editor once there is a theme; the flows run in any order, so this one makes sure there is one.
+  const stored = (await (await page.request.get("/api/app/themes")).json()) as { items: unknown[] };
+  if (stored.items.length === 0) {
+    const look = (await (await page.request.get(`/api/app/surveys/${id}/look`)).json()) as { tokens: unknown };
+    expect((await page.request.post("/api/app/themes", { data: { name: "Pick lodge", tokens: look.tokens } })).ok()).toBe(true);
+  }
   await page.goto("/look");
   const preview = page.getByRole("region", { name: "Preview" });
   await preview.locator("[data-pick='surface']").click({ position: { x: 12, y: 12 } });
+  const adminMenu = page.locator(".look-choice .aw-combo__button").first();
+  if (await adminMenu.count()) {
+    expect(await adminMenu.evaluate((button) => [button.getBoundingClientRect().height, getComputedStyle(button).fontSize])).toEqual([32, "13.5px"]);
+  }
   await expect(page.locator("[data-field='surface']")).toBeVisible();
   await page.screenshot({ path: info.outputPath("looks-pick.png") });
 
-  // Simple and Advanced (W45, AWK-71), switched from the person's menu. The choice is not stored here, so the other
-  // flows signed in as the same owner keep their view.
-  await page.route("**/api/app/account/view", (route) => route.fulfill({ status: 204 }));
+  // One view for everyone (W50, AWK-83): the person's menu has no Simple or Advanced.
   await page.goto("/");
   const side = page.getByRole("complementary", { name: "Navigation" });
   await side.getByRole("button", { name: /^Account: / }).click();
-  await page.getByRole("menuitemradio", { name: "Simple" }).click();
-  await expect(side.getByRole("link", { name: "Contacts" })).toHaveCount(0);
-  await expect(side.getByRole("button", { name: /more places · Switch to Advanced/ })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: "Simple view" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("view-simple.png") });
-  await side.getByRole("button", { name: /Switch to Advanced/ }).click();
-  await expect(side.getByRole("link", { name: "Contacts" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("view-advanced.png") });
+  await expect(page.getByRole("menuitem", { name: "Account and security" })).toBeVisible();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // The survey itself: the language menu lists each language by its own name.
   await page.goto(`/s/${id}?preview`);

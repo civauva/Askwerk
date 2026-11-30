@@ -30,7 +30,7 @@ test("the screenshots for the README", async ({ page }, info) => {
 
   // Look: the survey's look beside a live preview, with Askwerk's pictures.
   await page.goto(`/surveys/${id}/look`);
-  const settings = page.getByRole("complementary", { name: "Look settings" });
+  const settings = page.getByRole("complementary", { name: "Theme settings" });
   const frame = page.frameLocator("iframe[title='Survey preview']");
   await expect(frame.locator(".run-welcome")).toBeVisible();
   await settings.getByRole("button", { name: "Picture", exact: true }).click();

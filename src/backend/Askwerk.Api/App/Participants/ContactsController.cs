@@ -25,6 +25,7 @@ namespace Askwerk.Api.App.Participants;
 [ApiExplorerSettings(GroupName = "app")]
 [Authorize(Policy = Sessions.SignedIn)]
 [Route("api/app/contacts")]
+[RefusedWhenContactsOff]
 public sealed class ContactsController(AskwerkDbContext context, IAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider time, ITraceContext trace) : ControllerBase
 {
     private const int DefaultLimit = 50;
@@ -32,7 +33,7 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
     private static readonly TenantRole[] Editors = [TenantRole.Owner, TenantRole.Admin, TenantRole.Editor];
     private static readonly string[] ExportColumns = ["email", "name", "language", "external_id", "groups"];
 
-    /// <summary>The contacts a page at a time, by name, with their groups, how many surveys they were invited to and answered, and the group and state counts.</summary>
+    /// <summary>The contacts a page at a time, by last name, then first name, with their groups, how many surveys they were invited to and answered, and the group and state counts.</summary>
     /// <param name="search">Part of the name, email or External ID.</param>
     /// <param name="group">Only this group.</param>
     /// <param name="state">invitable, unsubscribed or bounced.</param>
@@ -62,6 +63,10 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
         var groups = await context.Database
             .SqlQuery<GroupCount>($"SELECT g AS \"Name\", count(*)::int AS \"Count\" FROM contact CROSS JOIN LATERAL unnest(groups) AS g GROUP BY g ORDER BY g")
             .ToListAsync(cancellationToken);
+
+        // Groups someone made or emptied stay listed with nobody in them (AWK-102).
+        var kept = User.TenantId() is { } listed ? await context.Tenants.Where(tenant => tenant.Id == listed).Select(tenant => tenant.ContactGroups).FirstOrDefaultAsync(cancellationToken) ?? [] : [];
+        groups = [.. groups.Concat(kept.Where(name => groups.All(group => group.Name != name)).Select(name => new GroupCount { Name = name })).OrderBy(group => group.Name, StringComparer.Ordinal)];
         var fieldKeys = await context.Database.SqlQuery<string>($"SELECT DISTINCT jsonb_object_keys(fields) AS \"Value\" FROM contact ORDER BY 1").ToListAsync(cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -84,8 +89,13 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
         };
 
         var matching = await rows.CountAsync(cancellationToken);
+        // By last name, then first name, whatever the case (AWK-102); without them by name, then address. ToLower runs
+        // in the database as lower(), so the culture rules do not apply.
+#pragma warning disable CA1304, CA1311
         var page = await rows
-            .OrderBy(row => row.contact.Name ?? row.contact.Email).ThenBy(row => row.contact.Id)
+            .OrderBy(row => (row.contact.LastName ?? row.contact.Name ?? row.contact.Email).ToLower())
+            .ThenBy(row => (row.contact.FirstName ?? "").ToLower())
+            .ThenBy(row => row.contact.Email).ThenBy(row => row.contact.Id)
             .Skip(Math.Max(0, offset)).Take(Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit))
             .Select(row => new
             {
@@ -98,6 +108,7 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
                 LastInvited = context.Participants.Where(participant => participant.ContactId == row.contact.Id).Max(participant => (DateTimeOffset?)participant.CreatedAt),
             })
             .ToListAsync(cancellationToken);
+#pragma warning restore CA1304, CA1311
 
         return new ContactListResponse(
             [.. page.Select(row => new ContactItem(row.contact.Id, row.contact.Email, row.contact.Name, row.contact.Language, row.contact.ExternalId, PersonDetails.ReadFields(row.contact.Fields), row.contact.Groups, row.Surveys, row.Answered, row.LastInvited, !row.Unsubscribed && !row.Bounced, row.Unsubscribed, row.Bounced, row.UnsubscribedAt))],
@@ -172,7 +183,9 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
         }
 
         var now = time.GetUtcNow();
-        contact.Change(details, now);
+        // The birthdate, address and External Customer ID (W59) stay when the change does not give them.
+        var known = contact.Details();
+        contact.Change(new PersonDetails(details.Email, null, details.Language, details.ExternalId, details.Fields, details.FirstName, details.LastName, details.Birthdate ?? known.Birthdate, details.Street ?? known.Street, details.Zip ?? known.Zip, details.City ?? known.City, details.CustomerId ?? known.CustomerId), now);
 
         if (request.Groups is { } groups)
         {
@@ -235,6 +248,14 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
 
         var ids = request.ContactIds ?? [];
         var now = time.GetUtcNow();
+
+        // A group made here, or emptied here, stays listed (AWK-102).
+        if (ids.Count == 0 || request.Leave == true)
+        {
+            var tenant = await context.Tenants.FirstAsync(row => row.Id == tenantId, cancellationToken);
+            tenant.KeepContactGroup(request.Group);
+        }
+
         var contacts = await context.Contacts.Where(row => ids.Contains(row.Id)).ToListAsync(cancellationToken);
 
         foreach (var contact in contacts)
@@ -253,6 +274,45 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Ok(new ContactsChanged(0, contacts.Count));
+    }
+
+    /// <summary>Deletes an empty contact group (AWK-102); a group with people in it is kept.</summary>
+    /// <param name="request">The group.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 group-required; 409 group-not-empty; 403.</returns>
+    [HttpPost("groups/delete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DeleteGroup(ContactGroupName request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (await TenantAsync(cancellationToken) is not { } tenantId)
+        {
+            return Forbid();
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Group))
+        {
+            ModelState.AddModelError("group", "group-required");
+            return ValidationProblem(ModelState);
+        }
+
+        var name = request.Group.Trim();
+
+        if (await context.Contacts.AnyAsync(row => row.Groups.Contains(name), cancellationToken))
+        {
+            return Problem(statusCode: StatusCodes.Status409Conflict, title: "group-not-empty");
+        }
+
+        var tenant = await context.Tenants.FirstAsync(row => row.Id == tenantId, cancellationToken);
+        tenant.ForgetContactGroup(name);
+        await AuditAsync(tenantId, "contacts.group-deleted", name, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>A file read as a table (W35 import step 1): its columns, a guess for each, and every row.</summary>
@@ -446,10 +506,17 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
 /// <param name="ExternalId">Their id in another system.</param>
 /// <param name="Fields">Further fields.</param>
 /// <param name="Groups">Their groups; unchanged when empty on a change.</param>
-public sealed record ContactInput(string? Email, string? Name, string? Language, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, IReadOnlyList<string>? Groups = null)
+/// <param name="FirstName">First name (W59).</param>
+/// <param name="LastName">Last name (W59).</param>
+/// <param name="Birthdate">Birthdate (W59).</param>
+/// <param name="Street">Street and number (W59).</param>
+/// <param name="Zip">ZIP code (W59).</param>
+/// <param name="City">City (W59).</param>
+/// <param name="CustomerId">The External Customer ID (W59).</param>
+public sealed record ContactInput(string? Email, string? Name, string? Language, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, IReadOnlyList<string>? Groups = null, string? FirstName = null, string? LastName = null, string? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null)
 {
     /// <summary>The cleaned-up details.</summary>
-    public PersonDetails Details() => new(Email ?? "", Name, Language is { Length: 2 } ? Language : null, ExternalId, Fields);
+    public PersonDetails Details() => new(Email ?? "", Name, Language is { Length: 2 } ? Language : null, ExternalId, Fields, FirstName, LastName, PersonDetails.ReadDate(Birthdate), Street, Zip, City, CustomerId);
 }
 
 /// <summary>One contact in the list.</summary>
@@ -489,6 +556,10 @@ public sealed record ContactCreated(Guid Id);
 /// <summary>Chosen contacts.</summary>
 /// <param name="ContactIds">The chosen ones.</param>
 public sealed record ContactSelection(IReadOnlyList<Guid>? ContactIds);
+
+/// <summary>A contact group by its name (AWK-102).</summary>
+/// <param name="Group">The group.</param>
+public sealed record ContactGroupName(string? Group);
 
 /// <summary>Contacts into or out of a group.</summary>
 /// <param name="ContactIds">The chosen ones.</param>

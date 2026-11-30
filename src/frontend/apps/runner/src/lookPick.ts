@@ -44,7 +44,7 @@ const key = (pick: LookPick) => (pick.part === undefined ? pick.area : `${pick.a
 export function startPicking(labels: Readonly<Record<string, string>>, onPick: (pick: LookPick) => void): () => void {
   const style = document.createElement("style");
   style.textContent = `
-    [data-look-hover] { outline: 2px dashed #d1440f !important; outline-offset: 4px; cursor: pointer !important; }
+    [data-look-hover] { outline: 2px dashed #d1440f !important; outline-offset: 8px; cursor: pointer !important; }
     .run-look-label { position: fixed; z-index: 2147483647; padding: 3px 9px; background: #d1440f; color: #fff;
       font: 600 12px/1.4 "IBM Plex Sans", system-ui, sans-serif; border-radius: 5px; white-space: nowrap; cursor: pointer; }
     .run-look-label:hover { background: #b23a0d; }
@@ -54,6 +54,14 @@ export function startPicking(labels: Readonly<Record<string, string>>, onPick: (
   label.className = "run-look-label";
   label.setAttribute("aria-hidden", "true");
   let hovered: { element: Element; pick: LookPick } | null = null;
+  // A part that starts at the top of the page (the page behind the survey) has no corner to put its label on without
+  // covering the header bar: its label follows the pointer instead (AWK-99).
+  let follow = false;
+  const place = (x: number, y: number) => {
+    label.style.top = `${Math.min(y + 18, window.innerHeight - 28)}px`;
+    label.style.left = `${Math.max(4, x + 12)}px`;
+    label.style.transform = x + 12 + label.offsetWidth > window.innerWidth - 4 ? `translateX(calc(-100% - 24px))` : "none";
+  };
 
   const clear = () => {
     hovered?.element.removeAttribute("data-look-hover");
@@ -80,12 +88,24 @@ export function startPicking(labels: Readonly<Record<string, string>>, onPick: (
       found.element.setAttribute("data-look-hover", "");
       label.textContent = labels[key(found.pick)] ?? labels[found.pick.area] ?? key(found.pick);
       const box = found.element.getBoundingClientRect();
-      // On the outline's top-right corner, as in the mockup, half over the part: the pointer reaches it without leaving
-      // the part, and it never covers the text above.
-      label.style.top = `${Math.max(4, box.top - 10)}px`;
-      label.style.left = `${Math.max(4, box.right - 4)}px`;
-      label.style.transform = "translateX(-100%)";
+      follow = box.top < 24;
       document.body.appendChild(label);
+
+      if (follow) {
+        place(event.clientX, event.clientY);
+      } else {
+        // On the outline's top-right corner, as in the mockup, half over the part: the pointer reaches it without
+        // leaving the part, and it never covers the text above.
+        label.style.top = `${Math.max(4, box.top - 10)}px`;
+        label.style.left = `${Math.max(4, box.right - 4)}px`;
+        label.style.transform = "translateX(-100%)";
+      }
+    }
+  };
+
+  const move = (event: MouseEvent) => {
+    if (follow && hovered !== null) {
+      place(event.clientX, event.clientY);
     }
   };
 
@@ -118,6 +138,7 @@ export function startPicking(labels: Readonly<Record<string, string>>, onPick: (
   };
 
   document.addEventListener("mouseover", over, true);
+  document.addEventListener("mousemove", move, true);
   // Only leaving the whole preview clears it; parts are left and entered through mouseover.
   document.documentElement.addEventListener("mouseleave", clear);
   document.addEventListener("click", click, true);
@@ -128,6 +149,7 @@ export function startPicking(labels: Readonly<Record<string, string>>, onPick: (
     clear();
     style.remove();
     document.removeEventListener("mouseover", over, true);
+    document.removeEventListener("mousemove", move, true);
     document.documentElement.removeEventListener("mouseleave", clear);
     document.removeEventListener("click", click, true);
     document.removeEventListener("mousedown", block, true);

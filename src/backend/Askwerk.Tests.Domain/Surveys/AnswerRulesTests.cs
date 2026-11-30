@@ -44,4 +44,59 @@ public sealed class AnswerRulesTests
 
         Assert.Equal(expected, problem);
     }
+
+    private static Page PageWithNotice(string mode) =>
+        new("p1", [QuestionOf($$$"""{"id":"n","variable":"PRIVACY","type":"privacy","text":{"en":"Information on data protection"},"notice":{"en":"We store your answers."},"required":{{{(mode == "required" ? "true" : "false")}}},"privacy":{"mode":"{{{mode}}}"}}""")]);
+
+    [Fact]
+    public void CheckPage_RequiredNoticeNotAgreed_IsPrivacyRequired()
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice("required"), new Dictionary<string, AnswerValue>(), Today);
+
+        Assert.Equal(new Dictionary<string, string> { ["n"] = "privacy-required" }, problems);
+    }
+
+    [Fact]
+    public void CheckPage_RequiredNoticeAgreed_HasNoProblem()
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice("required"), new Dictionary<string, AnswerValue> { ["n"] = new(Option: "agreed") }, Today);
+
+        Assert.Empty(problems);
+    }
+
+    [Theory]
+    [InlineData("required")]
+    [InlineData("contact")]
+    public void CheckPage_NoticeWithAnotherOption_IsOptionUnknown(string mode)
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice(mode), new Dictionary<string, AnswerValue> { ["n"] = new(Option: "maybe") }, Today);
+
+        Assert.Equal(new Dictionary<string, string> { ["n"] = "option-unknown" }, problems);
+    }
+
+    [Fact]
+    public void CheckPage_ContactNoticeNotAgreed_HasNoProblem()
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice("contact"), new Dictionary<string, AnswerValue>(), Today);
+
+        Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void CheckPage_InformNoticeWithAnAnswer_IgnoresIt()
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice("inform"), new Dictionary<string, AnswerValue> { ["n"] = new(Option: "maybe") }, Today);
+
+        Assert.Empty(problems);
+    }
+
+    [Theory]
+    [InlineData("required")]
+    [InlineData("contact")]
+    public void CheckPage_AgreementWithOtherFields_IsAnswerInvalid(string mode)
+    {
+        var problems = AnswerRules.CheckPage(PageWithNotice(mode), new Dictionary<string, AnswerValue> { ["n"] = new(Option: "agreed", Text: "anything") }, Today);
+
+        Assert.Equal(new Dictionary<string, string> { ["n"] = "answer-invalid" }, problems);
+    }
 }

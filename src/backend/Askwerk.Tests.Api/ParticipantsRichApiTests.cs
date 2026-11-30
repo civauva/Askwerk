@@ -34,8 +34,9 @@ public sealed class ParticipantsRichApiTests(PostgresServer server)
         return (owner, id);
     }
 
+    // A participant needs first and last name (W59): a first name alone gets "Test" as the last name.
     private static object Person(string email, string name, string externalId, string department) =>
-        new { email, name, language = "de", externalId, fields = new Dictionary<string, string> { ["Department"] = department } };
+        new { email, name = name.Contains(' ', StringComparison.Ordinal) ? name : $"{name} Test", language = "de", externalId, fields = new Dictionary<string, string> { ["Department"] = department } };
 
     [Fact]
     public async Task Table_ReadsAPastedSheet_AndGuessesItsColumns()
@@ -50,7 +51,7 @@ public sealed class ParticipantsRichApiTests(PostgresServer server)
             Cancel));
 
         Assert.Equal(["E-Mail-Adresse", "Vorname", "Nachname", "Sprache", "Kundennummer", "Abteilung"], table.GetProperty("columns").EnumerateArray().Select(column => column.GetString()));
-        Assert.Equal(["email", "firstName", "lastName", "language", "externalId", "field"], table.GetProperty("guesses").EnumerateArray().Select(guess => guess.GetString()));
+        Assert.Equal(["email", "firstName", "lastName", "language", "customerId", "field"], table.GetProperty("guesses").EnumerateArray().Select(guess => guess.GetString()));
         Assert.Equal(2, table.GetProperty("rows").GetArrayLength());
         Assert.Equal("10871", table.GetProperty("rows")[1][4].GetString());
     }
@@ -81,8 +82,8 @@ public sealed class ParticipantsRichApiTests(PostgresServer server)
         Assert.Equal(("CRM-1", "Sales"), (sales.GetProperty("items")[0].GetProperty("externalId").GetString(), sales.GetProperty("items")[0].GetProperty("fields").GetProperty("department").GetString()));
         Assert.Equal(["department"], sales.GetProperty("fieldKeys").EnumerateArray().Select(key => key.GetString()));
         Assert.Equal(["thomas@acme.at"], search.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("email").GetString()));
-        Assert.StartsWith("email,name,language,external_id,status,sent_at,last_activity,reminders,link,department", csv.TrimStart((char)0xFEFF), StringComparison.Ordinal);
-        Assert.Contains("lena@acme.at,Lena Gruber,de,CRM-1,waiting", csv, StringComparison.Ordinal);
+        Assert.StartsWith("email,first_name,last_name,birthdate,street,zip,city,language,external_id,customer_id,status,sent_at,last_activity,reminders,link,department", csv.TrimStart((char)0xFEFF), StringComparison.Ordinal);
+        Assert.Contains("lena@acme.at,Lena,Gruber,,,,,de,CRM-1,,waiting", csv, StringComparison.Ordinal);
         Assert.Equal(2, contacts.GetProperty("matching").GetInt32());
         Assert.Equal(("Customers Q4", 2), (contacts.GetProperty("groups")[0].GetProperty("name").GetString(), contacts.GetProperty("groups")[0].GetProperty("count").GetInt32()));
 

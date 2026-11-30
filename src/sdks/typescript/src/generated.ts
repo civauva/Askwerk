@@ -210,18 +210,20 @@ export interface PublicInvited {
   invited: number;
   /** Known people with new details. */
   updated: number;
-  /** Not an address, or unsubscribed. */
+  /** People left out; refused says why. */
   skipped: number;
   /** The invited and updated people. */
   participants: PublicInvitedPerson[];
+  /** Each person left out, with why. */
+  refused: PublicRefusedPerson[];
 }
 
 /** A person after the call. */
 export interface PublicInvitedPerson {
   /** The participant. */
   id: string;
-  /** The address. */
-  email: string;
+  /** The address; null for someone invited by letter (AWK-77). */
+  email: string | null;
   /** Their id in the other system. */
   externalId: string | null;
   /** invited or updated. */
@@ -248,7 +250,7 @@ export interface PublicInviteRequest {
 export interface PublicParticipant {
   /** The invited address; null for an anonymous link. */
   email: string | null;
-  /** The host system's user id, when a host product named the respondent (AWK-13). */
+  /** The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13). */
   externalId: string | null;
 }
 
@@ -272,6 +274,32 @@ export interface PublicPerson {
   externalId?: string | null;
   /** Further fields, e.g. department; placeholders in messages. */
   fields?: string | null;
+  /** First name; a new person needs it. */
+  firstName?: string | null;
+  /** Last name; a new person needs it. */
+  lastName?: string | null;
+  /** Birthdate. */
+  birthdate?: string | null;
+  /** Street and number. */
+  street?: string | null;
+  /** ZIP code. */
+  zip?: string | null;
+  /** City. */
+  city?: string | null;
+  /** The External Customer ID: the customer they belong to in the other system. */
+  customerId?: string | null;
+  /** A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs. */
+  token?: string | null;
+}
+
+/** A person left out. */
+export interface PublicRefusedPerson {
+  /** Their place in the request, from 0. */
+  index: number;
+  /** The address as sent. */
+  email: string | null;
+  /** email-invalid, unsubscribed, name-required, token-invalid or token-taken. */
+  code: string;
 }
 
 /** A response in long format. */
@@ -422,6 +450,18 @@ export interface PublicVariable {
   numeric: boolean;
   /** Its codes with labels. */
   values: PublicValue[];
+  /** The variable of the question it belongs to (AWK-77); the same as Variable for a whole answer. */
+  question: string;
+  /** The question's type as in the survey definition, e.g. single, multiple, yes-no, rating, matrix. */
+  type: string;
+  /** answer, option (multiple choice, ranking), row (matrix) or other ("Other, please specify"). */
+  part: string;
+  /** The option's or row's code for a part. */
+  partCode: string | null;
+  /** The question's page, 1-based. */
+  page: number;
+  /** The question's text, without the option or row. */
+  questionText: string;
 }
 
 /** A change to a webhook; what is left out stays. */
@@ -500,6 +540,11 @@ export class ResponsesApi {
 
   constructor(transport: Transport) {
     this.#t = transport;
+  }
+
+  /** Downloads a file a respondent attached. Scope responses:read. The link is in an export's &lt;VARIABLE&gt;_links column and in the answer's files. The file comes as an attachment with the media type found from its content; the download is in the audit log. */
+  file(surveyId: string, fileId: string): Promise<Uint8Array> {
+    return this.#t.request("GET", `/api/v1/surveys/${encodeURIComponent(surveyId)}/files/${encodeURIComponent(fileId)}`, { binary: true }) as Promise<Uint8Array>;
   }
 
   /** Lists the survey's responses changed after a sequence, oldest change first. Scope responses:read. Every new answer, change and completion gives a response a higher changeSequence; pass nextSince as since to go on. Answers are in long format, one entry per variable of the codebook, with the value and its label in the chosen language; an option of multiple choice appears only when chosen. */
@@ -633,7 +678,7 @@ export class ParticipantsApi {
     return this.#t.byCursor((cursor) => this.list(surveyId, { ...options, cursor }));
   }
 
-  /** Adds or updates people and invites the new ones. Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails. */
+  /** Adds or updates people and invites the new ones. Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails. New people need email, firstName and lastName; a token for their link may come with them, else Askwerk makes one. Each person left out is in refused with its reason. */
   invite(surveyId: string, body: PublicInviteRequest): Promise<PublicInvited> {
     return this.#t.request("POST", `/api/v1/surveys/${encodeURIComponent(surveyId)}/participants`, { body }) as Promise<PublicInvited>;
   }

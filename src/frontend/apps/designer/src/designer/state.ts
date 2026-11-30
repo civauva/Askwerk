@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { AnswerOption, LanguageCode, LogicGroup, Page, PageAfter, Question, QuestionType, SurveyDefinition, TranslatedText } from "@askwerk/schema";
+import { newPrivacyNotice, privacyNoticeOf, type AnswerOption, type LanguageCode, type LogicGroup, type OptionIcon, type Page, type PageAfter, type PrivacyMode, type Question, type QuestionType, type SurveyDefinition, type TranslatedText, type WelcomePage } from "@askwerk/schema";
 import { brokenOrder, withoutConditionsOn, type LogicNotice } from "./logicModel";
 
 /** What the designer holds in memory: the draft definition, the selection and the language being edited. */
@@ -15,6 +15,8 @@ export interface DesignerState {
   readonly edge?: "welcome" | "end" | "rules" | null | undefined;
   /** Why the last change was refused, e.g. a move that would break logic (AWK-31). */
   readonly notice?: LogicNotice | null;
+  /** The survey before the last question was deleted, for Undo (AWK-99); any other edit drops it. */
+  readonly undo?: { readonly definition: SurveyDefinition; readonly questionId: string } | null;
 }
 
 /** Survey texts outside the questions (W9): the welcome page's title and text, and the thank-you text. */
@@ -26,14 +28,29 @@ export type DesignerAction =
   | { type: "selectEdge"; edge: "welcome" | "end" | "rules" }
   | { type: "setLayout"; layout: NonNullable<SurveyDefinition["layout"]> }
   | { type: "setWelcomeEnabled"; enabled: boolean }
+  /** The welcome page's extras (W55): eyebrow, quote, signature, facts, figures, goal; removed keys go back to the default. */
+  | { type: "setWelcome"; patch: Partial<WelcomePage>; remove?: readonly (keyof WelcomePage)[] }
+  /** An option's icon (null removes it) or its note in one language, an empty one removed (W56). */
+  | { type: "setOptionExtra"; questionId: string; index: number; icon?: OptionIcon | null; note?: { language: LanguageCode; value: string } }
   | { type: "setSurveyText"; field: SurveyTextField; language: LanguageCode; value: string }
   | { type: "setHeaderImage"; asset: string | null }
   | { type: "setOptionImage"; questionId: string; index: number; asset: string | null }
   | { type: "setHeaderAlt"; language: LanguageCode; value: string }
   | { type: "setLanguage"; language: LanguageCode }
   | { type: "addQuestion"; questionType: QuestionType; pageId: string; afterQuestionId: string | null; newId: string; extra?: Partial<Question> }
+  /** The privacy notice (AWK-101): first on page 1 whatever is selected, with the template; only one per survey. */
+  | { type: "addPrivacyNotice"; newId: string }
+  | { type: "setPrivacyMode"; questionId: string; mode: PrivacyMode }
+  /** The later questions ticked as contact questions besides the email and phone ones; none removes the list. */
+  | { type: "setPrivacyContact"; questionId: string; ids: readonly string[] }
+  /** Puts a value in place of a template placeholder everywhere in the notice's heading and text, in one language. */
+  | { type: "replacePrivacyPlaceholder"; questionId: string; language: LanguageCode; placeholder: string; value: string }
   | { type: "duplicateQuestion"; questionId: string; newId: string }
   | { type: "deleteQuestion"; questionId: string }
+  /** Brings back the question deleted last, with the conditions that used it (AWK-99). */
+  | { type: "undoDelete" }
+  /** The Undo offer is over. */
+  | { type: "dropUndo" }
   | { type: "moveQuestion"; questionId: string; toPageId: string; toIndex: number }
   | { type: "setText"; questionId: string; field: "text" | "help"; language: LanguageCode; value: string }
   | { type: "setVariable"; questionId: string; variable: string }
@@ -68,13 +85,20 @@ export function initialDesignerState(definition: SurveyDefinition, language: Lan
  * that would put a question below one whose rule uses it, or make a page jump backwards, is refused with a notice.
  */
 export function designerReducer(state: DesignerState, action: DesignerAction): DesignerState {
-  const next = reduce(state.notice ? { ...state, notice: null } : state, action);
+  const reduced = reduce(state.notice ? { ...state, notice: null } : state, action);
+  // Undo brings back the whole survey as it was, so it only holds while nothing else changed.
+  const next = reduced.undo && action.type !== "deleteQuestion" && reduced.definition !== state.definition ? { ...reduced, undo: null } : reduced;
 
   if ((action.type === "moveQuestion" || action.type === "movePage") && next.definition !== state.definition) {
     const broken = brokenOrder(state.definition, next.definition);
 
     if (broken !== null) {
       return { ...state, notice: broken };
+    }
+
+    // The privacy notice stays first (AWK-101): nothing moves above it, and it moves below nothing.
+    if (isFirst(state.definition, privacyNoticeOf(state.definition)) && !isFirst(next.definition, privacyNoticeOf(next.definition))) {
+      return { ...state, notice: { kind: "privacy-first" } };
     }
   }
 
@@ -135,10 +159,15 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
 
       // Each copy takes the next free variable; the copies made so far count as taken.
       let definition = state.definition;
-      const questions = original.questions.map((question, position) => {
+      // The privacy notice is not copied: a survey has one (AWK-101).
+      const questions = original.questions.flatMap((question, position) => {
+        if (question.type === "privacy") {
+          return [];
+        }
+
         const copy: Question = { ...question, id: action.questionIds[position] ?? `${question.id}-copy`, variable: nextFreeVariable(definition) };
         definition = { ...definition, pages: [...definition.pages, { id: "__counting", questions: [copy] }] };
-        return copy;
+        return [copy];
       });
       const pages = [...state.definition.pages];
       pages.splice(index + 1, 0, { ...original, id: action.newId, questions });
@@ -189,6 +218,31 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
       return { ...state, definition: withoutEmpty({ ...state.definition, welcome: next }) };
     }
 
+    case "setWelcome": {
+      const welcome: Record<string, unknown> = { ...state.definition.welcome, ...action.patch };
+
+      for (const key of action.remove ?? []) {
+        delete welcome[key];
+      }
+
+      return { ...state, definition: withoutEmpty({ ...state.definition, welcome: welcome as WelcomePage }) };
+    }
+
+    case "setOptionExtra":
+      return updateItems(state, action.questionId, "options", (items) =>
+        items.map((item, index) => {
+          if (index !== action.index) {
+            return item;
+          }
+
+          const { icon, note, ...rest } = item;
+          const nextIcon = action.icon === undefined ? icon : (action.icon ?? undefined);
+          const nextNote = action.note === undefined ? note : filled({ ...note, [action.note.language]: action.note.value });
+
+          return { ...rest, ...(nextIcon !== undefined && { icon: nextIcon }), ...(nextNote !== undefined && { note: nextNote }) };
+        }),
+      );
+
     case "setSurveyText":
       return { ...state, definition: withSurveyText(state.definition, action.field, action.language, action.value) };
 
@@ -227,10 +281,62 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
     case "setLanguage":
       return { ...state, language: action.language };
 
+    case "addPrivacyNotice": {
+      const [first, ...rest] = state.definition.pages;
+
+      if (first === undefined || privacyNoticeOf(state.definition) !== undefined) {
+        return state;
+      }
+
+      const used = allQuestions(state.definition).some((question) => question.variable === "PRIVACY");
+      const notice = newPrivacyNotice(action.newId, used ? nextFreeVariable(state.definition) : "PRIVACY", state.definition.languages);
+      const pages = [{ ...first, questions: [notice, ...first.questions] }, ...rest];
+
+      return { ...state, definition: { ...state.definition, pages }, selectedQuestionId: notice.id, selectedPageId: null, settings: false, edge: null };
+    }
+
+    // Only "Must agree" is required (AWK-101): the flag follows the mode, so a notice never blocks finishing on its own.
+    case "setPrivacyMode":
+      return updateQuestion(state, action.questionId, (question) =>
+        question.privacy === undefined ? question : { ...question, required: action.mode === "required", privacy: { ...question.privacy, mode: action.mode } },
+      );
+
+    case "setPrivacyContact":
+      return updateQuestion(state, action.questionId, (question) => {
+        if (question.privacy === undefined) {
+          return question;
+        }
+
+        const { contact: _, ...privacy } = question.privacy;
+
+        return { ...question, privacy: action.ids.length === 0 ? privacy : { ...privacy, contact: [...action.ids] } };
+      });
+
+    case "replacePrivacyPlaceholder": {
+      const swap = (text: TranslatedText | undefined): TranslatedText | undefined => {
+        const own = text?.[action.language];
+
+        return text === undefined || own === undefined ? text : { ...text, [action.language]: own.replaceAll(action.placeholder, action.value) };
+      };
+
+      return updateQuestion(state, action.questionId, (question) => {
+        const notice = swap(question.notice);
+
+        return { ...question, text: swap(question.text) ?? question.text, ...(notice !== undefined && { notice }) };
+      });
+    }
+
     case "addQuestion": {
+      if (action.questionType === "privacy") {
+        return reduce(state, { type: "addPrivacyNotice", newId: action.newId });
+      }
+
+      // Nothing goes above the privacy notice (AWK-101): "first on the page" means after it.
+      const notice = privacyNoticeOf(state.definition);
+      const after = action.afterQuestionId === null && notice !== undefined && state.definition.pages[0]?.id === action.pageId && isFirst(state.definition, notice) ? notice.id : action.afterQuestionId;
       const added = { ...newQuestion(action.newId, nextFreeVariable(state.definition), action.questionType), ...action.extra };
       const pages = state.definition.pages.map((page) =>
-        page.id === action.pageId ? { ...page, questions: insertAfter(page.questions, action.afterQuestionId, added) } : page,
+        page.id === action.pageId ? { ...page, questions: insertAfter(page.questions, after, added) } : page,
       );
 
       return { ...state, definition: { ...state.definition, pages }, selectedQuestionId: added.id };
@@ -239,7 +345,8 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
     case "duplicateQuestion": {
       const original = findQuestion(state.definition, action.questionId);
 
-      if (original === undefined) {
+      // A survey has one privacy notice (AWK-101).
+      if (original === undefined || original.type === "privacy") {
         return state;
       }
 
@@ -276,10 +383,19 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
       const selectedQuestionId =
         state.selectedQuestionId === action.questionId ? (neighbour?.id ?? null) : state.selectedQuestionId;
 
-      return { ...state, definition: { ...state.definition, pages }, selectedQuestionId };
+      return { ...state, definition: { ...state.definition, pages }, selectedQuestionId, undo: { definition: state.definition, questionId: action.questionId } };
     }
 
+    case "undoDelete":
+      return state.undo
+        ? { ...state, definition: state.undo.definition, selectedQuestionId: state.undo.questionId, selectedPageId: null, settings: false, edge: null, undo: null }
+        : state;
+
+    case "dropUndo":
+      return state.undo ? { ...state, undo: null } : state;
+
     case "moveQuestion": {
+
       const moving = findQuestion(state.definition, action.questionId);
 
       if (moving === undefined) {
@@ -310,6 +426,11 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
       return updateQuestion(state, action.questionId, (question) => ({ ...question, required: action.required }));
 
     case "setType":
+      // Nothing turns into a privacy notice, and the notice turns into nothing else (AWK-101): it is added and deleted.
+      if (action.questionType === "privacy" || findQuestion(state.definition, action.questionId)?.type === "privacy") {
+        return state;
+      }
+
       return updateQuestion(state, action.questionId, (question) => withType(question, action.questionType));
 
     case "setItemLabel":
@@ -362,9 +483,32 @@ function reduce(state: DesignerState, action: DesignerAction): DesignerState {
     case "addPage": {
       const page: Page = { id: action.newId, questions: [] };
 
-      return { ...state, definition: { ...state.definition, pages: [...state.definition.pages, page] } };
+      // The new page is selected, so its title is the one typed next (AWK-99).
+      return { ...state, definition: { ...state.definition, pages: [...state.definition.pages, page] }, selectedQuestionId: null, selectedPageId: page.id, settings: false, edge: null };
+
     }
   }
+}
+
+/** Whether the question is the very first one of the survey. */
+function isFirst(definition: SurveyDefinition, question: Question | undefined): boolean {
+  return question !== undefined && definition.pages[0]?.questions[0]?.id === question.id;
+}
+
+/** Q1, Q2, … as the designer numbers questions everywhere: the privacy notice takes no number (AWK-101). */
+export function questionNumbers(definition: SurveyDefinition): ReadonlyMap<string, number> {
+  return new Map(
+    allQuestions(definition)
+      .filter((question) => question.type !== "privacy")
+      .map((question, index) => [question.id, index + 1]),
+  );
+}
+
+/** A question's short reference in checks and lists: "Q3", or the privacy notice's variable as it has no number. */
+export function questionReference(definition: SurveyDefinition, question: Question): string {
+  const number = questionNumbers(definition).get(question.id);
+
+  return number === undefined ? question.variable : `Q${number}`;
 }
 
 export function allQuestions(definition: SurveyDefinition): readonly Question[] {
@@ -400,6 +544,7 @@ const typeSettings: readonly [keyof Question, readonly QuestionType[]][] = [
   ["earliest", ["date"]],
   ["latest", ["date"]],
   ["minuteStep", ["date"]],
+  ["upload", ["file"]],
 ];
 
 /** Changes the type; keeps text, variable and whatever the new type can use, and adds what it needs. */

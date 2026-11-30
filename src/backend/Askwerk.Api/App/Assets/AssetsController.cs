@@ -67,7 +67,8 @@ public sealed class AssetsController(AskwerkDbContext context, IFileStorage stor
         // An image must also decode: a right header on broken or hostile bytes is refused.
         var size = assetKind == AssetKind.Image && contentType is not null ? images.Measure(bytes) : null;
 
-        if (contentType is null || (assetKind == AssetKind.Image && size is null))
+        // A font must hold together too (AWK-100): a font signature on junk is refused.
+        if (contentType is null || (assetKind == AssetKind.Image && size is null) || (assetKind == AssetKind.Font && !AssetTypes.IsWholeFont(bytes)))
         {
             ModelState.AddModelError("file", "file-type-not-allowed");
             return ValidationProblem(ModelState);

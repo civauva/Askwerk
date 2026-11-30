@@ -13,10 +13,19 @@ const api = JSON.parse(readFileSync(join(here, "../../docs/api/openapi.json"), "
 // Every operation's resource and method name. A new endpoint fails the generator until it is named here.
 const names = {
   "POST /api/v1/oauth/token": null, // the auth helpers fetch tokens themselves
+  // The bridge's own calls (AWK-106, AWK-107): only the bridge program makes them.
+  "POST /api/v1/bridge/pair": null,
+  "POST /api/v1/bridge/pair/key": null,
+  "GET /api/v1/bridge/work": null,
+  "PUT /api/v1/bridge/report": null,
+  "POST /api/v1/bridge/results": null,
+  "POST /api/v1/bridge/written": null,
+  "GET /api/v1/bridge/replay/{mappingId}": null,
   "GET /api/v1/surveys": ["surveys", "list"],
   "GET /api/v1/surveys/{surveyId}": ["surveys", "get"],
   "GET /api/v1/surveys/{surveyId}/responses": ["responses", "list"],
   "GET /api/v1/surveys/{surveyId}/codebook": ["responses", "codebook"],
+  "GET /api/v1/surveys/{surveyId}/files/{fileId}": ["responses", "file"],
   "POST /api/v1/surveys/{surveyId}/exports": ["exports", "start"],
   "GET /api/v1/exports/{exportId}": ["exports", "get"],
   "GET /api/v1/exports/{exportId}/file": ["exports", "download"],
@@ -65,7 +74,7 @@ function typeOf(schema) {
 }
 
 const schemas = Object.entries(api.components.schemas)
-  .filter(([name]) => !skipped.has(name))
+  .filter(([name]) => !skipped.has(name) && !/^Bridge/.test(name) && !["TableInfo", "ColumnInfo", "JsonElement"].includes(name))
   .map(([name, schema]) => ({
     name,
     description: schema.description ?? name,

@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Askwerk.Bridge.Recipes/Askwerk.Bridge.Recipes.csproj" />
+    <ProjectReference Include="../Askwerk.Bridge/Askwerk.Bridge.csproj" />
+  </ItemGroup>
+</Project>

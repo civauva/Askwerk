@@ -33,7 +33,8 @@ public sealed class JoinController(
     ITraceContext trace,
     IAccounts accounts,
     UserManager<User> users,
-    SessionService sessions) : ControllerBase
+    SessionService sessions,
+    Askwerk.Api.App.Partners.PartnerTeam team) : ControllerBase
 {
     /// <summary>What the link offers: the organisation, the role, who invited, and whether the address has an account.</summary>
     /// <param name="token">The link's token.</param>
@@ -125,6 +126,9 @@ public sealed class JoinController(
 
         context.MemberInvitations.Remove(invitation);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Joining a partner's team gives access to its customers at once (W52).
+        await team.TeamChangedAsync(invitation.TenantId, user.Id, cancellationToken);
 
         return Ok(await sessions.SignInAsync(user, invitation.TenantId, cancellationToken));
     }

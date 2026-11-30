@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Question, QuestionType, Translate } from "@askwerk/schema";
-import { useDismiss } from "@askwerk/ui";
+import { LineIcon, useDismiss } from "@askwerk/ui";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { DesignerMessageKey } from "./messages";
 
@@ -12,6 +12,10 @@ type Entry = {
   readonly extra?: Partial<Question>;
   /** Number key that inserts it directly; the original ten types have one (M1). */
   readonly number?: string;
+  /** Shown before the name: the privacy notice's lock (AWK-101). */
+  readonly icon?: "lock";
+  /** Shown before the name as a sign: the file upload's ⇪ (AWK-102). */
+  readonly sign?: string;
 };
 
 const groups: readonly (readonly [DesignerMessageKey, readonly Entry[]])[] = [
@@ -43,6 +47,7 @@ const groups: readonly (readonly [DesignerMessageKey, readonly Entry[]])[] = [
       { key: "email", type: "short-text", name: "kindEmail", extra: { format: "email" } },
       { key: "phone", type: "short-text", name: "kindPhone", extra: { format: "phone" } },
       { key: "url", type: "short-text", name: "kindUrl", extra: { format: "url" } },
+      { key: "file", type: "file", sign: "⇪" },
     ],
   ],
   [
@@ -53,7 +58,7 @@ const groups: readonly (readonly [DesignerMessageKey, readonly Entry[]])[] = [
       { key: "time", type: "date", name: "kindTime", extra: { mode: "time", minuteStep: 15 } },
     ],
   ],
-  ["groupOther", [{ key: "text-block", type: "text-block" }, { key: "image", type: "image" }]],
+  ["groupOther", [{ key: "text-block", type: "text-block" }, { key: "image", type: "image" }, { key: "privacy", type: "privacy", icon: "lock" }]],
 ];
 
 const entries = groups.flatMap(([, items]) => items);
@@ -61,18 +66,20 @@ const entries = groups.flatMap(([, items]) => items);
 type TypeMenuProps = {
   t: Translate<DesignerMessageKey>;
   typeNames: Record<QuestionType, string>;
+  /** The survey has its privacy notice already; a second one is not offered (AWK-101). */
+  privacyTaken?: boolean;
   onPick: (type: QuestionType, extra?: Partial<Question>) => void;
   onClose: () => void;
 };
 
 /** Filter by typing, ↑↓ to choose, Enter to insert, a number key to insert directly, Esc to close. Grouped as in W7. */
-export function TypeMenu({ t, typeNames, onPick, onClose }: TypeMenuProps) {
+export function TypeMenu({ t, typeNames, privacyTaken = false, onPick, onClose }: TypeMenuProps) {
   const [filter, setFilter] = useState("");
   const [active, setActive] = useState(0);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const nameOf = (entry: Entry) => (entry.name !== undefined ? t(entry.name) : typeNames[entry.type]);
-  const matches = (entry: Entry) => nameOf(entry).toLowerCase().includes(filter.trim().toLowerCase());
+  const matches = (entry: Entry) => !(privacyTaken && entry.type === "privacy") && nameOf(entry).toLowerCase().includes(filter.trim().toLowerCase());
   const shown = entries.filter(matches);
   const highlighted = shown[Math.min(active, shown.length - 1)];
   const pick = (entry: Entry) => onPick(entry.type, entry.extra);
@@ -135,6 +142,12 @@ export function TypeMenu({ t, typeNames, onPick, onClose }: TypeMenuProps) {
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => pick(entry)}
                   >
+                    {entry.icon !== undefined && <LineIcon name={entry.icon} className="designer-typemenu__icon" />}
+                    {entry.sign !== undefined && (
+                      <span className="designer-typemenu__sign" aria-hidden="true">
+                        {entry.sign}
+                      </span>
+                    )}
                     {nameOf(entry)}
                     {entry.number !== undefined && (
                       <>

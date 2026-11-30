@@ -21,6 +21,17 @@ export interface OrganisationClient {
   change(name: string, slug: string): Promise<void>;
   transfer(userId: string): Promise<void>;
   remove(): Promise<void>;
+  /** Contacts on or off (W59); 409 set-by-partner for a customer of a partner. */
+  setContacts(on: boolean): Promise<void>;
+  /** Uploads an image and makes it the organisation's logo (AWK-102); 400 at file: file-too-large, file-type-not-allowed. */
+  uploadLogo(file: File): Promise<void>;
+  /** Removes the organisation's logo (AWK-102). */
+  removeLogo(): Promise<void>;
+}
+
+/** Where an organisation's logo is (AWK-102), for its members; the logo's id makes a new logo a new address. */
+export function organisationLogoUrl(organisationId: string, logo: string): string {
+  return `/api/app/organisation/logos/${encodeURIComponent(organisationId)}?v=${encodeURIComponent(logo)}`;
 }
 
 /** Administration → This Askwerk (AWK-38): installation administrators only, 403 for everyone else. */
@@ -46,6 +57,10 @@ export interface InstallationClient {
   addAdministrator(email: string): Promise<void>;
   /** 409 last-admin. */
   removeAdministrator(userId: string): Promise<void>;
+  /** Makes an organisation a partner, or not (W52); 400 customer-cannot-be-partner, 409 has-customers. */
+  markPartner(organisationId: string, isPartner: boolean): Promise<void>;
+  /** Chooses the partner that supports an organisation, or none (W52); 400 partner-invalid. */
+  supportedBy(organisationId: string, partnerId: string | null): Promise<void>;
 }
 
 export function createOrganisationClient(options: AppClientOptions): OrganisationClient {
@@ -56,6 +71,15 @@ export function createOrganisationClient(options: AppClientOptions): Organisatio
     change: (name, slug) => request("PUT", "/api/app/organisation", { name, slug }),
     transfer: (userId) => request("POST", "/api/app/organisation/transfer", { userId }),
     remove: () => request("DELETE", "/api/app/organisation"),
+    setContacts: (on) => request("PUT", "/api/app/organisation/contacts", { on }),
+    uploadLogo: async (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("kind", "image");
+      const stored = await request<{ id: string }>("POST", "/api/app/assets", form);
+      await request("PUT", "/api/app/organisation/logo", { assetId: stored.id });
+    },
+    removeLogo: () => request("DELETE", "/api/app/organisation/logo"),
   };
 }
 
@@ -78,5 +102,7 @@ export function createInstallationClient(options: AppClientOptions): Installatio
     administrators: () => request<{ items: InstallationAdministrator[] }>("GET", "/api/app/installation/administrators").then((answer) => answer.items),
     addAdministrator: (email) => request("POST", "/api/app/installation/administrators", { email }),
     removeAdministrator: (userId) => request("DELETE", `/api/app/installation/administrators/${encodeURIComponent(userId)}`),
+    markPartner: (id, isPartner) => request("PUT", `${at(id)}/partner`, { isPartner }),
+    supportedBy: (id, partnerId) => request("PUT", `${at(id)}/supported-by`, { partnerId }),
   };
 }

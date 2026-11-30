@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { checkDefinition, type LanguageCode, type SurveyDefinition, type TranslatedText } from "@askwerk/schema";
-import { allQuestions } from "./state";
+import { questionReference } from "./state";
 import { textIn } from "./text";
 
 /** A text that is missing in one language: where it is, what it says in the default language. */
@@ -16,8 +16,6 @@ export interface MissingText {
 
 /** Missing translations, from the same checks that run before publishing. */
 export function missingTexts(definition: SurveyDefinition): MissingText[] {
-  const questions = allQuestions(definition);
-
   return checkDefinition(definition)
     .filter((issue) => issue.code === "translation-missing" && issue.language !== undefined)
     .map((issue) => {
@@ -25,7 +23,7 @@ export function missingTexts(definition: SurveyDefinition): MissingText[] {
       const page = first === "pages" ? definition.pages[Number(pageIndex)] : undefined;
       const question = second === "questions" ? page?.questions[Number(questionIndex)] : undefined;
       const reference =
-        question !== undefined ? `Q${questions.indexOf(question) + 1}` : page !== undefined ? `P${Number(pageIndex) + 1}` : "END";
+        question !== undefined ? questionReference(definition, question) : page !== undefined ? `P${Number(pageIndex) + 1}` : "END";
 
       return {
         path: issue.path,

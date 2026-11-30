@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../designer/designer.css";
 import "./members.css";
-import { ApiError, type Invited, type Member, type MemberInvitation, type MemberRole, type MembersClient, type MembersPage as Page } from "@askwerk/app-client";
+import "../partners/partners.css";
+import { ApiError, type CustomerRole, type Invited, type Member, type MemberInvitation, type MemberRole, type MembersClient, type MembersPage as Page, type PartnerAccess, type PartnerClient, type PartnerTeam, type PartnerTeamMember } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, DataGrid, dataGridTexts, Dialog as SharedDialog, RowTools, type DataGridColumn } from "@askwerk/ui";
+import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog as SharedDialog, DialogActions, RadioGroup, RowTools, type DataGridColumn } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { membersMessages, type MembersMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { formatTag } from "../shell/dates";
 
 type T = (key: MembersMessageKey, values?: Record<string, string | number>) => string;
 
@@ -24,21 +26,39 @@ type MembersPageProps = {
   writeClipboard?: (text: string) => Promise<void>;
   timeZone?: string;
   now?: () => Date;
+  /** A partner's team and its customers (W52, AWK-85): in a partner, each member's roles in the customers. */
+  partner?: Pick<PartnerClient, "team" | "changeAccess" | "endPartnership">;
+  /** Whether the organisation is a partner; its owners and admins then set the team's roles in customers. */
+  isPartner?: boolean;
+  /** After the customer's owner ended the partnership. */
+  onPartnershipEnded?: () => void;
 };
 
 /**
  * Organisation → Members (AWK-30, W18 A and B): the members with their role in the row, the open invitations under
  * them, inviting in one step, and removal after asking. Owners are managed by owners only; there is always an owner.
  */
-export function MembersPage({ client, locale, organisation, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date() }: MembersPageProps) {
+export function MembersPage({ client, locale, organisation, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), partner, isPartner = false, onPartnershipEnded }: MembersPageProps) {
   const t: T = useMemo(() => createTranslator(membersMessages, locale), [locale]);
   const [page, setPage] = useState<Page | null>(null);
   const [state, setState] = useState<"loaded" | "failed" | "refused">("loaded");
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [revoking, setRevoking] = useState<MemberInvitation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const day = new Intl.DateTimeFormat(locale === "de" ? "de-AT" : "en-US", { month: "short", day: "numeric", ...(timeZone === undefined ? {} : { timeZone }) });
+  const day = new Intl.DateTimeFormat(formatTag(locale), { month: "short", day: "numeric", ...(timeZone === undefined ? {} : { timeZone }) });
+  const [team, setTeam] = useState<PartnerTeam | null>(null);
+  const [editingAccess, setEditingAccess] = useState<PartnerTeamMember | null>(null);
+  const [ending, setEnding] = useState(false);
+  const loadTeam = () => {
+    if (isPartner && partner !== undefined) {
+      partner.team().then(setTeam, () => setTeam(null));
+    }
+  };
+
+  // The team's roles in customers (W52) load with the page, in a partner only.
+  useEffect(loadTeam, [partner, isPartner]);
 
   const reload = () =>
     client.list().then(
@@ -79,7 +99,11 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
       key: "role",
       header: t("role"),
       cell: (member) =>
-        member.managedBy != null ? (
+        member.fromPartner != null ? (
+          <span className="members__role">
+            {t(roleKey(member.role))} <small className="members__muted">{t("fromPartner", { partner: member.fromPartner })}</small>
+          </span>
+        ) : member.managedBy != null ? (
           <span className="members__role">
             {t(roleKey(member.role))} <small className="members__muted">{member.managedBy === "" ? t("managedByProduct") : t("managedBy", { system: member.managedBy })}</small>
           </span>
@@ -89,6 +113,38 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
           <RoleChoice t={t} member={member} canManageOwners={page?.canManageOwners ?? false} onChange={(role) => void act(client.changeRole(member.id, role))} />
         ),
     },
+    ...(team === null
+      ? []
+      : [
+          {
+            key: "customers",
+            header: t("inCustomers"),
+            cell: (member: Member) => {
+              const access = team.members.find((each) => each.id === member.id);
+
+              return access === undefined ? null : (
+                <button type="button" className={access.mode === "all" ? "partner-team__chip partner-team__chip--all" : "partner-team__chip"} aria-label={t("accessOf", { name: member.name })} onClick={() => setEditingAccess(access)}>
+                  {access.mode === "all" ? t("roleInAll", { role: t(roleKey(access.role ?? "viewer")) }) : t("onlyChosen", { count: access.exceptions.filter((exception) => exception.role !== "none").length })}
+                </button>
+              );
+            },
+          },
+          {
+            key: "exceptions",
+            header: t("exceptions"),
+            cell: (member: Member) => {
+              const access = team.members.find((each) => each.id === member.id);
+              const shown =
+                access === undefined
+                  ? []
+                  : access.mode === "chosen"
+                    ? access.exceptions.filter((exception) => exception.role !== "none").map((exception) => exception.customerName)
+                    : access.exceptions.map((exception) => `${exception.customerName}: ${exception.role === "none" ? t("noAccess") : t(roleKey(exception.role))}`);
+
+              return shown.length === 0 ? t("none") : shown.join(", ");
+            },
+          },
+        ]),
     { key: "twoFactor", header: t("twoFactor"), cell: (member) => (member.twoFactor ? t("on") : t("off")) },
     { key: "lastSignIn", header: t("lastSignIn"), cell: lastSignIn },
     {
@@ -96,7 +152,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
       header: t("remove"),
       align: "end",
       cell: (member) =>
-        member.you || member.managedBy != null || !mayManage(member.role) ? null : (
+        member.you || member.managedBy != null || member.fromPartner != null || !mayManage(member.role) ? null : (
           <RowTools label={member.name} tools={[{ icon: "user-x", label: t("remove"), name: t("removeOf", { name: member.name }), danger: true, onClick: () => setRemoving(member) }]} />
         ),
     },
@@ -106,7 +162,6 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
     return (
       <main className="members" lang={locale}>
         <PageBar path={[{ place: "administration" }]} title={t("title")} />
-        <h1>{t("title")}</h1>
         <p role="alert">{t("notAllowed")}</p>
       </main>
     );
@@ -128,7 +183,6 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
       />
       <div className="members__head">
         <div>
-          <h1>{t("title")}</h1>
           {page !== null && (
             <p className="members__lead">
               {open === 0 ? t("countsNoInvitation", { members: count }) : open === 1 ? t("countsOneInvitation", { members: count }) : t("counts", { members: count, invitations: open })}
@@ -146,6 +200,17 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
           {error}
         </p>
       )}
+      {page?.partner != null && (
+        <div className="partner-end">
+          <p>{t("supportedBy", { partner: page.partner.name })}</p>
+          {page.partner.canEnd && partner !== undefined && (
+            <button type="button" className="designer-button" onClick={() => setEnding(true)}>
+              {t("endPartnership")}
+            </button>
+          )}
+        </div>
+      )}
+      {team !== null && <p className="members__muted">{t("teamLead")}</p>}
       <DataGrid
         label={t("members")}
         columns={columns}
@@ -177,7 +242,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
           now={now}
           onCopy={(invitation) => client.link(invitation.id).then(writeClipboard)}
           onSendAgain={(invitation) => void act(client.sendAgain(invitation.id))}
-          onRevoke={(invitation) => void act(client.revoke(invitation.id))}
+          onRevoke={setRevoking}
         />
       )}
       {inviting && page !== null && (
@@ -195,6 +260,55 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
             }
 
             void reload();
+          }}
+        />
+      )}
+      {ending && page?.partner != null && partner !== undefined && (
+        <ConfirmDialog
+          title={t("endTitle", { partner: page.partner.name })}
+          text={t("endAsk", { partner: page.partner.name, organisation })}
+          confirm={t("endPartnership")}
+          cancel={t("cancel")}
+          onCancel={() => setEnding(false)}
+          onConfirm={() =>
+            void partner.endPartnership().then(
+              () => {
+                setEnding(false);
+                onPartnershipEnded?.();
+              },
+              () => {
+                setEnding(false);
+                setError(t("endFailed"));
+              },
+            )
+          }
+        />
+      )}
+      {editingAccess !== null && team !== null && partner !== undefined && (
+        <AccessDialog
+          t={t}
+          member={editingAccess}
+          customers={team.customers}
+          onCancel={() => setEditingAccess(null)}
+          onSave={(access) =>
+            partner.changeAccess(editingAccess.id, access).then(() => {
+              setEditingAccess(null);
+              loadTeam();
+            })
+          }
+        />
+      )}
+      {revoking !== null && (
+        <ConfirmDialog
+          title={t("revokeTitle")}
+          text={t("revokeAsk", { email: revoking.email })}
+          confirm={t("revoke")}
+          cancel={t("cancel")}
+          onCancel={() => setRevoking(null)}
+          onConfirm={() => {
+            const invitation = revoking;
+            setRevoking(null);
+            void act(client.revoke(invitation.id));
           }}
         />
       )}
@@ -220,6 +334,103 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
         </Dialog>
       )}
     </main>
+  );
+}
+
+const customerRoles: readonly CustomerRole[] = ["admin", "editor", "analyst", "viewer"];
+
+/**
+ * A team member's roles in the partner's customers (W52 section 4): one role in all with exceptions, or only chosen
+ * customers. Owners of the partner are admins in customers at most.
+ */
+function AccessDialog({ t, member, customers, onCancel, onSave }: { t: T; member: PartnerTeamMember; customers: PartnerTeam["customers"]; onCancel: () => void; onSave: (access: PartnerAccess) => Promise<void> }) {
+  const id = useId();
+  const [mode, setMode] = useState(member.mode);
+  const [role, setRole] = useState<CustomerRole>(member.role ?? "editor");
+  const [exceptions, setExceptions] = useState<{ customerId: string; role: CustomerRole | "none" }[]>(member.exceptions.map(({ customerId, role: each }) => ({ customerId, role: each })));
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const unused = customers.filter((customer) => !exceptions.some((exception) => exception.customerId === customer.id));
+  const roleOptions = [...customerRoles.map((each) => ({ value: each, label: t(roleKey(each)) })), ...(mode === "all" ? [{ value: "none", label: t("noAccess") }] : [])];
+  const nameOf = (customerId: string) => customers.find((customer) => customer.id === customerId)?.name ?? "";
+
+  return (
+    <Dialog title={t("accessTitle", { name: member.name })} onClose={onCancel}>
+      <form
+        className="designer-dialog__form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setBusy(true);
+          setFailed(false);
+          onSave({ mode, role: mode === "all" ? role : null, exceptions: mode === "chosen" ? exceptions.filter((exception) => exception.role !== "none") : exceptions }).catch(() => {
+            setBusy(false);
+            setFailed(true);
+          });
+        }}
+      >
+        <RadioGroup
+          legend={t("accessMode")}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "all", label: t("accessAll"), hint: t("accessAllHint") },
+            { value: "chosen", label: t("accessChosen"), hint: t("accessChosenHint") },
+          ]}
+        />
+        {mode === "all" && (
+          <>
+            <span id={`${id}-role`} className="designer-label">
+              {t("accessRole")}
+            </span>
+            <ComboBox labelledBy={`${id}-role`} options={customerRoles.map((each) => ({ value: each, label: t(roleKey(each)) }))} value={role} onChange={(value) => setRole(value as CustomerRole)} texts={{ choose: t("accessRole") }} />
+          </>
+        )}
+        <div className="partner-team__rules">
+          {exceptions.map((exception, index) => (
+            <div key={exception.customerId} className="partner-team__rule">
+              <span>{nameOf(exception.customerId)}</span>
+              <span id={`${id}-rule-${index}`} className="members__hidden">
+                {t("accessCustomerRole", { customer: nameOf(exception.customerId) })}
+              </span>
+              <ComboBox
+                labelledBy={`${id}-rule-${index}`}
+                options={roleOptions}
+                value={exception.role}
+                onChange={(value) => setExceptions((current) => current.map((each) => (each.customerId === exception.customerId ? { ...each, role: value as CustomerRole | "none" } : each)))}
+                texts={{ choose: t("accessCustomerRole", { customer: nameOf(exception.customerId) }) }}
+              />
+              <RowTools
+                label={nameOf(exception.customerId)}
+                tools={[{ icon: "trash-2", label: t("removeException", { customer: nameOf(exception.customerId) }), name: t("removeException", { customer: nameOf(exception.customerId) }), onClick: () => setExceptions((current) => current.filter((each) => each.customerId !== exception.customerId)) }]}
+              />
+            </div>
+          ))}
+        </div>
+        {unused.length > 0 && (
+          <div className="partner-team__rule">
+            <span id={`${id}-add`} className="designer-label">
+              {t("addException")}
+            </span>
+            <ComboBox
+              labelledBy={`${id}-add`}
+              options={unused.map((customer) => ({ value: customer.id, label: customer.name }))}
+              value={null}
+              onChange={(value) => setExceptions((current) => [...current, { customerId: value, role: mode === "all" ? "viewer" : "editor" }])}
+              texts={{ choose: t("accessCustomer") }}
+            />
+          </div>
+        )}
+        {failed && <p className="designer-error">{t("failed")}</p>}
+        <DialogActions>
+          <button type="button" className="designer-button designer-button--quiet" onClick={onCancel}>
+            {t("cancel")}
+          </button>
+          <button type="submit" className="designer-button designer-button--primary" disabled={busy}>
+            {t("save")}
+          </button>
+        </DialogActions>
+      </form>
+    </Dialog>
   );
 }
 
@@ -369,7 +580,7 @@ function InviteDialog({
           <label className="designer-label" htmlFor={`${id}-addresses`}>
             {t("addresses")}
           </label>
-          <textarea ref={field} id={`${id}-addresses`} className="designer-input" rows={4} value={text} onChange={(event) => setText(event.target.value)} />
+          <textarea ref={field} id={`${id}-addresses`} className="designer-input members__addresses" rows={5} value={text} onChange={(event) => setText(event.target.value)} />
           {check !== "" && <p className="members__muted">{check}</p>}
           <span id={`${id}-role`} className="designer-label">
             {t("role")}

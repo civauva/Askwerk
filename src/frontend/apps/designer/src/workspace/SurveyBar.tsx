@@ -35,6 +35,21 @@ export function primaryAction(summary: SurveySummary | null, canEdit: boolean): 
   return summary.hasChanges ? "publishChanges" : "share";
 }
 
+/** The status's colour (W57): a draft, published and open, published with changes waiting, closed, or archived. */
+export type StatusTone = "draft" | "open" | "changes" | "closed" | "archived";
+
+export function statusTone(summary: SurveySummary): StatusTone {
+  if (summary.status === "archived" || summary.status === "closed") {
+    return summary.status;
+  }
+
+  if (summary.publishedVersion === null) {
+    return "draft";
+  }
+
+  return summary.hasChanges ? "changes" : "open";
+}
+
 /** The status the bar shows when no screen gives its own. */
 export function statusText(t: WorkspaceText, summary: SurveySummary): string {
   const closesAt = summary.closesAt ?? null;
@@ -74,7 +89,7 @@ function statusOf(t: WorkspaceText, summary: SurveySummary): string {
 }
 
 /** What the survey's settings do on the server. */
-export type SurveyActions = Pick<SurveysClient, "rename" | "duplicate" | "close" | "reopen" | "archive"> & Partial<Pick<SurveysClient, "saveAsTemplate" | "create">>;
+export type SurveyActions = Pick<SurveysClient, "rename" | "duplicate" | "close" | "reopen" | "archive" | "restore"> & Partial<Pick<SurveysClient, "saveAsTemplate" | "create">>;
 
 type SurveyBarProps = {
   t: WorkspaceText;
@@ -111,6 +126,8 @@ type SurveyBarProps = {
   /** A template being edited (W32): back to Templates, and "Use for a new survey" opens the new one. */
   onTemplates?: () => void;
   onOpenSurvey?: (surveyId: string) => void;
+  /** The status chip leads to Settings → Status (W57); without it the chip is plain text. */
+  onStatus?: () => void;
 };
 
 /**
@@ -141,6 +158,7 @@ export function SurveyBar({
   onHome,
   onTemplates,
   onOpenSurvey,
+  onStatus,
 }: SurveyBarProps) {
   // A template (W32) is used, never published: its one action makes a new survey from it.
   const templateId = summary?.templateId ?? null;
@@ -245,7 +263,7 @@ export function SurveyBar({
         ›
       </span>
       <h1 className="survey-bar__title">
-        <SurveyName t={t} surveys={surveys} surveyId={surveyId} title={summary?.title ?? ""} canEdit={canEdit} onChanged={onChanged} />
+        <SurveyName t={t} surveys={surveys} surveyId={surveyId} title={summary?.title ?? ""} canEdit={canEdit && summary?.status !== "archived"} onChanged={onChanged} />
       </h1>
       </>
       )}
@@ -253,7 +271,11 @@ export function SurveyBar({
       {templateId !== null ? (
         <span className="survey-bar__template" title={t("templateHint")}>{status ?? t("templateChip")}</span>
       ) : (
-        (status !== undefined || summary !== null) && <span className="survey-bar__status">{status ?? (summary === null ? null : statusText(t, summary))}</span>
+        (status !== undefined || summary !== null) && (
+          <StatusChip t={t} surveyId={surveyId} summary={summary} onStatus={onStatus}>
+            {status ?? (summary === null ? null : statusText(t, summary))}
+          </StatusChip>
+        )
       )}
       <span className="survey-bar__grow" />
       {templateId !== null && <span className="survey-bar__hint">{t("templateHint")}</span>}
@@ -288,6 +310,28 @@ export function SurveyBar({
         </>
       )}
     </header>
+  );
+}
+
+/** The bar's status (W57): a link to Settings → Status with a dot in the status's colour, its text unchanged. */
+function StatusChip({ t, surveyId, summary, onStatus, children }: { t: WorkspaceText; surveyId: string; summary: SurveySummary | null; onStatus: (() => void) | undefined; children: ReactNode }) {
+  if (onStatus === undefined || summary === null) {
+    return <span className="survey-bar__status">{children}</span>;
+  }
+
+  return (
+    <a
+      href={`/surveys/${encodeURIComponent(surveyId)}/survey-settings#status`}
+      className="survey-bar__status survey-bar__status--link"
+      title={t("statusChipHint")}
+      onClick={(event) => {
+        event.preventDefault();
+        onStatus();
+      }}
+    >
+      <span className={`survey-status-dot survey-status-dot--${statusTone(summary)}`} aria-hidden="true" />
+      <span className="survey-bar__status-text">{children}</span>
+    </a>
   );
 }
 

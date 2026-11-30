@@ -221,3 +221,43 @@ describe("Rating looks (W7, panel 7)", () => {
     await expectNoAxeViolations(document.body);
   });
 });
+
+describe("Matrix and ranking on the canvas (AWK-99)", () => {
+  const label = (en: string) => ({ label: { en } });
+
+  it("draws a matrix as rows by columns, not a text box", async () => {
+    await open(draftWith({ id: "q1", variable: "Q1", type: "matrix", ...base, options: [{ code: "1", ...label("Bad") }, { code: "2", ...label("Good") }], rows: [{ code: "R1", ...label("Food") }, { code: "R2", ...label("Service") }] }));
+    const card = screen.getByRole("main", { name: "Canvas" }).querySelector("article")!;
+
+    expect([...card.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["Bad", "Good"]);
+    expect([...card.querySelectorAll("tbody th")].map((cell) => cell.textContent)).toEqual(["Food", "Service"]);
+    expect(card.textContent).not.toContain("Your answer");
+  });
+
+  it("numbers a ranking's options instead of showing boxes to tick", async () => {
+    await open(draftWith({ id: "q1", variable: "Q1", type: "ranking", ...base, options: [{ code: "1", ...label("Price") }, { code: "2", ...label("Speed") }] }));
+    const card = screen.getByRole("main", { name: "Canvas" }).querySelector("article")!;
+
+    expect([...card.querySelectorAll("ol li")].map((item) => item.textContent)).toEqual(["1Price⋮⋮", "2Speed⋮⋮"]);
+  });
+});
+
+describe("Settings publishing would refuse (AWK-99)", () => {
+  it("says at once that faces need 3 or 5 steps", async () => {
+    await open(draftWith({ id: "q1", variable: "MOOD", type: "rating", ...base, display: "faces", scale: { min: 1, max: 7 } }), "MOOD");
+
+    expect(inspector().getByText("Faces need 3 or 5 steps (MOOD).")).toBeTruthy();
+  });
+
+  it("says at once that a slider's lowest value must be below its highest", async () => {
+    await open(draftWith({ id: "q1", variable: "LOAD", type: "slider", ...base, scale: { min: 50, max: 10, step: 1 } }), "LOAD");
+
+    expect(inspector().getByText(/^The slider needs a lowest value below the highest/)).toBeTruthy();
+  });
+
+  it("says nothing while the settings are fine", async () => {
+    await open(draftWith({ id: "q1", variable: "MOOD", type: "rating", ...base, display: "faces", scale: { min: 1, max: 5 } }), "MOOD");
+
+    expect(screen.queryByText(/Faces need/)).toBeNull();
+  });
+});

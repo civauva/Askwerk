@@ -55,6 +55,18 @@ describe("Domains (AWK-7, W12 A): one screen", () => {
     expect(client.calls).toContainEqual(["verify", "d2"]);
   });
 
+  it("says while it checks, and when the check did not finish", async () => {
+    const { client } = await shown();
+    let fail: (reason: unknown) => void = () => undefined;
+    client.verify = () => new Promise((_, reject) => (fail = reject));
+
+    fireEvent.click(row("umfragen.acme.at").getByRole("button", { name: "Verify" }));
+    expect(row("umfragen.acme.at").getByText("Looking up the DNS records… this can take a few seconds.")).toBeTruthy();
+    fail(new Error("timeout"));
+
+    expect(await row("umfragen.acme.at").findByText("The check did not finish. Try again in a moment.")).toBeTruthy();
+  });
+
   it("adds a domain, and says why one cannot be added", async () => {
     const { client } = await shown();
     const field = screen.getByRole("textbox", { name: "Add a domain" });

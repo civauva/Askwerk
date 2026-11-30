@@ -199,16 +199,17 @@
   margin-bottom: 0;
 }
 
-.participants__title {
-  margin: 0;
-  font: 700 28px/1.15 var(--aw-font-display);
-}
-
-.participants__lead,
 .participants__muted {
   margin: 4px 0 0;
   font-size: 13.5px;
   color: var(--aw-graphite);
+}
+
+/* The bar names the page (AWK-90); the lead is one muted line where a title used to be. */
+.participants__lead {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--aw-muted);
 }
 
 .participants__small {
@@ -256,7 +257,7 @@
 
 .participants__funnel {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 4px 0 0;
   overflow: hidden;
   background: var(--aw-surface);
@@ -297,6 +298,11 @@
 
 .participants__step[data-last] > i > i {
   background: #2f6f4f;
+}
+
+/* Bounced, unsubscribed, waiting: a sixth cell only when there is something to say (AWK-99). */
+.participants__funnel--side {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
 }
 
 .participants__side {
@@ -398,10 +404,13 @@
   vertical-align: middle;
 }
 
+/* Room for the box and its padding, so a card never shows "☐…" (AWK-99). */
 .participants .aw-grid__table .aw-grid__cell--check,
 .contacts .aw-grid__table .aw-grid__cell--check {
-  width: 34px;
+  width: 36px;
   padding: 9px 10px;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 .participants .aw-grid__check,
@@ -684,7 +693,15 @@
   text-align: center;
 }
 
+/* The combo keeps to its column, also on a phone (AWK-99). */
+.import-map .aw-combo {
+  width: 100%;
+  min-width: 0;
+}
+
 .import-map .aw-combo__button {
+  width: 100%;
+  min-width: 0;
   height: 34px;
   padding: 7px 9px;
   border-radius: 6px;
@@ -888,7 +905,7 @@
 
 .person-panel__form {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
+  grid-template-columns: 136px minmax(0, 1fr);
   gap: 8px 12px;
   align-items: center;
   font-size: 13px;
@@ -1024,6 +1041,16 @@
   color: #b3261e;
 }
 
+/* "Remove 1 participant? Their link stops working." before Yes, remove and Keep. */
+.person-panel__ask {
+  flex: 1 1 100%;
+  font-size: 13px;
+}
+
+.person-panel__ask + .person-panel__remove {
+  margin-left: auto;
+}
+
 /* Invite from contacts (W35). */
 .contacts-picker {
   display: grid;
@@ -1114,4 +1141,345 @@
 .person-panel__body > *,
 .person-panel__form > * {
   min-width: 0;
+}
+
+/* W59: the fixed details. ZIP code and city share a row; the details from another system have their own heading. */
+.person-panel__form > .person-panel__place {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.person-panel__form > .person-panel__section {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--aw-line);
+  font: 500 10.5px/1 var(--aw-font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.person-panel__required {
+  margin-left: 2px;
+  color: var(--aw-signal);
+  font-weight: 600;
+}
+
+/* The personal link stays hidden until Show (AWK-102). */
+.person-panel__hidden-link {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.person-panel__own-token {
+  flex: none;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--aw-signal) 14%, var(--aw-surface));
+  color: var(--aw-ink);
+  font: 600 10.5px/1 var(--aw-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* W60: adding people as a table to fill in, with the help beside it. */
+.aw-dialog.add-people {
+  width: min(1280px, 96vw);
+}
+
+.add-people .aw-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.add-people .aw-dialog__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* How to send, Cancel and Add stay together at the end, also when the summary takes a whole line. */
+.add-people__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.add-people__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.add-people__body--help {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+/* A shadow at an edge says more columns are there to scroll to (AWK-99); it goes once the end is reached. */
+.add-people__scroll {
+  overflow: auto;
+  scroll-padding-left: 40px; /* a focused cell scrolls clear of the sticky row numbers */
+  max-height: 60vh;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-control);
+  background:
+    linear-gradient(to left, var(--aw-surface) 30%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to left, color-mix(in srgb, var(--aw-ink) 18%, transparent), transparent) right / 14px 100% no-repeat scroll,
+    var(--aw-surface);
+}
+
+.add-people__table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.add-people__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px;
+  border-bottom: 1px solid var(--aw-line);
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+  font: 600 12px/1.2 var(--aw-font);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.add-people__needed {
+  color: var(--aw-signal);
+}
+
+.add-people__number {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--aw-paper);
+  width: 32px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--aw-line);
+  color: var(--aw-muted);
+  font: 500 11px/1 var(--aw-font-mono);
+  text-align: center;
+}
+
+.add-people__table td {
+  padding: 0;
+  border-right: 1px solid var(--aw-line);
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.add-people__table td input,
+.add-people__table td select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 110px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--aw-ink);
+  font: 400 13px/1 var(--aw-font);
+}
+
+.add-people__table td select {
+  min-width: 140px;
+}
+
+/* Wide enough for what goes in them at 1440 (AWK-99): a whole address, a whole language. */
+.add-people__table [data-column="email"] input {
+  min-width: 220px;
+}
+
+.add-people__table [data-column="firstName"] input,
+.add-people__table [data-column="lastName"] input,
+.add-people__table [data-column="city"] input {
+  min-width: 130px;
+}
+
+.add-people__table [data-column="street"] input {
+  min-width: 170px;
+}
+
+.add-people__table [data-column="zip"] input {
+  min-width: 80px;
+}
+
+.add-people__table [data-column="language"] select {
+  min-width: 160px;
+}
+
+.add-people__table [data-column="externalId"] input,
+.add-people__table [data-column="customerId"] input,
+.add-people__table [data-column="token"] input {
+  min-width: 140px;
+}
+
+/* A row the check leaves out: greyed, its number struck through. */
+.add-people__table tr[data-skipped] td {
+  background: color-mix(in srgb, var(--aw-ink) 5%, var(--aw-surface));
+}
+
+.add-people__table tr[data-skipped] td input {
+  color: var(--aw-muted);
+}
+
+.add-people__table tr[data-skipped] .add-people__number {
+  color: var(--aw-danger, #c62828);
+  text-decoration: line-through;
+}
+
+.add-people__table td input:focus,
+.add-people__table td select:focus {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: -2px;
+}
+
+.add-people__table td[data-bad] {
+  background: color-mix(in srgb, var(--aw-danger, #c62828) 8%, var(--aw-surface));
+  box-shadow: inset 0 0 0 2px var(--aw-danger, #c62828);
+}
+
+.add-people__summary {
+  margin: 0;
+  font-size: 13px;
+}
+
+.add-people__ready {
+  color: var(--aw-success, #2f8a4c);
+}
+
+.add-people__wrong {
+  color: var(--aw-danger, #c62828);
+  font-weight: 600;
+}
+
+.add-people__send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.add-people__help {
+  padding: 14px 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card, 8px);
+  background: var(--aw-surface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.add-people__help-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.add-people__help h3 {
+  margin: 0 0 6px;
+  font: 600 15px/1.3 var(--aw-font);
+}
+
+.add-people__help h4 {
+  margin: 12px 0 2px;
+  color: var(--aw-muted);
+  font: 600 11px/1 var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.add-people__help p,
+.add-people__help ol {
+  margin: 0;
+}
+
+.add-people__help ol {
+  padding-left: 18px;
+}
+
+.add-people__help li {
+  margin: 4px 0;
+}
+
+.add-people__help code {
+  font: 500 11.5px/1.4 var(--aw-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.add-people__help-close {
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Nobody yet (W60): the three ways to add people. */
+.participants__ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.participants__ways section {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card, 8px);
+  background: var(--aw-surface);
+}
+
+.participants__ways h2 {
+  margin: 0;
+  font: 600 15px/1.3 var(--aw-font);
+}
+
+.participants__ways p {
+  margin: 0 0 6px;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.participants__button--dark {
+  border-color: var(--aw-ink);
+  background: var(--aw-ink);
+  color: var(--aw-paper);
+}
+
+@media (max-width: 900px) {
+  .add-people__body--help {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The ✕ of the sheet, the import and the person panel (AWK-99): their heads are rows of their own, so it sits in
+   the top right corner, with room kept for it. */
+.add-people .aw-dialog__close,
+.import-dialog .aw-dialog__close,
+.person-panel .aw-dialog__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  margin: 0;
+}
+
+.add-people .aw-dialog__head,
+.import-dialog .aw-dialog__head,
+.person-panel .aw-dialog__head {
+  padding-right: 56px;
 }

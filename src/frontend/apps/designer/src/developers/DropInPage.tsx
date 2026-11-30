@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { dropInMessages, type DropInMessageKey } from "./dropInMessages";
 import { PageBar } from "../shell/PageBar";
 
-type Component = "survey" | "surveys" | "designer" | "results";
+type Component = "survey" | "surveys" | "designer" | "results" | "person";
 type LookMode = "host" | "askwerk" | "survey";
 
 const components: { id: Component; tag: string; text: DropInMessageKey }[] = [
@@ -15,6 +15,7 @@ const components: { id: Component; tag: string; text: DropInMessageKey }[] = [
   { id: "surveys", tag: "<askwerk-surveys>", text: "componentSurveys" },
   { id: "designer", tag: "<askwerk-designer>", text: "componentDesigner" },
   { id: "results", tag: "<askwerk-results>", text: "componentResults" },
+  { id: "person", tag: "<askwerk-person>", text: "componentPerson" },
 ];
 
 type DropInPageProps = {
@@ -31,7 +32,7 @@ export function dropInCode(baseUrl: string, chosen: readonly Component[], mode: 
   const lookAttribute = mode === "host" ? "" : ` look="${mode}"`;
 
   if (mode === "host" && (look.accent || look.background || look.font || look.radius != null)) {
-    lines.push("<style>", "  askwerk-survey, askwerk-surveys, askwerk-designer, askwerk-results, askwerk-result {");
+    lines.push("<style>", "  askwerk-survey, askwerk-surveys, askwerk-designer, askwerk-results, askwerk-result, askwerk-person {");
     look.accent && lines.push(`    --askwerk-accent: ${look.accent};`);
     look.background && lines.push(`    --askwerk-background: ${look.background};`);
     look.font && lines.push(`    --askwerk-font: ${look.font};`);
@@ -44,6 +45,7 @@ export function dropInCode(baseUrl: string, chosen: readonly Component[], mode: 
     surveys: `<askwerk-surveys token="TOKEN_FROM_YOUR_SERVER"${lookAttribute}></askwerk-surveys>`,
     designer: `<askwerk-designer token="TOKEN_FROM_YOUR_SERVER"${lookAttribute}></askwerk-designer>`,
     results: `<askwerk-results token="TOKEN_FROM_YOUR_SERVER"${lookAttribute}></askwerk-results>\n<askwerk-result token="TOKEN_FROM_YOUR_SERVER" question="SAT"${lookAttribute}></askwerk-result>`,
+    person: `<askwerk-person token="TOKEN_FROM_YOUR_SERVER"${lookAttribute}></askwerk-person>`,
   };
 
   return [...lines, ...chosen.map((each) => tags[each])].join("\n");
@@ -80,7 +82,6 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
   return (
     <main className="admin admin--wide dropin" lang={locale}>
       <PageBar path={[{ place: "administration" }, { place: "developers", to: "/developers" }]} title={t("title")} />
-      <h1 className="dropin__title">{t("title")}</h1>
       <p className="dropin__lead">{t("lead")}</p>
 
       <section className="dropin-card" aria-labelledby={`${id}-which`}>

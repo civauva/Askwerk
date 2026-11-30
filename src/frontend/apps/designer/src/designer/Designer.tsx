@@ -2,7 +2,7 @@
 import type { ParticipantsClient, SurveySummary } from "@askwerk/app-client";
 import "./designer.css";
 import { ApiError } from "@askwerk/app-client";
-import { checkDefinition, createTranslator, type Locale, type Translate } from "@askwerk/schema";
+import { checkDefinition, createTranslator, privacyNoticeOf, type Locale, type MotionEffectName, type Translate } from "@askwerk/schema";
 import { Skeleton, Dialog, DialogActions } from "@askwerk/ui";
 import { useCallback, useDeferredValue, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -10,20 +10,21 @@ import { useShellSlot } from "../shell/AppShell";
 import { CommandPalette, type Command } from "./CommandPalette";
 import type { DesignerApi, SurveyDraft } from "./api";
 import { useAutosave } from "./autosave";
+import { useFocusBack } from "./focusBack";
 import { Canvas } from "./Canvas";
 import { Images } from "./images";
+import type { UploadProblem } from "./uploads";
 import { Inspector } from "./Inspector";
 import { designerMessages, questionTypeNames, type DesignerMessageKey } from "./messages";
 import { Outline } from "./Outline";
 import { SurveyLook } from "./look/SurveyLook";
 import { lookMessages } from "./look/messages";
-import { pdfUrl, PreviewPanel, previewUrl } from "./Preview";
+import { pdfUrl, type PlayRun, playUrl, PreviewPanel, previewUrl } from "./Preview";
 import { PublishDialog } from "./PublishDialog";
-import { allQuestions, designerReducer, initialDesignerState } from "./state";
+import { allQuestions, designerReducer, initialDesignerState, type DesignerAction } from "./state";
 import { displayText, languageName } from "./text";
-import { approvalLine, ApprovalPill, ApprovalSlot, SurveyBar, SurveyPlaces, SurveyTabs, statusText as summaryText, useApprovals, workspaceText, type SurveyTab, type WorkspaceText } from "../workspace";
+import { approvalLine, ApprovalPill, ApprovalSlot, ArchivedNote, isArchived, Locked, SurveyBar, SurveyPlaces, SurveyTabs, statusText as summaryText, useApprovals, workspaceText, type SurveyTab, type WorkspaceText } from "../workspace";
 import type { SaveStatus } from "./autosave";
-import { useShellView } from "../shell/AppShell";
 
 type DesignerProps = {
   api: DesignerApi;
@@ -52,6 +53,8 @@ type DesignerProps = {
   profile?: ReactNode;
   /** Opens on Create → Look instead of Questions (W23, /surveys/{id}/look). */
   initialLook?: boolean;
+  /** Opens with the publish checks, as from Settings → Status (W57). */
+  initialPublish?: boolean;
   /** Opens a page in a new tab; the preview uses it (W9 C). */
   openWindow?: (url: string) => void;
 };
@@ -74,6 +77,7 @@ export function Designer({
   onTemplates,
   profile,
   initialLook = false,
+  initialPublish = false,
   openWindow = (url) => void window.open(url, "_blank", "noopener"),
 }: DesignerProps) {
   const [draft, setDraft] = useState<SurveyDraft | null>(null);
@@ -117,9 +121,13 @@ export function Designer({
       openWindow={openWindow}
       profile={profile}
       initialLook={initialLook}
+      initialPublish={initialPublish}
     />
   );
 }
+
+/** What an archived survey still lets one do in the designer (AWK-95): look around. */
+const viewing = new Set<DesignerAction["type"]>(["select", "selectPage", "selectEdge", "openSettings", "setLanguage"]);
 
 type WorkspaceProps = {
   api: DesignerApi;
@@ -139,14 +147,14 @@ type WorkspaceProps = {
   openWindow: (url: string) => void;
   profile: ReactNode;
   initialLook: boolean;
+  initialPublish: boolean;
 };
 
-function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard, saveFile, participants, previewInvitation, previewEmail, onBack, onTab, onOpenSurvey, onTemplates, openWindow, profile, initialLook }: WorkspaceProps) {
+function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard, saveFile, participants, previewInvitation, previewEmail, onBack, onTab, onOpenSurvey, onTemplates, openWindow, profile, initialLook, initialPublish }: WorkspaceProps) {
   // Stable between renders, so unchanged question cards are not drawn again on every keystroke.
   const t = useMemo(() => createTranslator(designerMessages, locale), [locale]);
-  const viewing = useShellView();
   const typeNames = questionTypeNames[locale];
-  const [state, dispatch] = useReducer(designerReducer, draft, (loaded) => ({
+  const [state, change] = useReducer(designerReducer, draft, (loaded) => ({
     ...initialDesignerState(loaded.definition, loaded.definition.languages.includes(locale) ? locale : loaded.definition.defaultLanguage),
     settings: initialLook,
   }));
@@ -154,10 +162,18 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
   const [saves, setSaves] = useState(0);
   // On by default (owner, 2026-10-14); the switch on the canvas turns it off.
   const [grid, setGrid] = useState(true);
-  const [publishing, setPublishing] = useState(false);
+  const [publishing, setPublishing] = useState(initialPublish);
   const [palette, setPalette] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  // Play (W58): one motion effect runs in the preview, the docked one beside Look or the side panel.
+  const [play, setPlay] = useState<PlayRun | null>(null);
+  const playEffect = (effect: MotionEffectName) => {
+    setPlay({ effect, nonce: Date.now() });
+    !state.settings && setPreviewing(true);
+  };
   const [savingTemplate, setSavingTemplate] = useState(false);
+  useFocusBack(savingTemplate);
+
   const [notice, setNotice] = useState<string | null>(null);
   const w = useMemo(() => workspaceText(locale), [locale]);
   const [summary, setSummary] = useState<SurveySummary | null>(null);
@@ -169,15 +185,56 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
 
   useEffect(loadSummary, [loadSummary]);
   const [approvals, reloadApprovals] = useApprovals(api, draft.surveyId);
+  // An archived survey opens read-only (AWK-95): looking around still works, nothing changes it and nothing is saved.
+  const readOnly = isArchived(summary);
+  const dispatch = useCallback(
+    (action: DesignerAction) => {
+      if (!readOnly || viewing.has(action.type)) {
+        change(action);
+      }
+    },
+    [readOnly],
+  );
 
   // A move that would break logic is refused (AWK-31); the notice says why.
   useEffect(() => {
     if (state.notice) {
-      setNotice(state.notice.kind === "logic-order" ? t("logicOrder", { used: state.notice.used, by: state.notice.by }) : t("logicJumpOrder"));
+      setNotice(state.notice.kind === "logic-order" ? t("logicOrder", { used: state.notice.used, by: state.notice.by }) : state.notice.kind === "privacy-first" ? t("privacyFirst") : t("logicJumpOrder"));
     }
   }, [state.notice, t]);
 
-  const images = useMemo(() => ({ upload: (file: File) => api.uploadImage(file), url: (assetId: string, width?: number) => api.assetUrl(assetId, width) }), [api]);
+  // Undo for the last deleted question (AWK-99): a short notice with Undo, and Ctrl+Z while it shows.
+  const undo = state.undo ?? null;
+
+  useEffect(() => {
+    if (undo === null) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => dispatch({ type: "dropUndo" }), 10_000);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        dispatch({ type: "undoDelete" });
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [undo, dispatch]);
+
+  const images = useMemo(
+    () => ({
+      upload: (file: File) => api.uploadImage(file),
+      url: (assetId: string, width?: number) => api.assetUrl(assetId, width),
+      problem: (problem: UploadProblem) => t(problem === "type" ? "uploadWrongType" : problem === "size" ? "uploadTooBig" : "uploadNotStored"),
+    }),
+    [api, t],
+  );
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -211,7 +268,8 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
         label: t("cmdGoTo", { text: displayText(question.text, state.language, definition) ?? t("untitled"), variable: question.variable }),
         run: () => dispatch({ type: "select", questionId: question.id }),
       })),
-      ...types.map((questionType) => ({
+      // A survey has one privacy notice (AWK-101).
+      ...types.filter((questionType) => questionType !== "privacy" || privacyNoticeOf(definition) === undefined).map((questionType) => ({
         id: `add-${questionType}`,
         label: t("cmdAdd", { type: typeNames[questionType] }),
         run: () =>
@@ -227,17 +285,14 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
       { id: "preview", label: `${t("preview")}: ${t("previewSidePanel")}`, run: () => setPreviewing(true) },
       { id: "preview-tab", label: `${t("preview")}: ${t("previewNewTab")}`, run: () => openWindow(previewUrl(draft.surveyId)) },
       { id: "save-template", label: `${t("saveAsTemplate")}…`, run: () => setSavingTemplate(true) },
-      { id: "publish", label: t("publish"), run: () => setPublishing(true) },
+      ...(readOnly ? [] : [{ id: "publish", label: t("publish"), run: () => setPublishing(true) }]),
       { id: "grid", label: t("cmdGrid"), run: () => setGrid((current) => !current) },
-      // Simple or Advanced from the palette too (W45, AWK-71).
-      viewing.view === "simple"
-        ? { id: "view-advanced", label: t("cmdViewAdvanced"), run: () => viewing.setView("advanced") }
-        : { id: "view-simple", label: t("cmdViewSimple"), run: () => viewing.setView("simple") },
     ];
   }
 
-  const save = useCallback((definition: SurveyDraft["definition"]) => api.saveDraft(draft.surveyId, definition), [api, draft.surveyId]);
-  const { status, retryNow } = useAutosave(state.definition, save, {
+  const save = useCallback((definition: SurveyDraft["definition"], leaving?: boolean) => api.saveDraft(draft.surveyId, definition, leaving), [api, draft.surveyId]);
+
+  const { status, retryNow, saveNow } = useAutosave(state.definition, save, {
     delayMs: autosaveDelayMs,
     retryMs: 8000,
     traceIdOf: (error) => (error instanceof ApiError ? error.traceId : undefined),
@@ -265,6 +320,7 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
       : { ...summary, hasChanges: summary.hasChanges || (summary.publishedVersion !== null && state.definition !== baseline) };
 
   const lt = createTranslator(lookMessages, locale);
+  const [lookUnsaved, setLookUnsaved] = useState(false);
   // Inside the app's sidebar (AWK-38, W29) the survey's places go there and the bar names the place.
   const slot = useShellSlot();
   const approvalSlot = (
@@ -279,29 +335,47 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
   );
 
   return (
-    <div className="designer" lang={locale}>
+    <div className={`designer${previewing && !state.settings ? " designer--previewing" : ""}`} lang={locale}>
       <SurveyBar
+
         t={w}
         surveys={api}
         surveyId={draft.surveyId}
         summary={shown}
         canEdit
-        status={<span className={status.kind === "failed" ? "designer-meta--bad" : undefined}>{barStatus(t, w, status, summary === null ? null : shown)}</span>}
+        status={
+          // The theme saves on its own (W26): when its last change was not saved, the bar does not say "saved".
+          lookUnsaved && status.kind === "saved" ? (
+            <span className="designer-meta--bad">{t("statusThemeNotSaved")}</span>
+          ) : (
+            <span className={status.kind === "failed" ? "designer-meta--bad" : undefined}>{barStatus(t, w, status, summary === null ? null : shown)}</span>
+          )
+        }
         languages={state.definition.languages}
         language={state.language}
         onLanguage={(language) => dispatch({ type: "setLanguage", language })}
         languageNote={missing > 0 && <span className="designer-meta">{missing === 1 ? t("missingOne") : t("missing", { count: missing })}</span>}
         onSearch={() => setPalette(true)}
-        onPreview={(where) =>
-          where === "panel" ? setPreviewing(true) : openWindow(where === "pdf" ? pdfUrl(draft.surveyId, state.language) : previewUrl(draft.surveyId))
-        }
+        onPreview={(where) => {
+          // The preview shows the last saved draft, so the edit just made goes out first. A new tab opens at once (a
+          // browser blocks one opened later) and its draft loads after this save was sent; the side panel waits for it.
+          setPlay(null);
+          const stored = saveNow();
+
+          if (where === "panel") {
+            void stored.then(() => setPreviewing(true));
+          } else {
+            openWindow(where === "pdf" ? pdfUrl(draft.surveyId, state.language) : playUrl(draft.surveyId));
+          }
+        }}
         onPrimary={(action) => (action === "share" ? onTab?.("share") : setPublishing(true))}
         onBack={() => onBack?.()}
         {...(onTemplates === undefined ? {} : { onTemplates })}
         {...(onOpenSurvey === undefined ? {} : { onOpenSurvey })}
         onChanged={loadSummary}
+        {...(onTab === undefined ? {} : { onStatus: () => onTab("survey-settings") })}
         {...(slot === null ? { profile } : { place: state.settings ? w("settings") : w("build"), onHome: () => dispatch({ type: "select", questionId: state.selectedQuestionId }) })}
-        approval={approvals !== null && <ApprovalPill t={w} approvals={approvals} />}
+        approval={!readOnly && approvals !== null && <ApprovalPill t={w} approvals={approvals} />}
       />
       {slot === null ? (
         <SurveyTabs
@@ -339,6 +413,7 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
           slot,
         )
       )}
+      {readOnly && <ArchivedNote t={w} title={shown.title} onRestore={() => api.restore(draft.surveyId).then(loadSummary)} onDuplicate={(title) => api.duplicate(draft.surveyId, title).then((copy) => onOpenSurvey?.(copy))} />}
       <Images.Provider value={images}>
       {state.settings ? (
         // Create → Look (W26): the look definition, with the one Preview docked beside it.
@@ -348,13 +423,17 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
           locale={locale}
           definition={state.definition}
           language={state.language}
+          readOnly={readOnly}
+          onUnsaved={setLookUnsaved}
           onLayout={(layout) => dispatch({ type: "setLayout", layout })}
           onHeaderImage={(asset) => dispatch({ type: "setHeaderImage", asset })}
           onHeaderAlt={(language, value) => dispatch({ type: "setHeaderAlt", language, value })}
+          onPlay={playEffect}
           renderPreview={(frame, onFrameLoad, lookSaves, mode) => (
             <PreviewPanel
               t={t}
               surveyId={draft.surveyId}
+              play={play}
               onClose={() => undefined}
               docked
               frameRef={frame}
@@ -382,13 +461,15 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
         />
       ) : (
         <div className="designer-work">
-          <Outline t={t} state={state} dispatch={dispatch} newId={newId} />
-          <Canvas t={t} typeNames={typeNames} state={state} dispatch={dispatch} newId={newId} grid={grid} onGridChange={setGrid} />
-          <Inspector t={t} typeNames={typeNames} state={state} dispatch={dispatch} locale={locale} />
+          <Outline t={t} state={state} dispatch={dispatch} newId={newId} readOnly={readOnly} />
+          <Locked locked={readOnly}>
+            <Canvas t={t} typeNames={typeNames} state={state} dispatch={dispatch} newId={newId} grid={grid} onGridChange={setGrid} />
+            <Inspector t={t} typeNames={typeNames} state={state} dispatch={dispatch} locale={locale} />
+          </Locked>
         </div>
       )}
       </Images.Provider>
-      {previewing && !state.settings && <PreviewPanel t={t} surveyId={draft.surveyId} onClose={() => setPreviewing(false)} approval={approvalSlot} />}
+      {previewing && !state.settings && <PreviewPanel t={t} surveyId={draft.surveyId} play={play} onClose={() => setPreviewing(false)} {...(readOnly ? {} : { approval: approvalSlot })} />}
       {savingTemplate && (
         <SaveTemplateDialog
           t={t}
@@ -406,14 +487,24 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
           }}
         />
       )}
+      {undo !== null && (
+        <p className="designer-notice designer-notice--undo" role="status">
+          <span>{t("questionDeleted")}</span>
+          <button type="button" aria-keyshortcuts="Control+Z" onClick={() => dispatch({ type: "undoDelete" })}>
+            {t("undo")}
+          </button>
+        </p>
+      )}
       {notice !== null && (
+
         <p className="designer-notice" role="status" onAnimationEnd={() => setNotice(null)}>
           {notice}
         </p>
       )}
       {palette && <CommandPalette t={t} commands={commands()} onClose={() => setPalette(false)} />}
-      {publishing && (
+      {publishing && !readOnly && (
         <PublishDialog
+          beforePublish={saveNow}
           t={t}
           api={api}
           draft={draft}
@@ -428,6 +519,10 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
           onFixTranslations={(language) => {
             setPublishing(false);
             dispatch({ type: "setLanguage", language });
+          }}
+          onGoToQuestion={(questionId) => {
+            setPublishing(false);
+            dispatch({ type: "select", questionId });
           }}
           onClose={() => {
             setPublishing(false);

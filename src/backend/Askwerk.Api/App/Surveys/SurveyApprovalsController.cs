@@ -69,6 +69,8 @@ public sealed class SurveyApprovalsController(AskwerkDbContext context, IAuditWr
     [ProducesResponseType<CreatedApprovalResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Approve(Guid id, ApproveSurveyRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -96,6 +98,8 @@ public sealed class SurveyApprovalsController(AskwerkDbContext context, IAuditWr
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Withdraw(Guid id, Guid approvalId, CancellationToken cancellationToken)
     {
         var approval = await context.SurveyApprovals.FirstOrDefaultAsync(row => row.Id == approvalId && row.SurveyId == id, cancellationToken);

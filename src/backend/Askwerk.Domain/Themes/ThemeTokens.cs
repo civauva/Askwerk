@@ -25,6 +25,8 @@ namespace Askwerk.Domain.Themes;
 /// <param name="DarkColours">The colours in dark mode (W26).</param>
 /// <param name="Email">How invitation emails follow the look (W26).</param>
 /// <param name="Pdf">How the PDF follows the look (W26).</param>
+/// <param name="Motion">Page transitions and small movements (W56); full when not given.</param>
+/// <param name="MotionEffects">Single effects changed from the motion preset (W58); web only.</param>
 public sealed record ThemeTokens(
     int SchemaVersion,
     ThemeColours Colours,
@@ -45,7 +47,9 @@ public sealed record ThemeTokens(
     ThemeMode? Mode = null,
     ThemeColours? DarkColours = null,
     ThemeEmail? Email = null,
-    ThemePdf? Pdf = null);
+    ThemePdf? Pdf = null,
+    ThemeMotion? Motion = null,
+    ThemeMotionEffects? MotionEffects = null);
 
 /// <summary>Colours as "#rrggbb".</summary>
 /// <param name="Accent">The one colour that marks what matters.</param>
@@ -65,7 +69,8 @@ public sealed record ThemeFonts(ThemeFont Heading, ThemeFont Body);
 /// <summary>One of the self-hosted families, or a font file the organisation uploaded.</summary>
 /// <param name="Family">Family name.</param>
 /// <param name="Asset">The uploaded file, if any.</param>
-public sealed record ThemeFont(string? Family, string? Asset = null);
+/// <param name="Uppercase">Headings only (W56): set in capitals.</param>
+public sealed record ThemeFont(string? Family, string? Asset = null, bool? Uppercase = null);
 
 /// <summary>An uploaded image; the focal point (0–1) stays visible when the image is cropped.</summary>
 /// <param name="Asset">The uploaded file.</param>
@@ -107,7 +112,7 @@ public enum BackgroundFit
     Tile,
 }
 
-/// <summary>Type scale: five steps since W47 (AWK-73), stored as xs, s, m, l, xl.</summary>
+/// <summary>Type scale: six steps since W48 (AWK-79), stored as xs, s, m, l, xl, xxl.</summary>
 public enum ThemeScale
 {
     /// <summary>Extra small (W47).</summary>
@@ -124,6 +129,9 @@ public enum ThemeScale
 
     /// <summary>Extra large (W47).</summary>
     Xl,
+
+    /// <summary>Largest (W48): about the old Large.</summary>
+    Xxl,
 }
 
 /// <summary>Spacing.</summary>
@@ -163,6 +171,69 @@ public enum ThemeButtons
 
     /// <summary>A soft accent tint with dark text (W26).</summary>
     Soft,
+
+    /// <summary>Filled with the text colour (W56), for looks whose accent is too light to carry a button.</summary>
+    Ink,
+}
+
+/// <summary>How much moves (W56, AWK-87); reduced motion on the device is always none.</summary>
+public enum ThemeMotion
+{
+    /// <summary>Page transitions, questions rising in, drifting pictures.</summary>
+    Full,
+
+    /// <summary>Short fades only; nothing that loops.</summary>
+    Calm,
+
+    /// <summary>Nothing moves.</summary>
+    None,
+}
+
+/// <summary>Single effects changed from the motion preset (W58, AWK-94); each one left out follows the preset.</summary>
+/// <param name="PageChange">How a page changes to the next.</param>
+/// <param name="Rise">Questions and the welcome's parts rise in.</param>
+/// <param name="Glow">The question being answered stands out.</param>
+/// <param name="MoveOn">After an answer, the next question comes into view.</param>
+/// <param name="Feedback">Choices pop, checks draw themselves.</param>
+/// <param name="Living">Picture drift, candlelight, moving stripes.</param>
+/// <param name="CountUp">Key figures and the goal bar count up.</param>
+/// <param name="Burst">The end page's check and burst.</param>
+/// <param name="Speed">How fast all effects run.</param>
+public sealed record ThemeMotionEffects(
+    MotionPageChange? PageChange = null,
+    bool? Rise = null,
+    bool? Glow = null,
+    bool? MoveOn = null,
+    bool? Feedback = null,
+    bool? Living = null,
+    bool? CountUp = null,
+    bool? Burst = null,
+    MotionSpeed? Speed = null);
+
+/// <summary>How a page changes to the next (W58).</summary>
+public enum MotionPageChange
+{
+    /// <summary>The old page slides out, the new one in.</summary>
+    Slide,
+
+    /// <summary>A short fade.</summary>
+    Fade,
+
+    /// <summary>It simply switches.</summary>
+    Off,
+}
+
+/// <summary>How fast all effects run (W58).</summary>
+public enum MotionSpeed
+{
+    /// <summary>Slower.</summary>
+    Relaxed,
+
+    /// <summary>As designed.</summary>
+    Normal,
+
+    /// <summary>Quicker.</summary>
+    Brisk,
 }
 
 /// <summary>Look of the answer controls.</summary>

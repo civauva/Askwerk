@@ -42,6 +42,27 @@ export interface QuestionResult {
   readonly rows: readonly { readonly code: string; readonly label: string; readonly options: readonly OptionCount[] }[] | null;
   readonly latest: readonly { readonly text: string; readonly at: string }[] | null;
   readonly dates: { readonly earliest: string; readonly latest: string } | null;
+  /** Privacy notices (AWK-101): the mode and how many agreed; notAgreed only for "contact". */
+  readonly privacy: { readonly mode: "inform" | "required" | "contact"; readonly agreed: number; readonly notAgreed: number | null } | null;
+  /** File uploads (AWK-102): how many files and bytes, and the latest few, newest first. */
+  readonly files?: FileSummary | null;
+}
+
+/** A file upload's files in Results (AWK-102). */
+export interface FileSummary {
+  readonly count: number;
+  readonly bytes: number;
+  readonly latest: readonly ResultFile[];
+}
+
+/** A file in Results; person is null for an anonymous response. */
+export interface ResultFile {
+  readonly id: string;
+  readonly responseId: string;
+  readonly name: string;
+  readonly size: number;
+  readonly createdAt: string;
+  readonly person: string | null;
 }
 
 export interface Results {
@@ -65,6 +86,8 @@ export interface ResponseRow {
   readonly durationSeconds: number | null;
   /** Answers as text, by variable name. */
   readonly answers: Readonly<Record<string, string>>;
+  /** Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101). */
+  readonly agreed: boolean | null;
 }
 
 export interface ResponsePage {
@@ -75,8 +98,17 @@ export interface ResponsePage {
   readonly next: string | null;
 }
 
-export interface ResponseDetail extends Omit<ResponseRow, "answers"> {
-  readonly answers: readonly { readonly id: string; readonly variable: string; readonly text: string; readonly value: string | null }[];
+export interface ResponseDetail extends Omit<ResponseRow, "answers" | "agreed"> {
+  /** agreed: the privacy notice's agreement; null for every other question (AWK-101). */
+  readonly answers: readonly {
+    readonly id: string;
+    readonly variable: string;
+    readonly text: string;
+    readonly value: string | null;
+    readonly agreed?: boolean | null;
+    /** File uploads (AWK-102): the attached files. */
+    readonly files?: readonly { readonly id: string; readonly name: string; readonly size: number }[] | null;
+  }[];
 }
 
 /** order: oldest for oldest first; newest first when left out. */
@@ -128,6 +160,10 @@ export interface ResultsClient {
   recentExports(surveyId: string): Promise<ExportItem[]>;
   /** Where the browser downloads an export's file (same session; audited). */
   exportFileUrl(exportId: string): string;
+  /** Where the browser downloads a respondent's file (same session; audited, AWK-102). */
+  fileUrl(surveyId: string, fileId: string): string;
+  /** Where the browser downloads all files of a file upload question as a ZIP (same session; audited). */
+  filesZipUrl(surveyId: string, questionId: string): string;
 }
 
 function queryOf(values: Record<string, string | number | undefined>) {
@@ -155,5 +191,7 @@ export function createResultsClient(options: AppClientOptions): ResultsClient {
     exportOf: (exportId) => request<ExportItem>("GET", `/api/app/exports/${encodeURIComponent(exportId)}`),
     recentExports: (surveyId) => request<{ items: ExportItem[] }>("GET", `${at(surveyId)}/exports`).then((answer) => answer.items),
     exportFileUrl: (exportId) => `/api/app/exports/${encodeURIComponent(exportId)}/file`,
+    fileUrl: (surveyId, fileId) => `${at(surveyId)}/files/${encodeURIComponent(fileId)}`,
+    filesZipUrl: (surveyId, questionId) => `${at(surveyId)}/questions/${encodeURIComponent(questionId)}/files`,
   };
 }

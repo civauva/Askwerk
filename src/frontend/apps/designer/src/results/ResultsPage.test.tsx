@@ -2,12 +2,12 @@
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ResultsPage } from "./ResultsPage";
-import { FakeParticipantsClient } from "../participants/testing";
+import { dateAnswer, ResultsPage } from "./ResultsPage";
+import { FakeContactsClient, FakeParticipantsClient } from "../participants/testing";
 import { ParticipantsPage } from "../workspace";
 import { FakeWorkspaceSurveys } from "../workspace/testing";
-import { ApiError } from "@askwerk/app-client";
-import { exportItem, exportNotAllowed, FakeResultsClient, readyExport, results } from "./testing";
+import { ApiError, type ResponseRow } from "@askwerk/app-client";
+import { exportItem, exportNotAllowed, FakeResultsClient, privacyQuestion, readyExport, results } from "./testing";
 
 afterEach(cleanup);
 URL.createObjectURL = () => "blob:askwerk-test";
@@ -43,6 +43,7 @@ async function participantsShown(participants = new FakeParticipantsClient(), sa
     <ParticipantsPage
       surveys={new FakeWorkspaceSurveys()}
       participants={participants}
+      contacts={new FakeContactsClient()}
       {...(saveFile === undefined ? {} : { saveFile })}
       preview={() => Promise.resolve({ subject: "Invitation", text: "Hello" })}
       surveyId="s1"
@@ -64,6 +65,76 @@ async function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label} `) }));
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
+
+describe("Results: the privacy notice (AWK-101)", () => {
+  const withNotice = (notice: ReturnType<typeof privacyQuestion>) => {
+    const client = new FakeResultsClient();
+    client.answer = { ...results, questions: [notice, ...results.questions] };
+
+    return client;
+  };
+
+  it("shows agreed and not agreed for contact mode, and the notice takes no number", async () => {
+    const { container } = await shown(withNotice(privacyQuestion("contact", 2, 1)));
+
+    expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label")).slice(0, 2)).toEqual(["Information on data protection", "1 How did you hear about us?"]);
+    const notice = card("Information on data protection");
+    expect(notice.getByText("Privacy notice · May agree to contact")).toBeTruthy();
+    // As the mockup: only the share at the end of each bar, the counts in the line below.
+    expect(notice.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Agreed67 %", "Not agreed33 %"]);
+    expect(notice.getByText("3 responses · contact questions shown to 2")).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Questions" })).getAllByRole("link").map((link) => link.textContent).slice(0, 2)).toEqual(["PRIVACY", "1 SOURCE"]);
+    await expectNoAxeViolations(container);
+  });
+
+  it("shows Agreed in the good-state green and Not agreed muted, in the table and the detail", async () => {
+    const client = withNotice(privacyQuestion("contact", 1, 1));
+    const columns = [{ id: "n", variable: "PRIVACY", type: "privacy", text: "Information on data protection" }];
+    const answered = (id: string, agreed: boolean): ResponseRow => ({ id, status: "complete", version: 1, language: "en", startedAt: "2026-11-25T14:31:00Z", completedAt: "2026-11-25T14:33:00Z", durationSeconds: 120, answers: { PRIVACY: agreed ? "Agreed" : "Not agreed" }, agreed });
+    client.responses = () => Promise.resolve({ total: 2, columns, items: [answered("r412", true), answered("r411", false)], next: null });
+    client.response = (_surveyId: string, responseId: string) =>
+      Promise.resolve({ ...answered(responseId, true), answers: [{ id: "n", variable: "PRIVACY", text: "Information on data protection", value: "Agreed", agreed: true }] });
+    await shown(client);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Responses" }));
+    const grid = await screen.findByRole("grid", { name: "Responses" });
+
+    expect(within(grid).getByText("Agreed").className).toBe("results-agreed");
+    expect(within(grid).getByText("Not agreed").className).toBe("results-not-agreed");
+    fireEvent.click(within(grid).getAllByRole("row")[1]!);
+    const panel = within(await screen.findByRole("complementary", { name: "Response" }));
+    expect((await panel.findByText("Agreed")).className).toBe("results-agreed");
+  });
+
+  it("shows only the agreed for must agree", async () => {
+    await shown(withNotice(privacyQuestion("required", 3)));
+
+    const notice = card("Information on data protection");
+    expect(notice.getByText("Privacy notice · Must agree")).toBeTruthy();
+    expect(notice.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Agreed100 %"]);
+    expect(notice.getByText("3 responses")).toBeTruthy();
+  });
+
+  it("says shown to everyone for information only, without counts", async () => {
+    await shown(withNotice(privacyQuestion("inform")));
+
+    const notice = card("Information on data protection");
+    expect(notice.getByText("Shown to everyone")).toBeTruthy();
+    expect(notice.queryByText(/Agreed/)).toBeNull();
+  });
+
+  it("speaks German", async () => {
+    await shown(withNotice(privacyQuestion("contact", 2, 1)), "de");
+
+    const notice = card("Information on data protection");
+    expect(notice.getByText("Datenschutzhinweis · Kann der Kontaktaufnahme zustimmen")).toBeTruthy();
+    expect(notice.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Zugestimmt67 %", "Nicht zugestimmt33 %"]);
+    expect(notice.getByText("3 Antworten · Kontaktfragen gezeigt an 2")).toBeTruthy();
+    cleanup();
+    await shown(withNotice(privacyQuestion("inform")), "de");
+    expect(card("Information on data protection").getByText("Allen gezeigt")).toBeTruthy();
+  });
+});
 
 describe("Results (AWK-24, W11): overview per question", () => {
   it("shows the totals and a summary card per question, in the survey's order", async () => {
@@ -273,7 +344,7 @@ describe("Results (AWK-24, W11 C): export", () => {
     expect(download.getAttribute("download")).toBe("customer-satisfaction-2026.xlsx");
     expect(dialog().getByText("Ready.")).toBeTruthy();
     expect(dialog().getByText("2 responses · 2 KB")).toBeTruthy();
-    expect(dialog().getByText("Kept until Oct 22, 2026, then deleted. Every download is in the audit log.")).toBeTruthy();
+    expect(dialog().getByText("Kept until 22 Oct 2026, then deleted. Every download is in the audit log.")).toBeTruthy();
     expect(client.calls.find(([name]) => name === "startExport")).toEqual(["startExport", "s1", { format: "excel", layout: "wide", values: "labels", status: "complete", language: "en" }]);
     await expectNoAxeViolations(container);
   });
@@ -330,9 +401,9 @@ describe("Results (AWK-24, W11 C): export", () => {
     const recent = within(await dialog().findByRole("grid", { name: "Recent exports" }));
 
     expect(recent.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("gridcell").map((cell) => cell.textContent))).toEqual([
-      ["Excel (.xlsx)", "Anna Berger", "Oct 15, 09:12", "", "25 %"],
-      ["customer-satisfaction-2026.csv", "Reporting server (API)", "Oct 15, 09:12", "1.9 MB", "Download"],
-      ["Askwerk JSON", "Anna Berger", "Oct 15, 09:12", "", "Failed"],
+      ["Excel (.xlsx)", "Anna Berger", "15 Oct, 09:12", "", "25 %"],
+      ["customer-satisfaction-2026.csv", "Reporting server (API)", "15 Oct, 09:12", "1.9 MB", "Download"],
+      ["Askwerk JSON", "Anna Berger", "15 Oct, 09:12", "", "Failed"],
     ]);
     expect(recent.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/api/app/exports/e2/file");
   });
@@ -457,7 +528,7 @@ describe("Participants (AWK-7, W12 D, W35; its own tab since AWK-29)", () => {
     expect(participants.calls.find(([name]) => name === "saveToContacts")).toEqual(["saveToContacts", "s1", { participantIds: ["p2", "p3"] }, "Key accounts"]);
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select: josef@acme.at" }));
     fireEvent.click(within(screen.getByRole("region", { name: "1 chosen" })).getByRole("button", { name: "Remind now" }));
-    expect(await screen.findByText("Reminder on its way to the 1 chosen who have not answered.")).toBeTruthy();
+    expect(await screen.findByText("Reminder on its way to 1 person.")).toBeTruthy();
     participants.emailReady = false;
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select: josef@acme.at" }));
     fireEvent.click(within(screen.getByRole("region", { name: "1 chosen" })).getByRole("button", { name: "Remind now" }));
@@ -486,9 +557,10 @@ describe("Participants (AWK-7, W12 D, W35; its own tab since AWK-29)", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "Automatic reminders" }));
     await waitFor(() => expect(participants.calls.find(([name]) => name === "setAutoReminders")).toEqual(["setAutoReminders", "s1", false, 7, 2]));
     fireEvent.click(screen.getByRole("button", { name: /^\+ Add people/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Type or paste/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Add people/ }));
 
-    expect(screen.getByRole("dialog", { name: "Invite participants" })).toBeTruthy();
+    // W60: a table to fill in, with the help beside it.
+    expect(within(screen.getByRole("dialog", { name: "Add people" })).getByRole("textbox", { name: "First name, Row 1" })).toBeTruthy();
   });
 });
 
@@ -498,8 +570,8 @@ describe("Results for analysts and viewers (AWK-27, W15 rev. 2)", () => {
 
     expect(screen.queryByRole("link", { name: "Questions" })).toBeNull();
     expect(screen.queryByRole("button", { name: /click to rename/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
-    expect(within(screen.getByRole("menu", { name: "Preview" })).getAllByRole("menuitem").map((item) => item.textContent?.replace(/[↗↓]|Ctrl Shift P/g, "").trim())).toEqual(["In a side panel", "In a new tab", "As PDF"]);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to play" }));
+    expect(within(screen.getByRole("menu", { name: "Play" })).getAllByRole("menuitem").map((item) => item.textContent?.replace(/[↗↓]|Ctrl Shift P/g, "").trim())).toEqual(["In a side panel", "In a new tab", "As PDF"]);
     fireEvent.click(screen.getByRole("menuitem", { name: /In a side panel/ }));
 
     const panel = screen.getByRole("complementary", { name: "Preview" });
@@ -508,20 +580,21 @@ describe("Results for analysts and viewers (AWK-27, W15 rev. 2)", () => {
     await expectNoAxeViolations(container);
   });
 
-  it("before publishing, says results come later and that Preview shows the survey", async () => {
+  it("before publishing, says results come later and that Play shows the survey", async () => {
     const client = new FakeResultsClient();
     client.answer = { ...results, published: false, totals: { responses: 0, complete: 0, partial: 0, medianSeconds: null, lastAt: null }, questions: [] };
     await shown(client, "de", false);
 
-    expect(screen.getByText("Bis dahin zeigt die Vorschau, wie sie aussehen wird.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Vorschau/ })).toBeTruthy();
+    expect(screen.getByText("Bis dahin zeigt „Abspielen“, wie sie aussehen wird.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Abspielen/ })).toBeTruthy();
   });
 
   it("lets readers approve from the Preview panel, without the approval next to Publish (AWK-28, W16)", async () => {
     await shown(new FakeResultsClient(), "en", false);
 
     expect(screen.queryByRole("button", { name: "Not approved" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Preview/ }));
+    // Play opens a new tab unless the person chose the side panel; the side panel is in the menu.
+    fireEvent.click(screen.getByRole("button", { name: "More ways to play" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /In a side panel/ }));
     fireEvent.click(within(screen.getByRole("complementary", { name: "Preview" })).getByRole("button", { name: "Approve…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Note (optional)" }), { target: { value: "looks right" } });
@@ -534,6 +607,95 @@ describe("Results for analysts and viewers (AWK-27, W15 rev. 2)", () => {
     await shown();
 
     expect(screen.getByRole("link", { name: "Questions" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Preview/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Play/ })).toBeTruthy();
   });
 });
+
+describe("Date answers (AWK-100)", () => {
+  it("shows dates and times as people read them, not as ISO, and leaves other answers alone", () => {
+    expect(["2026-12-24", "2026-02-01T14:30", "09:30", "Kiwi"].map((value) => dateAnswer(value, "en"))).toEqual(["24 Dec 2026", "1 Feb 2026, 14:30", "09:30", "Kiwi"]);
+    expect(dateAnswer("2026-12-24", "de")).toBe("24. Dez. 2026");
+  });
+});
+
+describe("Results: file uploads (AWK-102)", () => {
+  const receipt = {
+    id: "q7",
+    variable: "RECEIPT",
+    type: "file",
+    text: "Please attach your donation receipt",
+    answered: 31,
+    dontKnow: 0,
+    options: null,
+    numbers: null,
+    distribution: null,
+    nps: null,
+    rows: null,
+    latest: null,
+    dates: null,
+    privacy: null,
+    files: {
+      count: 34,
+      bytes: 18 * 1024 * 1024,
+      latest: [
+        { id: "f1", responseId: "r9", name: "Spende-Maerz.pdf", size: 240 * 1024, createdAt: "2026-11-25T09:00:00Z", person: "Lena Hofer" },
+        { id: "f2", responseId: "r8", name: "IMG_2041.jpg", size: 3.1 * 1024 * 1024, createdAt: "2026-11-25T08:00:00Z", person: "Jakob Wimmer" },
+        { id: "f3", responseId: "r7", name: "Beleg.pdf", size: 180 * 1024, createdAt: "2026-11-24T08:00:00Z", person: null },
+      ],
+    },
+  };
+
+  it("counts the files and their size, lists the latest with person, link, size and date, and offers all as a ZIP", async () => {
+    const client = new FakeResultsClient();
+    client.answer = { ...results, totals: { ...results.totals, responses: 40 }, questions: [receipt] };
+    const { container } = await shown(client);
+
+    const files = within(screen.getByRole("region", { name: "1 Please attach your donation receipt" }));
+    expect(files.getByText("31 of 40 answered · 34 files · 18 MB")).toBeTruthy();
+    expect(files.getAllByRole("row").map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      ["Lena Hofer", "Spende-Maerz.pdf", "240 KB", "25 Nov"],
+      ["Jakob Wimmer", "IMG_2041.jpg", "3.1 MB", "25 Nov"],
+      ["Anonymous", "Beleg.pdf", "180 KB", "24 Nov"],
+    ]);
+    expect(files.getByRole("link", { name: "Spende-Maerz.pdf" }).getAttribute("href")).toBe("/api/app/surveys/s1/files/f1");
+    expect(files.getByText(/… 31 more/)).toBeTruthy();
+    expect(files.getByRole("link", { name: "Download all as ZIP" }).getAttribute("href")).toBe("/api/app/surveys/s1/questions/q7/files");
+    await expectNoAxeViolations(container);
+  });
+
+  it("lists a person's files with the same links in their answers", async () => {
+    const client = new FakeResultsClient();
+    client.response = (_surveyId: string, responseId: string) =>
+      Promise.resolve({
+        id: responseId,
+        status: "complete" as const,
+        version: 2,
+        language: "en",
+        startedAt: "2026-11-25T08:00:00Z",
+        completedAt: "2026-11-25T08:03:00Z",
+        durationSeconds: 180,
+        answers: [{ id: "q7", variable: "RECEIPT", text: "Please attach your donation receipt", value: "Spende-Maerz.pdf, IMG_2041.jpg", files: [{ id: "f1", name: "Spende-Maerz.pdf", size: 1000 }, { id: "f2", name: "IMG_2041.jpg", size: 2000 }] }],
+      });
+    await shown(client);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Responses" }));
+    const grid = await screen.findByRole("grid", { name: "Responses" });
+    fireEvent.click(await within(grid).findByText("Advertising"));
+    const panel = within(await screen.findByRole("complementary", { name: "Response" }));
+
+    expect((await panel.findByRole("link", { name: "Spende-Maerz.pdf" })).getAttribute("href")).toBe("/api/app/surveys/s1/files/f1");
+    expect(panel.getByRole("link", { name: "IMG_2041.jpg" }).getAttribute("href")).toBe("/api/app/surveys/s1/files/f2");
+  });
+
+  it("speaks German", async () => {
+    const client = new FakeResultsClient();
+    client.answer = { ...results, totals: { ...results.totals, responses: 40 }, questions: [receipt] };
+    await shown(client, "de");
+
+    const files = within(screen.getByRole("region", { name: "1 Please attach your donation receipt" }));
+    expect(files.getByText("31 von 40 beantwortet · 34 Dateien · 18 MB")).toBeTruthy();
+    expect(files.getByText("Anonym")).toBeTruthy();
+    expect(files.getByRole("link", { name: "Alle als ZIP herunterladen" })).toBeTruthy();
+  });
+});
+

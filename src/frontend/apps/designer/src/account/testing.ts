@@ -88,6 +88,8 @@ export class FakeAuthClient implements AuthClient {
   disableTwoFactor = (password: string) => this.confirmed("disableTwoFactor", undefined, password);
   savePreferences = (language: string | null, theme: string) => this.record("savePreferences", undefined, language, theme);
   saveView = (view: "simple" | "advanced") => this.record("saveView", undefined, view);
+  saveDemos = (show: boolean) => this.record("saveDemos", undefined, show);
+  savePlay = (opens: "tab" | "panel") => this.record("savePlay", undefined, opens);
   signOutEverywhere = () => this.record("signOutEverywhere", undefined);
   passkeys = () => this.record("passkeys", [...this.passkeyList]);
   passkeyCreationOptions = () => this.record("passkeyCreationOptions", { challenge: "Y3JlYXRl" });

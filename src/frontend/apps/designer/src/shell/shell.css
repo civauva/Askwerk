@@ -10,6 +10,8 @@
 .shell-side {
   position: sticky;
   top: 0;
+  /* Above the page and its bar: the organisation menu reaches over the page (W53). */
+  z-index: 25;
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -114,6 +116,90 @@
   display: grid;
 }
 
+/* The organisation menu is wider than its box, so names and their notes keep to one line (W53, AWK-86). */
+.shell-org-menu.aw-menu {
+  min-width: 300px;
+}
+
+/* The Customers heading with All customers in it (W53, AWK-86). */
+.shell-menu__head--row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.shell-menu__head--row .aw-menu__item {
+  width: auto;
+  padding: 2px 6px;
+  color: var(--aw-signal);
+  font: 600 12px/1.2 var(--aw-font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.shell-menu__named {
+  display: grid;
+}
+
+.shell-menu__note-line {
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+/* A partner and its customers (W52, AWK-85): initials as a small mark before the name. */
+.shell-menu__marked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shell-menu__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--aw-graphite);
+  color: var(--aw-surface);
+  font: 600 9px/1 var(--aw-font-mono);
+  letter-spacing: 0.02em;
+}
+
+.shell-menu__icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  color: var(--aw-muted);
+}
+
+.shell-menu__search {
+  padding: 4px 6px 6px;
+}
+
+.shell-menu__search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 2px;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: inherit;
+}
+
+.shell-menu__note {
+  margin-top: 4px;
+  padding: 10px 10px 6px;
+  border-top: 1px solid var(--aw-line);
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
 .shell-menu__role {
   font: 500 10.5px/1.4 var(--aw-font-mono);
   letter-spacing: 0.04em;
@@ -121,10 +207,19 @@
   color: var(--aw-muted);
 }
 
+/* A column whose last group (This Askwerk) takes the room left, so it sits at the foot of a tall sidebar and simply
+   follows Administration, scrolling, in a short one (W50, AWK-83). */
 .shell-nav {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 10px 12px;
+}
+
+.shell-nav > * {
+  flex: none;
 }
 
 .shell-item {
@@ -182,6 +277,76 @@
   background: var(--aw-line);
 }
 
+/* Administration folds (W50): its heading is the button, with a marker and, folded, the count of its places. */
+.shell-group--fold {
+  margin: 12px 0 2px;
+}
+
+.shell-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shell-fold:hover {
+  background: color-mix(in srgb, var(--aw-ink) 5%, var(--aw-surface));
+  color: var(--aw-ink);
+}
+
+.shell-fold:focus-visible {
+  outline: 2px solid var(--aw-focus, var(--aw-signal));
+  outline-offset: 1px;
+}
+
+/* The marker: pointing right folded, down open. */
+.shell-fold__marker::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 8px;
+  font-size: 9px;
+}
+
+.shell-fold[aria-expanded="true"] .shell-fold__marker::before {
+  content: "\25BE";
+}
+
+.shell-fold__count {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--aw-ink) 7%, var(--aw-surface));
+  color: var(--aw-graphite);
+  font: 500 10px/1 var(--aw-font-mono);
+  text-align: center;
+}
+
+/* This Askwerk (W50): at the foot when there is room, above the person, below a hairline. */
+.shell-install {
+  margin: auto -10px -12px;
+  padding: 0 10px 8px;
+  border-top: 1px solid var(--aw-line);
+}
+
+.shell-install > .shell-group--sub {
+  margin-top: 14px;
+}
+
+.shell-install > .shell-group--sub::after {
+  content: none;
+}
+
 /* Inside a survey (drill-in): the way back is an ordinary row, the survey below a hairline. */
 .shell-back {
   margin-top: 2px;
@@ -203,6 +368,43 @@
 
 .shell-side > .aw-menu-anchor:last-child {
   margin: 0;
+}
+
+/* The running version beside the logo (W51, AWK-84): quiet mono text, a link to the history; a dot while its notes are
+   new to this person. */
+.shell-brand {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.shell-version {
+  position: relative;
+  margin-left: -14px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--aw-muted);
+  font: 500 9.5px/1.2 var(--aw-font-mono);
+  text-decoration: none;
+}
+
+.shell-version:hover {
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+}
+
+.shell-version:focus-visible {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 1px;
+}
+
+.shell-version__dot {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--aw-signal);
 }
 
 .shell-me__avatar {
@@ -257,6 +459,13 @@
   padding: 0 var(--aw-bar-pad);
 }
 
+/* A survey's bar stays at the top while its page scrolls, like the page bar (AWK-88). */
+.shell-main .survey-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
 .page-bar {
   display: flex;
   align-items: center;
@@ -302,8 +511,34 @@
 
 /* Phones: the sidebar is a drawer behind a menu button. */
 @media (max-width: 760px) {
+  /* The top bar keeps its height; the page takes the rest, so a short page leaves no band above its bar (AWK-99). */
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  /* A survey's bar may wrap to two or three rows on a phone: it grows instead of covering the page (AWK-99). */
+  .shell-main .survey-bar {
+    height: auto;
+    min-height: var(--aw-bar-height);
+  }
+
+  /* A page bar whose actions do not fit beside the title puts them on a row of their own, not over it (AWK-100). */
+  .page-bar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    height: auto;
+    min-height: var(--aw-bar-height);
+    padding-block: 8px;
+  }
+
+  /* The actions keep to the right end without the spacer's extra gap, so a bar that fits stays one row. */
+  .page-bar__grow {
+    display: none;
+  }
+
+  .page-bar__actions {
+    margin-left: auto;
   }
 
   .shell-top {
@@ -471,58 +706,63 @@
   bottom: calc(100% + 6px);
 }
 
-/* Simple view (W45, AWK-71): how many places wait in Advanced, and the switch to it. */
-.shell-more {
-  display: block;
-  width: calc(100% - 24px);
-  margin: 6px 12px 0;
-  padding: 8px 10px;
-  border: 0;
-  border-top: 1px dashed var(--aw-line);
-  background: none;
+/* An address without a page (AWK-99). */
+.not-found {
+  padding: var(--aw-page-pad);
+  color: var(--aw-ink);
+  font-family: var(--aw-font);
+}
+
+.not-found__text {
+  max-width: 560px;
+  margin: 0 0 20px;
   color: var(--aw-graphite);
-  font: 400 13px/1.4 var(--aw-font);
-  text-align: left;
-  cursor: pointer;
 }
 
-.shell-more b {
-  color: var(--aw-signal);
-  font-weight: 600;
-}
-
-.shell-more:hover b {
-  text-decoration: underline;
-}
-
-.shell-menu__radio {
-  padding-left: 22px;
-}
-
-/* The note after switching the view, with Undo. */
-.shell-note {
-  position: fixed;
-  left: 50%;
-  bottom: 20px;
-  z-index: 60;
-  transform: translateX(-50%);
-  display: flex;
+.not-found__back {
+  display: inline-flex;
   align-items: center;
-  gap: 16px;
-  max-width: min(640px, calc(100vw - 32px));
-  padding: 10px 14px;
-  background: var(--aw-ink);
-  color: var(--aw-surface);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--aw-ink) 25%, transparent);
-  font: 400 13.5px/1.4 var(--aw-font);
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--aw-signal);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 600 14px/1 var(--aw-font);
+  text-decoration: none;
 }
 
-.shell-note button {
-  border: 0;
-  background: none;
-  color: #ffb38f;
-  font: 600 13.5px/1 var(--aw-font);
-  text-decoration: underline;
-  cursor: pointer;
+.not-found__back:focus-visible {
+  outline: 2px solid var(--aw-ink);
+  outline-offset: 2px;
+}
+
+/* An organisation's logo in place of its initials (AWK-102): as high as the initials, as wide as a wide logo needs. */
+.shell-org__mark--logo,
+.shell-menu__mark--logo {
+  width: auto;
+  min-width: 22px;
+  max-width: 64px;
+  overflow: hidden;
+  padding: 2px 3px;
+  border: 1px solid var(--aw-line);
+  background: #fff;
+}
+
+.shell-org__mark--logo img,
+.shell-menu__mark--logo img {
+  display: block;
+  width: auto;
+  max-width: 58px;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* In the box the name comes first: a wide logo stays small there. */
+.shell-org__mark--logo {
+  max-width: 46px;
+}
+
+.shell-org__mark--logo img {
+  max-width: 40px;
 }

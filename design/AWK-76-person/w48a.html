@@ -1,0 +1,133 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W48 (AWK-76), round 1: one person's answers, embedded in the host's donor tab "Fragebogen". the host's own frame (title, toolbar,
+     donor panel, tabs) stays; the dashed area is Askwerk's embedded view, in the host's look (AWK-50): the host's font and blue.
+     #a: list, then one answer (the host's two steps, kept); #a2: the answer open; #b: list and answer side by side;
+     #c: one scroll, the newest open, older ones folded. -->
+<html lang="de"><head><meta charset="utf-8"><title>W48 round 1</title>
+<style>
+  :root { --peak: #185FA5; --peak-dark: #0f3f70; --ink: #1f2937; --muted: #6b7280; --line: #d9dee5; --soft: #eef3f9; --paper: #f4f6f9; }
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; background: var(--paper); color: var(--ink); font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+  .v { display: none; height: 900px; flex-direction: column; } body.a #a, body.a2 #a2, body.b #b, body.c #c { display: flex; }
+  .top { height: 42px; background: var(--peak-dark); color: #fff; display: flex; align-items: center; gap: 22px; padding: 0 18px; font-size: 13px; }
+  .top b { font-size: 16px; letter-spacing: .12em; } .top span { opacity: .8; } .top .r { margin-left: auto; opacity: .8; }
+  .module { padding: 12px 24px 0; font-size: 18px; font-weight: 600; color: var(--peak-dark); }
+  .toolbar { margin: 8px 24px 0; display: flex; gap: 6px; } .toolbar span { border: 1px solid #b9c4d1; background: linear-gradient(#fff, #e7ecf2); padding: 3px 10px; border-radius: 2px; font-size: 12px; }
+  .donor { margin: 10px 24px 0; background: #fff; border: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 36px; font-size: 12.5px; }
+  .donor b { display: block; font-size: 14px; } .donor span { color: var(--muted); }
+  .tabs { margin: 12px 24px 0; display: flex; gap: 2px; border-bottom: 1px solid #9fb3c8; }
+  .tabs span { padding: 6px 14px; background: linear-gradient(#f7f9fb, #dfe6ee); border: 1px solid #9fb3c8; border-bottom: 0; font-size: 12.5px; color: #33475b; }
+  .tabs span.on { background: #fff; color: var(--peak-dark); font-weight: 600; position: relative; top: 1px; }
+  .frame { position: relative; margin: 0 24px; flex: 1; min-height: 0; background: #fff; border: 1px solid #9fb3c8; border-top: 0; padding: 18px 20px; overflow: hidden; }
+  .frame::before { content: ""; position: absolute; inset: 6px; border: 1.5px dashed #e0a43a; pointer-events: none; }
+  .tag { position: absolute; top: -1px; right: 14px; background: #e0a43a; color: #fff; font: 600 10.5px/1 Consolas, monospace; padding: 4px 7px; letter-spacing: .04em; }
+  h2 { margin: 0 0 2px; font-size: 16px; font-weight: 600; } .lead { color: var(--muted); margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; } th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid #edf0f4; } tr.sel td { background: var(--soft); } td.r, th.r { text-align: right; }
+  .pill { font-size: 11px; border: 1px solid #b7d4bf; background: #eef8f1; color: #23683b; padding: 1px 8px; border-radius: 999px; }
+  .pill.part { border-color: #e7cf9c; background: #fdf6e7; color: #85620f; }
+  .link { color: var(--peak); text-decoration: underline; cursor: pointer; }
+  .back { color: var(--peak); font-size: 13px; margin-bottom: 10px; display: inline-block; }
+  .meta { display: flex; gap: 18px; color: var(--muted); font-size: 12.5px; margin: 2px 0 14px; }
+  .q { border-top: 1px solid #edf0f4; padding: 10px 0; display: grid; grid-template-columns: 34px 1fr; gap: 4px 10px; }
+  .q .n { color: var(--peak); font-weight: 600; } .q .t { font-weight: 600; } .q .a { grid-column: 2; }
+  .scale { display: flex; gap: 4px; } .scale span { width: 26px; height: 24px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 12px; color: var(--muted); }
+  .scale span.on { background: var(--peak); border-color: var(--peak); color: #fff; font-weight: 600; }
+  .chip { display: inline-block; border: 1px solid var(--peak); color: var(--peak); padding: 2px 10px; border-radius: 3px; background: var(--soft); }
+  .text { background: #f8fafc; border: 1px solid #edf0f4; padding: 8px 10px; }
+  .split { display: grid; grid-template-columns: 330px 1fr; gap: 0; height: 100%; }
+  .split .left { border-right: 1px solid var(--line); padding-right: 14px; } .split .right { padding-left: 20px; overflow: hidden; }
+  .item { padding: 9px 10px; border-bottom: 1px solid #edf0f4; } .item b { display: block; } .item span { color: var(--muted); font-size: 12px; }
+  .item.on { background: var(--soft); box-shadow: inset 3px 0 0 var(--peak); }
+  .fold { border: 1px solid var(--line); margin-bottom: 8px; } .fold .h { display: flex; align-items: center; gap: 14px; padding: 9px 12px; background: #fafbfc; }
+  .fold .h b { flex: 1; } .fold .h .m { color: var(--muted); font-size: 12px; } .fold .body { padding: 0 12px 4px 12px; }
+  .note { position: absolute; padding: 11px 14px; background: #fff7cc; border: 1px solid #e3cf6a; font-size: 12.5px; line-height: 1.45; color: #4a3d00; max-width: 380px; z-index: 6; font-family: "Segoe UI", Arial, sans-serif; }
+  .note b { display: block; margin-bottom: 4px; }
+  .label { position: absolute; bottom: 14px; right: 18px; padding: 5px 10px; background: #1a1917; color: #fff; font: 600 12px/1.2 Consolas, monospace; z-index: 7; }
+</style></head>
+<body>
+<script>document.body.className = (location.hash || "#a").slice(1);</script>
+
+<template id="peak">
+  <div class="top"><b>DONORBASE</b><span>Spender</span><span>Aktionen</span><span>Auswertungen</span><span class="r">Sachbearbeiterin: E. Gruber</span></div>
+  <div class="module">Spender · Fragebogen</div>
+  <div class="toolbar"><span>Zurück</span><span>Drucken</span><span>Notiz</span></div>
+  <div class="donor"><div><span>Spender</span><b>Maria Huber</b></div><div><span>Spendernummer</span><b>104 552</b></div><div><span>Adresse</span><b>Lindengasse 12, 1070 Wien</b></div><div><span>Spender seit</span><b>2014</b></div></div>
+  <div class="tabs"><span>Stammdaten</span><span>Spenden</span><span>Kontakte</span><span>Briefe</span><span class="on">Fragebogen</span></div>
+</template>
+
+<template id="answer">
+  <h2>Spenderzufriedenheit 2026</h2>
+  <div class="meta"><span>Abgeschlossen am 12.11.2026, 18:42</span><span>Per Brief eingeladen</span><span>4 Fragen</span></div>
+  <div class="q"><span class="n">1.</span><span class="t">Wie zufrieden sind Sie mit unserer Arbeit?</span><div class="a scale"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div></div>
+  <div class="q"><span class="n">2.</span><span class="t">Wie haben Sie zuerst von uns erfahren?</span><div class="a"><span class="chip">Zeitungsinserat</span></div></div>
+  <div class="q"><span class="n">3.</span><span class="t">Möchten Sie mehr über Testamentsspenden erfahren?</span><div class="a"><span class="chip">Ja, bitte per Post</span></div></div>
+  <div class="q"><span class="n">4.</span><span class="t">Was sollen wir besser machen?</span><div class="a text">Weniger Briefe im Dezember, dafür einen ausführlicheren Jahresbericht.</div></div>
+</template>
+
+<template id="rows">
+  <tr class="ROW1"><td><span class="link">Spenderzufriedenheit 2026</span></td><td>12.11.2026</td><td><span class="pill">Abgeschlossen</span></td><td class="r">4 / 4</td></tr>
+  <tr><td><span class="link">Interesse an Testamentsspenden</span></td><td>03.06.2026</td><td><span class="pill">Abgeschlossen</span></td><td class="r">6 / 6</td></tr>
+  <tr><td><span class="link">Newsletter-Umfrage</span></td><td>18.02.2026</td><td><span class="pill part">Begonnen</span></td><td class="r">2 / 5</td></tr>
+  <tr><td><span class="link">Spenderzufriedenheit 2025</span></td><td>20.11.2025</td><td><span class="pill">Abgeschlossen</span></td><td class="r">4 / 4</td></tr>
+</template>
+
+<!-- A: list, then one answer -->
+<section class="v" id="a"><div data-t="peak"></div>
+  <div class="frame"><span class="tag">ASKWERK · EINGEBETTET</span>
+    <h2>Fragebögen von Maria Huber</h2><p class="lead">4 Fragebögen · gefunden über die Spendernummer 104 552</p>
+    <table><thead><tr><th>Fragebogen</th><th>Datum</th><th>Status</th><th class="r">Beantwortet</th></tr></thead><tbody data-t="rows"></tbody></table>
+  </div>
+  <div class="note" style="right:40px;top:300px;max-width:400px"><b>A · Liste, dann ein Fragebogen.</b>Wie heute in DonorBase: erst die Liste, ein Klick öffnet die Antworten (nächstes Bild). Askwerk sucht die Person über ihre externe ID, die Spendernummer. Nur lesen; keine zweite Anmeldung, DonorBase meldet die Sachbearbeiterin an.</div>
+  <div class="label">A · Liste</div></section>
+
+<section class="v" id="a2"><div data-t="peak"></div>
+  <div class="frame"><span class="tag">ASKWERK · EINGEBETTET</span>
+    <span class="back">‹ Alle Fragebögen von Maria Huber</span>
+    <div data-t="answer"></div>
+  </div>
+  <div class="note" style="right:40px;top:300px;max-width:400px"><b>A · Ein Fragebogen, nur lesen.</b>Jede Frage mit ihrer Antwort, so wie der Spender sie gesehen hat: Skalen als Skala, Auswahl als Auswahl, Texte als Text. „‹ Alle Fragebögen" führt zurück in die Liste, alles im selben Rahmen.</div>
+  <div class="label">A · Ein Fragebogen</div></section>
+
+<!-- B: side by side -->
+<section class="v" id="b"><div data-t="peak"></div>
+  <div class="frame"><span class="tag">ASKWERK · EINGEBETTET</span>
+    <div class="split">
+      <div class="left">
+        <h2>Fragebögen</h2><p class="lead">4 · Spendernummer 104 552</p>
+        <div class="item on"><b>Spenderzufriedenheit 2026</b><span>12.11.2026 · Abgeschlossen</span></div>
+        <div class="item"><b>Interesse an Testamentsspenden</b><span>03.06.2026 · Abgeschlossen</span></div>
+        <div class="item"><b>Newsletter-Umfrage</b><span>18.02.2026 · Begonnen, 2 von 5</span></div>
+        <div class="item"><b>Spenderzufriedenheit 2025</b><span>20.11.2025 · Abgeschlossen</span></div>
+      </div>
+      <div class="right" data-t="answer"></div>
+    </div>
+  </div>
+  <div class="note" style="right:40px;top:560px;max-width:400px"><b>B · Nebeneinander.</b>Links die Fragebögen, rechts der gewählte, der neueste ist gleich offen. Ein Klick weniger, braucht aber die Breite; unter etwa 800 px wird daraus A.</div>
+  <div class="label">B · Nebeneinander</div></section>
+
+<!-- C: one scroll -->
+<section class="v" id="c"><div data-t="peak"></div>
+  <div class="frame"><span class="tag">ASKWERK · EINGEBETTET</span>
+    <h2>Fragebögen von Maria Huber</h2><p class="lead">4 Fragebögen · der neueste ist offen</p>
+    <div class="fold"><div class="h"><b>Spenderzufriedenheit 2026</b><span class="m">12.11.2026</span><span class="pill">Abgeschlossen</span><span>▾</span></div>
+      <div class="body" data-t="answerC"></div></div>
+    <div class="fold"><div class="h"><b>Interesse an Testamentsspenden</b><span class="m">03.06.2026</span><span class="pill">Abgeschlossen</span><span>▸</span></div></div>
+    <div class="fold"><div class="h"><b>Newsletter-Umfrage</b><span class="m">18.02.2026</span><span class="pill part">Begonnen</span><span>▸</span></div></div>
+  </div>
+  <div class="note" style="right:40px;top:752px;max-width:520px"><b>C · Alles in einem.</b>Der neueste Fragebogen ist aufgeklappt, ältere sind zugeklappt darunter. Gut bei wenigen Fragebögen; bei vielen wird es lang.</div>
+  <div class="label">C · Aufklappen</div></section>
+
+<script>
+const t = (id) => document.getElementById(id).content.cloneNode(true);
+document.querySelectorAll("[data-t]").forEach((slot) => {
+  const id = slot.dataset.t;
+  if (id === "answerC") {
+    const a = t("answer"); a.querySelector("h2").remove(); a.querySelector(".meta").remove();
+    slot.append(a);
+  } else if (slot.tagName === "TBODY" || slot.classList.contains("right")) slot.append(t(id));
+  else slot.replaceWith(t(id));
+});
+document.querySelectorAll("tr.ROW1").forEach((row) => row.classList.add("sel"));
+</script>
+</body></html>

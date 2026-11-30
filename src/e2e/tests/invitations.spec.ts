@@ -4,6 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 const both = (de: string, en: string) => ({ de, en });
 
@@ -31,18 +32,25 @@ test("an owner invites with personal links, the answer shows with the person, an
 
   await page.goto(`/surveys/${id}/participants`);
   await page.getByRole("button", { name: /^\+ Add people/ }).click();
-  await page.getByRole("menuitem", { name: /^Type or paste/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Invite participants" });
-  await dialog.getByRole("textbox", { name: "Addresses, one per line" }).fill("anna.berger@acme.example\nnot-an-address");
-  await expect(dialog.getByText("1 new · not an address: line 2 “not-an-address”")).toBeVisible();
-  await dialog.getByRole("button", { name: "Next" }).click();
-  await dialog.getByRole("button", { name: "Send 1 invitation" }).click();
-  // The e2e instance has no SMTP: Askwerk offers personal links instead.
-  await expect(dialog.getByRole("alert")).toContainText("Email is not set up yet");
-  await dialog.getByRole("button", { name: "Make 1 personal link" }).click();
-  await expect(dialog.getByRole("status")).toContainText("1 personal links made");
+  await page.getByRole("menuitem", { name: /^Add people/ }).click();
+  // W60: a table to fill in, one row per person, with the help beside it.
+  const dialog = page.getByRole("dialog", { name: "Add people" });
+  // A row is marked once the cursor leaves it.
+  await dialog.getByRole("textbox", { name: "First name, Row 2" }).fill("Ben");
+  await dialog.getByRole("textbox", { name: "First name, Row 1" }).fill("Anna");
+  await dialog.getByRole("textbox", { name: "Last name, Row 1" }).fill("Berger");
+  await dialog.getByRole("textbox", { name: "Email, Row 1" }).fill("anna.berger@acme.example");
+  await expect(dialog.getByText(/row 2: Enter an email address/)).toBeVisible();
+  await dialog.getByRole("textbox", { name: "First name, Row 2" }).fill("");
+  await expect(dialog.getByText("1 ready")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.screenshot({ path: info.outputPath("add-people.png") });
+  await dialog.getByRole("button", { name: "Add 1 person" }).click();
+  // The e2e instance has no SMTP: the people are added with their links, to be sent later.
+  await expect(dialog.getByRole("alert")).toContainText("Email is not set up yet");
+  await dialog.getByRole("radio", { name: "Add them, send later" }).check();
+  await dialog.getByRole("button", { name: "Add 1 person" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("grid", { name: "Participants" })).toContainText("Link only");
 
   const participants = (await (await page.request.get(`/api/app/surveys/${id}/participants`)).json()) as { items: { link: string }[] };
@@ -59,6 +67,7 @@ test("an owner invites with personal links, the answer shows with the person, an
 
   await page.reload();
   await expect(page.getByRole("grid", { name: "Participants" })).toContainText("Answered");
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("participants-desktop-en.png"), fullPage: true });
 
   await respondent.goto(`/s/u/${token}`);

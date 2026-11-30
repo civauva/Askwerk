@@ -174,6 +174,99 @@ public sealed class ResultsApiTests(PostgresServer server)
         Assert.Equal(3, list.GetProperty("items").EnumerateArray().Single(survey => survey.GetProperty("id").GetString() == id).GetProperty("responses").GetInt32());
     }
 
+    /// <summary>A published survey with a privacy notice (variable PRIVACY) in a mode, and nobody answering yet.</summary>
+    internal static async Task<(HttpClient Owner, string SurveyId)> WithNoticeAsync(AskwerkApiFactory factory, string mode)
+    {
+        var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var id = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = PrivacyRunApiTests.Definition(mode) }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+
+        return (owner, id);
+    }
+
+    /// <summary>Starts a response in English and saves page 1, agreeing to the notice or not.</summary>
+    internal static async Task AnswerNoticeAsync(AskwerkApiFactory factory, string id, bool agreed, int satisfaction = 4)
+    {
+        using var respondent = await factory.CreateReadyClientAsync();
+        object page1 = agreed ? new { n = new { option = "agreed" }, q1 = new { number = satisfaction } } : new { q1 = new { number = satisfaction } };
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", answers = agreed ? new { n = new { option = "agreed" } } : null }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = page1 }, Cancel)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Overview_ContactNotice_CountsAgreedAndNotAgreed_WithoutANumber()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await AnswerNoticeAsync(factory, id, agreed: true);
+        await AnswerNoticeAsync(factory, id, agreed: false);
+        await AnswerNoticeAsync(factory, id, agreed: true);
+
+        var results = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results?language=en"), Cancel);
+
+        var notice = Question(results, "PRIVACY");
+        Assert.Equal(("privacy", "Information on data protection"), (notice.GetProperty("type").GetString(), notice.GetProperty("text").GetString()));
+        var privacy = notice.GetProperty("privacy");
+        Assert.Equal(("contact", 2, 1), (privacy.GetProperty("mode").GetString(), privacy.GetProperty("agreed").GetInt32(), privacy.GetProperty("notAgreed").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, Question(results, "SAT").GetProperty("privacy").ValueKind);
+    }
+
+    [Fact]
+    public async Task Overview_RequiredNotice_CountsOnlyTheAgreed()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await WithNoticeAsync(factory, "required");
+        using var _ = owner;
+        await AnswerNoticeAsync(factory, id, agreed: true);
+
+        var results = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        var privacy = Question(results, "PRIVACY").GetProperty("privacy");
+        Assert.Equal(("required", 1, JsonValueKind.Null), (privacy.GetProperty("mode").GetString(), privacy.GetProperty("agreed").GetInt32(), privacy.GetProperty("notAgreed").ValueKind));
+    }
+
+    [Fact]
+    public async Task Overview_InformNotice_IsShownToEveryone_WithoutCounts_AndIsNoColumn()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await WithNoticeAsync(factory, "inform");
+        using var _ = owner;
+        await AnswerNoticeAsync(factory, id, agreed: false);
+
+        var results = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        var list = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses"), Cancel);
+
+        var privacy = Question(results, "PRIVACY").GetProperty("privacy");
+        Assert.Equal(("inform", JsonValueKind.Null), (privacy.GetProperty("mode").GetString(), privacy.GetProperty("notAgreed").ValueKind));
+        Assert.DoesNotContain("PRIVACY", list.GetProperty("columns").EnumerateArray().Select(column => column.GetProperty("variable").GetString()));
+        Assert.Equal(JsonValueKind.Null, list.GetProperty("items")[0].GetProperty("agreed").ValueKind);
+    }
+
+    [Fact]
+    public async Task Responses_ContactNotice_SayAgreedOrNotAgreed_InTheListAndTheDetail()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await WithNoticeAsync(factory, "contact");
+        using var _ = owner;
+        await AnswerNoticeAsync(factory, id, agreed: true, satisfaction: 4);
+        await AnswerNoticeAsync(factory, id, agreed: false, satisfaction: 2);
+
+        var english = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses?language=en&order=oldest"), Cancel);
+        var german = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses?language=de&order=oldest"), Cancel);
+        var declined = english.GetProperty("items")[1].GetProperty("id").GetString();
+        var detail = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses/{declined}"), Cancel);
+
+        Assert.Equal("PRIVACY", english.GetProperty("columns")[0].GetProperty("variable").GetString());
+        Assert.Equal(["Agreed", "Not agreed"], english.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("answers").GetProperty("PRIVACY").GetString()));
+        Assert.Equal(["Zugestimmt", "Nicht zugestimmt"], german.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("answers").GetProperty("PRIVACY").GetString()));
+        Assert.Equal(("Information on data protection", "Not agreed"), (detail.GetProperty("answers")[0].GetProperty("text").GetString(), detail.GetProperty("answers")[0].GetProperty("value").GetString()));
+        // Whether agreed, for the green "Agreed" and the muted "Not agreed" of the mockup.
+        Assert.Equal([true, false], english.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("agreed").GetBoolean()));
+        Assert.Equal((JsonValueKind.False, JsonValueKind.Null), (detail.GetProperty("answers")[0].GetProperty("agreed").ValueKind, detail.GetProperty("answers")[1].GetProperty("agreed").ValueKind));
+    }
+
     [Fact]
     public async Task Results_AreForTheOrganisationOnly()
     {

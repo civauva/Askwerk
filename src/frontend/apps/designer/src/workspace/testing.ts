@@ -91,4 +91,9 @@ export class FakeWorkspaceSurveys implements WorkspaceSurveys {
     this.calls.push("archive");
     return Promise.resolve();
   }
+
+  restore(): Promise<void> {
+    this.calls.push("restore");
+    return Promise.resolve();
+  }
 }

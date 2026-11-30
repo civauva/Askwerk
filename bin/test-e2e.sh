@@ -15,7 +15,8 @@ run_flows() {
   cd "$repo_root/src"
   corepack pnpm install --frozen-lockfile --prefer-offline >/dev/null
   corepack pnpm --filter @askwerk/e2e exec playwright install chromium
-  corepack pnpm --filter @askwerk/e2e test
+  # ASKWERK_E2E_GREP runs only the flows whose title matches, e.g. while taking a page's screenshots.
+  corepack pnpm --filter @askwerk/e2e test ${ASKWERK_E2E_GREP:+--grep "$ASKWERK_E2E_GREP"}
 }
 
 if [ "${ASKWERK_E2E_DOCKER:-}" = "1" ]; then
@@ -36,7 +37,9 @@ if [ "${ASKWERK_E2E_DOCKER:-}" = "1" ]; then
   if [ "${ASKWERK_SKIP_BUILD:-}" = "1" ]; then
     compose up -d --no-build --wait --wait-timeout 180
   else
-    compose up -d --build --wait --wait-timeout 180
+    # The newest base images, as in bin/build-image.sh.
+    compose build --pull
+    compose up -d --no-build --wait --wait-timeout 180
   fi
 
   run_flows
@@ -95,6 +98,7 @@ echo "== start Askwerk on $ASKWERK_E2E_URL" >&2
 ASKWERK_DB="$ASKWERK_TEST_DB;Database=$database" \
 ASKWERK_DATA_DIR="$data_dir" \
 ASKWERK_WEB_ROOT="$web_root" \
+ASKWERK_RELEASES_DIR="$repo_root/releases" \
 ASPNETCORE_URLS="$ASKWERK_E2E_URL" \
 ASPNETCORE_ENVIRONMENT=Production \
   dotnet run --project "$repo_root/src/backend/Askwerk.Api" -c Release --no-build --no-launch-profile >"$data_dir/askwerk.log" 2>&1 &

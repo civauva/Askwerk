@@ -3,6 +3,7 @@ import { ApiError, type ExportFormat, type ExportItem, type ExportRequest, type 
 import { DataGrid, dataGridTexts, type DataGridColumn, Dialog } from "@askwerk/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ResultsMessageKey } from "./messages";
+import { dateLocale } from "../participants/peopleFormat";
 
 type T = (key: ResultsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -59,9 +60,9 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
   const table = format === "excel" || format === "csv";
   const zone = timeZone === undefined ? {} : { timeZone };
   const number = new Intl.NumberFormat(locale);
-  const day = new Intl.DateTimeFormat(locale, { dateStyle: "medium", ...zone });
-  const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone });
-  const when = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone });
+  const day = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", ...zone });
+  const clock = new Intl.DateTimeFormat(dateLocale(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone });
+  const when = new Intl.DateTimeFormat(dateLocale(locale), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...zone });
 
   useEffect(() => {
     first.current?.focus();

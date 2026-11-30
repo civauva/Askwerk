@@ -5,6 +5,7 @@ import { ApiError, type InviteRequest, type ParticipantCheck, type ParticipantsC
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useEffect, useId, useMemo, useState } from "react";
 import { participantsMessages, type ParticipantsMessageKey } from "./messages";
+import { dateLocale } from "./peopleFormat";
 
 export type ParticipantsT = (key: ParticipantsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -38,6 +39,7 @@ export function checkSummary(t: ParticipantsT, check: ParticipantCheck) {
     ...(check.duplicates > 0 ? [t("duplicates", { count: check.duplicates })] : []),
     ...(check.alreadyInvited > 0 ? [t("alreadyInvited", { count: check.alreadyInvited })] : []),
     ...(check.unsubscribed > 0 ? [t("unsubscribed", { count: check.unsubscribed })] : []),
+    ...((check.missingNames ?? 0) > 0 ? [t("missingNames", { count: check.missingNames ?? 0 })] : []),
     ...(check.invalid.length === 1 ? [t("invalid", { line: check.invalid[0]!.line, text: check.invalid[0]!.text })] : []),
     ...(check.invalid.length > 1 ? [t("invalidMore", { count: check.invalid.length })] : []),
   ].join(" · ");
@@ -84,9 +86,10 @@ export function InviteDialog({ client, surveyId, locale, preview, host, today = 
 
   useEffect(() => {
     if (step.kind === "message" && message === null && preview !== undefined) {
-      preview(locale).then(setMessage, () => undefined);
+      // No language: the server shows the survey's own, which people without a language get (AWK-100), not the UI's.
+      preview("").then(setMessage, () => undefined);
     }
-  }, [step.kind, message, preview, locale]);
+  }, [step.kind, message, preview]);
 
   const readFile = (file: File | undefined) => {
     if (file === undefined) {
@@ -125,7 +128,7 @@ export function InviteDialog({ client, surveyId, locale, preview, host, today = 
           text: !send
             ? t("linksMade", { count: answer.invited })
             : request.sendAt !== undefined
-              ? t("scheduled", { count: answer.invited, when: new Date(request.sendAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) })
+              ? t(answer.invited === 1 ? "scheduledOne" : "scheduled", { count: answer.invited, when: new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeStyle: "short" }).format(new Date(request.sendAt)) })
               : answer.invited === 1
                 ? t("sentOne")
                 : t("sent", { count: answer.invited }),
@@ -218,7 +221,7 @@ export function InviteDialog({ client, surveyId, locale, preview, host, today = 
                 </button>
               ) : (
                 <button type="button" className="designer-button invite-primary" disabled={step.kind === "sending" || (later && sendOn === "")} onClick={() => invite(true)}>
-                  {step.kind === "sending" ? t("sending") : count === 1 ? t("sendOne") : t("sendMany", { count })}
+                  {step.kind === "sending" ? t("sending") : later ? (count === 1 ? t("scheduleOne") : t("scheduleMany", { count })) : count === 1 ? t("sendOne") : t("sendMany", { count })}
                 </button>
               )}
             </div>

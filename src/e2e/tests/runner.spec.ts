@@ -43,8 +43,8 @@ const definition = {
 };
 
 const text = {
-  "desktop-en": { start: "Start the survey", next: "Next", send: "Send", missing: "2 answers missing", rating: /How satisfied/, yes: /^Yes/, improve: "What could we improve?", end: "Thank you! Your answers are saved.", already: "You have already answered" },
-  "phone-de": { start: "Umfrage starten", next: "Weiter", send: "Absenden", missing: "2 Antworten fehlen noch", rating: /Wie zufrieden/, yes: /^Ja/, improve: "Was können wir besser machen?", end: "Danke! Ihre Antworten sind gespeichert.", already: "Sie haben bereits geantwortet" },
+  "desktop-en": { start: "Start the survey", next: "Next", send: "Send", missing: "2 answers missing", rating: /How satisfied/, yes: /^Yes/, improve: "What could we improve?", end: "Thank you!", already: "You have already answered" },
+  "phone-de": { start: "Umfrage starten", next: "Weiter", send: "Absenden", missing: "2 Antworten fehlen noch", rating: /Wie zufrieden/, yes: /^Ja/, improve: "Was können wir besser machen?", end: "Danke!", already: "Sie haben bereits geantwortet" },
 } as const;
 
 /** Signs the owner in and publishes the survey through the App API; returns the survey's short link. */

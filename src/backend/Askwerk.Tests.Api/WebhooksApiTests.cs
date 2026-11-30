@@ -21,6 +21,8 @@ public sealed class WebhooksApiTests(PostgresServer server)
     private static readonly string[] Published = ["survey.published"];
     private static readonly string[] ResponseAndExport = ["response.completed", "export.completed"];
     private static readonly string[] Unknown = ["survey.deleted"];
+    private static readonly string[] Withdrawn = ["response.withdrawn"];
+
     private static readonly string[] AllFour = ["export.completed", "response.completed", "survey.published", "survey.closed"];
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -182,6 +184,29 @@ public sealed class WebhooksApiTests(PostgresServer server)
         Assert.Equal(["export.completed", "response.completed"], types);
         var export = factory.Webhooks.Received.Select(item => JsonDocument.Parse(item.Body).RootElement).Single(item => item.GetProperty("type").GetString() == "export.completed");
         Assert.EndsWith("/file", export.GetProperty("data").GetProperty("file").GetProperty("url").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWithdrawnResponse_RaisesItsEvent()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        using var key = await KeyClientAsync(factory, owner);
+        await CreateWebhookAsync(key, Withdrawn);
+        var surveyId = await PublishedSurveyAsync(owner);
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{surveyId}/response"), new { language = "de" }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{surveyId}/response/pages/p1"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        var responseId = (await SurveysApiTests.ScalarAsync(factory, $"SELECT id::text FROM response WHERE survey_id = '{surveyId}'"))?.ToString();
+
+        (await respondent.DeleteAsync(Url($"/api/app/run/{surveyId}/response"), Cancel)).EnsureSuccessStatusCode();
+        await RunJobsAsync(factory);
+
+        // AWK-102: systems that copy responses learn that this one is gone.
+        var received = JsonDocument.Parse(Assert.Single(factory.Webhooks.Received).Body).RootElement;
+        Assert.Equal("response.withdrawn", received.GetProperty("type").GetString());
+        Assert.Equal(surveyId, received.GetProperty("data").GetProperty("surveyId").GetString());
+        Assert.Equal(responseId, received.GetProperty("data").GetProperty("responseId").GetString());
     }
 
     [Fact]

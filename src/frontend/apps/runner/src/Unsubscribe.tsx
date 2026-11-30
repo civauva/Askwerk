@@ -2,6 +2,8 @@
 import type { UnsubscribeInfo } from "@askwerk/app-client";
 import { createTranslator, type Catalogs } from "@askwerk/schema";
 import { useEffect, useState } from "react";
+import { initials } from "./Runner";
+import "./runner.css";
 
 const en = {
   loading: "Loading",
@@ -49,48 +51,67 @@ export function Unsubscribe({ load, confirm, initialLocale }: { load: () => Prom
   const language = state.kind === "loading" || state.kind === "invalid" ? initialLocale : (state.info.language ?? initialLocale);
   const t = createTranslator(messages, language === "de" ? "de" : "en");
 
+  const organisation = state.kind === "loading" || state.kind === "invalid" ? "" : state.info.organisation;
+
+  // The runner's frame (AWK-100): the organisation's mark on top, the text in the middle column with room at the sides.
   return (
-    <div className="run" lang={language === "de" ? "de" : "en"}>
-      <main className="run-page run-unsubscribe">
-        {state.kind === "loading" && (
-          <p role="status" aria-busy="true" className="run-muted">
-            {t("loading")}
-          </p>
-        )}
-        {state.kind === "invalid" && (
-          <>
-            <h1>{t("invalidTitle")}</h1>
-            <p>{t("invalid")}</p>
-          </>
-        )}
-        {state.kind !== "loading" && state.kind !== "invalid" && (
-          <>
-            <h1>{t("title", { organisation: state.info.organisation })}</h1>
-            {state.kind === "done" ? (
-              <p role="status">{t("done", { organisation: state.info.organisation, email: state.info.email })}</p>
-            ) : (
+    <div className="run run-unsubscribe" lang={language === "de" ? "de" : "en"}>
+      <header className="run-top">
+        <div className="run-head">
+          <span className="run-org">
+            {organisation && (
               <>
-                <p>{t("question", { organisation: state.info.organisation, email: state.info.email })}</p>
-                <button
-                  type="button"
-                  className="run-button run-button--primary"
-                  disabled={state.kind === "saving"}
-                  onClick={() => {
-                    const info = state.info;
-                    setState({ kind: "saving", info });
-                    confirm().then(
-                      () => setState({ kind: "done", info }),
-                      () => setState({ kind: "failed", info }),
-                    );
-                  }}
-                >
-                  {t("button")}
-                </button>
-                {state.kind === "failed" && <p role="alert">{t("failed")}</p>}
+                <i aria-hidden="true">{initials(organisation)}</i>
+                {organisation}
               </>
             )}
-          </>
-        )}
+          </span>
+        </div>
+      </header>
+      <main className="run-main">
+        <div className="run-message">
+          {state.kind === "loading" && (
+            <p role="status" aria-busy="true" className="run-muted">
+              {t("loading")}
+            </p>
+          )}
+          {state.kind === "invalid" && (
+            <>
+              <h1>{t("invalidTitle")}</h1>
+              <p className="run-lead">{t("invalid")}</p>
+            </>
+          )}
+          {state.kind !== "loading" && state.kind !== "invalid" && (
+            <>
+              <h1>{t("title", { organisation: state.info.organisation })}</h1>
+              {state.kind === "done" ? (
+                <p role="status" className="run-lead">
+                  {t("done", { organisation: state.info.organisation, email: state.info.email })}
+                </p>
+              ) : (
+                <>
+                  <p className="run-lead">{t("question", { organisation: state.info.organisation, email: state.info.email })}</p>
+                  <button
+                    type="button"
+                    className="run-button run-button--primary"
+                    disabled={state.kind === "saving"}
+                    onClick={() => {
+                      const info = state.info;
+                      setState({ kind: "saving", info });
+                      confirm().then(
+                        () => setState({ kind: "done", info }),
+                        () => setState({ kind: "failed", info }),
+                      );
+                    }}
+                  >
+                    {t("button")}
+                  </button>
+                  {state.kind === "failed" && <p role="alert">{t("failed")}</p>}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   );

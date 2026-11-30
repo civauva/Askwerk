@@ -29,6 +29,8 @@ WORKDIR /src
 COPY .editorconfig global.json /
 COPY src/Askwerk.slnx src/Directory.Build.props src/Directory.Packages.props ./
 COPY src/backend backend
+# The bridge's recipes (AWK-106): the live preview plans rows exactly as the bridge writes them.
+COPY src/bridge/Askwerk.Bridge.Recipes bridge/Askwerk.Bridge.Recipes
 # The looks (W26) live with the shared schema; the sample surveys embed them.
 COPY src/frontend/packages/schema/presets frontend/packages/schema/presets
 # The Developers hub (AWK-34) embeds the public contract and the example project.
@@ -51,6 +53,8 @@ COPY --from=backend /out/app .
 COPY --from=backend /out/probe/Askwerk.HealthProbe /app/askwerk-health
 COPY --from=frontend /src/frontend/apps/designer/dist /app/wwwroot
 COPY --from=frontend /src/frontend/apps/runner/dist /app/wwwroot/s
+# Release notes (W51, AWK-84): one folder per version, read by the API from /app/releases.
+COPY releases /app/releases
 COPY --from=backend --chown=$APP_UID:$APP_UID /out/data /var/lib/askwerk/files
 # Time zones (AWK-29, W24): closing dates are entered in the instance's IANA time zone; the chiseled image has no
 # zone files, so the build stage's tzdata (Ubuntu, public domain) is copied in. No package, no extra service.

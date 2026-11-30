@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- The bridge (W50, AWK-106): runs beside a lead system, calls out to Askwerk only, writes answers into SQL Server,
+     PostgreSQL or MySQL / MariaDB by the recipes set up in Askwerk. Runs in Docker or as a Windows service. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Askwerk.Bridge</RootNamespace>
+    <AssemblyName>askwerk-bridge</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version Condition="'$(ASKWERK_VERSION)' != ''">$(ASKWERK_VERSION)</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Askwerk.Bridge.Recipes/Askwerk.Bridge.Recipes.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="SSH.NET" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="bridge.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Askwerk.Tests.Bridge" />
+    <InternalsVisibleTo Include="Askwerk.Tests.Api" />
+  </ItemGroup>
+</Project>

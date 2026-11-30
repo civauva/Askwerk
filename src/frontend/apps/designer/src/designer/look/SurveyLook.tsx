@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { SurveyLook as StoredLook } from "@askwerk/app-client";
+import type { KitInfo, KitLink, SurveyLook as StoredLook } from "@askwerk/app-client";
 import { ApiError } from "@askwerk/app-client";
-import { checkTheme, contrastRatio, createTranslator, themePresets, type Locale, type SurveyDefinition, type ThemeIssue, type ThemeTag, type ThemeTokens } from "@askwerk/schema";
+import { checkTheme, contrastRatio, createTranslator, hasMotionChanges, motionEffectNames, motionEffects, motionPresets, themePresets, type Locale, type MotionEffectName, type MotionEffects, type SurveyDefinition, type ThemeIssue, type ThemeMotion, type ThemeMotionEffects, type ThemeTag, type ThemeTokens } from "@askwerk/schema";
 import { Dialog, DialogActions, Menu, MenuItem, Switch, Tabs, ComboBox } from "@askwerk/ui";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import type { ThemeChoice } from "../api";
-import { changesBetween, darkColoursFor, getAt, presetOf, resetPaths, setAt, type LookPath } from "./lookEditing";
+import { changesBetween, darkAccentFor, darkColoursFor, getAt, presetOf, resetPaths, setAt, shownColours, withAccent, withBackground, type LookPath } from "./lookEditing";
 import { LookThumb } from "./LookThumb";
 import { lookMessages, type LookMessageKey } from "./messages";
 import "./look.css";
-import { useShellView } from "../../shell/AppShell";
+import { BarNavigate } from "../../shell/PageBar";
+import { Locked } from "../../workspace/Locked";
+import { checkImage, imageAccept, oddBackground, pictureSize, uploadChecked, type UploadProblem } from "../uploads";
 
 export type LookText = (key: LookMessageKey, values?: Record<string, string | number>) => string;
 
@@ -34,7 +36,7 @@ type Field =
   | { readonly kind: "choice"; readonly label: LookMessageKey; readonly path: LookPath; readonly options: readonly Option[]; readonly fallback: string }
   | { readonly kind: "switch"; readonly label: LookMessageKey; readonly path: LookPath; readonly fallback: boolean }
   | { readonly kind: "colour"; readonly label: LookMessageKey; readonly path: LookPath; readonly fallback?: LookPath }
-  | { readonly kind: "logo" | "header" | "questions-layout" | "mode" | "dark-colours" };
+  | { readonly kind: "logo" | "header" | "questions-layout" | "mode" | "dark-colours" | "motion" };
 type Part = { readonly id: string; readonly label: LookMessageKey; readonly fields: readonly Field[]; readonly goto?: string };
 type Area = { readonly id: string; readonly label: LookMessageKey; readonly fields?: readonly Field[]; readonly parts?: readonly Part[]; readonly goto?: string };
 
@@ -44,13 +46,14 @@ const families: readonly Option[] = [
   ["IBM Plex Serif", "fontSerif"],
   ["IBM Plex Mono", "fontMono"],
 ];
-// Five steps since W47 (AWK-73); five options, so each size is a menu.
+// Six steps since W48 (AWK-79); more than three options, so each size is a menu.
 const sizes: readonly Option[] = [
   ["xs", "sizeXs"],
   ["s", "sizeS"],
   ["m", "sizeM"],
   ["l", "sizeL"],
   ["xl", "sizeXl"],
+  ["xxl", "sizeXxl"],
 ];
 const choice = (label: LookMessageKey, path: LookPath, options: readonly Option[], fallback: string): Field => ({ kind: "choice", label, path, options, fallback });
 const toggle = (label: LookMessageKey, path: LookPath, fallback: boolean): Field => ({ kind: "switch", label, path, fallback });
@@ -78,7 +81,12 @@ const areas: readonly Area[] = [
     id: "type",
     label: "areaType",
     goto: "single,multiple",
-    fields: [choice("headingFont", ["fonts", "heading", "family"], families, ""), choice("bodyFont", ["fonts", "body", "family"], families, ""), choice("textSize", ["scale"], sizes, "m")],
+    fields: [
+      choice("headingFont", ["fonts", "heading", "family"], families, ""),
+      toggle("headingCaps", ["fonts", "heading", "uppercase"], false),
+      choice("bodyFont", ["fonts", "body", "family"], families, ""),
+      choice("textSize", ["scale"], sizes, "m"),
+    ],
   },
   {
     id: "shape",
@@ -130,7 +138,7 @@ const areas: readonly Area[] = [
         label: "partButtons",
         goto: "single,multiple,rating",
         fields: [
-          choice("style", ["buttons"], [["filled", "bFilled"], ["outline", "bOutline"], ["soft", "bSoft"]], "filled"),
+          choice("style", ["buttons"], [["filled", "bFilled"], ["outline", "bOutline"], ["soft", "bSoft"], ["ink", "bInk"]], "filled"),
           choice("width", ["components", "buttons", "width"], [["auto", "wAuto"], ["wide", "wWide"], ["full", "wFull"]], "auto"),
           choice("align", ["components", "buttons", "align"], [["split", "aSplit"], ["end", "aEnd"], ["centre", "aCentre"]], "split"),
         ],
@@ -166,6 +174,8 @@ const areas: readonly Area[] = [
     id: "pages",
     label: "areaPages",
     fields: [
+      // W55, W56 (AWK-87): how the welcome page is built, and how much moves.
+      choice("welcomeStyle", ["pages", "welcome", "style"], [["card", "wsCard"], ["split", "wsSplit"], ["cover", "wsCover"], ["ticket", "wsTicket"], ["letter", "wsLetter"]], "card"),
       choice("welcomeLayout", ["pages", "welcome", "layout"], [["left", "plLeft"], ["centre", "plCentre"], ["band", "plBand"]], "left"),
       { kind: "questions-layout" },
       choice("column", ["pages", "questions", "width"], [["narrow", "widthNarrow"], ["normal", "widthNormal"], ["wide", "widthWide"]], "normal"),
@@ -173,6 +183,8 @@ const areas: readonly Area[] = [
       choice("panel", ["pages", "questions", "panel"], [["solid", "panelSolid"], ["frosted", "panelFrosted"]], "solid"),
       choice("titlePlace", ["pages", "title"], [["panel", "titlePanel"], ["over-picture", "titleOver"]], "panel"),
       choice("endLayout", ["pages", "end", "layout"], [["left", "plLeft"], ["centre", "plCentre"], ["band", "plBand"]], "left"),
+      // W58 (AWK-94): the preset, and its single effects under "Adjust effects".
+      { kind: "motion" },
     ],
   },
   {
@@ -197,7 +209,9 @@ const tags: readonly (readonly [ThemeTag, LookMessageKey])[] = [
 ];
 
 const pathsOf = (fields: readonly Field[]): LookPath[] =>
-  fields.flatMap((field) => ("path" in field ? [field.path] : field.kind === "logo" ? [["logo"]] : field.kind === "mode" ? [["mode"]] : field.kind === "dark-colours" ? [["darkColours"]] : []));
+  fields.flatMap((field) =>
+    "path" in field ? [field.path] : field.kind === "logo" ? [["logo"]] : field.kind === "mode" ? [["mode"]] : field.kind === "dark-colours" ? [["darkColours"]] : field.kind === "motion" ? [["motion"], ["motionEffects"]] : [],
+  );
 const areaPaths = (area: Area): LookPath[] => [...pathsOf(area.fields ?? []), ...(area.parts ?? []).flatMap((part) => pathsOf(part.fields))];
 
 export type SurveyLookProps = {
@@ -209,19 +223,59 @@ export type SurveyLookProps = {
   onLayout: (layout: "classic" | "one-at-a-time") => void;
   onHeaderImage: (asset: string | null) => void;
   onHeaderAlt: (language: string, value: string) => void;
+  /** Play (W58): runs one motion effect in the preview. */
+  onPlay?: (effect: MotionEffectName) => void;
   /** The one Preview panel, docked beside the settings; Look sends the look being edited to its frame (W26). */
   renderPreview: (frame: RefObject<HTMLIFrameElement | null>, onFrameLoad: () => void, saves: number, mode?: { value: "edit" | "try"; onChange: (mode: "edit" | "try") => void }) => ReactNode;
+  /** An archived survey (AWK-95): the look shows, nothing in it changes. */
+  readOnly?: boolean;
+  /** Whether the last change to the look is not saved (the checks refused it, or the save failed), for the survey's bar. */
+  onUnsaved?: (unsaved: boolean) => void;
 };
+
+/**
+ * Where the look started (W26): a preset, one of the organisation's themes, or what the survey followed before it had
+ * a look of its own. "known" is false for an older look that did not record it: there is nothing to go back to.
+ */
+type LookBase = { tokens: ThemeTokens; name: string; lookBase: string | null; known: boolean };
+
+/** The look's base, from where it started and the organisation's themes. */
+function baseOf(look: StoredLook<ThemeTokens>, themes: readonly ThemeChoice[], locale: Locale, t: LookText): LookBase {
+  const preset = presetOf(look.lookBase);
+
+  if (preset !== undefined) {
+    return { tokens: preset.tokens, name: preset.name[locale] ?? preset.name.en ?? preset.id, lookBase: look.lookBase ?? null, known: true };
+  }
+
+  const defaultTheme = themes.find((theme) => theme.isDefault);
+
+  // Not its own yet: it shows what it follows, its theme, the organisation's default or Askwerk's; edits start there.
+  if (!look.own) {
+    const followed = themes.find((theme) => theme.id === look.themeId) ?? (look.themeId === null ? defaultTheme : undefined);
+    const werkstatt = themePresets[0]!;
+
+    return followed !== undefined
+      ? { tokens: look.tokens, name: followed.name, lookBase: `theme:${followed.id}`, known: true }
+      : { tokens: look.tokens, name: werkstatt.name[locale] ?? werkstatt.name.en ?? werkstatt.id, lookBase: `preset:${werkstatt.id}`, known: true };
+  }
+
+  const themeId = look.lookBase?.startsWith("theme:") ? look.lookBase.slice("theme:".length) : null;
+  const theme = themes.find((each) => each.id === themeId);
+
+  return theme?.tokens !== undefined
+    ? { tokens: theme.tokens, name: theme.name, lookBase: look.lookBase ?? null, known: true }
+    : { tokens: look.tokens, name: theme?.name ?? t("ownLook"), lookBase: look.lookBase ?? null, known: false };
+}
 
 /**
  * Create → Look (W26, W33): the survey's look definition. It opens on the editor with the survey's look, beside the one
  * Preview at full height; the gallery opens on demand. Changes save at once, as the survey's own look.
  */
-export function SurveyLook({ api, surveyId, locale, definition, language, onLayout, onHeaderImage, onHeaderAlt, renderPreview }: SurveyLookProps) {
+export function SurveyLook({ api, surveyId, locale, definition, language, onLayout, onHeaderImage, onHeaderAlt, onPlay, renderPreview, readOnly = false, onUnsaved }: SurveyLookProps) {
   const t: LookText = useMemo(() => createTranslator(lookMessages, locale), [locale]);
   const [stored, setStored] = useState<StoredLook<ThemeTokens> | null>(null);
   const [tokens, setTokens] = useState<ThemeTokens | null>(null);
-  const [base, setBase] = useState<{ tokens: ThemeTokens; name: string; lookBase: string | null } | null>(null);
+  const [base, setBase] = useState<LookBase | null>(null);
   const [dirty, setDirty] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "invalid" | "failed">("idle");
@@ -230,42 +284,50 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   const [notice, setNotice] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement | null>(null);
 
+  // The look and the organisation's themes together: where the look started may be one of them.
   const load = () =>
-    api.look(surveyId).then((look) => {
+    Promise.all([api.look(surveyId), api.listThemes().catch(() => [] as ThemeChoice[])]).then(([look, list]) => {
+      setThemes(list);
       setStored(look);
       setTokens(look.tokens);
-      const preset = presetOf(look.lookBase);
-      const theme = look.lookBase?.startsWith("theme:") ? look.lookBase.slice("theme:".length) : look.themeId;
-      setBase({
-        tokens: preset?.tokens ?? look.tokens,
-        name: preset !== undefined ? (preset.name[locale] ?? preset.name.en ?? preset.id) : (themes.find((each) => each.id === theme)?.name ?? (look.own ? t("ownLook") : "")),
-        lookBase: look.lookBase ?? (look.themeId === null ? null : `theme:${look.themeId}`),
-      });
+      setBase(baseOf(look, list, locale, t));
     }, () => undefined);
 
   useEffect(() => {
+    onUnsaved?.(status === "invalid" || status === "failed");
+    // Tells the bar only when the save state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  // Leaving the theme leaves its unsaved change behind: the bar speaks of the survey again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => onUnsaved?.(false), []);
+
+  useEffect(() => {
     void load();
-    api.listThemes().then(setThemes, () => undefined);
     // Loads once per survey; load reads the latest state when called.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, surveyId]);
 
   // The look being edited goes to the preview at once; the server keeps it a moment later.
   const post = (message: object) => frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  // The survey's own header picture goes with the look (AWK-100), so an upload or removal shows at once.
+  const lookMessage = () => ({ type: "askwerk:look", tokens, headerImage: definition.headerImage ?? null });
 
   useEffect(() => {
     if (tokens !== null) {
-      post({ type: "askwerk:look", tokens });
+      post(lookMessage());
     }
-  }, [tokens]);
+    // lookMessage reads tokens and the header picture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tokens, definition.headerImage]);
 
   // The preview says when it has loaded its survey; it then gets the look being edited (W26), and becomes a map of its
   // parts: a click on one opens its settings here (W44 A, AWK-69).
   const [picked, setPicked] = useState<Picked | null>(null);
-  const viewing = useShellView();
   // Edit or Try (W46 A, AWK-72): a click in the preview opens a part's settings, or the preview is the survey.
   const [mode, setMode] = useState<"edit" | "try">("edit");
-  const picking = viewing.view === "advanced" && mode === "edit";
+  const picking = !readOnly && mode === "edit";
   const pickLabels = useMemo(() => {
     const labels: Record<string, string> = {};
 
@@ -298,9 +360,9 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
       const data = event.data as { type?: string; area?: string; part?: string } | null;
 
       if (data?.type === "askwerk:preview-ready" && tokens !== null) {
-        post({ type: "askwerk:look", tokens });
+        post(lookMessage());
 
-        // In Simple only Style shows, so parts are not picked from the preview (W45); in Try nothing is.
+        // In Try nothing is picked from the preview.
         if (picking) {
           post({ type: "askwerk:pick-mode", labels: pickLabels });
         }
@@ -351,7 +413,7 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
 
   const pick = (presetId: string) => {
     const preset = themePresets.find((each) => each.id === presetId)!;
-    setBase({ tokens: preset.tokens, name: preset.name[locale] ?? preset.id, lookBase: `preset:${preset.id}` });
+    setBase({ tokens: preset.tokens, name: preset.name[locale] ?? preset.id, lookBase: `preset:${preset.id}`, known: true });
     setTokens(preset.tokens);
     setStored((current) => (current === null ? current : { ...current, own: true, lookBase: `preset:${preset.id}`, tokens: preset.tokens }));
     setDirty((count) => count + 1);
@@ -367,14 +429,59 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   };
 
   const sample = firstChoiceQuestion(definition, language) ?? { question: t("look"), choices: [] };
+  const preview = renderPreview(frame, () => post(lookMessage()), saves, readOnly ? undefined : { value: mode, onChange: setMode });
+  const defaultTheme = themes.find((theme) => theme.isDefault);
+  // The theme a kit or a survey made from one follows: its own, else the organisation's default (W49c).
+  const followed = themes.find((theme) => theme.id === stored.themeId) ?? defaultTheme;
+  const gallery = galleryOpen && (
+    <Dialog title={t("chooseFromGallery")} onClose={() => setGalleryOpen(false)} className="sl-gallery-dialog" closeLabel={t("close")}>
+      <Gallery t={t} locale={locale} stored={stored} themes={themes} sample={sample} onPick={pick} onTheme={pickTheme} />
+    </Dialog>
+  );
+
+  // A kit has no look of its own (W49c, AWK-82): it picks one of the organisation's themes, and its surveys follow it.
+  if (stored.kit != null) {
+    return (
+      <main className="sl sl--editor" aria-label={t("look")}>
+        <Locked locked={readOnly}>
+          <KitSide t={t} kit={stored.kit} themes={themes} chosen={followed} onTheme={(themeId) => pickTheme(themeId)} />
+        </Locked>
+        {preview}
+      </main>
+    );
+  }
+
+  // A survey made from a kit follows the kit's theme until it gets its own (W49c).
+  if (stored.madeFromKit != null && !stored.own) {
+    return (
+      <main className="sl sl--editor" aria-label={t("look")}>
+        {gallery}
+        <Locked locked={readOnly}>
+        <FollowSide
+          t={t}
+          locale={locale}
+          kit={stored.madeFromKit}
+          theme={followed}
+          tokens={tokens}
+          onOwn={() =>
+            void api.setLook(surveyId, tokens, followed === undefined ? null : `theme:${followed.id}`).then(() => {
+              setSaves((count) => count + 1);
+              void load();
+            })
+          }
+          onChoose={() => setGalleryOpen(true)}
+        />
+        </Locked>
+        {preview}
+      </main>
+    );
+  }
 
   return (
+    <PlayEffect.Provider value={onPlay}>
     <main className="sl sl--editor" aria-label={t("look")}>
-      {galleryOpen && (
-        <Dialog title={t("chooseFromGallery")} onClose={() => setGalleryOpen(false)} className="sl-gallery-dialog">
-          <Gallery t={t} locale={locale} stored={stored} themes={themes} sample={sample} onPick={pick} onTheme={pickTheme} />
-        </Dialog>
-      )}
+      {gallery}
+      <Locked locked={readOnly}>
       <LookSide
         t={t}
         tokens={tokens}
@@ -401,8 +508,129 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
           )
         }
       />
-      {renderPreview(frame, () => post({ type: "askwerk:look", tokens }), saves, viewing.view === "advanced" ? { value: mode, onChange: setMode } : undefined)}
+      </Locked>
+      {preview}
     </main>
+    </PlayEffect.Provider>
+  );
+}
+
+/** Sets a ref given to a component, whichever kind it is. */
+function setRef<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") {
+    ref(value);
+  } else if (ref !== null && ref !== undefined) {
+    (ref as { current: T | null }).current = value;
+  }
+}
+
+/** A link inside the app: the shell opens it in place, outside the shell (tests) it is an ordinary link. */
+function AppLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  const navigate = useContext(BarNavigate);
+  const open = (event: MouseEvent) => {
+    if (navigate !== null) {
+      event.preventDefault();
+      navigate(to);
+    }
+  };
+
+  return (
+    <a href={to} className={className} onClick={open}>
+      {children}
+    </a>
+  );
+}
+
+/** The two halves of a theme's chip dot (W49c): its accent and its text colour. */
+const swatchOf = (tokens: ThemeTokens) => `linear-gradient(135deg, ${tokens.colours.accent} 0 50%, ${tokens.colours.text} 50%)`;
+
+/**
+ * A kit's Theme (W49c, AWK-82): no colours or fonts, the kit picks one of the organisation's themes. Surveys made from
+ * it use that theme and follow its changes; the theme itself is changed in Themes.
+ */
+function KitSide({ t, kit, themes, chosen, onTheme }: { t: LookText; kit: KitInfo; themes: readonly ThemeChoice[]; chosen: ThemeChoice | undefined; onTheme: (themeId: string) => void }) {
+  const id = useId();
+
+  return (
+    <aside className="sl-side sl-kit" aria-label={t("areas")}>
+      <div className="sl-kit__body">
+        <p className="sl-crumbs">
+          <span>{t("surveyKits")}</span>
+          <span aria-hidden="true"> › </span>
+          <span>{kit.name}</span>
+          <span aria-hidden="true"> › </span>
+          <b>{t("look")}</b>
+        </p>
+        <span className="sl-lbl" id={`${id}-theme`}>
+          {t("themeLabel")}
+        </span>
+        <ComboBox
+          labelledBy={`${id}-theme`}
+          options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
+          value={chosen?.id ?? null}
+          onChange={onTheme}
+          texts={{ choose: t("themeLabel"), search: t("themeLabel"), results: (shown) => String(shown), noResults: "" }}
+        />
+        <p className="sl-kit__note">
+          {t("kitNote")} <b>{kit.surveysMade === 1 ? t("kitSurveysOne") : t("kitSurveysMany", { count: kit.surveysMade })}</b> {kit.surveysMade === 1 ? t("kitUsesNow") : t("kitUseNow")}
+        </p>
+        {chosen !== undefined && (
+          <AppLink className="designer-button sl-small sl-kit__edit" to={`/look?theme=${chosen.id}`}>
+            {t("editInThemes", { name: chosen.name })}
+          </AppLink>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * The Theme of a survey made from a kit (W49c): it follows the kit's theme, so changes to the theme reach it. It can
+ * take that theme as its own look, or choose another one.
+ */
+function FollowSide({
+  t,
+  locale,
+  kit,
+  theme,
+  tokens,
+  onOwn,
+  onChoose,
+}: {
+  t: LookText;
+  locale: Locale;
+  kit: KitLink;
+  theme: ThemeChoice | undefined;
+  tokens: ThemeTokens;
+  onOwn: () => void;
+  onChoose: () => void;
+}) {
+  const name = theme?.name ?? "Werkstatt";
+  const kitName = kit.names?.[locale] ?? kit.name;
+
+  return (
+    <aside className="sl-side sl-kit" aria-label={t("areas")}>
+      <div className="sl-kit__body">
+        <div className="sl-side__current">
+          <span className="sl-swatch" aria-hidden="true" style={{ background: swatchOf(tokens) }} />
+          <div className="sl-side__name">
+            <b>{name}</b>
+            <span className="sl-side__changed">
+              {t("fromKit")} <AppLink to="/templates">{kitName}</AppLink> · {t("followsChanges", { name })}
+            </span>
+          </div>
+        </div>
+        <p className="sl-kit__note">{t("followNote", { name })}</p>
+        <div className="sl-side__actions">
+          <button type="button" className="designer-button sl-small" onClick={onOwn}>
+            {t("makeOwn")}
+          </button>
+          <button type="button" className="designer-button sl-small" onClick={onChoose}>
+            {t("chooseAnother")}
+          </button>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -509,7 +737,7 @@ type SideProps = {
   picked?: Picked | null;
   t: LookText;
   tokens: ThemeTokens;
-  base: { tokens: ThemeTokens; name: string; lookBase: string | null };
+  base: LookBase;
   definition: SurveyDefinition;
   language: string;
   api: LookApi;
@@ -538,9 +766,6 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
   const [open, setOpen] = useState<string | null>(null);
   const [openPart, setOpenPart] = useState<string | null>(null);
   const areasBox = useRef<HTMLDivElement>(null);
-  // Simple (W45, AWK-71): Style only; colours, parts, pages, email and PDF wait in Advanced.
-  const { view, setView } = useShellView();
-  const simple = view === "simple";
 
   // A part chosen in the preview (W44 A): its tab, its area and part open, and it scrolls into view with a short flash.
   useEffect(() => {
@@ -574,9 +799,14 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
     return () => window.clearTimeout(timer);
   }, [picked]);
   const [naming, setNaming] = useState(false);
-  const changes = changesBetween(base.tokens, tokens);
+  // Without a known start, nothing is counted and there is nothing to go back to.
+  const changes = base.known ? changesBetween(base.tokens, tokens) : 0;
   const id = useId();
   const name = base.name || t("ownLook");
+  const shown = shownColours(tokens);
+  // A menu item or the dialog it opened is gone once done: the focus goes back to the ⋯ button.
+  const moreButton = useRef<HTMLButtonElement | null>(null);
+  const backToMore = () => window.setTimeout(() => moreButton.current?.focus(), 0);
 
   const label = (field: Field) => {
     if (field.kind === "choice") {
@@ -652,15 +882,17 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
                   {partOpen && (
                     <>
                       {fieldsOf(part.fields)}
-                      <button type="button" className="sl-link" onClick={() => onChange(resetPaths(tokens, base.tokens, pathsOf(part.fields)))}>
-                        {t("backTo", { name })}
-                      </button>
+                      {base.known && (
+                        <button type="button" className="sl-link" onClick={() => onChange(resetPaths(tokens, base.tokens, pathsOf(part.fields)))}>
+                          {t("backTo", { name })}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
               );
             })}
-            {area.parts === undefined && (
+            {area.parts === undefined && base.known && (
               <button type="button" className="sl-link" onClick={() => onChange(resetPaths(tokens, base.tokens, areaPaths(area)))}>
                 {t("backTo", { name })}
               </button>
@@ -675,7 +907,7 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
     <aside className="sl-side" aria-label={t("areas")}>
       <div className="sl-side__head">
         <div className="sl-side__current">
-          <span className="sl-swatch" aria-hidden="true" style={{ background: `linear-gradient(135deg, ${tokens.colours.accent} 0 40%, ${tokens.colours.background} 40% 70%, ${tokens.colours.text} 70%)` }} />
+          <span className="sl-swatch" aria-hidden="true" style={{ background: `linear-gradient(135deg, ${shown.accent} 0 40%, ${shown.background} 40% 70%, ${shown.text} 70%)` }} />
           <div className="sl-side__name">
             <b>{name}</b>
             <span className="sl-side__changed">{changes === 0 ? t("subtitleNone") : changes === 1 ? t("subtitleOne") : t("subtitleMany", { count: changes })}</span>
@@ -688,44 +920,50 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
           </button>
           <Menu
             label={t("moreActions")}
-            trigger={(props) => (
-              <button type="button" className="designer-button sl-small" aria-label={t("moreActions")} {...props}>
+            trigger={({ ref, ...props }) => (
+              <button
+                type="button"
+                className="designer-button sl-small"
+                aria-label={t("moreActions")}
+                ref={(element) => {
+                  moreButton.current = element;
+                  setRef(ref, element);
+                }}
+                {...props}
+              >
                 ⋯
               </button>
             )}
           >
             <MenuItem onSelect={() => setNaming(true)}>{t("saveForOrg")}</MenuItem>
-            <MenuItem onSelect={() => onChange(base.tokens)}>{t("backTo", { name })}</MenuItem>
+            {base.known && (
+              <MenuItem
+                onSelect={() => {
+                  onChange(base.tokens);
+                  backToMore();
+                }}
+              >
+                {t("backTo", { name })}
+              </MenuItem>
+            )}
           </Menu>
         </div>
       </div>
       <Tabs
         label={t("areas")}
-        tabs={
-          simple
-            ? [["style", t("tabStyle")]]
-            : [
-                ["style", t("tabStyle")],
-                ["parts", t("tabParts")],
-                ["pages", t("tabPages")],
-                ["mail", t("areaMailPdf")],
-              ]
-        }
-        value={simple ? "style" : tab}
+        tabs={[
+          ["style", t("tabStyle")],
+          ["parts", t("tabParts")],
+          ["pages", t("tabPages")],
+          ["mail", t("areaMailPdf")],
+        ]}
+        value={tab}
         onChange={(next) => setTab(next as LookTab)}
       />
       <div className="sl-areas" ref={areasBox}>
-        {simple || tab === "style" ? (
+        {tab === "style" ? (
           <div className="sl-tab">
-            <StyleTab t={t} tokens={tokens} api={api} onChange={onChange} picked={picked?.area === "background" ? picked.at : null} />
-            {simple && (
-              <p className="sl-note sl-simple-more">
-                {t("simpleMore")}{" "}
-                <button type="button" className="sl-link" onClick={() => setView("advanced")}>
-                  {t("switchToAdvanced")}
-                </button>
-              </p>
-            )}
+            <StyleTab t={t} tokens={tokens} baseAccent={shownColours(base.tokens).accent} api={api} onChange={onChange} picked={picked?.area === "background" ? picked.at : null} />
             <Checks t={t} tokens={tokens} status={status} notice={notice} />
           </div>
         ) : tab === "mail" ? (
@@ -743,13 +981,52 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
           </>
         )}
       </div>
-      {naming && <NameDialog t={t} initial={base.name} onCancel={() => setNaming(false)} onSave={(newName) => onSaveForOrg(newName).then(() => setNaming(false))} />}
+      {naming && (
+        <NameDialog
+          t={t}
+          initial={base.name}
+          onCancel={() => {
+            setNaming(false);
+            backToMore();
+          }}
+          onSave={(newName) =>
+            onSaveForOrg(newName).then(() => {
+              setNaming(false);
+              backToMore();
+            })
+          }
+        />
+      )}
     </aside>
   );
 }
 
 /** The accent colours Style offers (W32), after the look's own; any other colour is set under Parts → Colours. */
 const accents = ["#c2391a", "#1f5f8b", "#2f6f4f", "#7c5cff", "#b8860b", "#1a1a1a"];
+
+/** The patterns Style offers for the background (as Pages does; Mountains is a picture, None is Colour). */
+const stylePatterns: readonly Option[] = [
+  ["confetti", "patternConfetti"],
+  ["dots", "patternDots"],
+  ["grid", "patternGrid"],
+  ["waves", "patternWaves"],
+  ["hills", "patternHills"],
+  ["stripes", "patternStripes"],
+];
+
+/**
+ * The accent swatches of Style (W32): the look's own accent first, then Askwerk's, always in this order; a colour set
+ * under Parts comes second. On a dark look each is lightened to read on its dark cards, so the swatch shows what is set.
+ */
+export function accentSwatches(tokens: ThemeTokens, baseAccent: string): string[] {
+  const dark = tokens.mode === "dark" ? tokens.darkColours : undefined;
+  const offered = dark === undefined ? accents : accents.map((accent) => darkAccentFor(accent, dark.surface));
+  const current = shownColours(tokens).accent.toLowerCase();
+  const own = baseAccent.toLowerCase();
+  const list = [own, ...offered.filter((accent) => accent !== own)];
+
+  return (list.includes(current) ? list : [own, current, ...list.slice(1)]).slice(0, 6);
+}
 
 /** One visual choice among a few (W33): a picture of the option and its name. */
 function Tile({ on, label, picture, onClick }: { on: boolean; label: string; picture: ReactNode; onClick: () => void }) {
@@ -788,6 +1065,11 @@ const faces: readonly (readonly [string, LookMessageKey, number])[] = [
  * Style (W32): accent colour, type, shape, background and density, the choices most people make, as tiles. Every
  * colour, the mode and each pattern sit under Parts and Pages.
  */
+/** Why an upload was not used, as a message (AWK-100). */
+function problemText(problem: UploadProblem): LookMessageKey {
+  return problem === "type" ? "uploadWrongType" : problem === "size" ? "uploadTooBig" : "uploadNotStored";
+}
+
 /** A picture topic's name (AWK-74). */
 function topicName(t: LookText, topic: string): string {
   const names: Record<string, LookMessageKey> = { charity: "topicCharity", technology: "topicTechnology", finance: "topicFinance", holidays: "topicHolidays", animals: "topicAnimals", illustrations: "topicIllustrations" };
@@ -795,8 +1077,11 @@ function topicName(t: LookText, topic: string): string {
   return names[topic] !== undefined ? t(names[topic]) : topic;
 }
 
-function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; tokens: ThemeTokens; api: LookApi; onChange: (tokens: ThemeTokens) => void; picked?: number | null }) {
+function StyleTab({ t, tokens, baseAccent, api, onChange, picked = null }: { t: LookText; tokens: ThemeTokens; baseAccent: string; api: LookApi; onChange: (tokens: ThemeTokens) => void; picked?: number | null }) {
   const file = useRef<HTMLInputElement>(null);
+  // The colours the survey shows: a dark look's dark ones (W26).
+  const shown = shownColours(tokens);
+  const pictureTile = useRef<HTMLDivElement>(null);
   const pattern = tokens.decoration?.pattern ?? "none";
   const image = tokens.background?.kind !== "colour" ? tokens.background?.image : undefined;
   const background = image !== undefined || pattern === "mountains" ? "picture" : pattern !== "none" ? "pattern" : "colour";
@@ -836,32 +1121,38 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
       api.pictures().then(setPictures, () => setPictures({ topics: [], items: [] }));
     }
   }, [choosing, pictures, api]);
-  const [pictureError, setPictureError] = useState(false);
+  // Why a picture was not used, or that it may look cut off (AWK-100): one way for every upload.
+  const [pictureError, setPictureError] = useState<UploadProblem | null>(null);
+  const [pictureOdd, setPictureOdd] = useState(false);
   const upload = (chosen: File) => {
-    setPictureError(false);
+    setPictureError(null);
+    setPictureOdd(false);
+    void uploadChecked(chosen, checkImage, (file) => api.uploadImage(file)).then(async (result) => {
+      if ("problem" in result) {
+        setPictureError(result.problem);
 
-    if (!["image/png", "image/jpeg", "image/webp"].includes(chosen.type) || chosen.size > 5 * 1024 * 1024) {
-      setPictureError(true);
+        return;
+      }
 
-      return;
-    }
-
-    void api.uploadImage(chosen).then(withPicture, () => setPictureError(true));
+      withPicture(result.id);
+      const size = await pictureSize(chosen);
+      setPictureOdd(size !== null && oddBackground(size));
+    });
   };
 
   return (
     <>
       <StyleField label={t("accentColour")}>
         <span className="sl-swatches">
-          {[...new Set([tokens.colours.accent, ...accents])].slice(0, 6).map((colour) => (
+          {accentSwatches(tokens, baseAccent).map((colour) => (
             <button
               key={colour}
               type="button"
               className="sl-swatch-button"
               aria-label={colour}
-              aria-pressed={colour.toLowerCase() === tokens.colours.accent.toLowerCase()}
+              aria-pressed={colour === shown.accent.toLowerCase()}
               style={{ background: colour }}
-              onClick={() => onChange(setAt(tokens, ["colours", "accent"], colour))}
+              onClick={() => onChange(withAccent(tokens, colour))}
             />
           ))}
         </span>
@@ -887,18 +1178,27 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
         </div>
       </StyleField>
       <StyleField label={t("backgroundLabel")} box={backgroundBox}>
-        <div className="sl-opts">
+        <div className="sl-opts" ref={pictureTile}>
           <Tile
             on={background === "colour"}
             label={t("bgPlain")}
-            picture={<i className="sl-tile__fill" style={{ background: tokens.colours.background }} />}
-            onClick={() => onChange(setAt(setAt(tokens, ["decoration"], undefined), ["background"], undefined))}
+            picture={<i className="sl-tile__fill" style={{ background: shown.background }} />}
+            onClick={() => {
+              setChoosing(false);
+              onChange(setAt(setAt(tokens, ["decoration"], undefined), ["background"], undefined));
+            }}
           />
           <Tile
             on={background === "pattern"}
             label={t("bgPattern")}
-            picture={<i className="sl-tile__fill sl-tile__fill--pattern" style={{ backgroundColor: tokens.colours.background }} />}
-            onClick={() => background !== "pattern" && onChange(setAt(setAt(tokens, ["background"], undefined), ["decoration"], { pattern: "confetti" }))}
+            picture={<i className="sl-tile__fill sl-tile__fill--pattern" style={{ backgroundColor: shown.background }} />}
+            onClick={() => {
+              setChoosing(false);
+
+              if (background !== "pattern") {
+                onChange(setAt(setAt(tokens, ["background"], undefined), ["decoration"], { pattern: "confetti" }));
+              }
+            }}
           />
           <Tile
             on={background === "picture"}
@@ -907,8 +1207,26 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
             onClick={() => setChoosing((open) => !open)}
           />
         </div>
+        {/* A pattern: which one. A plain background or a pattern: its colour right here, as in Parts. */}
+        {background !== "picture" && !choosing && (
+          <div className="sl-f__more">
+            {background === "pattern" && (
+              <Segment label={t("pattern")} value={pattern} options={stylePatterns.map(([value, key]) => [value, t(key)] as const)} onChange={(next) => onChange(setAt(tokens, ["decoration"], { ...tokens.decoration, pattern: next }))} />
+            )}
+            <ColourField t={t} label={t("cBackground")} value={shown.background} onChange={(colour) => onChange(withBackground(tokens, colour))} />
+          </div>
+        )}
         {choosing && (
           <div className="sl-picture" role="region" aria-label={t("bgPicture")}>
+            {/* The picture in use under its own heading, not among Askwerk's (AWK-100). */}
+            {image !== undefined && (
+              <>
+                <span className="sl-picture__head">{t("pictureChosen")}</span>
+                <div className="sl-picture__gallery">
+                  <button type="button" className="sl-picture__item" aria-pressed={true} aria-label={t("pictureChosen")} style={{ backgroundImage: `url("${api.assetUrl(image.asset, 240)}")` }} onClick={() => withPicture(image.asset)} />
+                </div>
+              </>
+            )}
             <span className="sl-picture__head">{t("pictureAskwerk")}</span>
             <div className="sl-picture__gallery">
               <button
@@ -918,9 +1236,6 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
                 aria-label={t("pictureMountains")}
                 onClick={() => onChange(setAt(setAt(tokens, ["background"], undefined), ["decoration"], { pattern: "mountains" }))}
               />
-              {image !== undefined && (
-                <button type="button" className="sl-picture__item" aria-pressed={true} aria-label={t("pictureOwn")} style={{ backgroundImage: `url("${api.assetUrl(image.asset, 240)}")` }} onClick={() => withPicture(image.asset)} />
-              )}
             </div>
             {/* Askwerk's photos by topic (AWK-74): choosing one copies it into the organisation's files. */}
             {pictures?.topics.map((topic) => {
@@ -938,8 +1253,9 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
                         aria-label={picture.title}
                         title={picture.title}
                         onClick={() => {
-                          setPictureError(false);
-                          void api.usePicture?.(picture.id).then(withPicture, () => setPictureError(true));
+                          setPictureError(null);
+                          setPictureOdd(false);
+                          void api.usePicture?.(picture.id).then(withPicture, () => setPictureError("failed"));
                         }}
                       >
                         <img src={api.pictureThumbnailUrl?.(picture.id) ?? ""} alt="" loading="lazy" />
@@ -968,11 +1284,12 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
               </button>
               <span className="sl-picture__rules">{t("pictureRules")}</span>
             </div>
-            {pictureError && (
+            {pictureError !== null && (
               <p className="sl-picture__error" role="alert">
-                {t("pictureFailed")}
+                {t(problemText(pictureError))}
               </p>
             )}
+            {pictureOdd && <p className="sl-picture__hint">{t("pictureOdd")}</p>}
             {image !== undefined && (
               <label className="sl-picture__calm">
                 <span>{t("pictureCalm")}</span>
@@ -987,7 +1304,15 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
                 />
               </label>
             )}
-            <button type="button" className="designer-button sl-small sl-picture__done" onClick={() => setChoosing(false)}>
+            <button
+              type="button"
+              className="designer-button sl-small sl-picture__done"
+              onClick={() => {
+                setChoosing(false);
+                // The panel is gone: the focus goes back to the Picture tile that opened it.
+                window.setTimeout(() => pictureTile.current?.querySelectorAll<HTMLElement>("button")[2]?.focus(), 0);
+              }}
+            >
               {t("pictureDone")}
             </button>
           </div>
@@ -997,7 +1322,7 @@ function StyleTab({ t, tokens, api, onChange, picked = null }: { t: LookText; to
           type="file"
           className="designer-visually-hidden"
           aria-label={t("pictureFile")}
-          accept="image/png,image/jpeg,image/webp"
+          accept={imageAccept}
           tabIndex={-1}
           onChange={(event) => {
             const chosen = event.target.files?.[0];
@@ -1030,7 +1355,8 @@ function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeToken
   const errors = checkTheme(tokens).filter((issue) => issue.severity === "error");
   const hexRgb = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255) as unknown as [number, number, number];
   const ratio = (a: string, b: string) => (Math.floor(contrastRatio(hexRgb(a), hexRgb(b)) * 10) / 10).toFixed(1);
-  const what = (path: string | undefined) => (path ?? "").split("/").at(-1) ?? "";
+  const what = (path: string | undefined) => partName(t, path ?? "");
+  const shown = shownColours(tokens);
   const failed = status === "invalid" || status === "failed";
 
   return (
@@ -1039,7 +1365,7 @@ function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeToken
         {errors.length === 0 ? (
           <p>
             <span aria-hidden="true">✓ </span>
-            {t("readableEverywhere", { text: ratio(tokens.colours.text, tokens.colours.surface), buttons: ratio(tokens.colours.onAccent, tokens.colours.accent) })}
+            {t("readableEverywhere", { text: ratio(shown.text, shown.surface), buttons: ratio(shown.onAccent, shown.accent) })}
           </p>
         ) : (
           errors.map((issue: ThemeIssue, index) => (
@@ -1068,12 +1394,37 @@ function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeToken
   );
 }
 
+/** The names the settings show for the colours the checks speak of (W26): "Text on accent", "Cards", never a token. */
+const partNames: Record<string, LookMessageKey> = {
+  accent: "cAccent",
+  onAccent: "cOnAccent",
+  background: "cBackground",
+  surface: "cSurface",
+  text: "cText",
+  muted: "cMuted",
+  line: "cLine",
+  error: "cError",
+  overlay: "cOverlay",
+};
+
+/** A checked colour by the name its field shows; one of the dark colours says so. */
+export function partName(t: LookText, path: string): string {
+  const key = partNames[path.split("/").at(-1) ?? ""];
+  const name = key === undefined ? path : t(key);
+
+  return path.startsWith("darkColours/") ? t("inDark", { what: name }) : name;
+}
+
 function NameDialog({ t, initial, onCancel, onSave }: { t: LookText; initial: string; onCancel: () => void; onSave: (name: string) => Promise<void> }) {
   const [name, setName] = useState(initial);
   const id = useId();
+  const field = useRef<HTMLInputElement>(null);
+
+  // The dialog opens on the name (after the dialog has placed the focus on its first control).
+  useEffect(() => field.current?.focus(), []);
 
   return (
-    <Dialog title={t("saveForOrgTitle")} onClose={onCancel}>
+    <Dialog title={t("saveForOrgTitle")} onClose={onCancel} closeLabel={t("close")}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -1083,7 +1434,7 @@ function NameDialog({ t, initial, onCancel, onSave }: { t: LookText; initial: st
         <label className="designer-label" htmlFor={`${id}-name`}>
           {t("lookName")}
         </label>
-        <input id={`${id}-name`} className="designer-input sl-name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        <input id={`${id}-name`} ref={field} className="designer-input sl-name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         <DialogActions>
           <button type="button" className="designer-button designer-button--quiet" onClick={onCancel}>
             {t("cancel")}
@@ -1102,6 +1453,17 @@ type FieldProps = Omit<SideProps, "base" | "onGoto" | "onGallery" | "onSaveForOr
 function FieldControl({ t, field, tokens, definition, language, api, onChange, onLayout, onHeaderImage, onHeaderAlt }: FieldProps) {
   const id = useId();
   const file = useRef<HTMLInputElement>(null);
+  // A logo or header picture that was not used is said so (AWK-100), never an error in the console.
+  const [problem, setProblem] = useState<UploadProblem | null>(null);
+  const uploadThen = (chosen: File, use: (asset: string) => void) => {
+    setProblem(null);
+    void uploadChecked(chosen, checkImage, (file) => api.uploadImage(file)).then((result) => ("problem" in result ? setProblem(result.problem) : use(result.id)));
+  };
+  const problemNote = problem !== null && (
+    <p className="sl-picture__error" role="alert">
+      {t(problemText(problem))}
+    </p>
+  );
 
   switch (field.kind) {
     case "choice": {
@@ -1113,8 +1475,20 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
     }
     case "switch":
       return <Switch label={t(field.label)} checked={(getAt(tokens, field.path) as boolean | undefined) ?? field.fallback} onChange={(on) => onChange(setAt(tokens, field.path, on))} />;
-    case "colour":
-      return <ColourField t={t} label={t(field.label)} value={(getAt(tokens, field.path) as string | undefined) ?? ""} onChange={(next) => onChange(setAt(tokens, field.path, next === "" ? undefined : next))} />;
+    case "colour": {
+      // Errors may be left to Askwerk: its colour then shows greyed in the field, the light or the dark one.
+      const standard = field.path.join("/") === "components/messages/error" ? (tokens.mode === "dark" ? "#f2877b" : "#b42318") : undefined;
+
+      return (
+        <ColourField
+          t={t}
+          label={t(field.label)}
+          value={(getAt(tokens, field.path) as string | undefined) ?? ""}
+          {...(standard !== undefined && { standard })}
+          onChange={(next) => onChange(setAt(tokens, field.path, next === "" ? undefined : next))}
+        />
+      );
+    }
     case "dark-colours":
       return tokens.darkColours === undefined ? null : (
         <div className="sl-dark">
@@ -1146,6 +1520,8 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
           }}
         />
       );
+    case "motion":
+      return <MotionField t={t} tokens={tokens} onChange={onChange} />;
     case "questions-layout":
       return (
         <Segment
@@ -1178,17 +1554,18 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
             type="file"
             className="designer-visually-hidden"
             aria-label={t("logoFile")}
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            accept={imageAccept}
             tabIndex={-1}
             onChange={(event) => {
               const chosen = event.target.files?.[0];
               event.target.value = "";
 
               if (chosen !== undefined) {
-                void api.uploadImage(chosen).then((asset) => onChange(setAt(tokens, ["logo"], { asset })));
+                uploadThen(chosen, (asset) => onChange(setAt(tokens, ["logo"], { asset })));
               }
             }}
           />
+          {problemNote}
         </div>
       );
     case "header": {
@@ -1213,17 +1590,18 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
             type="file"
             className="designer-visually-hidden"
             aria-label={t("headerFile")}
-            accept="image/png,image/jpeg,image/webp"
+            accept={imageAccept}
             tabIndex={-1}
             onChange={(event) => {
               const chosen = event.target.files?.[0];
               event.target.value = "";
 
               if (chosen !== undefined) {
-                void api.uploadImage(chosen).then(onHeaderImage);
+                uploadThen(chosen, onHeaderImage);
               }
             }}
           />
+          {problemNote}
           {header !== undefined && (
             <>
               <label className="designer-label" htmlFor={`${id}-alt`}>
@@ -1244,6 +1622,121 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
  * one on a raised white thumb; four or more, or a word too long for a third of the row, as a menu. Never a second row
  * and nothing cut off.
  */
+/** Play (W58): runs one motion effect in the docked preview; absent where nothing can play. */
+const PlayEffect = createContext<((effect: MotionEffectName) => void) | undefined>(undefined);
+
+const presetKeys: Record<ThemeMotion, LookMessageKey> = { full: "motionFull", calm: "motionCalm", none: "motionNone" };
+const effectKey = (effect: MotionEffectName, suffix = ""): LookMessageKey => `fx${effect[0]!.toUpperCase()}${effect.slice(1)}${suffix}` as LookMessageKey;
+
+/**
+ * Motion (W58, AWK-94): Full, Calm or None, and "Adjust effects" for the single effects, each with ▶ to play it once in
+ * the preview. A changed effect makes the motion Custom, which remembers its preset; picking a preset clears the changes.
+ */
+function MotionField({ t, tokens, onChange }: { t: LookText; tokens: ThemeTokens; onChange: (tokens: ThemeTokens) => void }) {
+  const play = useContext(PlayEffect);
+  const preset = tokens.motion ?? "full";
+  const changes = tokens.motionEffects;
+  const custom = hasMotionChanges(changes);
+  const [open, setOpen] = useState(custom);
+  const effects = motionEffects(preset, changes);
+  const id = useId();
+  const pickPreset = (next: ThemeMotion) => onChange(setAt(setAt(tokens, ["motion"], next), ["motionEffects"], undefined));
+  // A change back to the preset's own value is no change: the look keeps only what differs.
+  const setEffect = (name: keyof ThemeMotionEffects, value: string | boolean) => {
+    const next: Record<string, unknown> = { ...changes, [name]: value };
+
+    if (motionPresets[preset][name as keyof MotionEffects] === value) {
+      delete next[name];
+    }
+
+    onChange(setAt(tokens, ["motionEffects"], Object.keys(next).length === 0 ? undefined : (next as ThemeMotionEffects)));
+  };
+  const playButton = (effect: MotionEffectName) =>
+    play !== undefined && (
+      <button type="button" className="sl-fx__play" aria-label={t("playEffect", { effect: t(effectKey(effect)) })} onClick={() => play(effect)}>
+        <span aria-hidden="true">▶</span>
+      </button>
+    );
+  const rowClass = (name: keyof ThemeMotionEffects) => `sl-fx__row${changes?.[name] !== undefined ? " sl-fx__row--changed" : ""}`;
+  const text = (effect: MotionEffectName) => (
+    <span className="sl-fx__text">
+      {t(effectKey(effect))}
+      <small>{t(effectKey(effect, "Note"))}</small>
+    </span>
+  );
+
+  return (
+    <div className="sl-motion">
+      <div className="sl-field">
+        <span className="sl-field__label">{t("motion")}</span>
+        <span className="sl-track" role="group" aria-label={t("motion")}>
+          {(["full", "calm", "none"] as const).map((each) => (
+            <button key={each} type="button" aria-pressed={!custom && preset === each} onClick={() => pickPreset(each)}>
+              {t(presetKeys[each])}
+            </button>
+          ))}
+          {custom && (
+            <button type="button" aria-pressed="true">
+              {t("motionCustom")}
+            </button>
+          )}
+        </span>
+      </div>
+      <button type="button" className="sl-motion__adjust" aria-expanded={open} aria-controls={`${id}-effects`} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span> {t("adjustEffects")}
+      </button>
+      {open && (
+        <div className="sl-fx" id={`${id}-effects`}>
+          {motionEffectNames.map((effect) =>
+            effect === "pageChange" ? (
+              <div key={effect} className={rowClass(effect)}>
+                {text(effect)}
+                <span className="sl-track" role="group" aria-label={t(effectKey(effect))}>
+                  {(["slide", "fade", "off"] as const).map((value) => (
+                    <button key={value} type="button" aria-pressed={effects.pageChange === value} onClick={() => setEffect("pageChange", value)}>
+                      {t(value === "slide" ? "pcSlide" : value === "fade" ? "pcFade" : "pcOff")}
+                    </button>
+                  ))}
+                </span>
+                {playButton(effect)}
+              </div>
+            ) : (
+              <div key={effect} className={rowClass(effect)}>
+                {text(effect)}
+                <Switch label={<span className="designer-visually-hidden">{t(effectKey(effect))}</span>} checked={effects[effect]} onChange={(on) => setEffect(effect, on)} />
+                {playButton(effect)}
+              </div>
+            ),
+          )}
+          <div className={rowClass("speed")}>
+            <span className="sl-fx__text">
+              {t("speed")}
+              <small>{t("speedNote")}</small>
+            </span>
+            <span className="sl-track" role="group" aria-label={t("speed")}>
+              {(["relaxed", "normal", "brisk"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={effects.speed === value} onClick={() => setEffect("speed", value)}>
+                  {t(value === "relaxed" ? "speedRelaxed" : value === "normal" ? "speedNormal" : "speedBrisk")}
+                </button>
+              ))}
+            </span>
+            <span />
+          </div>
+          {custom && (
+            <div className="sl-fx__foot">
+              <span className="sl-fx__tag">{t("customFrom", { preset: t(presetKeys[preset]) })}</span>
+              <button type="button" className="sl-fx__back" onClick={() => pickPreset(preset)}>
+                {t("backToPreset", { preset: t(presetKeys[preset]) })}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <p className="sl-note">{t("motionReducedNote")}</p>
+    </div>
+  );
+}
+
 function Segment({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
   const id = useId();
 
@@ -1273,7 +1766,7 @@ function Segment({ label, value, options, onChange }: { label: string; value: st
   );
 }
 
-function ColourField({ t, label, value, onChange }: { t: LookText; label: string; value: string; onChange: (value: string) => void }) {
+function ColourField({ t, label, value, standard, onChange }: { t: LookText; label: string; value: string; standard?: string; onChange: (value: string) => void }) {
   const id = useId();
   const [text, setText] = useState(value);
 
@@ -1285,11 +1778,12 @@ function ColourField({ t, label, value, onChange }: { t: LookText; label: string
         {label}
       </label>
       <span className="sl-colour">
-        <input type="color" aria-label={`${label} · ${t("accent")}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"} onChange={(event) => onChange(event.target.value)} />
+        <input type="color" aria-label={`${label} · ${t("pickColour")}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : (standard ?? "#000000")} onChange={(event) => onChange(event.target.value)} />
         <input
           id={`${id}-hex`}
           className="designer-input sl-colour__hex"
           value={text}
+          placeholder={standard}
           spellCheck={false}
           onChange={(event) => {
             setText(event.target.value);

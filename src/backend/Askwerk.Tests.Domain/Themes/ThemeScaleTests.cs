@@ -5,7 +5,7 @@ using Askwerk.Domain.Themes;
 
 namespace Askwerk.Tests.Domain.Themes;
 
-/// <summary>Five text sizes since W47 (AWK-73), stored as xs, s, m, l, xl like the editors and the runner write them.</summary>
+/// <summary>Six text sizes since W48 (AWK-79), stored as xs, s, m, l, xl, xxl like the editors and the runner write them.</summary>
 public sealed class ThemeScaleTests
 {
     [Theory]
@@ -14,6 +14,7 @@ public sealed class ThemeScaleTests
     [InlineData("\"m\"", ThemeScale.M)]
     [InlineData("\"l\"", ThemeScale.L)]
     [InlineData("\"xl\"", ThemeScale.Xl)]
+    [InlineData("\"xxl\"", ThemeScale.Xxl)]
     public void Scale_ReadsAndWritesItsShortName(string json, ThemeScale scale)
     {
         Assert.Equal(scale, JsonSerializer.Deserialize<ThemeScale>(json, SurveyDefinitionJson.Options));

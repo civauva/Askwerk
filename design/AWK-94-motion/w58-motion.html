@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W58 motion settings</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 22px; color: var(--muted); max-width: 1000px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 30px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+.frame { display: grid; grid-template-columns: 400px 1fr; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.12); max-width: 1240px; }
+.panel { background: var(--surface); border-right: 1px solid var(--line); padding: 18px 20px 24px; }
+.area { font: 600 12px/1 "IBM Plex Mono"; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 4px 0 14px; display: flex; justify-content: space-between; }
+.field { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.field > span:first-child { color: #4a4540; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; justify-self: start; }
+.seg span { padding: 6px 10px; font-size: 13.5px; border-left: 1px solid var(--line); white-space: nowrap; }
+.seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--ink); color: #fff; font-weight: 600; }
+.dim { opacity: .45; }
+.adjust { margin: 4px 0 0 106px; font-size: 13.5px; color: var(--signal); font-weight: 600; display: inline-block; }
+.box { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 8px; background: #fbfaf8; padding: 6px 14px 12px; }
+.fx { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #ece8e2; font-size: 14px; }
+.fx small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.play { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 10px; color: var(--muted); background: var(--surface); }
+.sw { width: 40px; height: 22px; border-radius: 22px; background: var(--signal); position: relative; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 21px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.sw.off { background: #cfc9c1; }
+.sw.off::after { left: 3px; }
+.mini { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 12.5px; }
+.mini span { padding: 4px 8px; border-left: 1px solid var(--line); }
+.mini span:first-child { border-left: 0; }
+.mini span.on { background: var(--ink); color: #fff; font-weight: 600; }
+.changed { position: relative; }
+.changed::before { content: ""; position: absolute; left: -9px; top: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--signal); }
+.foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; }
+.foot a { color: var(--ink); font-weight: 600; text-decoration: underline; }
+.note { font-size: 12.5px; color: var(--muted); margin: 12px 0 0; }
+.tag { font: 600 11px/1 "IBM Plex Mono"; padding: 4px 7px; border-radius: 99px; background: #fbe6da; color: #8f360a; letter-spacing: .04em; }
+.preview { padding: 18px 28px 22px; display: flex; flex-direction: column; gap: 12px; }
+.ptop { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.ptop .grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 13.5px/1 "IBM Plex Sans"; white-space: nowrap; }
+.screen { flex: 1; border-radius: 10px; background: linear-gradient(180deg, #fff7f1, #fdeee4); border: 1px solid #f0dccf; position: relative; overflow: hidden; padding: 30px 46px; }
+.prog { height: 4px; border-radius: 4px; background: #f3d9c8; margin-bottom: 26px; }
+.prog i { display: block; width: 45%; height: 100%; border-radius: 4px; background: var(--signal); }
+.q { background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 1px 0 rgba(0,0,0,.04); max-width: 560px; }
+.q.focus { box-shadow: 0 0 0 2px var(--signal), 0 10px 26px rgba(212,80,15,.16); }
+.q.back { opacity: .5; transform: translateY(12px); }
+.q h3 { margin: 0 0 12px; font: 600 16px/1.3 "IBM Plex Sans"; display: flex; gap: 10px; align-items: center; }
+.num { width: 24px; height: 24px; border-radius: 50%; background: var(--signal); color: #fff; font: 600 12px/24px "IBM Plex Mono"; text-align: center; }
+.opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.opt { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 14px; }
+.opt.on { border-color: var(--signal); background: #fff3ec; font-weight: 600; }
+.arrow { position: absolute; font: 600 12px/1.2 "IBM Plex Mono"; color: #8f360a; background: #fff; border: 1px solid #f0c9b2; border-radius: 6px; padding: 4px 8px; }
+.callouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.callouts div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: #4a4540; }
+.callouts b { display: block; color: var(--ink); font-size: 13.5px; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 1240px; }
+.card { background: var(--surface); border-radius: 10px; padding: 16px 18px; box-shadow: 0 8px 22px rgba(0,0,0,.08); }
+.card h4 { margin: 0 0 4px; font-size: 15px; }
+.card p { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+td { padding: 6px 0; border-bottom: 1px solid #efebe5; }
+td:last-child { text-align: right; font-weight: 600; }
+td.no { color: var(--muted); font-weight: 500; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W58 — Motion in detail</h1>
+<p class="sheet">Look → Pages keeps the three presets. “Adjust effects” opens the single effects, each with ▶ to play it once in the preview. Changing one makes the motion “Custom”, which remembers the preset it started from; picking a preset again resets all effects. Devices that ask for less motion always get none. Every effect is a token of the look, so it travels with themes and kits. Email and PDF never move.</p>
+
+<div class="label"><b>A · Look → Pages, effects opened</b> — started from Calm, two effects changed (dots)</div>
+<div class="frame">
+  <div class="panel">
+    <div class="area"><span>Pages</span><span>▴</span></div>
+    <div class="field dim"><span>Welcome</span><span class="seg"><span>Card</span><span class="on">Split</span><span>Cover</span><span>Ticket</span><span>Letter</span></span></div>
+    <div class="field dim"><span>Questions</span><span class="seg"><span class="on">Classic</span><span>One at a time</span></span></div>
+    <div class="field"><span>Motion</span><span class="seg"><span>Full</span><span>Calm</span><span>None</span><span class="on">Custom</span></span></div>
+    <span class="adjust">▾ Adjust effects</span>
+    <div class="box">
+      <div class="fx"><span>Page change<small>Going to the next page</small></span><span class="mini"><span>Slide</span><span class="on">Fade</span><span>Off</span></span><span class="play">▶</span></div>
+      <div class="fx"><span class="changed">Questions rise in<small>One after another as a page opens</small></span><span class="sw"></span><span class="play">▶</span></div>
+      <div class="fx"><span>Focus glow<small>The question being answered stands out</small></span><span class="sw"></span><span class="play">▶</span></div>
+      <div class="fx"><span>Move on after an answer<small>Scrolls to the next question</small></span><span class="sw"></span><span class="play">▶</span></div>
+      <div class="fx"><span>Answer feedback<small>Choices pop, checks draw themselves</small></span><span class="sw off"></span><span class="play">▶</span></div>
+      <div class="fx"><span>Living welcome<small>Picture drift, candlelight, moving stripes</small></span><span class="sw off"></span><span class="play">▶</span></div>
+      <div class="fx"><span class="changed">Figures count up<small>Key figures and the goal bar</small></span><span class="sw"></span><span class="play">▶</span></div>
+      <div class="fx"><span>Thank-you burst<small>The end page’s check and confetti</small></span><span class="sw off"></span><span class="play">▶</span></div>
+      <div class="fx" style="border-bottom:0"><span>Speed<small>For all effects</small></span><span class="mini"><span>Relaxed</span><span class="on">Normal</span><span>Brisk</span></span><span></span></div>
+      <div class="foot"><span class="tag">CUSTOM · FROM CALM</span><a>Back to Calm</a></div>
+    </div>
+    <p class="note">ⓘ People whose device asks for less motion see none of this.</p>
+  </div>
+  <div class="preview">
+    <div class="ptop"><span>Preview · Page 2 of 4</span><span class="grow"></span><span class="btn">▶ Play “Questions rise in”</span><span class="btn">Phone</span></div>
+    <div class="screen">
+      <div class="prog"><i></i></div>
+      <div class="q"><h3><span class="num">✓</span>How did you hear about the appeal?</h3><div class="opts"><span class="opt on">Newsletter</span><span class="opt">Friends</span><span class="opt">Social media</span><span class="opt">Event</span></div></div>
+      <div class="q focus"><h3><span class="num">4</span>Would you give again next year?</h3><div class="opts"><span class="opt">Yes</span><span class="opt">Maybe</span><span class="opt">No</span></div></div>
+      <div class="q back"><h3><span class="num">5</span>Anything you would like us to know?</h3><div class="opts"><span class="opt" style="width:100%;height:54px"></span></div></div>
+      <span class="arrow" style="right:28px;top:160px">focus glow</span>
+      <span class="arrow" style="right:28px;top:300px">rises in after the one above</span>
+    </div>
+    <div class="callouts">
+      <div><b>▶ plays one effect</b>The preview goes to the page where the effect shows and runs it once.</div>
+      <div><b>Custom remembers its preset</b>“Back to Calm” undoes the single changes in one step.</div>
+      <div><b>Closed by default</b>Most people only pick Full, Calm or None; the effects stay folded away.</div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>B · What each preset switches on</b> — the starting points “Adjust effects” shows</div>
+<div class="row3">
+  <div class="card"><h4>Full</h4><p>Everything, at normal speed.</p><table>
+    <tr><td>Page change</td><td>Slide</td></tr><tr><td>Questions rise in</td><td>On</td></tr><tr><td>Focus glow</td><td>On</td></tr><tr><td>Move on after an answer</td><td>On</td></tr><tr><td>Answer feedback</td><td>On</td></tr><tr><td>Living welcome</td><td>On</td></tr><tr><td>Figures count up</td><td>On</td></tr><tr><td>Thank-you burst</td><td>On</td></tr></table></div>
+  <div class="card"><h4>Calm</h4><p>Short fades; nothing loops or bursts.</p><table>
+    <tr><td>Page change</td><td>Fade</td></tr><tr><td>Questions rise in</td><td class="no">Off</td></tr><tr><td>Focus glow</td><td>On</td></tr><tr><td>Move on after an answer</td><td>On</td></tr><tr><td>Answer feedback</td><td class="no">Off</td></tr><tr><td>Living welcome</td><td class="no">Off</td></tr><tr><td>Figures count up</td><td class="no">Off</td></tr><tr><td>Thank-you burst</td><td class="no">Off</td></tr></table></div>
+  <div class="card"><h4>None</h4><p>Nothing moves; “Move on” jumps instead of scrolling.</p><table>
+    <tr><td>Page change</td><td class="no">Off</td></tr><tr><td>Questions rise in</td><td class="no">Off</td></tr><tr><td>Focus glow</td><td class="no">Off</td></tr><tr><td>Move on after an answer</td><td>On (jump)</td></tr><tr><td>Answer feedback</td><td class="no">Off</td></tr><tr><td>Living welcome</td><td class="no">Off</td></tr><tr><td>Figures count up</td><td class="no">Off</td></tr><tr><td>Thank-you burst</td><td class="no">Off</td></tr></table></div>
+</div>
+</body>
+</html>

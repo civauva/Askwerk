@@ -46,7 +46,14 @@ export function ZoomBox({ texts, bar, width = null, children }: { texts: { zoom:
       return undefined;
     }
 
-    const measure = () => setRoom({ width: Math.max(0, element.clientWidth - gutter), height: Math.max(0, element.clientHeight - gutter) });
+    // The room inside the box, with the scrollbar's place always kept (scrollbar-gutter in stage.css) and a pixel to
+    // spare: a scrollbar that comes and goes, or a fraction of a pixel under screen scaling, must not resize the page,
+    // which would bring the scrollbar back, and so on many times a second (the preview shook).
+    const measure = () => {
+      const width = Math.max(0, element.clientWidth - gutter - 1);
+      const height = Math.max(0, element.clientHeight - gutter - 1);
+      setRoom((current) => (current.width === width && current.height === height ? current : { width, height }));
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     measure();

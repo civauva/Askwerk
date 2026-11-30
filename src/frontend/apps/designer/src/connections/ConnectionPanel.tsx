@@ -4,6 +4,7 @@ import type { Locale } from "@askwerk/schema";
 import { ConfirmDialog, Dialog } from "@askwerk/ui";
 import { useId, useState } from "react";
 import { CodeTabs, Credentials, eventOptions, goalKeys, Health, permissionKeys, setupOf, type T } from "./parts";
+import { formatTag } from "../shell/dates";
 
 type ConnectionPanelProps = {
   t: T;
@@ -31,7 +32,7 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<"secrets" | "remove" | null>(null);
   const [credentials, setCredentials] = useState<ConnectionCredentials | null>(null);
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const dates = new Intl.DateTimeFormat(formatTag(locale), { dateStyle: "medium", timeStyle: "short" });
   const { webhook, calls } = connection;
   const people = connection.goals.includes("people");
 
@@ -52,7 +53,7 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
 
   return (
     <>
-      <Dialog title={connection.name} kicker={t("connection")} onClose={() => onClose(changed)} wide className="connection-panel">
+      <Dialog title={connection.name} kicker={t("connection")} onClose={() => onClose(changed)} closeLabel={t("close")} wide className="connection-panel">
         <div className="connection-panel__status">
           <Health t={t} locale={locale} connection={connection} now={now} />
           <span className="connection-chips">

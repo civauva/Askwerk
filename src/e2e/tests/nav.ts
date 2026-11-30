@@ -16,10 +16,21 @@ export async function openSidebar(page: Page): Promise<void> {
   await expect(side).toBeVisible();
 }
 
-/** Goes to a place of the sidebar by its name, e.g. "Members" or "Domains". */
+/** Goes to a place of the sidebar by its name, e.g. "Members" or "Domains"; a folded Administration opens first (W50). */
 export async function goTo(page: Page, name: string | RegExp): Promise<void> {
   await openSidebar(page);
-  await page.getByRole("complementary", { name: "Navigation" }).getByRole("link", { name, exact: typeof name === "string" }).click();
+  const side = page.getByRole("complementary", { name: "Navigation" });
+  const link = side.getByRole("link", { name, exact: typeof name === "string" });
+  const administration = side.getByRole("button", { name: /^(Administration|Verwaltung)/ });
+
+  // The places render with the app; wait for them before looking for the place or the folded group.
+  await expect(link.or(administration).first()).toBeVisible();
+
+  if ((await link.count()) === 0 && (await administration.getAttribute("aria-expanded")) === "false") {
+    await administration.click();
+  }
+
+  await link.click();
 }
 
 /** Opens the menu of the person at the sidebar's foot. */

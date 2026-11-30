@@ -42,7 +42,6 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
     return (
       <main className="members sign-in-settings" lang={locale}>
         <PageBar path={[{ place: "administration" }]} title={t("title")} />
-        <h1>{t("title")}</h1>
         <p role="alert">{t(state === "refused" ? "notAllowed" : "failed")}</p>
       </main>
     );
@@ -82,7 +81,6 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
   return (
     <main className="members sign-in-settings" lang={locale}>
       <PageBar path={[{ place: "administration" }]} title={t("title")} />
-      <h1>{t("title")}</h1>
       <p className="members__lead">{t("intro")}</p>
 
       <section className="sign-in-settings__section">

@@ -5,6 +5,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 test("an owner invites a colleague with a link, who joins; the owner changes the role and removes them", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop-en", "Members are managed from a desktop.");
@@ -46,6 +47,7 @@ test("an owner invites a colleague with a link, who joins; the owner changes the
   const ben = page.getByRole("row", { name: /Ben Huber/ });
   await expect(ben).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("members-desktop-en.png"), fullPage: true });
   await ben.getByRole("button", { name: /^Role of Ben Huber/ }).click();
   await page.getByRole("option", { name: "Viewer" }).click();

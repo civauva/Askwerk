@@ -11,6 +11,8 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 /* IBM Plex Serif for themes that ask for it (AWK-17, the Warm preset); browsers load a face only when a page uses it. */
 @import "@fontsource/ibm-plex-serif/400.css";
+@import "@fontsource/ibm-plex-serif/400-italic.css";
+@import "@fontsource/ibm-plex-serif/500.css";
 @import "@fontsource/ibm-plex-serif/600.css";
 @import "@fontsource/ibm-plex-serif/700.css";
 
@@ -521,12 +523,23 @@
 .aw-grid__table td {
   height: 40px;
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--aw-line);
   max-width: 320px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Controls in a row keep at least 6 px above and below (AWK-80): in a 40 px row they take a compact 26 px. */
+.aw-grid__table td .aw-field {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.aw-grid__table td .aw-row-tools {
+  height: 26px;
 }
 
 .aw-grid__table .aw-grid__cell--end {
@@ -881,6 +894,22 @@
     text-align: left;
   }
 
+  /* A card has room: its controls keep their full size for the finger. */
+  .aw-grid__table td .aw-field {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+
+  .aw-grid__table td .aw-row-tools {
+    height: 32px;
+  }
+
+  /* A cell with nothing in it for this row (e.g. no Remove for yourself) leaves no orphan label in the card (AWK-100). */
+  .aw-grid__table td[data-label]:empty {
+    display: none;
+  }
+
   .aw-grid__table td[data-label]::before {
     content: attr(data-label);
     display: block;
@@ -1005,7 +1034,34 @@
 }
 
 .aw-dialog__head {
+  position: relative;
   padding: 20px 24px 0;
+}
+
+/* The ✕ in a dialog's head: top right, never over the title. */
+.aw-dialog__close {
+  float: right;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -4px -8px 0 12px;
+  border: 0;
+  border-radius: var(--aw-radius-control);
+  background: transparent;
+  color: var(--aw-muted);
+  font: 400 24px/1 var(--aw-font);
+  cursor: pointer;
+}
+
+.aw-dialog__close:hover {
+  background: color-mix(in srgb, var(--aw-ink) 8%, transparent);
+  color: var(--aw-ink);
+}
+
+.aw-dialog__close:focus-visible {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 2px;
 }
 
 .aw-dialog__kicker {

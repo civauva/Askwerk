@@ -12,7 +12,7 @@ export type SlugCheck = Schemas["SlugCheckResponse"];
 /** An organisation of the user; suspended ones are closed until an installation administrator resumes them (AWK-38). */
 export type Organisation = Omit<Schemas["OrganisationResponse"], "status"> & { status?: string };
 /** The signed-in user; installationAdmin: administers this Askwerk (AWK-38). */
-export type Me = Omit<Schemas["MeResponse"], "state" | "organisations" | "installationAdmin" | "view"> & { state: SessionState; organisations: Organisation[]; installationAdmin?: boolean; view?: string };
+export type Me = Omit<Schemas["MeResponse"], "state" | "organisations" | "installationAdmin" | "view" | "showDemos" | "playOpens"> & { state: SessionState; organisations: Organisation[]; installationAdmin?: boolean; view?: string; /** Whether the survey lists show the demos (W48). */ showDemos?: boolean; /** Where Play opens the preview; a new tab when not given. */ playOpens?: "tab" | "panel" };
 export type TwoFactorSetup = Schemas["TwoFactorSetupResponse"];
 export type TwoFactorEnabled = { state: SessionState; recoveryCodes: string[] };
 export type Passkey = Schemas["PasskeyResponse"];
@@ -51,6 +51,10 @@ export interface AuthClient {
   savePreferences(language: string | null, theme: string): Promise<void>;
   /** Simple or Advanced (W45, AWK-71): what the app shows this person. */
   saveView(view: "simple" | "advanced"): Promise<void>;
+  /** Shows or hides the demo surveys in this person's lists (W48, AWK-78). */
+  saveDemos(show: boolean): Promise<void>;
+  /** Where Play opens the preview for this person: a new tab or the side panel. */
+  savePlay(opens: "tab" | "panel"): Promise<void>;
   signOutEverywhere(): Promise<void>;
   passkeys(): Promise<Passkey[]>;
   /** Options for navigator.credentials.create(), as JSON (PublicKeyCredential.parseCreationOptionsFromJSON). */
@@ -95,6 +99,8 @@ export function createAuthClient(options: AppClientOptions): AuthClient {
     disableTwoFactor: (password) => request("POST", "/api/app/account/two-factor/disable", { password }),
     savePreferences: (language, theme) => request("PUT", "/api/app/account/preferences", { language, theme }),
     saveView: (view) => request("PUT", "/api/app/account/view", { view }),
+    saveDemos: (show) => request("PUT", "/api/app/account/demos", { show }),
+    savePlay: (opens) => request("PUT", "/api/app/account/play", { opens }),
     signOutEverywhere: () => request("POST", "/api/app/account/sign-out-everywhere"),
     passkeys: () => request<Passkey[]>("GET", "/api/app/account/passkeys"),
     passkeyCreationOptions: () => request<object>("POST", "/api/app/account/passkeys/options"),

@@ -104,7 +104,19 @@ describe("createSurveysClient", () => {
     expect(await requests[1]?.json()).toEqual({ definition: { schemaVersion: 1, languages: ["de"], defaultLanguage: "de", pages: [] } });
   });
 
+  it("sends a draft saved while the page closes as keepalive, unless it is too large for that (AWK-99)", async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const client = createSurveysClient({ fetch: async (_input, init) => (inits.push(init), new Response(null, { status: 204 })), telemetry });
+
+    await client.saveDraft("s1", { pages: [] }, true);
+    await client.saveDraft("s1", { pages: [] });
+    await client.saveDraft("s1", { pages: [], note: "x".repeat(40_000) }, true);
+
+    expect(inits.map((init) => init?.keepalive === true)).toEqual([true, false, false]);
+  });
+
   it("puts the publish findings on the ApiError", async () => {
+
     const problem = { code: "publish-checks-failed", issues: [{ code: "text-missing", severity: "error", path: "pages/0/questions/0/text", language: "de" }], traceId: "t" };
     const { fetch } = fakeFetch(() => Response.json(problem, { status: 409 }));
     const client = createSurveysClient({ fetch, telemetry });
@@ -151,10 +163,10 @@ describe("templates (AWK-17 step 5)", () => {
 });
 
 describe("createSurveysClient: the survey's menu (AWK-29)", () => {
-  it("reads the summary, renames, duplicates, closes, reopens and archives", async () => {
+  it("reads the summary, renames, duplicates, closes, reopens, archives and restores", async () => {
     const requests: Request[] = [];
     const summary = { id: "s1", title: "Survey", status: "published", publishedVersion: 3, hasChanges: false, languages: ["de"], responses: 248, participants: 640 };
-    const answers = [Response.json(summary), new Response(null, { status: 204 }), Response.json({ id: "s2" }, { status: 201 }), new Response(null, { status: 204 }), new Response(null, { status: 204 }), new Response(null, { status: 204 })];
+    const answers = [Response.json(summary), new Response(null, { status: 204 }), Response.json({ id: "s2" }, { status: 201 }), new Response(null, { status: 204 }), new Response(null, { status: 204 }), new Response(null, { status: 204 }), new Response(null, { status: 204 })];
     const client = createSurveysClient({
       fetch: async (input, init) => {
         requests.push(new Request(new URL(String(input), "http://askwerk.test"), init));
@@ -169,6 +181,7 @@ describe("createSurveysClient: the survey's menu (AWK-29)", () => {
     await client.close("s1");
     await client.reopen("s1");
     await client.archive("s1");
+    await client.restore("s1");
 
     expect(read.participants).toBe(640);
     expect(copy).toBe("s2");
@@ -179,6 +192,7 @@ describe("createSurveysClient: the survey's menu (AWK-29)", () => {
       "POST /api/app/surveys/s1/close",
       "POST /api/app/surveys/s1/reopen",
       "POST /api/app/surveys/s1/archive",
+      "POST /api/app/surveys/s1/restore",
     ]);
     expect(await requests[1]!.json()).toEqual({ title: "New title" });
     expect(await requests[2]!.json()).toEqual({ title: "Copy of Survey" });

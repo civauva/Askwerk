@@ -1,0 +1,66 @@
+{
+  "name": "A ticked contact question that does not exist, or does not come after the notice, is ignored with a warning (AWK-101)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "n",
+            "variable": "PRIVACY",
+            "type": "privacy",
+            "text": {
+              "de": "Informationen zum Datenschutz",
+              "en": "Information on data protection"
+            },
+            "notice": {
+              "de": "Wir speichern Ihre Antworten.",
+              "en": "We store your answers."
+            },
+            "required": false,
+            "privacy": {
+              "mode": "contact",
+              "contact": [
+                "q1",
+                "gone",
+                "n"
+              ]
+            }
+          },
+          {
+            "id": "q1",
+            "variable": "Q1",
+            "type": "rating",
+            "text": {
+              "de": "Frage q1",
+              "en": "Question q1"
+            },
+            "required": false,
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "privacy-contact-unknown",
+      "severity": "warning",
+      "path": "pages/0/questions/0/privacy/contact/1"
+    },
+    {
+      "code": "privacy-contact-unknown",
+      "severity": "warning",
+      "path": "pages/0/questions/0/privacy/contact/2"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "id": "spende",
+  "name": {
+    "de": "Spende",
+    "en": "Giving"
+  },
+  "description": {
+    "de": "Ein Dankesbrief auf tiefem Petrol, ruhig und klar.",
+    "en": "A thank-you letter on deep teal, calm and clear."
+  },
+  "tags": [
+    "calm"
+  ],
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#0b6b5e",
+      "onAccent": "#ffffff",
+      "background": "#f3f6f4",
+      "surface": "#ffffff",
+      "text": "#1c2a27",
+      "muted": "#55645f",
+      "line": "#dbe5e0"
+    },
+    "fonts": {
+      "heading": {
+        "family": "IBM Plex Serif"
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "scale": "l",
+    "spacing": "normal",
+    "corners": "rounded",
+    "buttons": "filled",
+    "controls": "tiles",
+    "progress": "bar",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "font": "heading",
+        "numbered": true
+      },
+      "choices": {
+        "columns": "auto",
+        "selected": "accent"
+      },
+      "rating": {
+        "selected": "fill"
+      },
+      "matrix": {
+        "header": "tinted"
+      },
+      "textBlock": {
+        "style": "tinted"
+      }
+    },
+    "pages": {
+      "header": {
+        "organisation": true
+      },
+      "welcome": {
+        "layout": "left",
+        "style": "letter"
+      },
+      "questions": {
+        "cards": true
+      },
+      "end": {
+        "layout": "centre"
+      }
+    },
+    "motion": "full",
+    "email": {
+      "header": "logo"
+    },
+    "pdf": {
+      "header": "full",
+      "numbered": true
+    }
+  }
+}

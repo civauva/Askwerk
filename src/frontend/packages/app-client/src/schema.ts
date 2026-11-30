@@ -184,6 +184,17 @@ export interface paths {
                         "text/json": components["schemas"]["EmbedSessionResponse"];
                     };
                 };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["EmbedProblem"];
+                        "application/json": components["schemas"]["EmbedProblem"];
+                        "text/json": components["schemas"]["EmbedProblem"];
+                    };
+                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -281,7 +292,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The organisation's themes, the default first. */
+        /** The organisation's themes, the default first, each with how many kits and surveys use it (W49c). */
         get: {
             parameters: {
                 query?: never;
@@ -305,7 +316,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** A new theme; the organisation's first becomes the default. */
+        /** A new theme; never the default until someone makes it so (AWK-102). */
         post: {
             parameters: {
                 query?: never;
@@ -346,6 +357,149 @@ export interface paths {
                 };
                 /** @description Forbidden */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/themes/{id}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A partner offers a theme to its customers, or stops (W52, AWK-85). Customers use it read-only and follow its changes;
+         *     when it is withdrawn, their surveys that use it keep its tokens as their own look.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The theme. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OfferRequest"];
+                    "text/json": components["schemas"]["OfferRequest"];
+                    "application/*+json": components["schemas"]["OfferRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ThemeProblem"];
+                        "application/json": components["schemas"]["ThemeProblem"];
+                        "text/json": components["schemas"]["ThemeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/themes/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes the organisation's own, editable copy of its partner's theme (W52, AWK-85). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner's theme. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CreatedThemeResponse"];
+                        "application/json": components["schemas"]["CreatedThemeResponse"];
+                        "text/json": components["schemas"]["CreatedThemeResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -434,7 +588,10 @@ export interface paths {
             };
         };
         post?: never;
-        /** Deletes a theme that is not the default; surveys that used it go back to the default. */
+        /**
+         * Deletes a theme; surveys that used it go back to the default. Deleting the default leaves the organisation with
+         *     none: its surveys then use Askwerk's (AWK-99).
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -474,17 +631,6 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ThemeProblem"];
-                        "application/json": components["schemas"]["ThemeProblem"];
-                        "text/json": components["schemas"]["ThemeProblem"];
                     };
                 };
             };
@@ -547,7 +693,53 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
+        /**
+         * The theme is no longer the default (AWK-99): the organisation has none, and surveys without a theme of their own
+         *     use Askwerk's (or its partner's) until another is made the default.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The theme. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -560,7 +752,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Askwerk's templates, then the organisation's by age. */
+        /** Askwerk's templates, then the organisation's by age; ours with their theme and how many surveys were made from them (W49c). */
         get: {
             parameters: {
                 query?: never;
@@ -632,6 +824,83 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/templates/{id}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A partner offers one of its kits to its customers, or stops (W52, AWK-85); they read its current version. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The kit. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OfferRequest"];
+                    "text/json": components["schemas"]["OfferRequest"];
+                    "application/*+json": components["schemas"]["OfferRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ThemeProblem"];
+                        "application/json": components["schemas"]["ThemeProblem"];
+                        "text/json": components["schemas"]["ThemeProblem"];
                     };
                 };
             };
@@ -1120,6 +1389,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1182,6 +1462,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
             };
         };
         options?: never;
@@ -1212,6 +1503,8 @@ export interface paths {
                     limit?: number | string;
                     /** @description Also each survey's front page and look, for the Cards view (W32). */
                     cards?: boolean;
+                    /** @description false leaves the demo surveys out of the page and the counts (W48, AWK-78). */
+                    demos?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -1409,6 +1702,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
                     };
                 };
             };
@@ -1789,6 +2093,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -1847,6 +2162,87 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Brings an archived survey back into the list (AWK-100): closed when it was ever published, else a draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
                     };
                 };
             };
@@ -1959,6 +2355,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
                     };
                 };
             };
@@ -2327,6 +2734,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -2370,6 +2788,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
                     };
                 };
             };
@@ -2445,6 +2874,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
                     };
                 };
             };
@@ -3229,6 +3669,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/account/demos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Whether this person's survey lists show the demo surveys (W48, AWK-78), switched beside the list's filters. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DemosRequest"];
+                    "text/json": components["schemas"]["DemosRequest"];
+                    "application/*+json": components["schemas"]["DemosRequest"];
+                };
+            };
+            responses: {
+                /** @description 204. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/account/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Where Play opens the preview for this person: tab (a new tab) or panel (the side panel). */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlayRequest"];
+                    "text/json": components["schemas"]["PlayRequest"];
+                    "application/*+json": components["schemas"]["PlayRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/account/seen-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The newest version whose What's new this person has seen (W51, AWK-84), so it opens once per person, on any device. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SeenVersionRequest"];
+                    "text/json": components["schemas"]["SeenVersionRequest"];
+                    "application/*+json": components["schemas"]["SeenVersionRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/account/view": {
         parameters: {
             query?: never;
@@ -3237,7 +3822,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Simple or Advanced (W45, AWK-71): what the app shows this person, switched from their menu. */
+        /**
+         * Simple or Advanced (W45, AWK-71). Obsolete since W50 (AWK-83): the app shows everyone one view and no longer reads
+         *     the stored choice; the endpoint and the column stay so older clients keep working.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -4312,7 +4900,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Starts a response on the first page and gives the browser its resume token. */
+        /**
+         * Starts a response on the first page and gives the browser its resume token. A personal link has one response
+         *     (AWK-100): starting it again, on any device, goes on with that person's unfinished response. Answers given with
+         *     the start (an answer clicked in the invitation email) are checked one by one and stored at once. A survey whose
+         *     privacy notice must be agreed to (AWK-101) starts only with that agreement, and nothing else is taken with the
+         *     start: nothing is stored for someone who did not agree. A person's unfinished response that holds the agreement
+         *     goes on without it being given again.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -4332,6 +4927,17 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunResponse"];
+                        "application/json": components["schemas"]["RunResponse"];
+                        "text/json": components["schemas"]["RunResponse"];
+                    };
+                };
                 /** @description Created */
                 201: {
                     headers: {
@@ -4341,6 +4947,17 @@ export interface paths {
                         "text/plain": components["schemas"]["RunResponse"];
                         "application/json": components["schemas"]["RunResponse"];
                         "text/json": components["schemas"]["RunResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
                 /** @description Not Found */
@@ -4367,7 +4984,57 @@ export interface paths {
                 };
             };
         };
-        delete?: never;
+        /**
+         * Withdraws the caller's own unfinished response (AWK-101): the response and its answers are deleted, and so is the
+         *     resume cookie. Only the fact is logged, with the survey, nothing about the respondent; webhooks get
+         *     response.withdrawn (AWK-102), so systems that copied the response can drop it.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description A personal link's token: its response, on whatever device it is answered. */
+                    t?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunProblem"];
+                        "application/json": components["schemas"]["RunProblem"];
+                        "text/json": components["schemas"]["RunProblem"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4381,10 +5048,17 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Saves one page after checking every answer on it; the response continues on the next page. */
+        /**
+         * Saves one page after checking every answer on it; the response continues on the next page. Without agreement to
+         *     a "May agree to contact" notice (AWK-101), the contact questions' answers are not stored, and those stored
+         *     before on any page are deleted.
+         */
         put: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description A personal link's token: its response, on whatever device it is answered. */
+                    t?: string;
+                };
                 header?: never;
                 path: {
                     /** @description The survey. */
@@ -4441,6 +5115,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/run/{surveyId}/response/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attaches a file to a file upload question of the caller's unfinished response (AWK-102). The file is told by its
+         *     content, never by its name: it must be one of the kinds the question takes, at most 10 MB, and the question must
+         *     have room for it. The answer names the file once its page is saved.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description A personal link's token: its response, on whatever device it is answered. */
+                    t?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & {
+                        question?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunFile"];
+                        "application/json": components["schemas"]["RunFile"];
+                        "text/json": components["schemas"]["RunFile"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunProblem"];
+                        "application/json": components["schemas"]["RunProblem"];
+                        "text/json": components["schemas"]["RunProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/run/{surveyId}/response/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a file from the caller's unfinished response (AWK-102): the file is deleted and the answer no longer names it. */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description A personal link's token: its response, on whatever device it is answered. */
+                    t?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                    /** @description The file. */
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunProblem"];
+                        "application/json": components["schemas"]["RunProblem"];
+                        "text/json": components["schemas"]["RunProblem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/run/{surveyId}/response/complete": {
         parameters: {
             query?: never;
@@ -4453,7 +5281,10 @@ export interface paths {
         /** Finishes the response once every required question has an answer. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description A personal link's token: its response, on whatever device it is answered. */
+                    t?: string;
+                };
                 header?: never;
                 path: {
                     /** @description The survey. */
@@ -4578,6 +5409,218 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/embed/person": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's responses, newest first. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PersonResponses"];
+                        "application/json": components["schemas"]["PersonResponses"];
+                        "text/json": components["schemas"]["PersonResponses"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/embed/person/responses/{responseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the person's responses, every question with its answer, in the language it was answered in. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The response. */
+                    responseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PersonResponse"];
+                        "application/json": components["schemas"]["PersonResponse"];
+                        "text/json": components["schemas"]["PersonResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{surveyId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads one attached file. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                    /** @description The file. */
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{surveyId}/questions/{questionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads all files of a file upload question as one ZIP. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                    /** @description The question's id in the definition. */
+                    questionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4772,6 +5815,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The running version and the notes of every version, newest first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description de or en; the notes fall back to English where a language is missing. */
+                    language?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ReleasesResponse"];
+                        "application/json": components["schemas"]["ReleasesResponse"];
+                        "text/json": components["schemas"]["ReleasesResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/releases/{version}/images/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A screenshot of a version's notes; only pictures (png, webp) that are in that version's folder. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The version, e.g. 1.5.0. */
+                    version: string;
+                    /** @description The picture's file name. */
+                    file: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/pictures": {
         parameters: {
             query?: never;
@@ -4921,6 +6066,362 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/partner/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All customers (W52 section 2): totals and one row per customer with counts only. Owners and admins of the partner
+         *     see every customer; the rest of the team the customers they work in.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CustomersOverview"];
+                        "application/json": components["schemas"]["CustomersOverview"];
+                        "text/json": components["schemas"]["CustomersOverview"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * A new customer in one step (W52 section 3): its own organisation, linked to the partner, with the partner's library
+         *     as chosen and the team's access in place at once; optionally one of the customer's people is invited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateCustomerRequest"];
+                    "text/json": components["schemas"]["CreateCustomerRequest"];
+                    "application/*+json": components["schemas"]["CreateCustomerRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CreatedCustomerResponse"];
+                        "application/json": components["schemas"]["CreatedCustomerResponse"];
+                        "text/json": components["schemas"]["CreatedCustomerResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/partner/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** The partner ends the partnership with a customer (W52): its team leaves; the customer stays as it is. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The customer. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/partner/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The partner's team and its roles in the customers (W52 section 4): each member's role in all customers, or only chosen
+         *     ones, with exceptions per customer.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PartnerTeamResponse"];
+                        "application/json": components["schemas"]["PartnerTeamResponse"];
+                        "text/json": components["schemas"]["PartnerTeamResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/partner/team/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets a team member's roles in the customers (W52): a role in all with exceptions, or only chosen customers. Applies
+         *     at once in every customer; admins do not change owners'.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The team member. */
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangePartnerAccessRequest"];
+                    "text/json": components["schemas"]["ChangePartnerAccessRequest"];
+                    "application/*+json": components["schemas"]["ChangePartnerAccessRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/partnership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * The customer's owner ends the partnership (W52): the partner's team leaves at once, the organisation stays as it is,
+         *     and the partner's owners learn of it from their audit log and, when email is set up, by email.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/contacts": {
         parameters: {
             query?: never;
@@ -4928,7 +6429,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The contacts a page at a time, by name, with their groups, how many surveys they were invited to and answered, and the group and state counts. */
+        /** The contacts a page at a time, by last name, then first name, with their groups, how many surveys they were invited to and answered, and the group and state counts. */
         get: {
             parameters: {
                 query?: {
@@ -5204,6 +6705,80 @@ export interface paths {
                 };
                 /** @description Forbidden */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/contacts/groups/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deletes an empty contact group (AWK-102); a group with people in it is kept. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactGroupName"];
+                    "text/json": components["schemas"]["ContactGroupName"];
+                    "application/*+json": components["schemas"]["ContactGroupName"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5630,6 +7205,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParticipantProblem"];
+                        "application/json": components["schemas"]["ParticipantProblem"];
+                        "text/json": components["schemas"]["ParticipantProblem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -5698,6 +7284,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParticipantProblem"];
+                        "application/json": components["schemas"]["ParticipantProblem"];
+                        "text/json": components["schemas"]["ParticipantProblem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -5741,7 +7338,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SendingResponse"];
+                        "application/json": components["schemas"]["SendingResponse"];
+                        "text/json": components["schemas"]["SendingResponse"];
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -5844,6 +7445,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParticipantProblem"];
+                        "application/json": components["schemas"]["ParticipantProblem"];
+                        "text/json": components["schemas"]["ParticipantProblem"];
                     };
                 };
             };
@@ -6010,6 +7622,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParticipantProblem"];
+                        "application/json": components["schemas"]["ParticipantProblem"];
+                        "text/json": components["schemas"]["ParticipantProblem"];
                     };
                 };
             };
@@ -6274,7 +7897,11 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "text/plain": components["schemas"]["SendingResponse"];
+                        "application/json": components["schemas"]["SendingResponse"];
+                        "text/json": components["schemas"]["SendingResponse"];
+                    };
                 };
                 /** @description Forbidden */
                 403: {
@@ -6380,6 +8007,17 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ParticipantProblem"];
+                        "application/json": components["schemas"]["ParticipantProblem"];
+                        "text/json": components["schemas"]["ParticipantProblem"];
                     };
                 };
             };
@@ -6563,6 +8201,237 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/organisation/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets the organisation's logo (AWK-102) to one of its uploaded images; owners and admins. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrganisationLogoRequest"];
+                    "text/json": components["schemas"]["OrganisationLogoRequest"];
+                    "application/*+json": components["schemas"]["OrganisationLogoRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganisationProblem"];
+                        "application/json": components["schemas"]["OrganisationProblem"];
+                        "text/json": components["schemas"]["OrganisationProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes the organisation's logo (AWK-102); owners and admins. The image itself stays uploaded. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganisationProblem"];
+                        "application/json": components["schemas"]["OrganisationProblem"];
+                        "text/json": components["schemas"]["OrganisationProblem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/organisation/logos/{tenantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo of one of the signed-in user's organisations (AWK-102), for the sidebar and the organisation menu; the
+         *     database gives it only for organisations the user is a member of.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The organisation. */
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/organisation/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switches Contacts on or off (W59); owners and admins. A partner's choice counts for its customers too; a customer
+         *     of a partner cannot change it. The contacts are kept either way.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ContactsSettingRequest"];
+                    "text/json": components["schemas"]["ContactsSettingRequest"];
+                    "application/*+json": components["schemas"]["ContactsSettingRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganisationProblem"];
+                        "application/json": components["schemas"]["OrganisationProblem"];
+                        "text/json": components["schemas"]["OrganisationProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/organisation/transfer": {
         parameters: {
             query?: never;
@@ -6633,7 +8502,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The three message texts; Askwerk's own where the organisation has none. */
+        /** The three message texts, Askwerk's own where the organisation has none, and every placeholder a text may use. */
         get: {
             parameters: {
                 query?: never;
@@ -6643,7 +8512,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The texts. */
+                /** @description The texts and the placeholders. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7887,6 +9756,177 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/organisations/{id}/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Makes an organisation a partner, or not (W52, AWK-85): a partner supports customer organisations. A customer cannot
+         *     be one; a partner with customers stays one until they have left.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The organisation. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarkPartnerRequest"];
+                    "text/json": components["schemas"]["MarkPartnerRequest"];
+                    "application/*+json": components["schemas"]["MarkPartnerRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganisationProblemResponse"];
+                        "application/json": components["schemas"]["OrganisationProblemResponse"];
+                        "text/json": components["schemas"]["OrganisationProblemResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/organisations/{id}/supported-by": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chooses the partner that supports an organisation (W52, AWK-85), or none: its team gets access at once; a previous
+         *     partnership ends first. Null ends the partnership.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The organisation. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SupportedByRequest"];
+                    "text/json": components["schemas"]["SupportedByRequest"];
+                    "application/*+json": components["schemas"]["SupportedByRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9273,6 +11313,17 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -9389,6 +11440,539 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's file deliveries, newest first. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryList"];
+                        "application/json": components["schemas"]["FileDeliveryList"];
+                        "text/json": components["schemas"]["FileDeliveryList"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates a file delivery and plans its first run. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FileDeliveryRequest"];
+                    "text/json": components["schemas"]["FileDeliveryRequest"];
+                    "application/*+json": components["schemas"]["FileDeliveryRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryView"];
+                        "application/json": components["schemas"]["FileDeliveryView"];
+                        "text/json": components["schemas"]["FileDeliveryView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One file delivery with its last runs. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryDetail"];
+                        "application/json": components["schemas"]["FileDeliveryDetail"];
+                        "text/json": components["schemas"]["FileDeliveryDetail"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        /** Changes a file delivery; its plan starts again. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FileDeliveryRequest"];
+                    "text/json": components["schemas"]["FileDeliveryRequest"];
+                    "application/*+json": components["schemas"]["FileDeliveryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryView"];
+                        "application/json": components["schemas"]["FileDeliveryView"];
+                        "text/json": components["schemas"]["FileDeliveryView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Deletes a file delivery with its runs. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a test file now (or, for people in, looks into the folder); moves nothing on. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs the delivery now, as if it were planned; the plan stays as it is. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}/paused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pauses the delivery, or lets it run again. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FileDeliveryPauseRequest"];
+                    "text/json": components["schemas"]["FileDeliveryPauseRequest"];
+                    "application/*+json": components["schemas"]["FileDeliveryPauseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryView"];
+                        "application/json": components["schemas"]["FileDeliveryView"];
+                        "text/json": components["schemas"]["FileDeliveryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}/trust-new-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trusts the SFTP server's new key: forgets the pinned one, so the next connection pins it again. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryView"];
+                        "application/json": components["schemas"]["FileDeliveryView"];
+                        "text/json": components["schemas"]["FileDeliveryView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9959,6 +12543,1006 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's bridges and their mappings. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeList"];
+                        "application/json": components["schemas"]["BridgeList"];
+                        "text/json": components["schemas"]["BridgeList"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Pairs the bridge that shows this code, with a key that reads surveys and answers. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgePairRequest"];
+                    "text/json": components["schemas"]["BridgePairRequest"];
+                    "application/*+json": components["schemas"]["BridgePairRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeView"];
+                        "application/json": components["schemas"]["BridgeView"];
+                        "text/json": components["schemas"]["BridgeView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Renames a bridge. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The bridge. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgeRenameRequest"];
+                    "text/json": components["schemas"]["BridgeRenameRequest"];
+                    "application/*+json": components["schemas"]["BridgeRenameRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeView"];
+                        "application/json": components["schemas"]["BridgeView"];
+                        "text/json": components["schemas"]["BridgeView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes a bridge: its key stops at once, its mappings go. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The bridge. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One mapping with its runs, what happened to each response lately, the counts, and its versions. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeMappingDetail"];
+                        "application/json": components["schemas"]["BridgeMappingDetail"];
+                        "text/json": components["schemas"]["BridgeMappingDetail"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        /** Saves a new version of a mapping; where it stands is kept, so nothing is written twice. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgeMappingRequest"];
+                    "text/json": components["schemas"]["BridgeMappingRequest"];
+                    "application/*+json": components["schemas"]["BridgeMappingRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeMappingView"];
+                        "application/json": components["schemas"]["BridgeMappingView"];
+                        "text/json": components["schemas"]["BridgeMappingView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes a mapping; the bridge stops writing it. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sets up what a bridge writes; checked against what the bridge reported. Saved as version 1. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgeMappingRequest"];
+                    "text/json": components["schemas"]["BridgeMappingRequest"];
+                    "application/*+json": components["schemas"]["BridgeMappingRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeMappingView"];
+                        "application/json": components["schemas"]["BridgeMappingView"];
+                        "text/json": components["schemas"]["BridgeMappingView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/{id}/versions/{number}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goes back to an earlier version: saved again as the newest, so the way back can be undone too. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                    /** @description The version to go back to. */
+                    number: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeMappingView"];
+                        "application/json": components["schemas"]["BridgeMappingView"];
+                        "text/json": components["schemas"]["BridgeMappingView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/{id}/paused": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pauses a mapping, or lets it run again. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgeMappingPauseRequest"];
+                    "text/json": components["schemas"]["BridgeMappingPauseRequest"];
+                    "application/*+json": components["schemas"]["BridgeMappingPauseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeMappingView"];
+                        "application/json": components["schemas"]["BridgeMappingView"];
+                        "text/json": components["schemas"]["BridgeMappingView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the bridge for a test: it writes the newest 50 responses and rolls everything back. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the bridge to write the skipped and failed responses again, after a fix. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/mappings/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The live preview: what the steps would do for a real response of the survey (the newest completed, or the one
+         *     before with skip): the rows per table, the look-ups, the files; what is still wrong with each step, and the
+         *     questions a step does not map yet. Nothing is written anywhere; values from the lead system show as arrows.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgePreviewRequest"];
+                    "text/json": components["schemas"]["BridgePreviewRequest"];
+                    "application/*+json": components["schemas"]["BridgePreviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgePreview"];
+                        "application/json": components["schemas"]["BridgePreview"];
+                        "text/json": components["schemas"]["BridgePreview"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's own recipes, saved from mappings or imported from a file. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeRecipeView"][];
+                        "application/json": components["schemas"]["BridgeRecipeView"][];
+                        "text/json": components["schemas"]["BridgeRecipeView"][];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Keeps a recipe: the steps of a mapping, or of a file someone imported. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BridgeRecipeRequest"];
+                    "text/json": components["schemas"]["BridgeRecipeRequest"];
+                    "application/*+json": components["schemas"]["BridgeRecipeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeRecipeView"];
+                        "application/json": components["schemas"]["BridgeRecipeView"];
+                        "text/json": components["schemas"]["BridgeRecipeView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/bridges/recipes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a recipe; mappings started from it stay. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The recipe. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10977,6 +14561,25 @@ export interface components {
             text: string;
             /** @description The answer as text; null when not answered. */
             value: null | string;
+            /** @description The privacy notice: whether agreed; null for every other question (AWK-101). */
+            agreed?: null | boolean;
+            /** @description File uploads: the attached files, each downloaded at /api/app/surveys/{surveyId}/files/{id} (AWK-102). */
+            files?: null | components["schemas"]["AnswerFile"][];
+        };
+        /** @description A file uploaded for a file upload question (AWK-102). */
+        AnswerFile: {
+            /**
+             * Format: uuid
+             * @description The file's id on the server.
+             */
+            id: string;
+            /** @description Its name as uploaded. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            size: number | string;
         };
         /**
          * @description One answer as the runner sends it (AWK-6). Which fields are used depends on the question type: option (single,
@@ -11007,6 +14610,8 @@ export interface components {
             order?: null | string[];
             /** @description The respondent chose "Don't know". */
             dontKnow?: null | boolean;
+            /** @description File uploads (AWK-102): the files uploaded for the question. */
+            files?: null | components["schemas"]["AnswerFile"][];
             /** @description Whether nothing was answered. */
             isEmpty?: boolean;
         };
@@ -11140,6 +14745,393 @@ export interface components {
              */
             max?: null | number | string;
         };
+        /** @description A bridge's connection as the screen shows it. */
+        BridgeConnectionView: {
+            /** @description Name at the bridge. */
+            name: string;
+            /** @description sqlserver, postgresql or mysql. */
+            provider: string;
+            /** @description Database version. */
+            version: null | string;
+            /** @description Whether the bridge reached it. */
+            reachable: boolean;
+            /** @description Why not. */
+            error: null | string;
+            /** @description Its tables and columns. */
+            tables: components["schemas"]["TableInfo"][];
+        };
+        /** @description A bridge's folder for files as the screen shows it. */
+        BridgeFolderView: {
+            /** @description Name at the bridge. */
+            name: string;
+            /** @description folder or sftp. */
+            kind: string;
+            /** @description Whether the bridge reached it. */
+            reachable: boolean;
+            /** @description Why not. */
+            error: null | string;
+        };
+        /** @description Bridges and mappings. */
+        BridgeList: {
+            /** @description The bridges, oldest first. */
+            bridges: components["schemas"]["BridgeView"][];
+            /** @description Their mappings. */
+            mappings: components["schemas"]["BridgeMappingView"][];
+        };
+        /** @description A mapping with its runs, responses, counts and versions. */
+        BridgeMappingDetail: {
+            /** @description The mapping. */
+            mapping: components["schemas"]["BridgeMappingView"];
+            /** @description Last runs, newest first. */
+            runs: components["schemas"]["BridgeRunView"][];
+            /** @description The latest responses' fates, newest first. */
+            writes: components["schemas"]["BridgeWriteView"][];
+            /** @description Counts. */
+            stats: components["schemas"]["BridgeMappingStats"];
+            /** @description Saved versions, newest first. */
+            versions: components["schemas"]["BridgeVersionView"][];
+        };
+        /** @description Pausing a mapping. */
+        BridgeMappingPauseRequest: {
+            /** @description Whether it is paused. */
+            paused: boolean;
+        };
+        /** @description What a bridge writes. */
+        BridgeMappingRequest: {
+            /**
+             * Format: uuid
+             * @description The bridge.
+             */
+            bridgeId: string;
+            /** @description Name. */
+            name: null | string;
+            /** @description The bridge's connection; empty when it only writes files. */
+            connection: null | string;
+            settings: null | components["schemas"]["MappingSettings"];
+            /** @description The surveys. */
+            surveyIds: null | string[];
+            /** @description What the version says about itself, e.g. "from the recipe CRM style". */
+            note?: null | string;
+        };
+        /** @description A mapping's counts. */
+        BridgeMappingStats: {
+            /**
+             * Format: int32
+             * @description Responses written today (UTC).
+             */
+            writtenToday: number | string;
+            /**
+             * Format: int32
+             * @description Completed responses after where it stands.
+             */
+            waiting: number | string;
+            /**
+             * Format: int32
+             * @description Responses skipped, waiting to be written again.
+             */
+            skipped: number | string;
+            /**
+             * Format: int32
+             * @description Responses failed, waiting to be written again.
+             */
+            failed: number | string;
+            /**
+             * Format: date-time
+             * @description Last run (UTC).
+             */
+            lastRunAt: null | string;
+        };
+        /** @description A survey of a mapping. */
+        BridgeMappingSurvey: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /** @description Name. */
+            title: string;
+        };
+        /** @description A mapping as the screen shows it. */
+        BridgeMappingView: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Bridge.
+             */
+            bridgeId: string;
+            /** @description Name. */
+            name: string;
+            /** @description Connection. */
+            connection: string;
+            /** @description The steps. */
+            settings: components["schemas"]["MappingSettings"];
+            /** @description Surveys. */
+            surveys: components["schemas"]["BridgeMappingSurvey"][];
+            /** @description Paused. */
+            paused: boolean;
+            /** @description A test asked for and not yet run. */
+            testWaiting: boolean;
+            /**
+             * Format: date-time
+             * @description Last run (UTC).
+             */
+            lastRunAt: null | string;
+            /** @description ok, nothing, warning or failed. */
+            lastStatus: null | string;
+            /** @description What it did. */
+            lastMessage: null | string;
+            /**
+             * Format: int32
+             * @description The saved version.
+             */
+            version: number | string;
+            /** @description Writing the skipped and failed again was asked for and not yet done. */
+            replayWaiting: boolean;
+        };
+        /** @description Pairing a bridge. */
+        BridgePairRequest: {
+            /** @description The code the bridge shows, e.g. K7Q-4WX-9P; case, spaces and dashes do not matter. */
+            code: null | string;
+            /** @description What to call it, e.g. Head office. */
+            name: null | string;
+        };
+        /** @description A live preview. */
+        BridgePreview: {
+            response: null | components["schemas"]["BridgePreviewResponse"];
+            /**
+             * Format: int32
+             * @description How many completed responses there are, to page through.
+             */
+            completed: number | string;
+            /** @description What the steps would do. */
+            tables: components["schemas"]["BridgePreviewTable"][];
+            /** @description What is still wrong. */
+            problems: components["schemas"]["RecipeProblem"][];
+            /** @description Per step, the questions it does not map yet. */
+            unmapped: {
+                [key: string]: string[];
+            };
+            /** @description The survey's questions, by their codes, to map. */
+            questions: string[];
+        };
+        /** @description A live preview. */
+        BridgePreviewRequest: {
+            /**
+             * Format: uuid
+             * @description The bridge.
+             */
+            bridgeId: string;
+            /** @description Its connection. */
+            connection: null | string;
+            settings: null | components["schemas"]["MappingSettings"];
+            /**
+             * Format: uuid
+             * @description The survey.
+             */
+            surveyId: string;
+            /**
+             * Format: int32
+             * @description 0 for the newest completed response, 1 for the one before, and so on.
+             * @default 0
+             */
+            skip: number | string;
+        };
+        /** @description The response a preview shows. */
+        BridgePreviewResponse: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /** @description The person's External ID. */
+            externalId: null | string;
+            /** @description The person's email. */
+            email: null | string;
+            /**
+             * Format: date-time
+             * @description Completed (UTC).
+             */
+            completedAt: null | string;
+        };
+        /** @description What one step does in a preview. */
+        BridgePreviewTable: {
+            /** @description The step. */
+            step: string;
+            /** @description find, insert, update, file or sql. */
+            kind: string;
+            /** @description The table, or the file's name. */
+            table: string;
+            /** @description Columns. */
+            columns: string[];
+            /** @description Values as text; "→ person.id" for a value from the lead system, "new" for a new key. */
+            rows: string[][];
+        };
+        /** @description Why a request was refused. */
+        BridgeProblem: {
+            /** @description role-not-allowed, bridge-not-found, mapping-not-found, version-not-found, recipe-not-found, bridges-too-many, mappings-too-many or recipes-too-many. */
+            code: string;
+        };
+        /** @description Keeping a recipe. */
+        BridgeRecipeRequest: {
+            /** @description Its name. */
+            name: null | string;
+            settings: null | components["schemas"]["MappingSettings"];
+        };
+        /** @description A recipe of the organisation. */
+        BridgeRecipeView: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /** @description Name. */
+            name: string;
+            /** @description The steps. */
+            settings: components["schemas"]["MappingSettings"];
+            /**
+             * Format: date-time
+             * @description When it was kept (UTC).
+             */
+            createdAt: string;
+        };
+        /** @description Renaming a bridge. */
+        BridgeRenameRequest: {
+            /** @description The name. */
+            name: null | string;
+        };
+        /** @description A run of a mapping. */
+        BridgeRunView: {
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+            /** @description ok, nothing, warning or failed. */
+            status: string;
+            /** @description A test. */
+            test: boolean;
+            /**
+             * Format: int32
+             * @description Responses written.
+             */
+            written: number | string;
+            /**
+             * Format: int32
+             * @description Responses skipped or failed.
+             */
+            failed: number | string;
+            /** @description What it did. */
+            message: string;
+            /**
+             * Format: int32
+             * @description The mapping's version it ran.
+             */
+            version: number | string;
+        };
+        /** @description A saved version. */
+        BridgeVersionView: {
+            /**
+             * Format: int32
+             * @description Its number.
+             */
+            number: number | string;
+            /** @description The mapping's name then. */
+            name: string;
+            /** @description The connection then. */
+            connection: string;
+            /** @description The steps then. */
+            settings: components["schemas"]["MappingSettings"];
+            /** @description The surveys then. */
+            surveyIds: string[];
+            /** @description What it says about itself. */
+            note: string;
+            /** @description Who saved it. */
+            savedBy: null | string;
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            savedAt: string;
+        };
+        /** @description A bridge as the screen shows it. */
+        BridgeView: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /** @description Name. */
+            name: string;
+            /** @description Program version. */
+            version: null | string;
+            /**
+             * Format: date-time
+             * @description Last call (UTC).
+             */
+            lastSeenAt: null | string;
+            /** @description Seen in the last three minutes. */
+            running: boolean;
+            /**
+             * Format: date-time
+             * @description When it last reported its tables.
+             */
+            reportedAt: null | string;
+            /** @description Whether custom SQL is switched on at the bridge. */
+            customSql: boolean;
+            /** @description What it reaches. */
+            connections: components["schemas"]["BridgeConnectionView"][];
+            /** @description Its folders for files. */
+            folders: components["schemas"]["BridgeFolderView"][];
+        };
+        /** @description What happened to a response. */
+        BridgeWriteView: {
+            /**
+             * Format: uuid
+             * @description The response.
+             */
+            responseId: string;
+            /**
+             * Format: uuid
+             * @description Its survey.
+             */
+            surveyId: string;
+            /** @description Its survey's title. */
+            surveyTitle: string;
+            /** @description The invited person's name. */
+            name: null | string;
+            /** @description Their External ID. */
+            externalId: null | string;
+            /** @description Their address. */
+            email: null | string;
+            /**
+             * Format: date-time
+             * @description When the response was completed (UTC).
+             */
+            completedAt: null | string;
+            /** @description written, skipped or failed. */
+            status: string;
+            /** @description Why, when skipped or failed. */
+            message: null | string;
+            /**
+             * Format: int32
+             * @description Rows written.
+             */
+            rows: number | string;
+            /**
+             * Format: int32
+             * @description The mapping's version.
+             */
+            version: number | string;
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+        };
         /** @description The installation's settings to save (AWK-39). */
         ChangeInstallationRequest: {
             /** @description Its name. */
@@ -11161,6 +15153,8 @@ export interface components {
             smtpPassword: null | string;
             /** @description From address. */
             smtpSender: null | string;
+            /** @description Send without STARTTLS (AWK-102), for a relay inside the network; off when not given. */
+            smtpPlain?: null | boolean;
         };
         /** @description A new name or short name. */
         ChangeOrganisationRequest: {
@@ -11168,6 +15162,15 @@ export interface components {
             name: null | string;
             /** @description The short name; unchanged when not given. */
             slug: null | string;
+        };
+        /** @description A team member's access to the customers. */
+        ChangePartnerAccessRequest: {
+            /** @description all or chosen. */
+            mode: null | string;
+            /** @description For all: admin, editor, analyst or viewer. */
+            role: null | string;
+            /** @description Customers with another role (or none). */
+            exceptions: null | components["schemas"]["PartnerCustomerRoleRequest"][];
         };
         /** @description Current and new password. */
         ChangePasswordRequest: {
@@ -11185,6 +15188,26 @@ export interface components {
         CheckPeopleRequest: {
             /** @description As the column mapping made them. */
             people: null | components["schemas"]["ParticipantInput"][];
+        };
+        /** @description A column of a lead system's table. */
+        ColumnInfo: {
+            /** @description Name. */
+            name: string;
+            /** @description text, number, date or other. */
+            type: string;
+            /** @description Must be given: not null, no default, not generated. */
+            required: boolean;
+            /** @description The database fills it, e.g. an identity. */
+            generated: boolean;
+        };
+        /** @description A column and where its value comes from. */
+        ColumnMap: {
+            /** @description The column in the lead system's table (or the file's). */
+            column: string;
+            /** @description A Sources value. */
+            from: string;
+            /** @description The text, for string Sources.Fixed. */
+            text?: null | string;
         };
         /** @description The current password, to confirm a sensitive change. */
         ConfirmPasswordRequest: {
@@ -11343,7 +15366,7 @@ export interface components {
             matchBy: string;
             /** @description works, waiting (nothing yet), warning, failing or paused. */
             health: string;
-            /** @description Why warning or failing: calls-refused, credentials-ending, credentials-ended, deliveries-failed, deliveries-failing, webhook-paused. */
+            /** @description Why warning or failing: calls-refused, credentials-ending, credentials-ended, deliveries-failed, deliveries-failing, webhook-paused, nothing-left. */
             reason: null | string;
             /**
              * Format: date-time
@@ -11433,6 +15456,11 @@ export interface components {
              */
             count: number | string;
         };
+        /** @description A contact group by its name (AWK-102). */
+        ContactGroupName: {
+            /** @description The group. */
+            group: null | string;
+        };
         /** @description Contacts into or out of a group. */
         ContactGroupRequest: {
             /** @description The chosen ones. */
@@ -11465,6 +15493,20 @@ export interface components {
             };
             /** @description Their groups; unchanged when empty on a change. */
             groups?: null | string[];
+            /** @description First name (W59). */
+            firstName?: null | string;
+            /** @description Last name (W59). */
+            lastName?: null | string;
+            /** @description Birthdate (W59). */
+            birthdate?: null | string;
+            /** @description Street and number (W59). */
+            street?: null | string;
+            /** @description ZIP code (W59). */
+            zip?: null | string;
+            /** @description City (W59). */
+            city?: null | string;
+            /** @description The External Customer ID (W59). */
+            customerId?: null | string;
         };
         /** @description One contact in the list. */
         ContactItem: {
@@ -11578,6 +15620,11 @@ export interface components {
              */
             updated: number | string;
         };
+        /** @description Contacts on or off (W59). */
+        ContactsSettingRequest: {
+            /** @description On or off. */
+            on: boolean;
+        };
         /** @description A copy of one of Askwerk's templates (W32). */
         CopyTemplateRequest: {
             /** @description The copy's name; the template's own when empty. */
@@ -11596,6 +15643,23 @@ export interface components {
              * @description 30, 90 or 365; never when empty.
              */
             expiresInDays: null | number | string;
+        };
+        /** @description A new customer (W52 section 3). */
+        CreateCustomerRequest: {
+            /** @description Its name. */
+            name: null | string;
+            /** @description Its short name; made from the name when empty. */
+            slug: null | string;
+            /** @description Start with the partner's survey kits: offered kits reach it. */
+            kits: boolean;
+            /** @description Start with the partner's themes: offered themes reach it, the partner's default is its default. */
+            themes: boolean;
+            /** @description Start with the partner's message texts: copied once. */
+            messages: boolean;
+            /** @description Someone of the customer to invite, if any. */
+            inviteEmail?: null | string;
+            /** @description Their role; editor when not given. */
+            inviteRole?: null | string;
         };
         /** @description A key just created, with its secret. */
         CreatedApiKey: {
@@ -11618,6 +15682,20 @@ export interface components {
             connection: components["schemas"]["ConnectionView"];
             /** @description Its secrets, shown this once. */
             credentials: components["schemas"]["ConnectionCredentials"];
+        };
+        /** @description The customer made. */
+        CreatedCustomerResponse: {
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
+            /** @description The partner's name. */
+            partnerName: string;
+            /** @description The invitation's link, when someone was invited. */
+            invitationLink: null | string;
+            /** @description Whether it went out by email. */
+            invitationSent: boolean;
         };
         /** @description A client just created, with its secret. */
         CreatedOAuthClient: {
@@ -11701,6 +15779,75 @@ export interface components {
             /** @description A template to start from (AWK-17); its languages replace the ones given. */
             templateId?: null | string;
         };
+        /** @description One customer, as counts only. */
+        CustomerRow: {
+            /**
+             * Format: uuid
+             * @description The organisation.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Its short name. */
+            slug: string;
+            /**
+             * Format: int32
+             * @description Published surveys still open.
+             */
+            surveysOpen: number | string;
+            /**
+             * Format: int32
+             * @description Responses started this month.
+             */
+            responsesThisMonth: number | string;
+            /**
+             * Format: date-time
+             * @description When the next open survey closes; null for none.
+             */
+            nextClosing: null | string;
+            /**
+             * Format: int32
+             * @description The customer's own members, not the partner's team.
+             */
+            people: number | string;
+            /**
+             * Format: date-time
+             * @description The latest entry in its audit log.
+             */
+            lastActivity: null | string;
+        };
+        /** @description All customers of a partner (W52 section 2). */
+        CustomersOverview: {
+            /** @description The four tiles. */
+            totals: components["schemas"]["CustomerTotals"];
+            /** @description One row per customer, by name. */
+            customers: components["schemas"]["CustomerRow"][];
+            /** @description Whether the caller may create customers (the partner's owners and admins). */
+            canCreate: boolean;
+        };
+        /** @description The overview's tiles. */
+        CustomerTotals: {
+            /**
+             * Format: int32
+             * @description Customers.
+             */
+            customers: number | string;
+            /**
+             * Format: int32
+             * @description Published surveys still open.
+             */
+            surveysOpen: number | string;
+            /**
+             * Format: int32
+             * @description Responses started this calendar month (UTC).
+             */
+            responsesThisMonth: number | string;
+            /**
+             * Format: int32
+             * @description Surveys that close within 7 days.
+             */
+            closeThisWeek: number | string;
+        };
         /** @description The range of a date question's answers. */
         DateSummary: {
             /** @description Earliest, as written. */
@@ -11750,6 +15897,11 @@ export interface components {
              * @description When it was delivered.
              */
             deliveredAt: null | string;
+        };
+        /** @description Whether the survey lists show the demo surveys (W48, AWK-78). */
+        DemosRequest: {
+            /** @description true shows them, false hides them. */
+            show: boolean;
         };
         /** @description Where the public API answers. */
         DevelopersResponse: {
@@ -11882,7 +16034,7 @@ export interface components {
             designerOrigins: string[];
             hostLook?: null | components["schemas"]["HostLook"];
         };
-        /** @description Why an embedded session did not start: token-invalid, embedding-off, no-access or survey-not-found. */
+        /** @description Why an embedded session did not start: token-invalid, embedding-off, no-access, survey-not-found or person-missing. */
         EmbedProblem: {
             /** @description The code. */
             code: string;
@@ -11904,7 +16056,7 @@ export interface components {
         EmbedSessionRequest: {
             /** @description The host's hand-over token, with the claim survey. */
             token: null | string;
-            /** @description designer (the default) or results. */
+            /** @description designer (the default), results, list, result, or person (with the claim person, W48). */
             view: null | string;
         };
         /** @description A started embedded session. */
@@ -12041,6 +16193,175 @@ export interface components {
             /** @description The language of labels; the survey's default when it does not offer it. */
             language?: null | string;
         };
+        /** @description A delivery with its runs. */
+        FileDeliveryDetail: {
+            /** @description The delivery. */
+            delivery: components["schemas"]["FileDeliveryView"];
+            /** @description The last runs, newest first. */
+            runs: components["schemas"]["FileDeliveryRunView"][];
+        };
+        /** @description The deliveries. */
+        FileDeliveryList: {
+            /** @description Newest first. */
+            items: components["schemas"]["FileDeliveryView"][];
+        };
+        /** @description Pausing a delivery. */
+        FileDeliveryPauseRequest: {
+            /** @description Whether it is paused. */
+            paused: boolean;
+        };
+        /** @description Why a request was refused. */
+        FileDeliveryProblem: {
+            /** @description role-not-allowed, delivery-not-found or deliveries-too-many. */
+            code: string;
+        };
+        /** @description What, where and when for a file delivery. */
+        FileDeliveryRequest: {
+            /** @description What the organisation calls it. */
+            name: null | string;
+            /** @description answers, links or people. */
+            kind: null | string;
+            /**
+             * Format: uuid
+             * @description The survey.
+             */
+            surveyId: null | string;
+            /** @description csv or excel (answers; links are always a ZIP with a CSV and QR codes). */
+            format: null | string;
+            /** @description wide (one row per response) or long (one row per answer). */
+            layout: null | string;
+            /** @description labels, codes or both. */
+            values: null | string;
+            /** @description The language of labels. */
+            language: null | string;
+            /** @description People in: send invitation emails; otherwise links only. */
+            sendInvitations: null | boolean;
+            /** @description sftp or email (people in: sftp only). */
+            target: null | string;
+            /** @description SFTP host. */
+            sftpHost: null | string;
+            /**
+             * Format: int32
+             * @description SFTP port (22 when empty).
+             */
+            sftpPort: null | number | string;
+            /** @description SFTP user. */
+            sftpUser: null | string;
+            /** @description SFTP folder. */
+            sftpFolder: null | string;
+            /** @description SFTP password or private key; stored encrypted, never shown again; empty keeps the old one. */
+            secret: null | string;
+            /** @description Email address. */
+            emailTo: null | string;
+            /** @description hourly, daily or soon. */
+            schedule: null | string;
+            /** @description HH:mm for daily, in the installation's time zone. */
+            dailyAt: null | string;
+        };
+        /** @description A run of a delivery. */
+        FileDeliveryRunView: {
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+            /** @description ok, nothing, warning or failed. */
+            status: string;
+            /** @description Whether it was a test. */
+            test: boolean;
+            /**
+             * Format: int32
+             * @description Rows or people moved.
+             */
+            rows: number | string;
+            /** @description The file. */
+            fileName: null | string;
+            /** @description What it did. */
+            message: string;
+        };
+        /** @description A file delivery as the screen shows it; never its secret. */
+        FileDeliveryView: {
+            /**
+             * Format: uuid
+             * @description Id.
+             */
+            id: string;
+            /** @description Name. */
+            name: string;
+            /** @description answers, links or people. */
+            kind: string;
+            /**
+             * Format: uuid
+             * @description The survey.
+             */
+            surveyId: string;
+            /** @description The survey's name. */
+            surveyTitle: string;
+            /** @description csv or excel. */
+            format: string;
+            /** @description wide or long. */
+            layout: null | string;
+            /** @description labels, codes or both. */
+            values: null | string;
+            /** @description Labels' language. */
+            language: null | string;
+            /** @description People in sends invitation emails. */
+            sendInvitations: boolean;
+            /** @description sftp or email. */
+            target: string;
+            /** @description SFTP host. */
+            sftpHost: null | string;
+            /**
+             * Format: int32
+             * @description SFTP port.
+             */
+            sftpPort: number | string;
+            /** @description SFTP user. */
+            sftpUser: null | string;
+            /** @description SFTP folder. */
+            sftpFolder: null | string;
+            /** @description Whether a password or key is set. */
+            hasSecret: boolean;
+            /** @description The pinned host key fingerprint. */
+            hostKey: null | string;
+            /** @description Email address. */
+            emailTo: null | string;
+            /** @description hourly, daily or soon. */
+            schedule: string;
+            /** @description HH:mm. */
+            dailyAt: null | string;
+            /** @description Whether it is paused. */
+            paused: boolean;
+            /**
+             * Format: date-time
+             * @description The next planned run (UTC).
+             */
+            nextRunAt: null | string;
+            /**
+             * Format: date-time
+             * @description The last run (UTC).
+             */
+            lastRunAt: null | string;
+            /** @description ok, nothing, warning or failed. */
+            lastStatus: null | string;
+            /** @description What the last run did. */
+            lastMessage: null | string;
+        };
+        /** @description A file upload's files (AWK-102). */
+        FileSummary: {
+            /**
+             * Format: int32
+             * @description Files the responses hold.
+             */
+            count: number | string;
+            /**
+             * Format: int64
+             * @description Their size together.
+             */
+            bytes: number | string;
+            /** @description The latest few, newest first. */
+            latest: components["schemas"]["ResultFile"][];
+        };
         /**
          * @description The host look (W37): what drop-in components follow in a host app. Only safe values: colours (#hex, rgb(), hsl()),
          *     a plain font list, corners of 0 to 24 px.
@@ -12094,6 +16415,8 @@ export interface components {
             password: null | string;
             /** @description From address. */
             sender: null | string;
+            /** @description Send without STARTTLS (AWK-102). */
+            plain?: null | boolean;
         };
         /** @description One organisation of the installation. */
         InstallationOrganisation: {
@@ -12135,6 +16458,20 @@ export interface components {
              * @description For a deleted organisation, when its data is removed (AWK-39).
              */
             removesAt?: null | string;
+            /** @description Gets whether it is a partner (W52, AWK-85). */
+            isPartner?: boolean;
+            /**
+             * Format: uuid
+             * @description Gets the partner that supports it, if any.
+             */
+            partnerId?: null | string;
+            /** @description Gets that partner's name. */
+            partnerName?: null | string;
+            /**
+             * Format: int32
+             * @description Gets a partner's customers.
+             */
+            customers?: number | string;
         };
         /** @description Every organisation, with totals. */
         InstallationOrganisationList: {
@@ -12188,6 +16525,11 @@ export interface components {
             smtpSender?: null | string;
             /** @description What the configuration fixes: baseAddress always, and name, defaultLanguage, timeZone or email. */
             locked?: null | string[];
+            /**
+             * @description Whether mail goes without STARTTLS (AWK-102).
+             * @default false
+             */
+            smtpPlain: boolean;
         };
         /** @description Public facts of the installation. */
         InstanceResponse: {
@@ -12347,6 +16689,41 @@ export interface components {
              */
             count: number | string;
         };
+        /** @description The kit a survey was made from (W49c). */
+        KitLink: {
+            /** @description "askwerk:…" or the organisation's template id. */
+            id: string;
+            /** @description Its name; Askwerk's in English. */
+            name: string;
+            /** @description Askwerk's kits: the name per language. */
+            names: null | {
+                [key: string]: string;
+            };
+        };
+        /** @description A kit being edited (W49c). */
+        KitResponse: {
+            /** @description The template id. */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: int32
+             * @description How many surveys, not deleted, were made from it.
+             */
+            surveysMade: number | string;
+        };
+        /** @description The theme a kit picked (W49c). */
+        KitThemeResponse: {
+            /**
+             * Format: uuid
+             * @description The theme.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Its accent colour, for the chip's dot. */
+            accent: null | string;
+        };
         /** @description The last delivery of a webhook. */
         LastDeliveryView: {
             /** @description pending, delivered or failed. */
@@ -12371,6 +16748,68 @@ export interface components {
             line: number | string;
             /** @description What it says. */
             text: string;
+        };
+        /** @description A bridge mapping: its steps, run once per response in one transaction. */
+        MappingSettings: {
+            /** @description The start it came from, a RecipeKinds value. */
+            recipe: string;
+            /** @description The steps, in order. */
+            steps: components["schemas"]["MappingStep"][];
+            /**
+             * @description An OnChange value.
+             * @default replace
+             */
+            onChange: string;
+        };
+        /** @description A step of a mapping. One shape for every kind; each kind uses some of the fields (see StepKinds). */
+        MappingStep: {
+            /** @description A StepKinds value. */
+            kind: string;
+            /** @description Its result's name, which later steps use, e.g. person. */
+            name: string;
+            /** @description What the screen calls it, e.g. Find the person. */
+            title?: null | string;
+            /** @description Find, Create, Copy from, For each answer: the table. */
+            table?: null | string;
+            /** @description The columns written; Find: also those set when it creates the row; Write a file: the file's. */
+            columns?: null | components["schemas"]["ColumnMap"][];
+            /** @description Find: the columns it looks by, and their values. */
+            where?: null | components["schemas"]["ColumnMap"][];
+            /** @description Find: a Missing value. */
+            missing?: null | string;
+            /** @description Find: the column read as its result; Create, Copy from, For each answer: the key the database fills. */
+            key?: null | string;
+            /** @description Update and Copy from: the earlier step; Translate: the source translated. */
+            of?: null | string;
+            /** @description Translate: the value table. */
+            values?: null | components["schemas"]["TranslateValue"][];
+            /** @description Translate: keep (the value as it is) or empty, for values not in the table. */
+            otherwise?: null | string;
+            /** @description For each answer: variable or question; Write a file: response, round or day; Custom SQL: response or answer. */
+            per?: null | string;
+            /** @description For each answer: the questions mapped to the lead system's codes; empty writes all as they are. */
+            questions?: null | components["schemas"]["QuestionMap"][];
+            /** @description For each answer with questions mapped: write, text or skip for the others. */
+            others?: null | string;
+            /** @description Write a file: the bridge's folder, by name. */
+            folder?: null | string;
+            /** @description Write a file: csv or xlsx. */
+            format?: null | string;
+            /** @description Write a file: the name, e.g. answers-{date}.csv. */
+            fileName?: null | string;
+            /** @description Write a file: response or answer, one row each. */
+            rows?: null | string;
+            /** @description Custom SQL: the statement, with placeholders such as @response.id. */
+            sql?: null | string;
+            /** @description The columns, never null. */
+            columnList?: null | components["schemas"]["ColumnMap"][];
+            /** @description The look-up columns, never null. */
+            whereList?: null | components["schemas"]["ColumnMap"][];
+        };
+        /** @description Whether an organisation is a partner (W52). */
+        MarkPartnerRequest: {
+            /** @description True to make it one. */
+            isPartner: boolean;
         };
         /** @description One row of a matrix question. */
         MatrixRowResult: {
@@ -12405,11 +16844,25 @@ export interface components {
             you: boolean;
             /** @description The host system that manages this member (W22), or null; such members are locked here. */
             managedBy?: null | string;
+            /** @description Gets the partner this member comes from (W52, AWK-85); only the partner changes or removes them. Null for the organisation's own people. */
+            fromPartner?: null | string;
         };
         /** @description Why a member change was refused. */
         MemberProblem: {
             /** @description last-owner, own-role, email-not-set-up, account-exists or invitation-invalid. */
             code: string;
+        };
+        /** @description The partner that supports the organisation (W52). */
+        MembersPartner: {
+            /**
+             * Format: uuid
+             * @description The partner.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Whether the signed-in user, an owner of the organisation, may end the partnership. */
+            canEnd: boolean;
         };
         /** @description The Members page (W18 A). */
         MembersResponse: {
@@ -12421,6 +16874,7 @@ export interface components {
             canManageOwners: boolean;
             /** @description Whether invitations go out by email; otherwise links are copied. */
             emailReady: boolean;
+            partner?: null | components["schemas"]["MembersPartner"];
         };
         /** @description The signed-in user. */
         MeResponse: {
@@ -12465,11 +16919,25 @@ export interface components {
              * @default advanced
              */
             view: string;
+            /**
+             * @description Whether this person's survey lists show the demo surveys (W48, AWK-78).
+             * @default true
+             */
+            showDemos: boolean;
+            /** @description The newest version whose What's new this person has seen (W51, AWK-84); null before the first. */
+            seenVersion?: null | string;
+            /**
+             * @description Where Play opens the preview for this person: tab or panel.
+             * @default tab
+             */
+            playOpens: string;
         };
         /** @description The organisation's message texts. */
         MessageListResponse: {
             /** @description Invitation, reminder, thanks. */
             items: components["schemas"]["MessageResponse"][];
+            /** @description Every placeholder a text may use, without braces: Askwerk's, then the fields people have (AWK-100). */
+            placeholders: string[];
         };
         /** @description Why a message was not sent. */
         MessageProblem: {
@@ -12578,6 +17046,11 @@ export interface components {
             /** @description Newest first. */
             items: components["schemas"]["OAuthClientItem"][];
         };
+        /** @description Whether a partner offers a theme or kit to its customers (W52). */
+        OfferRequest: {
+            /** @description True to offer it. */
+            offered: boolean;
+        };
         /** @description How often an option was chosen. */
         OptionCount: {
             /** @description The option's code. */
@@ -12625,6 +17098,31 @@ export interface components {
             role: string;
             /** @description The installation's time zone, which its dates use. */
             timeZone: string;
+            /**
+             * @description Whether the organisation keeps Contacts (W59); for a customer of a partner, the partner's choice.
+             * @default true
+             */
+            contactsOn: boolean;
+            /** @description For a customer of a partner: the partner's name, which decides Contacts; null otherwise. */
+            contactsSetBy?: null | string;
+            /**
+             * @description The organisation is a partner (W52): its Contacts choice counts for its customers too.
+             * @default false
+             */
+            isPartner: boolean;
+            /**
+             * Format: uuid
+             * @description The organisation's logo, an uploaded image (AWK-102); null for none.
+             */
+            logo?: null | string;
+        };
+        /** @description The image that becomes the organisation's logo (AWK-102). */
+        OrganisationLogoRequest: {
+            /**
+             * Format: uuid
+             * @description One of the organisation's uploaded images.
+             */
+            assetId: string;
         };
         /** @description Why a request about the organisation was refused. */
         OrganisationProblem: {
@@ -12654,6 +17152,24 @@ export interface components {
              * @default active
              */
             status: string;
+            /** @description Gets whether the organisation is a partner that supports customers (W52, AWK-85). */
+            isPartner?: boolean;
+            /**
+             * Format: uuid
+             * @description Gets the partner that supports the organisation, if any.
+             */
+            partnerId?: null | string;
+            /** @description Gets that partner's name. */
+            partnerName?: null | string;
+            /** @description Gets where the membership comes from: own, or partner for the partner's team in a customer. */
+            source?: string;
+            /** @description Gets whether the organisation keeps Contacts (W59); its partner decides for a customer. */
+            contactsOn?: boolean;
+            /**
+             * Format: uuid
+             * @description Gets the organisation's logo (AWK-102), served at api/app/organisation/logos/{id}; null for none.
+             */
+            logo?: null | string;
         };
         /** @description Pasted lines. */
         ParticipantCheckRequest: {
@@ -12681,6 +17197,24 @@ export interface components {
             unsubscribed: number | string;
             /** @description Lines that are not addresses. */
             invalid: components["schemas"]["ListLine"][];
+            /**
+             * Format: int32
+             * @description Always 0 since names are optional (AWK-102); kept for older clients.
+             * @default 0
+             */
+            missingNames: number | string;
+            /**
+             * Format: int32
+             * @description People whose link token is not one or is already used in the survey (W59), left out.
+             * @default 0
+             */
+            tokensTaken: number | string;
+            /**
+             * Format: int32
+             * @description Birthdates that could not be read (W59); the people come without them.
+             * @default 0
+             */
+            badBirthdates: number | string;
         };
         /** @description One person (W35). */
         ParticipantDetail: {
@@ -12719,6 +17253,28 @@ export interface components {
             nextReminderAt: null | string;
             /** @description Whether the survey reminds by itself. */
             autoReminders: boolean;
+            /** @description First name (W59). */
+            firstName?: null | string;
+            /** @description Last name (W59). */
+            lastName?: null | string;
+            /**
+             * Format: date
+             * @description Birthdate (W59).
+             */
+            birthdate?: null | string;
+            /** @description Street and number (W59). */
+            street?: null | string;
+            /** @description ZIP code (W59). */
+            zip?: null | string;
+            /** @description City (W59). */
+            city?: null | string;
+            /** @description The External Customer ID (W59). */
+            customerId?: null | string;
+            /**
+             * @description Their link uses a token that came with them (W59).
+             * @default false
+             */
+            ownToken: boolean;
         };
         /** @description One thing that happened to a person (W35). */
         ParticipantEvent: {
@@ -12743,16 +17299,32 @@ export interface components {
         ParticipantInput: {
             /** @description The address. */
             email: null | string;
-            /** @description For {name}. */
+            /** @description First and last name together; split at the last space when they are not given (before W59). */
             name: null | string;
             /** @description Their language, e.g. de. */
             language: null | string;
-            /** @description Their id in another system (W35); matches them before the email. */
+            /** @description The External Person ID (W35): their id in another system; matches them before the email. */
             externalId?: null | string;
             /** @description Further fields (W35), e.g. department; placeholders in messages. */
             fields?: null | {
                 [key: string]: string;
             };
+            /** @description First name (W59); a participant needs it. */
+            firstName?: null | string;
+            /** @description Last name (W59); a participant needs it. */
+            lastName?: null | string;
+            /** @description Birthdate (W59): 1986-03-14, 14.03.1986, 14/03/1986 or an Excel date number. */
+            birthdate?: null | string;
+            /** @description Street and number (W59). */
+            street?: null | string;
+            /** @description ZIP code (W59). */
+            zip?: null | string;
+            /** @description City (W59). */
+            city?: null | string;
+            /** @description The External Customer ID (W59). */
+            customerId?: null | string;
+            /** @description A token for their link (W59): 8 to 100 letters, digits, - and _, new to the survey; Askwerk makes one when empty. */
+            token?: null | string;
         };
         /** @description A participant in the list. */
         ParticipantItem: {
@@ -12831,6 +17403,33 @@ export interface components {
              * @description Started: how many pages the survey has (W35).
              */
             pages?: null | number | string;
+            /** @description First name (W59). */
+            firstName?: null | string;
+            /** @description Last name (W59). */
+            lastName?: null | string;
+            /**
+             * Format: date
+             * @description Birthdate (W59).
+             */
+            birthdate?: null | string;
+            /** @description Street and number (W59). */
+            street?: null | string;
+            /** @description ZIP code (W59). */
+            zip?: null | string;
+            /** @description City (W59). */
+            city?: null | string;
+            /** @description The External Customer ID (W59). */
+            customerId?: null | string;
+            /**
+             * @description Their link uses a token that came with them (W59).
+             * @default false
+             */
+            ownToken: boolean;
+            /**
+             * Format: date-time
+             * @description Waiting: when their invitation goes out (UTC, AWK-100).
+             */
+            sendAt?: null | string;
         };
         /** @description One page of the participants of a survey. */
         ParticipantListResponse: {
@@ -12859,10 +17458,16 @@ export interface components {
             /** @description The fields the survey's participants have (W35), to filter by. */
             fieldKeys?: null | string[];
             autoReminders?: null | components["schemas"]["AutoReminderSettings"];
+            /**
+             * Format: int32
+             * @description How many were sent the invitation (AWK-100), also those who unsubscribed or bounced since.
+             * @default 0
+             */
+            sent: number | string;
         };
         /** @description Why an invitation was refused. */
         ParticipantProblem: {
-            /** @description role-not-allowed, not-published or email-not-set-up. */
+            /** @description role-not-allowed, not-published, email-not-set-up, archived or contacts-off. */
             code: string;
             /** @description The request's trace. */
             traceId: null | string;
@@ -12873,6 +17478,65 @@ export interface components {
             participantIds: null | string[];
             /** @description Every participant of the survey instead. */
             all?: null | boolean;
+        };
+        /** @description A customer of the partner. */
+        PartnerCustomer: {
+            /**
+             * Format: uuid
+             * @description The organisation.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Its short name. */
+            slug: string;
+        };
+        /** @description A customer where a team member has another role. */
+        PartnerCustomerRole: {
+            /**
+             * Format: uuid
+             * @description The customer.
+             */
+            customerId: string;
+            /** @description Its name. */
+            customerName: string;
+            /** @description The role there, or none. */
+            role: string;
+        };
+        /** @description An exception for one customer. */
+        PartnerCustomerRoleRequest: {
+            /**
+             * Format: uuid
+             * @description The customer.
+             */
+            customerId: string;
+            /** @description admin, editor, analyst, viewer or none. */
+            role: null | string;
+        };
+        /** @description A team member's access to the customers. */
+        PartnerTeamMember: {
+            /**
+             * Format: uuid
+             * @description The user.
+             */
+            id: string;
+            /** @description Their name. */
+            name: string;
+            /** @description Their role in the partner. */
+            roleHere: string;
+            /** @description all: a role in every customer; chosen: only the exceptions. */
+            mode: string;
+            /** @description The role in all customers; null for chosen. */
+            role: null | string;
+            /** @description Customers with another role, or none. */
+            exceptions: components["schemas"]["PartnerCustomerRole"][];
+        };
+        /** @description The partner's team and its customers (W52 section 4). */
+        PartnerTeamResponse: {
+            /** @description The team, owners first. */
+            members: components["schemas"]["PartnerTeamMember"][];
+            /** @description The customers, by name. */
+            customers: components["schemas"]["PartnerCustomer"][];
         };
         /** @description A WebAuthn credential as the browser's PublicKeyCredential.toJSON() produces it. */
         PasskeyCredentialRequest: {
@@ -12926,6 +17590,118 @@ export interface components {
             /** @description Every row after the header, as wide as the table. */
             rows: string[][];
         };
+        /** @description A question with the person's answer. */
+        PersonAnswer: {
+            /** @description The question. */
+            id: string;
+            /**
+             * Format: int32
+             * @description Its number among the questions, from 1; null for the privacy notice, which is not one (AWK-101).
+             */
+            number: null | number | string;
+            /** @description Its text. */
+            text: string;
+            /** @description scale, choice, text, or none when not answered. */
+            kind: string;
+            /** @description The answer as text. */
+            value: null | string;
+            /** @description For choice: the chosen labels. */
+            chosen: null | string[];
+            scale: null | components["schemas"]["PersonScale"];
+        };
+        /** @description One of the person's responses, read-only. */
+        PersonResponse: {
+            /**
+             * Format: uuid
+             * @description The response.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its survey.
+             */
+            surveyId: string;
+            /** @description The survey's title. */
+            survey: string;
+            /** @description complete or partial. */
+            status: string;
+            /** @description The language it was answered in. */
+            language: string;
+            /**
+             * Format: date-time
+             * @description When it was started.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was finished.
+             */
+            completedAt: null | string;
+            /** @description Every question, in order, with its answer. */
+            answers: components["schemas"]["PersonAnswer"][];
+        };
+        /** @description One response in the person's list. */
+        PersonResponseItem: {
+            /**
+             * Format: uuid
+             * @description The response.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its survey.
+             */
+            surveyId: string;
+            /** @description The survey's title. */
+            survey: string;
+            /** @description complete or partial. */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When it was started.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was finished; null while partial.
+             */
+            completedAt: null | string;
+            /**
+             * Format: int32
+             * @description Questions answered.
+             */
+            answered: number | string;
+            /**
+             * Format: int32
+             * @description Questions in the survey.
+             */
+            questions: number | string;
+        };
+        /** @description One person's responses (W48). */
+        PersonResponses: {
+            /** @description The person's External ID. */
+            person: string;
+            /** @description The responses, newest first. */
+            items: components["schemas"]["PersonResponseItem"][];
+        };
+        /** @description A scale answer. */
+        PersonScale: {
+            /**
+             * Format: int32
+             * @description Lowest value.
+             */
+            min: number | string;
+            /**
+             * Format: int32
+             * @description Highest value.
+             */
+            max: number | string;
+            /**
+             * Format: double
+             * @description The chosen value.
+             */
+            value: number | string;
+        };
         /** @description Askwerk's pictures. */
         PictureListResponse: {
             /** @description The topics in their order. */
@@ -12960,6 +17736,11 @@ export interface components {
              */
             height: number | string;
         };
+        /** @description Where Play opens the preview. */
+        PlayRequest: {
+            /** @description tab (a new tab) or panel (the side panel). */
+            opens: string;
+        };
         /** @description Language and theme. */
         PreferencesRequest: {
             /** @description de, en, or null to follow the browser. */
@@ -12974,6 +17755,21 @@ export interface components {
              * @description A verified domain; null for the system address.
              */
             domainId: null | string;
+        };
+        /** @description A privacy notice's agreement (AWK-101). */
+        PrivacyResult: {
+            /** @description inform, required or contact. */
+            mode: string;
+            /**
+             * Format: int32
+             * @description Responses that agreed; 0 for inform, which asks nothing.
+             */
+            agreed: number | string;
+            /**
+             * Format: int32
+             * @description Contact only: responses that did not agree; null otherwise ("Must agree" keeps no one who declined).
+             */
+            notAgreed: null | number | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -13006,12 +17802,19 @@ export interface components {
         };
         /** @description Why a survey change was refused. */
         PublishProblem: {
-            /** @description publish-checks-failed, role-not-allowed or organisation-not-chosen. */
+            /** @description publish-checks-failed, role-not-allowed, organisation-not-chosen or archived (AWK-95). */
             code: string;
             /** @description The findings of the publish checks. */
             issues: components["schemas"]["PublishIssue"][];
             /** @description Reference for support. */
             traceId: null | string;
+        };
+        /** @description An Askwerk question and the lead system's code for it. */
+        QuestionMap: {
+            /** @description The question's variable in Askwerk, e.g. SAT. */
+            question: string;
+            /** @description The lead system's code; the same when empty. */
+            code: string;
         };
         /** @description The summary of one question; only the parts its type has are set. */
         QuestionResult: {
@@ -13044,6 +17847,15 @@ export interface components {
             /** @description Texts: the latest answers. */
             latest: null | components["schemas"]["TextAnswer"][];
             dates: null | components["schemas"]["DateSummary"];
+            privacy: null | components["schemas"]["PrivacyResult"];
+            files?: null | components["schemas"]["FileSummary"];
+        };
+        /** @description Why a mapping cannot be used yet. */
+        RecipeProblem: {
+            /** @description Where: steps, onChange, a step's name, or name.column. */
+            field: string;
+            /** @description A stable code. */
+            code: string;
         };
         /** @description New recovery codes, shown once. */
         RecoveryCodesResponse: {
@@ -13054,6 +17866,40 @@ export interface components {
         RecoveryRequest: {
             /** @description The code. */
             code: string;
+        };
+        /** @description One point of a version's notes. */
+        ReleasePointResponse: {
+            /** @description The bold start, or null. */
+            lead: null | string;
+            /** @description The rest of the point. */
+            text: string;
+            /** @description Addresses of up to two screenshots. */
+            images: string[];
+            /** @description Whether it is a fix. */
+            fixed: boolean;
+        };
+        /** @description The notes of one version. */
+        ReleaseResponse: {
+            /** @description e.g. 1.5.0. */
+            version: string;
+            /**
+             * Format: date
+             * @description The day it was released.
+             */
+            date: string;
+            /** @description What the version is about. */
+            title: string;
+            /** @description Whether it only fixes things; such a version is listed, it opens no What's new. */
+            fixesOnly: boolean;
+            /** @description What changed. */
+            points: components["schemas"]["ReleasePointResponse"][];
+        };
+        /** @description The running version and the notes of every version. */
+        ReleasesResponse: {
+            /** @description The version this Askwerk runs. */
+            current: components["schemas"]["RunningVersion"];
+            /** @description Every version with notes, newest first. */
+            versions: components["schemas"]["ReleaseResponse"][];
         };
         /** @description Reminders off or on again. */
         RemindersOffRequest: {
@@ -13205,6 +18051,35 @@ export interface components {
             answers: {
                 [key: string]: string;
             };
+            /** @description Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101). */
+            agreed: null | boolean;
+        };
+        /** @description A file in Results (AWK-102). */
+        ResultFile: {
+            /**
+             * Format: uuid
+             * @description The file; downloaded at /api/app/surveys/{surveyId}/files/{id}.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The response it belongs to.
+             */
+            responseId: string;
+            /** @description Its name as uploaded. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes.
+             */
+            size: number | string;
+            /**
+             * Format: date-time
+             * @description When it was uploaded.
+             */
+            createdAt: string;
+            /** @description The invited or identified person who sent it; null when anonymous. */
+            person: null | string;
         };
         /** @description Why the results refused a request. */
         ResultsProblem: {
@@ -13272,6 +18147,30 @@ export interface components {
              * @description Its id, for the run API.
              */
             surveyId: string;
+        };
+        /** @description A file attached to a response (AWK-102). */
+        RunFile: {
+            /**
+             * Format: uuid
+             * @description Its id, named in the answer.
+             */
+            id: string;
+            /** @description Its name as uploaded. */
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            size: number | string;
+            /** @description The media type found from its content. */
+            contentType: string;
+        };
+        /** @description The version this Askwerk runs. */
+        RunningVersion: {
+            /** @description ASKWERK_VERSION, e.g. 1.5.0. */
+            version: string;
+            /** @description Whether it is a development build (0.0.0, -dev): no What's new, no update offer. */
+            development: boolean;
         };
         /** @description Why the runner refused. */
         RunProblem: {
@@ -13419,6 +18318,30 @@ export interface components {
             all?: null | boolean;
             /** @description The group they join, if any. */
             group?: null | string;
+        };
+        /** @description The version whose What's new the person has seen (W51, AWK-84). */
+        SeenVersionRequest: {
+            /** @description A version such as 1.5.0. */
+            version: string;
+        };
+        /** @description What a reminder or a repeated invitation does (AWK-100). */
+        SendingResponse: {
+            /**
+             * Format: int32
+             * @description People who get the email.
+             */
+            sending: number | string;
+            /**
+             * Format: int32
+             * @description Chosen, but unsubscribed: they get nothing.
+             */
+            unsubscribed: number | string;
+            /**
+             * Format: int32
+             * @description Chosen for a reminder, but not sent the invitation yet: they get nothing.
+             * @default 0
+             */
+            notSent: number | string;
         };
         /** @description What the client should show after a sign-in step. */
         SessionResponse: {
@@ -13678,6 +18601,10 @@ export interface components {
             token?: null | string;
             /** @description A host product's hand-over token naming the respondent (AWK-13): the response stays with them. */
             identity?: null | string;
+            /** @description Answers to store at once, by question id: an answer clicked in the invitation email (AWK-100). */
+            answers?: null | {
+                [key: string]: components["schemas"]["AnswerValue"];
+            };
         };
         /** @description Status of this Askwerk process. */
         StatusResponse: {
@@ -13692,6 +18619,14 @@ export interface components {
             startedAt: string;
             /** @description `ready` or `notReady`. */
             database: string;
+        };
+        /** @description The partner that supports an organisation (W52). */
+        SupportedByRequest: {
+            /**
+             * Format: uuid
+             * @description The partner; null for none.
+             */
+            partnerId: null | string;
         };
         /** @description How answering goes (W32): responses, the share complete, the last one, and the last 14 days. */
         SurveyAnswers: {
@@ -13749,6 +18684,16 @@ export interface components {
             state: string;
             /** @description Every approval, newest first. */
             items: components["schemas"]["SurveyApprovalItem"][];
+        };
+        /** @description A change of a survey's state from its audit log (AWK-93). */
+        SurveyChange: {
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+            /** @description Who, by name; null for an automatic change or a person since removed. */
+            by: null | string;
         };
         /** @description What a survey asks (W32). */
         SurveyContents: {
@@ -13902,6 +18847,11 @@ export interface components {
              */
             responses: number | string;
             front?: null | components["schemas"]["SurveyFront"];
+            /**
+             * @description One of Askwerk's demo surveys (W48, AWK-78).
+             * @default false
+             */
+            isDemo: boolean;
         };
         /** @description One page of the survey list. */
         SurveyListResponse: {
@@ -13916,6 +18866,12 @@ export interface components {
              * @description How many surveys match the status and search.
              */
             total: number | string;
+            /**
+             * Format: int32
+             * @description How many demo surveys the organisation has (W48, AWK-78), shown or not: the list offers its switch while there is one.
+             * @default 0
+             */
+            demos: number | string;
         };
         /** @description The survey's look (W26). */
         SurveyLookResponse: {
@@ -13930,6 +18886,8 @@ export interface components {
              * @description The survey's theme, if it picked one.
              */
             themeId: null | string;
+            kit?: null | components["schemas"]["KitResponse"];
+            madeFromKit?: null | components["schemas"]["KitLink"];
         };
         /** @description One question on a card (W32). */
         SurveyQuestionLine: {
@@ -13979,6 +18937,15 @@ export interface components {
             oneResponsePerPerson: boolean;
             /** @description Set when this survey is where a template is edited (W32): no publishing, no results. */
             templateId?: null | string;
+            /**
+             * Format: date-time
+             * @description When the version now published was published (UTC); null for a draft (W57).
+             */
+            publishedAt?: null | string;
+            /** @description Who published it last, by name; null when not known (AWK-93). */
+            publishedBy?: null | string;
+            closed?: null | components["schemas"]["SurveyChange"];
+            archived?: null | components["schemas"]["SurveyChange"];
         };
         /** @description The organisation to work in. */
         SwitchTenantRequest: {
@@ -13994,6 +18961,13 @@ export interface components {
             hostname: string;
             /** @description Whether it is the organisation's primary address (no domain is). */
             isPrimary: boolean;
+        };
+        /** @description The lead system's tables as the bridge reports them: names and types, never data. */
+        TableInfo: {
+            /** @description Table, with its schema, e.g. dbo.answer. */
+            name: string;
+            /** @description Its columns. */
+            columns: components["schemas"]["ColumnInfo"][];
         };
         /** @description A batch of technical signals from one browser app (agents/observability.md). */
         TelemetryBatch: {
@@ -14041,7 +19015,7 @@ export interface components {
         TemplateResponse: {
             /** @description "askwerk:…" or the organisation's template id. */
             id: string;
-            /** @description askwerk or organisation. */
+            /** @description askwerk, organisation, or partner for a partner's offered kit (W52). */
             scope: string;
             /** @description The organisation's templates: its name. */
             name: null | string;
@@ -14059,6 +19033,21 @@ export interface components {
              */
             surveyId?: null | string;
             front?: null | components["schemas"]["SurveyFront"];
+            theme?: null | components["schemas"]["KitThemeResponse"];
+            /**
+             * Format: int32
+             * @description Gets the organisation's kits: how many surveys, not deleted, were made from it (W49c).
+             */
+            surveysMade?: null | number | string;
+            /**
+             * Format: date-time
+             * @description Gets the organisation's kits: when the kit last changed (W49c).
+             */
+            changedAt?: null | string;
+            /** @description Gets a partner's kits (scope partner): the partner's name; such kits are read-only here (W52, AWK-85). */
+            from?: null | string;
+            /** @description Gets, in a partner, whether it offers the kit to its customers (W52); null elsewhere. */
+            offered?: null | boolean;
         };
         /** @description The test email of step 4. */
         TestEmailRequest: {
@@ -14107,7 +19096,7 @@ export interface components {
         };
         /** @description Why a theme was not saved. */
         ThemeProblem: {
-            /** @description theme-checks-failed, theme-is-default, role-not-allowed or organisation-not-chosen. */
+            /** @description theme-checks-failed, role-not-allowed, organisation-not-chosen or not-a-partner. */
             code: string;
             /** @description The check's findings. */
             issues: components["schemas"]["ThemeIssueResponse"][];
@@ -14127,6 +19116,24 @@ export interface components {
             isDefault: boolean;
             /** @description The tokens (packages/schema format). */
             tokens: components["schemas"]["JsonElement"];
+            usedBy?: null | components["schemas"]["ThemeUsers"];
+            /** @description Gets the partner that gives this theme (W52, AWK-85); read-only here. Null for the organisation's own. */
+            from?: null | string;
+            /** @description Gets, in a partner, whether it offers the theme to its customers; null elsewhere. */
+            offered?: null | boolean;
+        };
+        /** @description Who uses a theme (W49c). */
+        ThemeUsers: {
+            /**
+             * Format: int32
+             * @description The organisation's kits that picked it.
+             */
+            kits: number | string;
+            /**
+             * Format: int32
+             * @description Surveys, not kits and not deleted, that use it and have no look of their own.
+             */
+            surveys: number | string;
         };
         /** @description The member who becomes the owner. */
         TransferOwnershipRequest: {
@@ -14138,6 +19145,13 @@ export interface components {
         };
         /** @description Human-readable text as a translation map, e.g. { "de": "…", "en": "…" } (data-model.md, rule 1). */
         TranslatedText: unknown;
+        /** @description A line of a value table. */
+        TranslateValue: {
+            /** @description The value as Askwerk has it, e.g. Ja. */
+            from: string;
+            /** @description What the lead system wants, e.g. J. */
+            to: string;
+        };
         /** @description Two-factor is on. */
         TwoFactorEnabledResponse: {
             /** @description The new session state. */

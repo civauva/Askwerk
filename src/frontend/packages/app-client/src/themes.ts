@@ -7,6 +7,12 @@ export interface StoredTheme<TTokens = unknown> {
   readonly name: string;
   readonly isDefault: boolean;
   readonly tokens: TTokens;
+  /** How many kits and surveys use it (W49c); in the list only. */
+  readonly usedBy?: { readonly kits: number; readonly surveys: number } | null;
+  /** The partner that gives this theme (W52); read-only here. */
+  readonly from?: string | null;
+  /** In a partner: whether it offers the theme to its customers. */
+  readonly offered?: boolean | null;
 }
 
 export interface StoredAsset {
@@ -39,6 +45,8 @@ export interface ThemesClient {
   create(name: string, tokens: unknown): Promise<string>;
   update(themeId: string, name: string, tokens: unknown): Promise<void>;
   makeDefault(themeId: string): Promise<void>;
+  /** The theme is no longer the default; the organisation then has none (AWK-99). */
+  removeDefault(themeId: string): Promise<void>;
   remove(themeId: string): Promise<void>;
   upload(file: File, kind: "image" | "font"): Promise<StoredAsset>;
   /** Where the browser loads an uploaded file from (signed in). */
@@ -49,6 +57,10 @@ export interface ThemesClient {
   usePicture(pictureId: string): Promise<string>;
   /** Its thumbnail for the picture panel. */
   pictureThumbnailUrl(pictureId: string): string;
+  /** A partner offers the theme to its customers, or stops (W52); 409 not-a-partner. */
+  offer(themeId: string, offered: boolean): Promise<void>;
+  /** Copies a partner's theme into the organisation's own; the copy's id (W52). */
+  copy(themeId: string): Promise<string>;
 }
 
 export function createThemesClient(options: AppClientOptions): ThemesClient {
@@ -60,6 +72,7 @@ export function createThemesClient(options: AppClientOptions): ThemesClient {
     create: (name, tokens) => request<{ id: string }>("POST", "/api/app/themes", { name, tokens }).then((created) => created.id),
     update: (themeId, name, tokens) => request("PUT", at(themeId), { name, tokens }),
     makeDefault: (themeId) => request("POST", `${at(themeId)}/default`),
+    removeDefault: (themeId) => request("DELETE", `${at(themeId)}/default`),
     remove: (themeId) => request("DELETE", at(themeId)),
     upload: (file, kind) => {
       const form = new FormData();
@@ -72,5 +85,7 @@ export function createThemesClient(options: AppClientOptions): ThemesClient {
     pictures: () => request<{ topics: string[]; items: AskwerkPicture[] }>("GET", "/api/app/pictures"),
     usePicture: (pictureId) => request<{ assetId: string }>("POST", `/api/app/pictures/${encodeURIComponent(pictureId)}/use`).then((used) => used.assetId),
     pictureThumbnailUrl: (pictureId) => `/api/app/pictures/${encodeURIComponent(pictureId)}/thumbnail`,
+    offer: (themeId, offered) => request("POST", `${at(themeId)}/offer`, { offered }),
+    copy: (themeId) => request<{ id: string }>("POST", `${at(themeId)}/copy`).then((created) => created.id),
   };
 }

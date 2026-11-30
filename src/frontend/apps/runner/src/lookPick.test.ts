@@ -61,4 +61,17 @@ describe("lookPick (W44 A, AWK-69): the preview as a map of its parts", () => {
     expect(radio.checked).toBe(true);
     expect(document.querySelector(".run-look-label")).toBeNull();
   });
+
+  it("puts the label of the page behind the survey beside the pointer, not over the header bar (AWK-99)", () => {
+    document.body.innerHTML = `<div class="run" id="page"><header class="run-head">Acme</header></div>`;
+    const stop = startPicking({ background: "Background · click to edit" }, () => undefined);
+    const page = document.getElementById("page")!;
+
+    page.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, clientX: 300, clientY: 200 }));
+    const label = document.querySelector<HTMLElement>(".run-look-label")!;
+    expect([label.style.left, label.style.top]).toEqual(["312px", "218px"]);
+    page.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 320, clientY: 400 }));
+    expect([label.style.left, label.style.top]).toEqual(["332px", "418px"]);
+    stop();
+  });
 });

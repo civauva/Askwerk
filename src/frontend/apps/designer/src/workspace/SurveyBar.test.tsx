@@ -3,6 +3,7 @@ import type { SurveysClient, SurveySummary } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PlayOpens } from "../designer/Preview";
 import { primaryAction, statusText, SurveyBar, SurveyTabs, workspaceText } from "./index";
 
 afterEach(cleanup);
@@ -63,6 +64,24 @@ describe("Breadcrumb in the sidebar layout (W31)", () => {
   });
 });
 
+describe("Play opens where the person chose", () => {
+  it("opens a new tab by default, and the side panel when the person chose it", () => {
+    const tab = renderBar();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(tab.onPreview).toHaveBeenCalledWith("tab");
+    cleanup();
+
+    const onPreview = vi.fn();
+    render(
+      <PlayOpens.Provider value="panel">
+        <SurveyBar t={workspaceText("en")} surveys={fakeSurveys().surveys} surveyId="s1" summary={published} canEdit onPreview={onPreview} onPrimary={vi.fn()} onBack={vi.fn()} onChanged={vi.fn()} />
+      </PlayOpens.Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(onPreview).toHaveBeenCalledWith("panel");
+  });
+});
+
 describe("primaryAction (W17)", () => {
   it("publishes a draft, publishes changes, and shares a published or closed survey; readers get none", () => {
     expect(primaryAction({ ...published, status: "draft", publishedVersion: null }, true)).toBe("publish");
@@ -79,12 +98,12 @@ describe("SurveyTabs (W17, W23, W25)", () => {
     const { container } = render(<SurveyTabs t={workspaceText("en")} active="results" canEdit summary={published} onSelect={onSelect} />);
 
     const tabs = within(screen.getByRole("navigation", { name: "Survey" }));
-    expect(tabs.getAllByRole("group").map((group) => within(group).getAllByRole("link").map((tab) => tab.textContent))).toEqual([["Questions", "Look"], ["Share", "Participants640"], ["Results248"]]);
+    expect(tabs.getAllByRole("group").map((group) => within(group).getAllByRole("link").map((tab) => tab.textContent))).toEqual([["Questions", "Theme"], ["Share", "Participants640"], ["Results248"]]);
     expect(tabs.getByRole("group", { name: "Create" })).toBeTruthy();
     expect(tabs.getByRole("group", { name: "Collect" })).toBeTruthy();
     expect(tabs.getByRole("group", { name: "Analyse" })).toBeTruthy();
     expect(tabs.getByRole("link", { name: "Results 248" }).getAttribute("aria-current")).toBe("page");
-    fireEvent.click(tabs.getByRole("link", { name: "Look" }));
+    fireEvent.click(tabs.getByRole("link", { name: "Theme" }));
     fireEvent.click(tabs.getByRole("link", { name: "Survey settings" }));
     expect(onSelect).toHaveBeenCalledWith("settings");
     expect(onSelect).toHaveBeenCalledWith("survey-settings");
@@ -109,7 +128,7 @@ describe("SurveyBar (W17, W23)", () => {
     expect(bar.getByText("Published · v3")).toBeTruthy();
     expect(bar.getByRole("button", { name: "Search" }).getAttribute("aria-keyshortcuts")).toBe("Control+K");
     expect(bar.getByRole("button", { name: /: English$/ })).toBeTruthy();
-    expect(bar.getByRole("button", { name: /^Preview/ })).toBeTruthy();
+    expect(bar.getByRole("button", { name: /^Play/ })).toBeTruthy();
     expect(bar.getByRole("button", { name: "AB" })).toBeTruthy();
     expect(bar.queryByRole("button", { name: "Survey settings" })).toBeNull();
     fireEvent.click(bar.getByRole("button", { name: "Share" }));
@@ -142,6 +161,50 @@ describe("SurveyBar (W17, W23)", () => {
   });
 });
 
+describe("The status chip leads to Status (W57)", () => {
+  function chipBar(summary: SurveySummary, onStatus?: () => void) {
+    const { surveys } = fakeSurveys();
+
+    return render(
+      <SurveyBar t={workspaceText("en")} surveys={surveys} surveyId="s1" summary={summary} canEdit onPreview={vi.fn()} onPrimary={vi.fn()} onBack={vi.fn()} onChanged={vi.fn()} {...(onStatus === undefined ? {} : { onStatus })} />,
+    );
+  }
+
+  it("is a link to Settings → Status with its text and a dot in the status's colour", async () => {
+    const onStatus = vi.fn();
+    const { container } = chipBar(published, onStatus);
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Published · v3" });
+
+    expect(chip.getAttribute("href")).toBe("/surveys/s1/survey-settings#status");
+    expect(chip.querySelector(".survey-status-dot")?.className).toContain("survey-status-dot--open");
+    fireEvent.click(chip);
+    expect(onStatus).toHaveBeenCalled();
+    await expectNoAxeViolations(container);
+  });
+
+  it("colours the dot for changes waiting, a draft, a closed and an archived survey", () => {
+    const dot = (summary: SurveySummary) => {
+      const { unmount } = chipBar(summary, vi.fn());
+      const tone = screen.getByRole("banner").querySelector(".survey-status-dot")?.className;
+      unmount();
+
+      return tone;
+    };
+
+    expect(dot({ ...published, hasChanges: true })).toContain("survey-status-dot--changes");
+    expect(dot({ ...published, status: "draft", publishedVersion: null })).toContain("survey-status-dot--draft");
+    expect(dot({ ...published, status: "closed" })).toContain("survey-status-dot--closed");
+    expect(dot({ ...published, status: "archived" })).toContain("survey-status-dot--archived");
+  });
+
+  it("stays plain text where nothing leads to Settings", () => {
+    chipBar(published);
+
+    expect(within(screen.getByRole("banner")).queryByRole("link", { name: "Published · v3" })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByText("Published · v3")).toBeTruthy();
+  });
+});
+
 describe("Status with a closing date (W24 B)", () => {
   const summary: SurveySummary = { id: "s1", title: "Pulse", status: "published", publishedVersion: 3, hasChanges: false, languages: ["de", "en"], responses: 0, participants: 0, closesAt: "2099-07-01T16:00:00Z", timeZone: "Europe/Vienna" };
 
@@ -158,7 +221,7 @@ describe("Status with a closing date (W24 B)", () => {
 describe("A template in the designer (W32)", () => {
   const template: SurveySummary = { ...published, status: "draft", publishedVersion: null, responses: 0, participants: 0, templateId: "7f1c" };
 
-  it("leads back to Templates, has no publishing and makes a new survey from it", async () => {
+  it("leads back to Survey kits, has no publishing and makes a new survey from it", async () => {
     const created: unknown[] = [];
     const surveys = { ...fakeSurveys().surveys, create: (survey: unknown) => (created.push(survey), Promise.resolve("s9")) } as unknown as SurveysClient;
     const onTemplates = vi.fn();
@@ -168,14 +231,14 @@ describe("A template in the designer (W32)", () => {
     );
     const crumbs = within(screen.getByRole("navigation", { name: "You are here" }));
 
-    expect(screen.getByText("Template")).toBeTruthy();
+    expect(screen.getByText("Kit")).toBeTruthy();
     // Templates › its name, and what editing means, said in the bar (W32).
     expect(crumbs.getByRole("heading", { level: 1 }).textContent).toBe(published.title);
     expect(crumbs.queryByText("Questions")).toBeNull();
     expect(screen.getByText("Edits save by themselves · no publishing, no results")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
     expect(screen.queryByText("Not approved")).toBeNull();
-    fireEvent.click(crumbs.getByRole("link", { name: "Templates" }));
+    fireEvent.click(crumbs.getByRole("link", { name: "Survey kits" }));
     expect(onTemplates).toHaveBeenCalled();
     await expectNoAxeViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "Use for a new survey" }));

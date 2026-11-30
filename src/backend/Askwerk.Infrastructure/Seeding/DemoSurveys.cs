@@ -76,6 +76,9 @@ public static class DemoSurveys
             created++;
         }
 
+        // Every demo carries its mark (W48, AWK-78), also the ones made before there was one.
+        await context.Surveys.Where(survey => ids.Contains(survey.Id) && !survey.IsDemo).ExecuteUpdateAsync(setters => setters.SetProperty(survey => survey.IsDemo, true), cancellationToken);
+
         return created;
     }
 }

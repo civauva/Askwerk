@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W50 (AWK-83): no Simple/Advanced; Administration folds, This Askwerk sits at the bottom, no "of …" under headings. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W50 Sidebar</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 22px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro, .sub { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .side { width: 232px; background: #fff; border: 1px solid var(--line-strong); display: flex; flex-direction: column; font-size: 13.5px; }
+  .side .logo { padding: 14px 16px; border-bottom: 1px solid var(--line); font: 700 17px var(--font); } .side .logo b { color: var(--signal); }
+  .org { margin: 10px 10px 6px; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .org i { width: 22px; height: 22px; border-radius: 5px; background: #34404a; color: #fff; font: 700 10px/22px var(--font); text-align: center; font-style: normal; }
+  .org span { flex: 1; } .org em { font-style: normal; color: var(--muted); }
+  .nav { padding: 0 10px; }
+  .i { padding: 6px 10px; border-radius: 5px; display: flex; gap: 10px; align-items: center; }
+  .i::before { content: ""; width: 14px; height: 14px; border: 1.5px solid #8a877f; border-radius: 3px; flex: none; }
+  .i.on { background: #ecebe7; font-weight: 600; }
+  .h { margin: 12px 10px 4px; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .h.fold { cursor: pointer; color: var(--graphite); }
+  .h.fold::before { content: "▸"; font-size: 10px; } .h.fold.open::before { content: "▾"; }
+  .h .n { margin-left: auto; padding: 0 6px; border-radius: 999px; background: #ecebe7; color: var(--graphite); letter-spacing: 0; }
+  .grow { flex: 1; }
+  .bottom { border-top: 1px solid var(--line); padding-top: 4px; }
+  .me { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
+  .me i { width: 28px; height: 28px; border-radius: 50%; background: #34404a; color: #fff; font: 600 11px/28px var(--font); text-align: center; font-style: normal; }
+  .me b { display: block; font-size: 13px; }
+  .page { width: 560px; background: var(--paper); border: 1px solid var(--line-strong); padding: 18px 22px; }
+  .page .t { font: 700 28px/1.1 var(--display); margin: 0; } .page .of { margin: 4px 0 0; color: var(--graphite); font-size: 13px; }
+  .page .of.gone { text-decoration: line-through; color: var(--signal); }
+  .menu { width: 260px; background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 8px 20px rgba(0,0,0,.12); padding: 6px; font-size: 13.5px; }
+  .menu div { padding: 7px 10px; border-radius: 5px; } .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .menu .gone { color: var(--signal); text-decoration: line-through; }
+  .insp { width: 340px; background: #fff; border: 1px solid var(--line-strong); padding: 14px; font-size: 13px; }
+  .insp .lbl { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); margin: 10px 0 5px; }
+  .sel { display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13.5px; }
+  .sw { display: flex; gap: 8px; align-items: center; margin: 8px 0; } .sw::before { content: ""; width: 30px; height: 17px; border-radius: 9px; background: #c9c4ba; flex: none; }
+  .sw.on::before { background: var(--signal); }
+  .more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .more::before { content: "▸"; font-size: 11px; } .more.open::before { content: "▾"; }
+  .more small { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); font-size: 13px; padding: 0 2px; }
+  .tabs span { padding: 0 0 7px; } .tabs span.on { font-weight: 600; border-bottom: 2px solid var(--ink); }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>W50 · AWK-83 · One view for everyone: Administration folds, This Askwerk at the bottom</h1>
+<p class="intro">The Simple/Advanced switch goes. The sidebar keeps the daily places open and folds <b>Administration</b> (remembered per person). <b>This Askwerk</b>, for installation administrators
+  only, sits at the bottom above your name when the window is tall enough. The editors always show everything, with the rarer settings folded under <b>More settings</b>.
+  The "of &lt;organisation&gt;" line under page headings goes, since the organisation menu above shows it.</p>
+
+<h2>1 · Page headings: no "of …" line</h2>
+<div class="row">
+  <div><div class="cap">Today</div><div class="page"><p class="t">Surveys</p><p class="of">of Direct Mind GmbH</p></div></div>
+  <div><div class="cap">New</div><div class="page"><p class="t">Surveys</p></div></div>
+</div>
+
+<h2>2 · The sidebar, tall window: Administration folded and open; This Askwerk at the bottom</h2>
+<div class="row">
+  <div><div class="cap">Administration folded (default for new people)</div>
+  <div class="side" style="height:820px"><div class="logo">ask<b>werk</b></div><div class="org"><i>DM</i><span>Direct Mind GmbH</span><em>⌄</em></div>
+    <div class="nav"><div class="i on">Surveys</div><div class="i">Contacts</div></div>
+    <div class="h">Library</div><div class="nav"><div class="i">Survey kits</div><div class="i">Themes</div><div class="i">Messages</div></div>
+    <div class="h fold">Administration <span class="n">6</span></div>
+    <div class="grow"></div>
+    <div class="bottom"><div class="h fold open">This Askwerk</div><div class="nav"><div class="i">Organisations</div><div class="i">Administrators</div><div class="i">Installation</div></div></div>
+    <div class="me"><i>DK</i><div><b>Dražan Kosić</b>Account and security</div></div>
+  </div></div>
+  <div><div class="cap">Administration open</div>
+  <div class="side" style="height:820px"><div class="logo">ask<b>werk</b></div><div class="org"><i>DM</i><span>Direct Mind GmbH</span><em>⌄</em></div>
+    <div class="nav"><div class="i">Surveys</div><div class="i">Contacts</div></div>
+    <div class="h">Library</div><div class="nav"><div class="i">Survey kits</div><div class="i">Themes</div><div class="i">Messages</div></div>
+    <div class="h fold open">Administration</div><div class="nav"><div class="i on">Organisation</div><div class="i">Members</div><div class="i">Connections</div><div class="i">Sign-in</div><div class="i">Domains</div><div class="i">Developers &amp; API</div></div>
+    <div class="grow"></div>
+    <div class="bottom"><div class="h fold open">This Askwerk</div><div class="nav"><div class="i">Organisations</div><div class="i">Administrators</div><div class="i">Installation</div></div></div>
+    <div class="me"><i>DK</i><div><b>Dražan Kosić</b>Account and security</div></div>
+  </div></div>
+  <div><div class="cap">Short window: This Askwerk follows, the sidebar scrolls</div>
+  <div class="side" style="height:520px;overflow:hidden"><div class="logo">ask<b>werk</b></div><div class="org"><i>DM</i><span>Direct Mind GmbH</span><em>⌄</em></div>
+    <div class="nav"><div class="i">Surveys</div><div class="i">Contacts</div></div>
+    <div class="h">Library</div><div class="nav"><div class="i">Survey kits</div><div class="i">Themes</div><div class="i">Messages</div></div>
+    <div class="h fold open">Administration</div><div class="nav"><div class="i">Organisation</div><div class="i">Members</div><div class="i">Connections</div><div class="i">Sign-in</div></div>
+    <div style="text-align:center;color:var(--muted);font-size:12px">… Domains, Developers &amp; API, then This Askwerk (scroll)</div>
+    <div class="grow"></div>
+    <div class="me"><i>DK</i><div><b>Dražan Kosić</b>Account and security</div></div>
+  </div></div>
+  <div style="width:300px"><div class="cap">Your menu: no Simple / Advanced</div>
+    <div class="menu"><div>Account and security</div><div class="gone">Simple</div><div class="gone">Advanced</div><hr><div>Sign out</div></div>
+    <p class="sub" style="margin-top:12px">A place inside a folded group that you open by search or address unfolds its group. People who only answer surveys or read results see the same menu, limited by their role as today.</p>
+  </div>
+</div>
+
+<h2>3 · The editors show everything: rare settings under "More settings"</h2>
+<div class="row">
+  <div><div class="cap">A question, folded</div><div class="insp">
+    <div class="lbl">Type</div><div class="sel">Dropdown <span>▾</span></div>
+    <div class="lbl">Options</div><div class="sel" style="justify-content:flex-start">Sales · Service · Production · Administration</div>
+    <div class="sw on">Required</div>
+    <div class="more">More settings <small>variable name, key question, order, "Don't know", when to show</small></div>
+  </div></div>
+  <div><div class="cap">A question, More settings open</div><div class="insp">
+    <div class="lbl">Type</div><div class="sel">Dropdown <span>▾</span></div>
+    <div class="sw on">Required</div>
+    <div class="more open">More settings</div>
+    <div class="lbl">Variable name</div><div class="sel">TEAM</div>
+    <div class="sw">Key question ★</div><div class="sw">Randomise options</div><div class="sw on">Show "Don't know"</div>
+    <div class="lbl">Show this question</div><div style="margin:6px 0">◉ Always &nbsp; ○ Only when …</div>
+  </div></div>
+  <div><div class="cap">Theme: all four tabs, always</div><div class="insp">
+    <div class="tabs"><span class="on">Style</span><span>Parts</span><span>Pages</span><span>Email &amp; PDF</span></div>
+    <p class="sub" style="margin-top:10px">As today in Advanced. Style holds the common choices as tiles; the other tabs hold every detail. Clicking a part of the preview opens its setting for everyone.</p>
+  </div></div>
+</div>
+
+<div class="notes"><b>Notes</b><ul>
+  <li>"More settings" opens by itself when one of its settings differs from the default, so nothing that is set stays hidden. It remembers being open per person.</li>
+  <li>The setting Simple/Advanced and its commands in Ctrl K go; the stored choice is no longer read.</li>
+</ul></div>
+</body>
+</html>

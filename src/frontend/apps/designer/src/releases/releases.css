@@ -1,0 +1,379 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Versions and release notes (W51, AWK-84): the update offer, What's new, the history and the screenshots. */
+
+.releases-grow {
+  flex: 1;
+}
+
+/* A new version is ready: a dark note at the top while the person keeps working. */
+.releases-update {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(600px, calc(100vw - 32px));
+  padding: 12px 14px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: var(--aw-ink);
+  color: var(--aw-surface);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--aw-ink) 25%, transparent);
+  font: 400 13.5px/1.4 var(--aw-font);
+}
+
+.releases-update__text {
+  flex: 1;
+}
+
+.releases-update__text span {
+  display: block;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--aw-surface) 78%, var(--aw-ink));
+}
+
+.releases-update__load,
+.releases-update__later {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--aw-signal);
+  border-radius: 5px;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 600 13px/1 var(--aw-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.releases-update__later {
+  border-color: color-mix(in srgb, var(--aw-surface) 40%, var(--aw-ink));
+  background: transparent;
+  color: var(--aw-surface);
+}
+
+.releases-update button:focus-visible {
+  outline: 2px solid var(--aw-surface);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .releases-update {
+    top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .releases-update__text {
+    flex-basis: 100%;
+  }
+}
+
+/* What's new: the version's highlights, each with a screenshot. */
+.releases-dialog .aw-dialog__kicker {
+  color: var(--aw-signal-ink);
+}
+
+.releases-dialog .aw-dialog__head h2 {
+  font-size: 22px;
+}
+
+.releases-dialog__points {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.releases-dialog__point {
+  padding: 12px 0;
+  border-top: 1px solid var(--aw-line);
+}
+
+.releases-dialog__point--shot {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 14px;
+}
+
+.releases-dialog__point b {
+  display: block;
+  font-size: 14px;
+}
+
+.releases-dialog__point p {
+  margin: 3px 0 0;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.releases-dialog__all {
+  color: var(--aw-signal-ink);
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.releases-dialog__earlier {
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .releases-dialog__point--shot {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A screenshot as a thumbnail; a click shows it large. */
+.releases-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 112px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 6px;
+  background: var(--aw-paper);
+  cursor: zoom-in;
+}
+
+.releases-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+.releases-shot:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.releases-shot__count {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--aw-line);
+  border-radius: 3px;
+  background: var(--aw-surface);
+  color: var(--aw-graphite);
+  font: 500 10px/1.6 var(--aw-font-mono);
+}
+
+.releases-lightbox.aw-dialog {
+  width: min(1100px, 100%);
+}
+
+.releases-lightbox__image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 220px);
+  margin: 0 auto;
+  border: 1px solid var(--aw-line);
+}
+
+.releases-lightbox__count {
+  color: var(--aw-muted);
+  font: 500 12px/1 var(--aw-font-mono);
+}
+
+/* The history: the versions on the left, the cards newest first on the right. */
+.releases-page {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - var(--aw-bar-height) - 1px);
+  color: var(--aw-ink);
+  font-family: var(--aw-font);
+}
+
+.releases-page__list {
+  display: grid;
+  align-self: stretch;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 16px 10px;
+  border-right: 1px solid var(--aw-line);
+  background: var(--aw-surface);
+  font-size: 13px;
+  align-content: start;
+}
+
+.releases-page__list h2 {
+  margin: 0 8px 6px;
+  color: var(--aw-muted);
+  font: 500 10px/1.4 var(--aw-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.releases-page__list a {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 5px;
+  color: var(--aw-ink);
+  text-decoration: none;
+}
+
+.releases-page__list a:hover,
+.releases-page__list a[aria-current="true"] {
+  background: color-mix(in srgb, var(--aw-ink) 7%, var(--aw-surface));
+}
+
+.releases-page__list a[aria-current="true"] {
+  font-weight: 600;
+}
+
+.releases-page__list small {
+  color: var(--aw-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.releases-page__main {
+  grid-column: 2;
+  box-sizing: border-box;
+  max-width: calc(var(--aw-page-list, 1200px) - 200px);
+  padding: 18px 24px 32px;
+}
+
+.releases-page__lead,
+.releases-page__empty {
+  margin: 0 0 16px;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.releases-card {
+  margin-bottom: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--aw-line);
+  border-radius: 8px;
+  background: var(--aw-surface);
+  scroll-margin-top: 16px;
+}
+
+.releases-card--folded {
+  padding: 0;
+}
+
+.releases-card__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.releases-card__toggle {
+  width: 100%;
+  padding: 10px 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.releases-card:not(.releases-card--folded) .releases-card__toggle {
+  padding: 0;
+}
+
+.releases-card__toggle:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.releases-card__version {
+  font: 700 20px/1.2 var(--aw-font-display);
+}
+
+.releases-card__date {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.releases-card__chip {
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--aw-signal) 35%, var(--aw-surface));
+  border-radius: 999px;
+  background: var(--aw-signal-soft);
+  color: var(--aw-signal-ink);
+  font: 500 10.5px/18px var(--aw-font-mono);
+}
+
+.releases-card__fixes {
+  color: var(--aw-graphite);
+  font-size: 12.5px;
+}
+
+.releases-card__marker {
+  margin-left: auto;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--aw-muted);
+  align-self: center;
+}
+
+.releases-card__toggle[aria-expanded="true"] .releases-card__marker {
+  transform: rotate(90deg);
+}
+
+.releases-card__points {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.releases-card__points li {
+  margin-bottom: 4px;
+}
+
+.releases-card__points b {
+  color: var(--aw-ink);
+}
+
+.releases-card__shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.releases-card__shots .releases-shot {
+  width: 180px;
+  height: 100px;
+}
+
+@media (max-width: 760px) {
+  .releases-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .releases-page__list {
+    display: none;
+  }
+
+  .releases-page__main {
+    grid-column: 1;
+    padding: 16px;
+  }
+}
+
+/* A long version keeps its title and buttons in view; only the points scroll. */
+.releases-dialog.aw-dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.releases-dialog .aw-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}

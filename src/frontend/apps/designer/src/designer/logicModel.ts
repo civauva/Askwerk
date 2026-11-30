@@ -4,7 +4,8 @@ import { checkDefinition, type LogicCondition, type LogicGroup, type Page, type 
 
 export const allQuestionsOf = (definition: SurveyDefinition) => definition.pages.flatMap((page) => page.questions);
 
-const answerable = (question: Question) => question.type !== "text-block" && question.type !== "image";
+/** Questions with an answer a rule can use; the privacy notice is left out (AWK-101): agreeing decides what is asked by itself. */
+export const answerable = (question: Question) => question.type !== "text-block" && question.type !== "image" && question.type !== "privacy";
 
 /** Questions a question's rule may use: answerable ones before it. */
 export function questionCandidates(definition: SurveyDefinition, questionId: string): Question[] {
@@ -79,7 +80,7 @@ export function rulesUsing(definition: SurveyDefinition, questionId: string): nu
   return definition.pages.reduce((count, page) => count + uses(page.showWhen) + uses(page.after?.when) + page.questions.reduce((sum, question) => sum + uses(question.showWhen), 0), 0);
 }
 
-export type LogicNotice = { kind: "logic-order"; used: string; by: string } | { kind: "logic-jump" };
+export type LogicNotice = { kind: "logic-order"; used: string; by: string } | { kind: "logic-jump" } | { kind: "privacy-first" };
 
 /** The first rule a change breaks: a condition now on a later question, or a jump now backwards. Null when none. */
 export function brokenOrder(previous: SurveyDefinition, next: SurveyDefinition): LogicNotice | null {

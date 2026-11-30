@@ -16,11 +16,6 @@
   color: var(--aw-on-signal);
 }
 
-.connections__title {
-  margin: 0;
-  font: 700 32px/1.1 var(--aw-font-display);
-}
-
 .connections__head {
   display: flex;
   justify-content: space-between;
@@ -30,9 +25,9 @@
 
 .connections__lead {
   max-width: 720px;
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 13.5px;
-  color: var(--aw-graphite);
+  color: var(--aw-muted);
 }
 
 .connections__empty {
@@ -301,7 +296,8 @@
   width: 20px;
   height: 20px;
   border: 1.5px solid var(--aw-line-strong);
-  border-radius: 50%;
+  /* Square: more than one may be chosen, like a checkbox (AWK-99). */
+  border-radius: 4px;
 }
 
 .connect-goal[data-chosen] .connect-goal__check {
@@ -693,5 +689,949 @@ a.designer-button {
   .connect-two,
   .connection-secret {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* File deliveries (W49, AWK-105): design/AWK-104-bridge/w48b-files.png. The list on the left, the form or one
+   delivery on the right. Controls in rows keep space above and below. */
+.fd {
+  display: grid;
+  gap: 14px;
+}
+
+.fd__lead {
+  max-width: 820px;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--aw-graphite);
+}
+
+.fd__lead a {
+  color: inherit;
+}
+
+.fd__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.fd__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.fd__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--aw-surface);
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-card);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.fd__table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--aw-graphite);
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.fd__table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--aw-line);
+  vertical-align: middle;
+}
+
+.fd__table tr:last-child td {
+  border-bottom: 0;
+}
+
+.fd__table tr[aria-selected="true"] td {
+  background: var(--aw-paper);
+}
+
+.fd__table td b {
+  display: block;
+  font-weight: 600;
+}
+
+.fd__table td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.fd-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+}
+
+.fd-pill--ok {
+  background: color-mix(in srgb, var(--aw-success) 14%, transparent);
+  color: var(--aw-success);
+}
+
+.fd-pill--warning {
+  background: color-mix(in srgb, var(--aw-signal) 14%, transparent);
+  color: var(--aw-signal-ink);
+}
+
+.fd-pill--failed {
+  background: color-mix(in srgb, var(--aw-error) 12%, transparent);
+  color: var(--aw-error);
+}
+
+.fd-pill--test {
+  margin-left: 4px;
+}
+
+.fd-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  background: var(--aw-surface);
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-card);
+}
+
+.fd-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-card__title {
+  margin: 0;
+  font: 700 18px/1.2 var(--aw-font-display);
+}
+
+.fd-card__sub {
+  margin: 6px 0 0;
+  font: 600 11px var(--aw-font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.fd-card__meta {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--aw-graphite);
+}
+
+.fd-card__meta code {
+  font-size: 12px;
+}
+
+.fd-form__group {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fd-form__label {
+  padding: 0;
+  font: 600 11px var(--aw-font-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.fd-form__note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--aw-graphite);
+}
+
+.fd-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fd-tile {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 10px;
+  background: var(--aw-surface);
+  cursor: pointer;
+}
+
+.fd-tile b {
+  font-size: 13.5px;
+}
+
+.fd-tile span {
+  font-size: 12px;
+  color: var(--aw-graphite);
+}
+
+.fd-tile--on {
+  border: 2px solid var(--aw-ink);
+  padding: 9px 11px;
+}
+
+.fd-tile:has(input:focus-visible) {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.fd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fd-seg {
+  display: inline-flex;
+  justify-self: start;
+  width: fit-content;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--aw-paper);
+}
+
+.fd-seg button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: 600 12.5px var(--aw-font);
+  color: var(--aw-graphite);
+  cursor: pointer;
+}
+
+.fd-seg button[aria-pressed="true"] {
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 14%);
+}
+
+.fd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 90px;
+  gap: 8px 10px;
+}
+
+.fd-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--aw-graphite);
+}
+
+.fd-field input,
+.fd-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.fd-field small {
+  font-size: 12px;
+  color: var(--aw-muted);
+}
+
+.fd-field--wide {
+  grid-column: span 2;
+}
+
+.fd-field--full {
+  grid-column: 1 / -1;
+}
+
+.fd-secret {
+  font-family: var(--aw-font-mono);
+  font-size: 12px;
+}
+
+.fd-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--aw-graphite);
+}
+
+.fd-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.fd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fd-runs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fd-runs li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--aw-line);
+  font-size: 12.5px;
+}
+
+.fd-runs li:last-child {
+  border-bottom: 0;
+}
+
+.fd-runs__when {
+  min-width: 130px;
+  color: var(--aw-muted);
+}
+
+.fd-runs__what {
+  flex: 1 1 220px;
+  color: var(--aw-graphite);
+}
+
+@media (max-width: 1100px) {
+  .fd__split {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .fd-tiles,
+  .fd-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fd-field--wide {
+    grid-column: auto;
+  }
+
+}
+
+/* Connections → Bridges (W50, AWK-106): mockups design/AWK-104-bridge/w48b-pair, -recipes, -builder and -status.
+   Reuses the file deliveries' list, cards and pills. */
+.bridge-reach {
+  display: block;
+}
+
+.bridge-reach small {
+  display: block;
+  margin-top: 2px;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.bridge-code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bridge-code__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bridge-code__dash {
+  display: inline-grid;
+  place-items: center;
+  width: 70px;
+  height: 42px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 8px;
+  font: 600 18px var(--aw-font-mono);
+  color: var(--aw-graphite);
+}
+
+.bridge-code__box {
+  box-sizing: border-box;
+  width: 70px;
+  height: 42px;
+  text-align: center;
+  font: 600 18px var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bridge-sees {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 8px;
+}
+
+.bridge-sees__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.bridge-sees__ok,
+.bridge-sees__no {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bridge-sees__ok {
+  background: color-mix(in srgb, var(--aw-success) 14%, transparent);
+  color: var(--aw-success);
+}
+
+.bridge-sees__no {
+  background: color-mix(in srgb, var(--aw-error) 12%, transparent);
+  color: var(--aw-error);
+}
+
+.bridge-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bridge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--aw-paper);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--aw-graphite);
+}
+
+.bridge-chip button {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bridge-recipes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* The recipe chooser on its own, full width (W51): three starts a row. */
+.bridge-starts .bridge-recipes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bridge-recipe {
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.bridge-recipe--on,
+.bridge-recipe.fd-tile--on {
+  padding: 13px 15px;
+}
+
+.bridge-recipe__tables code {
+  padding: 2px 7px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.bridge-editor {
+  display: grid;
+  gap: 14px;
+}
+
+.bridge-editor__bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.bridge-editor__path {
+  margin: 0;
+  font-size: 15px;
+  color: var(--aw-graphite);
+}
+
+.bridge-editor__path b {
+  color: var(--aw-ink);
+}
+
+.bridge-editor__steps {
+  display: grid;
+  gap: 12px;
+}
+
+.bridge-step--open {
+  border: 2px solid var(--aw-ink);
+  padding: 17px 19px;
+}
+
+.bridge-step__title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.bridge-step__n {
+  color: var(--aw-muted);
+  font-weight: 600;
+}
+
+.bridge-columns {
+  display: grid;
+  gap: 6px;
+}
+
+.bridge-column {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) 18px minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.bridge-column__name {
+  display: grid;
+  min-width: 0;
+}
+
+.bridge-column__name code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.bridge-column__name small {
+  font-size: 11px;
+  color: var(--aw-muted);
+}
+
+.bridge-column--flagged .bridge-column__name small {
+  color: var(--aw-error);
+  font-weight: 600;
+}
+
+.bridge-column__arrow {
+  color: var(--aw-muted);
+  text-align: center;
+}
+
+.bridge-column__from {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bridge-column__from select,
+.bridge-column__from input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.bridge-preview__table {
+  display: grid;
+  gap: 6px;
+}
+
+.bridge-preview__scroll {
+  overflow-x: auto;
+}
+
+.bridge-preview .fd__table td {
+  padding: 8px 10px;
+}
+
+.bridge-preview .fd__table th {
+  padding: 8px 10px;
+  font-family: var(--aw-font-mono);
+}
+
+.bridge-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bridge-tile {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 10px;
+}
+
+.bridge-tile small {
+  font-size: 12px;
+  color: var(--aw-muted);
+}
+
+.bridge-tile b {
+  font: 700 22px var(--aw-font-display);
+}
+
+.bridge-tile--bad {
+  color: var(--aw-error);
+}
+
+.bridge-tile--warn {
+  color: var(--aw-warning);
+}
+
+/* The step editor (W51, AWK-107): steps on the left, the preview on the right. */
+.bridge-editor__split,
+.bridge-mapping__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.bridge-editor__settings {
+  display: grid;
+  gap: 8px;
+}
+
+.bridge-editor__surveys {
+  margin: 0;
+  font-size: 15px;
+}
+
+.bridge-editor__fields {
+  display: grid;
+  gap: 12px;
+}
+
+.bridge-step {
+  display: grid;
+  gap: 6px;
+}
+
+.bridge-step__toggle {
+  display: inline-flex;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bridge-step__summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--aw-graphite);
+  overflow-wrap: anywhere;
+}
+
+.bridge-step__body,
+.bridge-fields {
+  display: grid;
+  gap: 12px;
+}
+
+.bridge-step__body {
+  margin-top: 6px;
+}
+
+.bridge-add {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.bridge-add__menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bridge-add__kind {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 10px;
+  background: var(--aw-surface);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bridge-add__kind span {
+  font-size: 12.5px;
+  color: var(--aw-graphite);
+}
+
+.bridge-add__kind--local {
+  border-style: dashed;
+}
+
+.bridge-questions {
+  display: grid;
+  gap: 6px;
+}
+
+.bridge-question,
+.bridge-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.bridge-pair {
+  grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) auto;
+}
+
+.bridge-more {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--aw-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bridge-sql {
+  font-family: var(--aw-font-mono);
+  font-size: 13px;
+}
+
+.bridge-locked {
+  padding: 8px 10px;
+  border: 1px dashed var(--aw-line-strong);
+  border-radius: 8px;
+}
+
+.bridge-preview__name {
+  margin: 0;
+  font: 600 12px var(--aw-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--aw-graphite);
+}
+
+.bridge-preview__new {
+  background: color-mix(in srgb, var(--aw-success) 14%, transparent);
+}
+
+.bridge-preview__ref {
+  color: var(--aw-graphite);
+}
+
+.bridge-preview__note {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--aw-warning) 14%, transparent);
+  font-size: 13.5px;
+}
+
+.bridge-recipe__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bridge-recipe__chip {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--aw-paper);
+  font: 600 11.5px var(--aw-font-mono);
+}
+
+.bridge-recipe--own {
+  border-style: dashed;
+}
+
+.bridge-recipe__tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.bridge-own {
+  cursor: pointer;
+}
+
+.bridge-own--on code {
+  border-color: var(--aw-ink);
+  border-width: 2px;
+}
+
+/* A mapping's page (w48b-status): activity and versions. */
+.bridge-crumb {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bridge-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--aw-line-strong);
+}
+
+.bridge-tabs__tab {
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: var(--aw-graphite);
+  cursor: pointer;
+}
+
+.bridge-tabs__tab[aria-selected="true"] {
+  border-bottom-color: var(--aw-ink);
+  color: var(--aw-ink);
+}
+
+.bridge-writes td {
+  vertical-align: top;
+}
+
+.bridge-writes td small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--aw-muted);
+}
+
+.bridge-versions {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bridge-versions__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.bridge-versions__item--on {
+  background: var(--aw-paper);
+}
+
+.bridge-versions__show {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bridge-diff {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--aw-paper);
+  font: 12.5px/1.6 var(--aw-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bridge-diff__added {
+  color: var(--aw-success);
+}
+
+.bridge-diff__removed {
+  color: var(--aw-error);
+  text-decoration: line-through;
+}
+
+.bridge-mapping__more {
+  justify-content: flex-start;
+}
+
+@media (max-width: 900px) {
+  .bridge-editor__split,
+  .bridge-mapping__split,
+  .bridge-starts .bridge-recipes {
+    grid-template-columns: 1fr;
+  }
+
+  .bridge-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .bridge-recipes,
+  .bridge-tiles,
+  .bridge-add__menu {
+    grid-template-columns: 1fr;
+  }
+
+  .bridge-code__box,
+  .bridge-code__dash {
+    width: 56px;
   }
 }

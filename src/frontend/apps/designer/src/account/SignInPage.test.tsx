@@ -57,6 +57,17 @@ describe("SignInPage (M1)", () => {
     expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("says what is missing when a field is empty, without asking the server", async () => {
+    const { client } = renderSignIn();
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Enter your email address.");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "anna@acme.at" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Enter your password.");
+    expect(client.calls.some((call) => call[0] === "signIn")).toBe(false);
+  });
+
   it("shows the pause with the time it ends and the minutes left", async () => {
     const client = new FakeAuthClient();
     client.signInAnswers = [problem(403, { code: "locked", lockedUntil: "2026-10-13T21:47:00Z" })];

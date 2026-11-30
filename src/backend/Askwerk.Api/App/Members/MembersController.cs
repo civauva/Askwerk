@@ -35,7 +35,8 @@ public sealed class MembersController(
     IEmailSender sender,
     UserManager<User> users,
     SessionService sessions,
-    IInstanceSettingsRepository instance) : ControllerBase
+    IInstanceSettingsRepository instance,
+    Askwerk.Api.App.Partners.PartnerTeam team) : ControllerBase
 {
     /// <summary>The members and the open invitations.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -56,10 +57,11 @@ public sealed class MembersController(
         var me = User.UserId();
         var members = await context.Memberships.AsNoTracking()
             .Where(membership => membership.TenantId == tenantId)
-            .Join(context.Users, membership => membership.UserId, user => user.Id, (membership, user) => new { membership.Role, user })
+            .Join(context.Users, membership => membership.UserId, user => user.Id, (membership, user) => new { membership.Role, membership.Source, user })
             .Select(row => new
             {
                 row.Role,
+                row.Source,
                 row.user.Id,
                 row.user.DisplayName,
                 row.user.Email,
@@ -69,6 +71,9 @@ public sealed class MembersController(
             .ToListAsync(cancellationToken);
         var managed = await context.ExternalIdentities.AsNoTracking().Where(row => row.TenantId == tenantId && row.Active).Select(row => row.UserId).ToListAsync(cancellationToken);
         var systemName = await context.TenantSignIns.AsNoTracking().Where(row => row.TenantId == tenantId).Select(row => row.SystemName).FirstOrDefaultAsync(cancellationToken) ?? "";
+        // The partner's team shows marked "from <partner>" (W52); its name comes from the database's partner function.
+        var partnerId = await context.Tenants.Where(tenant => tenant.Id == tenantId).Select(tenant => tenant.PartnerId).FirstOrDefaultAsync(cancellationToken);
+        var partnerName = partnerId is null ? null : (await Askwerk.Infrastructure.Persistence.PartnerLibrary.PartnersOfMyOrganisationsAsync(context, cancellationToken)).FirstOrDefault(row => row.TenantId == tenantId)?.PartnerName;
         var invitations = await context.MemberInvitations.AsNoTracking()
             .Where(invitation => invitation.TenantId == tenantId)
             .OrderByDescending(invitation => invitation.InvitedAt)
@@ -79,10 +84,13 @@ public sealed class MembersController(
             [.. members
                 .OrderBy(member => member.Role)
                 .ThenBy(member => member.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-                .Select(member => new MemberItem(member.Id, member.DisplayName, member.Email, Name(member.Role), member.TwoFactor, member.LastSignInAt, member.Id == me, managed.Contains(member.Id) && member.Role != TenantRole.Owner ? systemName : null))],
+                .Select(member => new MemberItem(member.Id, member.DisplayName, member.Email, Name(member.Role), member.TwoFactor, member.LastSignInAt, member.Id == me, managed.Contains(member.Id) && member.Role != TenantRole.Owner ? systemName : null) { FromPartner = member.Source == MembershipSource.Partner ? partnerName ?? "" : null })],
             [.. invitations.Select(row => new InvitationItem(row.invitation.Id, row.invitation.Email, Name(row.invitation.Role), row.By ?? "", row.invitation.InvitedAt, row.invitation.ExpiresAt, row.invitation.SentAt, row.invitation.IsOpen(time.GetUtcNow())))],
             role == TenantRole.Owner,
-            await email.FindAsync(cancellationToken) is not null));
+            await email.FindAsync(cancellationToken) is not null)
+        {
+            Partner = partnerId is { } id && partnerName is not null ? new MembersPartner(id, partnerName, role == TenantRole.Owner && await OwnMemberAsync(tenantId, cancellationToken)) : null,
+        });
     }
 
     /// <summary>Invites addresses with one role; sends the links when email is set up.</summary>
@@ -154,7 +162,7 @@ public sealed class MembersController(
             {
                 try
                 {
-                    await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation.Email, organisation, inviter, link, found.Language), cancellationToken);
+                    await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation.Email, organisation, inviter, link, found.Language, EmailTexts.Product(found.Smtp)), cancellationToken);
                     invitation.MarkSent(now);
                 }
                 catch (EmailRejectedException)
@@ -209,7 +217,7 @@ public sealed class MembersController(
 
         var organisation = await context.Tenants.Where(tenant => tenant.Id == invitation!.TenantId).Select(tenant => tenant.Name).FirstAsync(cancellationToken);
         var inviter = await context.Users.Where(user => user.Id == User.UserId()).Select(user => user.DisplayName).FirstAsync(cancellationToken);
-        await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation!.Email, organisation, inviter, Link(found.BaseAddress, secrets.Unprotect(invitation.TokenProtected)), found.Language), cancellationToken);
+        await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation!.Email, organisation, inviter, Link(found.BaseAddress, secrets.Unprotect(invitation.TokenProtected)), found.Language, EmailTexts.Product(found.Smtp)), cancellationToken);
         invitation.MarkSent(time.GetUtcNow());
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -275,6 +283,12 @@ public sealed class MembersController(
             return myRole is TenantRole.Owner or TenantRole.Admin ? NotFound() : Forbid();
         }
 
+        // Only the partner changes its team's roles (W52).
+        if (membership.Source == MembershipSource.Partner)
+        {
+            return Conflict(new MemberProblem("from-partner"));
+        }
+
         if (!MayManage(myRole, membership.Role) || !MayManage(myRole, newRole))
         {
             return Forbid();
@@ -293,6 +307,7 @@ public sealed class MembersController(
         await context.Memberships.Where(row => row.Id == membership.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Role, newRole), cancellationToken);
         await AuditAsync(tenantId, "member.role-changed", "Membership", membership.Id, new { user = userId, from = Name(membership.Role), to = Name(newRole) }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await team.TeamChangedAsync(tenantId, User.UserId(), cancellationToken);
 
         return NoContent();
     }
@@ -323,6 +338,12 @@ public sealed class MembersController(
             return myRole is TenantRole.Owner or TenantRole.Admin ? NotFound() : Forbid();
         }
 
+        // The partner's team is removed by the partner, or with the whole partnership (W52).
+        if (membership.Source == MembershipSource.Partner)
+        {
+            return Conflict(new MemberProblem("from-partner"));
+        }
+
         if (!leaving && !MayManage(myRole, membership.Role))
         {
             return Forbid();
@@ -336,6 +357,7 @@ public sealed class MembersController(
         await context.Memberships.Where(row => row.Id == membership.Id).ExecuteDeleteAsync(cancellationToken);
         await AuditAsync(tenantId, leaving ? "member.left" : "member.removed", "Membership", membership.Id, new { user = userId, role = Name(membership.Role) }, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        await team.TeamChangedAsync(tenantId, User.UserId(), cancellationToken);
         var user = await users.FindByIdAsync(userId.ToString());
 
         if (user is not null)
@@ -365,6 +387,9 @@ public sealed class MembersController(
 
     private async Task<string> BaseAddressAsync(CancellationToken cancellationToken) =>
         (await instance.FindAsync(cancellationToken))?.BaseAddress ?? $"{Request.Scheme}://{Request.Host}";
+
+    private Task<bool> OwnMemberAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        context.Memberships.AnyAsync(row => row.TenantId == tenantId && row.UserId == User.UserId() && row.Source == MembershipSource.Own, cancellationToken);
 
     private Task<bool> LastOwnerAsync(Guid tenantId, CancellationToken cancellationToken) =>
         context.Memberships.CountAsync(row => row.TenantId == tenantId && row.Role == TenantRole.Owner, cancellationToken).ContinueWith(task => task.Result <= 1, TaskScheduler.Default);
@@ -408,7 +433,17 @@ public sealed record MemberProblem(string Code);
 /// <param name="Invitations">Open and expired invitations, newest first.</param>
 /// <param name="CanManageOwners">Whether the signed-in user is an owner.</param>
 /// <param name="EmailReady">Whether invitations go out by email; otherwise links are copied.</param>
-public sealed record MembersResponse(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations, bool CanManageOwners, bool EmailReady);
+public sealed record MembersResponse(IReadOnlyList<MemberItem> Members, IReadOnlyList<InvitationItem> Invitations, bool CanManageOwners, bool EmailReady)
+{
+    /// <summary>Gets the partner that supports the organisation (W52, AWK-85); null for none.</summary>
+    public MembersPartner? Partner { get; init; }
+}
+
+/// <summary>The partner that supports the organisation (W52).</summary>
+/// <param name="Id">The partner.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="CanEnd">Whether the signed-in user, an owner of the organisation, may end the partnership.</param>
+public sealed record MembersPartner(Guid Id, string Name, bool CanEnd);
 
 /// <summary>A member.</summary>
 /// <param name="Id">The user.</param>
@@ -419,7 +454,11 @@ public sealed record MembersResponse(IReadOnlyList<MemberItem> Members, IReadOnl
 /// <param name="LastSignInAt">When they last signed in (UTC).</param>
 /// <param name="You">The signed-in user.</param>
 /// <param name="ManagedBy">The host system that manages this member (W22), or null; such members are locked here.</param>
-public sealed record MemberItem(Guid Id, string Name, string Email, string Role, bool TwoFactor, DateTimeOffset? LastSignInAt, bool You, string? ManagedBy = null);
+public sealed record MemberItem(Guid Id, string Name, string Email, string Role, bool TwoFactor, DateTimeOffset? LastSignInAt, bool You, string? ManagedBy = null)
+{
+    /// <summary>Gets the partner this member comes from (W52, AWK-85); only the partner changes or removes them. Null for the organisation's own people.</summary>
+    public string? FromPartner { get; init; }
+}
 
 /// <summary>An invitation.</summary>
 /// <param name="Id">Its id.</param>

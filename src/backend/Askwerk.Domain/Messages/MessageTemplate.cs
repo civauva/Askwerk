@@ -91,7 +91,7 @@ public sealed class MessageTemplate
 public static partial class Placeholders
 {
     /// <summary>Every placeholder Askwerk fills in.</summary>
-    public static readonly IReadOnlyList<string> Known = ["name", "link", "deadline", "duration", "organisation", "survey", "external_id"];
+    public static readonly IReadOnlyList<string> Known = ["name", "first_name", "last_name", "link", "deadline", "duration", "organisation", "survey", "external_id", "customer_id", "birthdate", "street", "zip", "city"];
 
     /// <summary>Placeholders in a text that Askwerk does not know, e.g. "frist" for {frist}.</summary>
     /// <param name="text">A subject or body.</param>

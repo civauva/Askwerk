@@ -4,6 +4,7 @@ import type { Locale, Translate } from "@askwerk/schema";
 import { useId, useState } from "react";
 import type { ConnectionsMessageKey } from "./messages";
 import { sampleLanguages, sampleNames, sampleOf, type SampleLanguage, type SampleSetup } from "./samples";
+import { formatTag } from "../shell/dates";
 
 export type T = Translate<ConnectionsMessageKey>;
 
@@ -23,6 +24,7 @@ export const permissionKeys: Record<ConnectionPermission, { short: ConnectionsMe
 /** The webhook's choices: one line each, with the events it subscribes. */
 export const eventOptions: { events: readonly string[]; label: ConnectionsMessageKey; detail: ConnectionsMessageKey | null }[] = [
   { events: ["response.completed"], label: "eventResponse", detail: "eventResponseDetail" },
+  { events: ["response.withdrawn"], label: "eventWithdrawn", detail: "eventWithdrawnDetail" },
   { events: ["survey.published", "survey.closed"], label: "eventSurvey", detail: null },
   { events: ["export.completed"], label: "eventExport", detail: null },
 ];
@@ -101,8 +103,8 @@ export function Flow({ t, connection }: { t: T; connection: ConnectionItem }) {
 
 /** Whether it works: a coloured label, one line that says how much or why, and the last 7 days as bars. */
 export function Health({ t, locale, connection, now, bars = false }: { t: T; locale: Locale; connection: ConnectionItem; now: Date; bars?: boolean }) {
-  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
-  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const day = new Intl.DateTimeFormat(formatTag(locale), { day: "numeric", month: "short" });
+  const time = new Intl.DateTimeFormat(formatTag(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const { health, reason, webhook, calls } = connection;
   const tone = health === "works" ? "ok" : health === "failing" || reason === "calls-refused" ? "bad" : health === "warning" ? "warn" : "off";
   const label =
@@ -134,6 +136,8 @@ export function Health({ t, locale, connection, now, bars = false }: { t: T; loc
           ? t("reasonFailing", { date: day.format(new Date(webhook?.failingSince ?? connection.createdAt)) })
           : reason === "webhook-paused"
             ? t("reasonWebhookPaused")
+            : reason === "nothing-left"
+              ? t("reasonNothingLeft")
             : reason === "deliveries-failed"
               ? t("reasonFailed", { count: webhook?.failedThisWeek ?? 0 })
               : usual();

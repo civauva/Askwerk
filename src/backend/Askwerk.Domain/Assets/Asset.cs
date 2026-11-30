@@ -164,4 +164,61 @@ public static class AssetTypes
 
         return head.StartsWith((ReadOnlySpan<byte>)[0x00, 0x01, 0x00, 0x00]) || head.StartsWith("true"u8) ? "font/ttf" : null;
     }
+
+    /// <summary>
+    /// Whether a font file holds together (AWK-100): a WOFF or WOFF2 header tells the file's own length, and every
+    /// table of a TrueType or OpenType file lies inside the file. A right first word on junk is not a font.
+    /// </summary>
+    /// <param name="file">The whole file.</param>
+    /// <returns>True when its structure is sound.</returns>
+    public static bool IsWholeFont(ReadOnlySpan<byte> file)
+    {
+        static uint Word(ReadOnlySpan<byte> bytes, int at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes[at..]);
+        static int Short(ReadOnlySpan<byte> bytes, int at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(bytes[at..]);
+
+        if (file.StartsWith("wOFF"u8) || file.StartsWith("wOF2"u8))
+        {
+            var woff2 = file.StartsWith("wOF2"u8);
+            var header = woff2 ? 48 : 44;
+
+            if (file.Length < header || Word(file, 8) != file.Length || Short(file, 12) == 0 || Short(file, 14) != 0)
+            {
+                return false;
+            }
+
+            if (woff2)
+            {
+                var compressed = Word(file, 20);
+
+                return compressed > 0 && compressed < file.Length;
+            }
+
+            return Tables(file, header, Short(file, 12), 20, 4);
+        }
+
+        return file.Length >= 12 && Short(file, 4) > 0 && Tables(file, 12, Short(file, 4), 16, 8);
+
+        // Each table directory entry names where its table lies; all of them must lie inside the file.
+        static bool Tables(ReadOnlySpan<byte> file, int start, int count, int entry, int offsetAt)
+        {
+            if (start + ((long)count * entry) > file.Length)
+            {
+                return false;
+            }
+
+            for (var index = 0; index < count; index++)
+            {
+                var at = start + (index * entry);
+                var offset = (long)Word(file, at + offsetAt);
+                var length = (long)Word(file, at + offsetAt + 4);
+
+                if (offset < start + ((long)count * entry) || offset + length > file.Length)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 }

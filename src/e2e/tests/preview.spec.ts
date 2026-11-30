@@ -21,8 +21,8 @@ const definition = {
 };
 
 const text = {
-  "desktop-en": { banner: "Preview · answers are not saved", start: "Start the survey", send: "Send", rating: /How satisfied/, end: "Thank you! Your answers are saved.", notFound: "Survey not found" },
-  "phone-de": { banner: "Vorschau · Antworten werden nicht gespeichert", start: "Umfrage starten", send: "Absenden", rating: /Wie zufrieden/, end: "Danke! Ihre Antworten sind gespeichert.", notFound: "Umfrage nicht gefunden" },
+  "desktop-en": { banner: "Preview · answers are not saved", start: "Start the survey", send: "Send", rating: /How satisfied/, end: "Thank you!", notFound: "Survey not found" },
+  "phone-de": { banner: "Vorschau · Antworten werden nicht gespeichert", start: "Umfrage starten", send: "Absenden", rating: /Wie zufrieden/, end: "Danke!", notFound: "Umfrage nicht gefunden" },
 } as const;
 
 /** Signs the owner in and saves a draft through the App API, never publishing it; returns the survey's id. */
@@ -53,24 +53,24 @@ test("an editor sets up the welcome page and tries the draft in a side panel", a
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("welcome.png") });
 
-  // Create → Look opens on the editor beside the one Preview; the gallery of looks opens from it (W26, W33).
-  await page.getByRole("navigation", { name: "Survey" }).getByRole("link", { name: "Look" }).click();
-  const settings = page.getByRole("complementary", { name: "Look settings" });
+  // Create → Theme opens on the editor beside the one Preview; the gallery of looks opens from it (W26, W33).
+  await page.getByRole("navigation", { name: "Survey" }).getByRole("link", { name: "Theme" }).click();
+  const settings = page.getByRole("complementary", { name: "Theme settings" });
   await settings.getByRole("button", { name: "Choose from gallery" }).click();
-  await expect(page.getByRole("button", { name: "Use the look Konfetti" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use the theme Konfetti" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("look-gallery.png") });
-  await page.getByRole("button", { name: "Use the look Konfetti" }).click();
+  await page.getByRole("button", { name: "Use the theme Konfetti" }).click();
   await expect(page.frameLocator('iframe[title="Survey preview"]').getByRole("heading", { level: 1, name: "Customer satisfaction 2026" })).toBeVisible();
   await settings.getByRole("tab", { name: "Parts" }).click();
-  await page.getByRole("complementary", { name: "Look settings" }).getByRole("button", { name: /^Components/ }).click();
-  await page.getByRole("complementary", { name: "Look settings" }).getByRole("button", { name: /^Choices/ }).click();
+  await page.getByRole("complementary", { name: "Theme settings" }).getByRole("button", { name: /^Components/ }).click();
+  await page.getByRole("complementary", { name: "Theme settings" }).getByRole("button", { name: /^Choices/ }).click();
   await expect(page.frameLocator('iframe[title="Survey preview"]').locator(".run[data-pattern='confetti']")).toBeVisible();
   expect((await new AxeBuilder({ page }).exclude("iframe").analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("look-editor.png") });
   // Panorama (W28): the mountains behind the page, the questions on a frosted panel, the title over the picture.
   await settings.getByRole("button", { name: "Choose from gallery" }).click();
-  await page.getByRole("button", { name: "Use the look Panorama" }).click();
+  await page.getByRole("button", { name: "Use the theme Panorama" }).click();
   const panorama = page.frameLocator('iframe[title="Survey preview"]');
   await expect(panorama.locator(".run[data-pattern='mountains'][data-panel='frosted']")).toBeVisible();
   // Try (W46 A): the preview beside Look works like the survey.
@@ -87,8 +87,14 @@ test("an editor sets up the welcome page and tries the draft in a side panel", a
   await page.getByRole("navigation", { name: "Survey" }).getByRole("link", { name: "Questions" }).click();
   await expect(page.getByRole("navigation", { name: "Outline" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await page.getByRole("menuitem", { name: "In a side panel" }).click();
+  // Play opens a new tab by default (the person's setting); ▾ beside it holds the side panel and the PDF.
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("button", { name: "Play", exact: true }).click()]);
+  // The tab has the side panel's bar too: Restart, the widths, and the survey in its frame.
+  await expect(tab.getByRole("button", { name: "Restart" })).toBeVisible();
+  await expect(tab.frameLocator('iframe[title="Survey preview"]').getByRole("heading", { level: 1, name: "Customer satisfaction 2026" })).toBeVisible();
+  await tab.close();
+  await page.getByRole("button", { name: "More ways to play" }).click();
+  await page.getByRole("menuitem", { name: /In a side panel/ }).click();
   const runner = page.frameLocator('iframe[title="Survey preview"]');
   // The panel says it is a preview; the runner inside it does not repeat the banner (M5 B).
   await expect(page.getByRole("complementary", { name: "Preview" }).getByText(text["desktop-en"].banner)).toBeVisible();

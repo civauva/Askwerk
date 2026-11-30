@@ -23,6 +23,7 @@ describe("createThemesClient", () => {
       new Response(null, { status: 204 }),
       new Response(null, { status: 204 }),
       new Response(null, { status: 204 }),
+      new Response(null, { status: 204 }),
     ]);
     const client = createThemesClient({ fetch, telemetry });
 
@@ -30,6 +31,7 @@ describe("createThemesClient", () => {
     const created = await client.create("Event", { schemaVersion: 1 });
     await client.update("t2", "Event 2026", { schemaVersion: 1 });
     await client.makeDefault("t2");
+    await client.removeDefault("t2");
     await client.remove("t1");
 
     expect(themes[0]?.name).toBe("Acme");
@@ -39,6 +41,7 @@ describe("createThemesClient", () => {
       "POST /api/app/themes",
       "PUT /api/app/themes/t2",
       "POST /api/app/themes/t2/default",
+      "DELETE /api/app/themes/t2/default",
       "DELETE /api/app/themes/t1",
     ]);
     expect(await requests[2]?.json()).toEqual({ name: "Event 2026", tokens: { schemaVersion: 1 } });

@@ -1,0 +1,82 @@
+{
+  "name": "A file upload with a file counts as answered",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "en"
+    ],
+    "defaultLanguage": "en",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "RECEIPT",
+            "type": "file",
+            "text": {
+              "en": "Receipt"
+            },
+            "required": false
+          },
+          {
+            "id": "q2",
+            "variable": "THANKS",
+            "type": "short-text",
+            "text": {
+              "en": "Thanks"
+            },
+            "required": false,
+            "showWhen": {
+              "match": "all",
+              "conditions": [
+                {
+                  "question": "q1",
+                  "op": "answered"
+                }
+              ]
+            }
+          },
+          {
+            "id": "q3",
+            "variable": "WHY",
+            "type": "short-text",
+            "text": {
+              "en": "Why not"
+            },
+            "required": false,
+            "showWhen": {
+              "match": "all",
+              "conditions": [
+                {
+                  "question": "q1",
+                  "op": "not-answered"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "answers": {
+    "q1": {
+      "files": [
+        {
+          "id": "0199a0b0-0000-7000-8000-000000000001",
+          "name": "Beleg.pdf",
+          "size": 1200
+        }
+      ]
+    }
+  },
+  "expected": [
+    {
+      "page": "p1",
+      "questions": [
+        "q1",
+        "q2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W52 (AWK-85): the partner layer: one partner, many customer organisations, team access, overview, shared library. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W52 Partner layer</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 24px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro, .sub { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .box { background: #fff; border: 1px solid var(--line-strong); border-radius: 8px; }
+  .org { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600; background: #fff; width: 210px; }
+  .mk { width: 22px; height: 22px; border-radius: 5px; background: #34404a; color: #fff; font: 700 10px/22px var(--font); text-align: center; flex: none; }
+  .mk.c1 { background: #1f5f8b; } .mk.c2 { background: #2f7d5b; } .mk.c3 { background: #8a5a1f; } .mk.c4 { background: #6d3f8c; }
+  .menu { width: 300px; padding: 6px; margin-top: 6px; box-shadow: 0 8px 22px rgba(0,0,0,.14); font-size: 13.5px; }
+  .menu .h { margin: 8px 8px 4px; font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .menu .it { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 5px; }
+  .menu .it.on { background: #f1efea; } .menu .it small { color: var(--muted); margin-left: auto; font-size: 11.5px; }
+  .menu .search { margin: 4px 6px 6px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--muted); font-size: 13px; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  .page { background: var(--paper); border: 1px solid var(--line-strong); padding: 18px 22px; }
+  .page .t { font: 700 26px/1.1 var(--display); margin: 0; } .page .lead { margin: 4px 0 14px; color: var(--graphite); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); border-bottom: 1px solid var(--line); }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td .n { display: flex; gap: 8px; align-items: center; font-weight: 600; } td small { color: var(--muted); display: block; font-weight: 400; }
+  .chip { display: inline-block; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 999px; font: 500 11px/18px var(--mono); background: #fff; }
+  .chip.warn { background: #fdebc8; border-color: #f0c46e; } .chip.part { background: var(--soft); border-color: #efc6ad; color: #8a3a0c; }
+  .btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 5px; font-weight: 600; font-size: 13px; background: #fff; white-space: nowrap; }
+  .btn.p { background: var(--signal); border-color: var(--signal); color: #fff; }
+  .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; } .tile b { display: block; font: 700 22px var(--display); } .tile span { color: var(--graphite); font-size: 12px; }
+  .dlg { width: 520px; padding: 18px 20px; box-shadow: 0 16px 40px rgba(0,0,0,.25); }
+  .dlg h3 { margin: 0 0 10px; font: 700 20px var(--display); }
+  .lbl { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); margin: 10px 0 5px; }
+  .in { height: 32px; border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 10px; display: flex; align-items: center; font-size: 13.5px; }
+  .ck { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; } .ck::before { content: "✓"; width: 16px; height: 16px; border-radius: 3px; background: var(--signal); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+  .ck.off::before { content: ""; background: #fff; border: 1.5px solid #8a877f; width: 13px; height: 13px; }
+  .ck small { color: var(--muted); }
+  .ft { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+  .sw { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; } .sw::before { content: ""; width: 30px; height: 17px; border-radius: 9px; background: var(--signal); }
+</style>
+</head>
+<body>
+<h1>W52 · AWK-85 · Partner layer: one partner, many customers</h1>
+<p class="intro">Each customer stays its own organisation, fully separate from the others. A <b>partner</b> (your company) sits above its customer organisations: your team works in all of
+  them without being invited into each, sees them in one overview, and hands them its survey kits and themes. Customers' own people sign in to their organisation only and never
+  see other customers.</p>
+
+<h2>1 · The organisation menu: your partner organisation and its customers</h2>
+<div class="row">
+  <div><div class="cap">Your team</div>
+    <div class="org"><span class="mk">NP</span>Northwind Partners GmbH<span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+    <div class="box menu"><div class="h">Partner</div>
+      <div class="it"><span class="mk">NP</span>Northwind Partners GmbH<small>Owner</small></div>
+      <div class="it"><span style="width:22px;text-align:center">▦</span>All customers<small>4</small></div>
+      <div class="h">Customers</div><div class="search">Search customers…</div>
+      <div class="it on"><span class="mk c1">AC</span>Acme Insurance<small>✓</small></div>
+      <div class="it"><span class="mk c2">BG</span>Berger Gastro</div>
+      <div class="it"><span class="mk c3">CL</span>City Library Linz</div>
+      <div class="it"><span class="mk c4">NM</span>Nordmark Bank</div>
+      <hr><div class="it">+ New customer</div><div class="it">Organisation settings</div></div></div>
+  <div><div class="cap">A customer's own person</div>
+    <div class="org"><span class="mk c1">AC</span>Acme Insurance<span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+    <div class="box menu"><div class="h">Your organisations</div><div class="it on"><span class="mk c1">AC</span>Acme Insurance<small>Editor</small></div>
+      <hr><div class="it" style="color:var(--muted)">Supported by Northwind Partners GmbH</div></div></div>
+  <p class="sub" style="width:520px;margin-top:22px">Your team sees the partner organisation and every customer, with a search once there are more than a few. "All customers" opens the overview.
+    A customer's own people see only their organisation, with a quiet note who supports them. Everything inside a customer organisation (surveys, contacts, results, themes) stays
+    as it is today.</p>
+</div>
+
+<h2>2 · All customers: one overview</h2>
+<div class="page">
+  <div class="bar"><div><p class="t">All customers</p><p class="lead" style="margin-bottom:0">The organisations Northwind Partners GmbH supports.</p></div><span class="btn p">+ New customer</span></div>
+  <div class="tiles"><div class="tile"><b>4</b><span>customers</span></div><div class="tile"><b>11</b><span>surveys open</span></div><div class="tile"><b>1,284</b><span>responses this month</span></div><div class="tile"><b>2</b><span>close this week</span></div></div>
+  <table><tr><th>Customer</th><th>Surveys open</th><th>Responses this month</th><th>Next closing</th><th>Their people</th><th>Last activity</th></tr>
+    <tr><td><div class="n"><span class="mk c1">AC</span><div>Acme Insurance<small>acme</small></div></div></td><td>4</td><td>612</td><td><span class="chip warn">Tue 18 Nov</span></td><td>3</td><td>today 09:40</td></tr>
+    <tr><td><div class="n"><span class="mk c2">BG</span><div>Berger Gastro<small>berger</small></div></div></td><td>2</td><td>389</td><td>30 Nov</td><td>1</td><td>yesterday</td></tr>
+    <tr><td><div class="n"><span class="mk c3">CL</span><div>City Library Linz<small>stadtbibliothek</small></div></div></td><td>3</td><td>201</td><td><span class="chip warn">Fri 21 Nov</span></td><td>—</td><td>12 Nov</td></tr>
+    <tr><td><div class="n"><span class="mk c4">NM</span><div>Nordmark Bank<small>nordmark</small></div></div></td><td>2</td><td>82</td><td>—</td><td>5</td><td>10 Nov</td></tr>
+  </table>
+  <p class="sub" style="margin-top:8px">A row opens that customer. Only counts are shown here; answers stay inside each customer's organisation.</p>
+</div>
+
+<h2>3 · New customer, in one step</h2>
+<div class="row">
+  <div class="box dlg"><h3>New customer</h3>
+    <div class="lbl">Name</div><div class="in">Hotel Alpenblick</div>
+    <div class="lbl">Short name</div><div class="in">alpenblick</div>
+    <div class="lbl">Start with</div>
+    <div class="ck">Our survey kits <small>· 6 kits</small></div><div class="ck">Our themes <small>· 3 themes, Panorama as default</small></div><div class="ck off">Our message texts</div>
+    <div class="lbl">Invite someone from the customer (optional)</div>
+    <div class="row" style="gap:8px"><div class="in" style="flex:1">m.huber@alpenblick.at</div><div class="in" style="width:110px;justify-content:space-between">Editor ▾</div></div>
+    <div class="ft"><span class="btn">Cancel</span><span class="btn p">Create customer</span></div></div>
+  <p class="sub" style="width:560px;margin-top:6px">The new organisation is made with your library and your team's access already in place. The invitation goes out by email; that person
+    signs in to Hotel Alpenblick only. Domains, sign-in methods and the rest are set later in the customer's own Administration, as for any organisation.</p>
+</div>
+
+<h2>4 · Your team: access to every customer</h2>
+<div class="page">
+  <div class="bar"><div><p class="t">Members</p><p class="lead" style="margin-bottom:0">Northwind Partners GmbH · your team works in every customer with the role shown here.</p></div><span class="btn">Invite people</span></div>
+  <table><tr><th>Person</th><th>Role here</th><th>In customers</th><th>Exceptions</th></tr>
+    <tr><td><div class="n">Anna Berger<small>Owner</small></div></td><td>Owner</td><td><span class="chip part">Admin in all</span></td><td>—</td></tr>
+    <tr><td><div class="n">Paul Wagner</div></td><td>Admin</td><td><span class="chip part">Editor in all</span></td><td>Nordmark Bank: Viewer</td></tr>
+    <tr><td><div class="n">Lena Gruber</div></td><td>Editor</td><td><span class="chip">Only chosen: 2</span></td><td>Acme Insurance, Berger Gastro</td></tr>
+  </table>
+  <p class="sub" style="margin-top:8px">One role for all customers, with exceptions per customer, or only chosen customers. Inside a customer, your team shows in Members as "from Northwind Partners"; the
+    customer cannot remove them, only you can. The audit log of each customer records who of your team did what.</p>
+</div>
+
+<h2>5 · Your library in the customers</h2>
+<div class="row">
+  <div class="page" style="width:700px"><p class="t" style="font-size:22px">Survey kits</p><p class="lead">In Acme Insurance</p>
+    <table><tr><th>Kit</th><th>Theme</th><th>From</th><th></th></tr>
+      <tr><td><b>Customer satisfaction</b></td><td><span class="chip">Panorama</span></td><td><span class="chip part">Northwind Partners</span></td><td><span class="btn" style="padding:3px 9px">Use kit</span></td></tr>
+      <tr><td><b>Claims follow-up</b></td><td><span class="chip">Acme blue</span></td><td>Acme Insurance</td><td><span class="btn" style="padding:3px 9px">Use kit</span></td></tr>
+    </table></div>
+  <div style="width:560px"><div class="cap">In Northwind Partners: a kit or theme is offered to customers</div>
+    <div class="box" style="padding:12px 14px"><div class="row" style="justify-content:space-between"><b>Customer satisfaction</b><span class="sw">Offer to customers</span></div>
+      <p class="sub" style="margin:8px 0 0">All customers get it, kept up to date: when you change it, they see the change. In a customer it is read-only, marked "Northwind Partners"; they can make
+        their own copy to change it.</p></div></div>
+</div>
+
+<div class="notes"><b>To decide</b><ul>
+  <li><b>Who makes a partner:</b> an installation administrator marks an organisation as partner (on This Askwerk → Organisations), or any organisation can become one.</li>
+  <li><b>Shared kits and themes:</b> kept in sync (as shown), or copied once when offered?</li>
+  <li><b>Customers leaving:</b> a customer can end the partnership themselves (their organisation stays, your team loses access), or only you can.</li>
+</ul></div>
+</body>
+</html>

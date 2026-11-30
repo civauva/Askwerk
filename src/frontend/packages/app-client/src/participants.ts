@@ -10,6 +10,18 @@ export interface ParticipantInput {
   readonly externalId?: string | null;
   /** Further fields (W35), placeholders in messages, e.g. { department: "Sales" }. */
   readonly fields?: Readonly<Record<string, string>> | null;
+  /** First and last name (W59); a participant needs both. */
+  readonly firstName?: string | null;
+  readonly lastName?: string | null;
+  /** yyyy-MM-dd (W59). */
+  readonly birthdate?: string | null;
+  readonly street?: string | null;
+  readonly zip?: string | null;
+  readonly city?: string | null;
+  /** The External Customer ID (W59). */
+  readonly customerId?: string | null;
+  /** A token for their link that came with them (W59): 8 to 100 letters, digits, - and _; Askwerk makes one when empty. */
+  readonly token?: string | null;
 }
 
 /** Who a list would invite (W12 C step 1). */
@@ -19,6 +31,12 @@ export interface ParticipantCheck {
   readonly alreadyInvited: number;
   readonly unsubscribed: number;
   readonly invalid: readonly { readonly line: number; readonly text: string }[];
+  /** Left out without first or last name (W59). */
+  readonly missingNames?: number;
+  /** Left out: the link token is not one, or already used in the survey (W59). */
+  readonly tokensTaken?: number;
+  /** Birthdates that could not be read; the people come without them (W59). */
+  readonly badBirthdates?: number;
 }
 
 /** An invitation to send (W12 C step 2). */
@@ -69,6 +87,29 @@ export interface ParticipantItem {
   /** Started: the page they are on, from 1, and how many there are (W35). */
   readonly page?: number | null;
   readonly pages?: number | null;
+  /** First and last name (W59); a participant needs both. */
+  readonly firstName?: string | null;
+  readonly lastName?: string | null;
+  /** yyyy-MM-dd (W59). */
+  readonly birthdate?: string | null;
+  readonly street?: string | null;
+  readonly zip?: string | null;
+  readonly city?: string | null;
+  /** The External Customer ID (W59). */
+  readonly customerId?: string | null;
+  /** Their link uses a token that came with them (W59). */
+  readonly ownToken?: boolean;
+  /** Waiting: when their invitation goes out (AWK-100). */
+  readonly sendAt?: string | null;
+}
+
+/** What a reminder or a repeated invitation does (AWK-100): who gets the email, and who is left out. */
+export interface Sending {
+  readonly sending: number;
+  /** Chosen, but unsubscribed. */
+  readonly unsubscribed: number;
+  /** Chosen for a reminder, but not sent the invitation yet. */
+  readonly notSent?: number;
 }
 
 /** The automatic reminders of a survey (W35) and the next one: when and to how many. */
@@ -80,11 +121,14 @@ export interface AutoReminders {
   readonly nextCount: number;
 }
 
+/** What a column of a list can be (W35, W59). */
+export type PeopleTarget = "email" | "name" | "firstName" | "lastName" | "birthdate" | "street" | "zip" | "city" | "language" | "externalId" | "customerId" | "token" | "field";
+
 /** A list read as a table (W35): columns, a guess for each, and every row. */
 export interface PeopleTable {
   readonly fileName: string | null;
   readonly columns: readonly string[];
-  readonly guesses: readonly ("email" | "name" | "firstName" | "lastName" | "language" | "externalId" | "field")[];
+  readonly guesses: readonly PeopleTarget[];
   readonly rows: readonly (readonly string[])[];
 }
 
@@ -113,6 +157,29 @@ export interface ParticipantDetail {
   readonly history: readonly ParticipantEvent[];
   readonly nextReminderAt: string | null;
   readonly autoReminders: boolean;
+  /** First and last name (W59); a participant needs both. */
+  readonly firstName?: string | null;
+  readonly lastName?: string | null;
+  /** yyyy-MM-dd (W59). */
+  readonly birthdate?: string | null;
+  readonly street?: string | null;
+  readonly zip?: string | null;
+  readonly city?: string | null;
+  /** The External Customer ID (W59). */
+  readonly customerId?: string | null;
+  /** Their link uses a token that came with them (W59). */
+  readonly ownToken?: boolean;
+  /** Waiting: when their invitation goes out (AWK-100). */
+  readonly sendAt?: string | null;
+}
+
+/** What a reminder or a repeated invitation does (AWK-100): who gets the email, and who is left out. */
+export interface Sending {
+  readonly sending: number;
+  /** Chosen, but unsubscribed. */
+  readonly unsubscribed: number;
+  /** Chosen for a reminder, but not sent the invitation yet. */
+  readonly notSent?: number;
 }
 
 /** One page of the participants (W13 C); total counts all of the survey's. */
@@ -126,6 +193,8 @@ export interface ParticipantList {
   /** The fields the survey's participants have (W35), to filter by. */
   readonly fieldKeys?: readonly string[];
   readonly autoReminders?: AutoReminders | null;
+  /** How many were sent the invitation (AWK-100), also those who unsubscribed or bounced since. */
+  readonly sent?: number;
 }
 
 /** sort: name, status or sent; a leading minus sorts descending (newest first by default). */
@@ -149,7 +218,7 @@ export interface ParticipantsClient {
   invite(surveyId: string, request: InviteRequest): Promise<{ invited: number; skipped: number }>;
   list(surveyId: string, query?: ParticipantQuery): Promise<ParticipantList>;
   /** Reminds those who have not answered: the chosen ones, or everyone. */
-  remind(surveyId: string, selection?: ParticipantSelection): Promise<void>;
+  remind(surveyId: string, selection?: ParticipantSelection): Promise<Sending>;
   /** Removes the chosen ones; people with a response are kept. */
   remove(surveyId: string, selection: ParticipantSelection): Promise<{ removed: number; kept: number }>;
   /** The personal links as CSV, to download. */
@@ -163,7 +232,7 @@ export interface ParticipantsClient {
   change(surveyId: string, participantId: string, person: ParticipantInput): Promise<void>;
   setRemindersOff(surveyId: string, participantId: string, off: boolean): Promise<void>;
   /** The invitation again to the chosen people. */
-  resend(surveyId: string, selection: ParticipantSelection): Promise<void>;
+  resend(surveyId: string, selection: ParticipantSelection): Promise<Sending>;
   /** The chosen people into Contacts, in a group. */
   saveToContacts(surveyId: string, selection: ParticipantSelection, group: string | null): Promise<{ added: number; updated: number }>;
   /** Every participant (with the list's search and filters) as CSV. */
@@ -200,7 +269,7 @@ export function createParticipantsClient(options: AppClientOptions): Participant
     },
     invite: (surveyId, body) => request<{ invited: number; skipped: number }>("POST", `${at(surveyId)}/invitations`, body),
     list: (surveyId, query = {}) => request<ParticipantList>("GET", `${at(surveyId)}/participants${listQuery(query)}`),
-    remind: (surveyId, selection) => request("POST", `${at(surveyId)}/participants/remind`, selection),
+    remind: (surveyId, selection) => request<Sending>("POST", `${at(surveyId)}/participants/remind`, selection),
     remove: (surveyId, selection) => request<{ removed: number; kept: number }>("POST", `${at(surveyId)}/participants/remove`, selection),
     linksUrl: (surveyId) => `${at(surveyId)}/participants/links.csv`,
     table: (surveyId, source) => {
@@ -216,7 +285,7 @@ export function createParticipantsClient(options: AppClientOptions): Participant
     detail: (surveyId, participantId) => request<ParticipantDetail>("GET", `${at(surveyId)}/participants/${encodeURIComponent(participantId)}`),
     change: (surveyId, participantId, person) => request("PUT", `${at(surveyId)}/participants/${encodeURIComponent(participantId)}`, person),
     setRemindersOff: (surveyId, participantId, off) => request("PUT", `${at(surveyId)}/participants/${encodeURIComponent(participantId)}/reminders`, { off }),
-    resend: (surveyId, selection) => request("POST", `${at(surveyId)}/participants/resend`, selection),
+    resend: (surveyId, selection) => request<Sending>("POST", `${at(surveyId)}/participants/resend`, selection),
     saveToContacts: (surveyId, selection, group) => request<{ added: number; updated: number }>("POST", `${at(surveyId)}/participants/contacts`, { ...selection, group }),
     exportUrl: (surveyId, query) => `${at(surveyId)}/participants.csv${listQuery(query)}`,
     exportChosen: (surveyId, selection) => download("POST", `${at(surveyId)}/participants.csv`, selection),

@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Askwerk.Tests.Integration;
 
 namespace Askwerk.Tests.Api;
@@ -21,12 +22,13 @@ public sealed class EmbeddingApiTests(PostgresServer server)
     private static readonly string[] Elsewhere = ["https://evil.example.org"];
     private static readonly string[] Editors = ["HR-Editors"];
     private static readonly string[] NoGroups = [];
+    private static readonly string[] Ads = ["2"];
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private static Uri Url(string path) => new(path, UriKind.Relative);
 
-    private static async Task<(string Audience, string SurveyId)> SetUpAsync(HttpClient owner, RSA key, bool designer = true)
+    private static async Task<(string Audience, string SurveyId)> SetUpAsync(HttpClient owner, RSA key, bool designer = true, JsonObject? definition = null)
     {
         var audience = await HandoverApiTests.SetUpAsync(owner, key);
         (await owner.PutAsJsonAsync(
@@ -35,7 +37,7 @@ public sealed class EmbeddingApiTests(PostgresServer server)
             Cancel)).EnsureSuccessStatusCode();
         (await owner.PutAsJsonAsync(Url("/api/app/embedding"), new { origins = TwoSites, designerOrigins = designer ? HostSite : [] }, Cancel)).EnsureSuccessStatusCode();
         var id = await SurveysApiTests.CreateSurveyAsync(owner);
-        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = definition ?? RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
         (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
 
         return (audience, id);
@@ -142,6 +144,67 @@ public sealed class EmbeddingApiTests(PostgresServer server)
         Assert.Equal(HttpStatusCode.Unauthorized, reused.StatusCode);
         var participant = page.GetProperty("items")[0].GetProperty("participant");
         Assert.Equal(("hanna@acme.at", "emp-77"), (participant.GetProperty("email").GetString(), participant.GetProperty("externalId").GetString()));
+    }
+
+    [Fact]
+    public async Task APersonSession_ShowsThePrivacyAgreement_WithoutANumber()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        using var key = RSA.Create(2048);
+        var (audience, id) = await SetUpAsync(owner, key, definition: PrivacyRunApiTests.Definition("contact"));
+        using var hanna = await factory.CreateReadyClientAsync();
+        (await hanna.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", identity = HandoverApiTests.Token(key, audience, "104552", "hanna@acme.at", NoGroups, survey: id) }, Cancel)).EnsureSuccessStatusCode();
+        (await hanna.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { n = new { option = "agreed" }, q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+
+        var started = await StartAsync(factory, HandoverApiTests.Token(key, audience, "u-8", "eva@acme.at", NoGroups, person: "104552"), "person");
+        using var frame = factory.CreateClient();
+        frame.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await started.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("token").GetString());
+        var item = (await frame.GetFromJsonAsync<JsonElement>(Url("/api/app/embed/person"), Cancel)).GetProperty("items")[0];
+        var answers = (await frame.GetFromJsonAsync<JsonElement>(Url($"/api/app/embed/person/responses/{item.GetProperty("id").GetString()}"), Cancel)).GetProperty("answers");
+
+        Assert.Equal((1, 4), (item.GetProperty("answered").GetInt32(), item.GetProperty("questions").GetInt32()));
+        Assert.Equal((JsonValueKind.Null, "Information on data protection", "Agreed"), (answers[0].GetProperty("number").ValueKind, answers[0].GetProperty("text").GetString(), answers[0].GetProperty("value").GetString()));
+        Assert.Equal(1, answers[1].GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public async Task APersonSession_ReadsThatPersonsAnswers_AndNothingElse()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        using var key = RSA.Create(2048);
+        var (audience, id) = await SetUpAsync(owner, key);
+        using var hanna = await factory.CreateReadyClientAsync();
+        using var otto = await factory.CreateReadyClientAsync();
+        (await hanna.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", identity = HandoverApiTests.Token(key, audience, "104552", "hanna@acme.at", NoGroups, survey: id) }, Cancel)).EnsureSuccessStatusCode();
+        (await hanna.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 4 }, q2 = new { options = Ads } } }, Cancel)).EnsureSuccessStatusCode();
+        (await otto.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", identity = HandoverApiTests.Token(key, audience, "209000", "otto@acme.at", NoGroups, survey: id) }, Cancel)).EnsureSuccessStatusCode();
+
+        var missing = await StartAsync(factory, HandoverApiTests.Token(key, audience, "u-8", "eva@acme.at", NoGroups), "person");
+        var started = await StartAsync(factory, HandoverApiTests.Token(key, audience, "u-8", "eva@acme.at", NoGroups, person: "104552", locale: "de"), "person");
+        var session = await started.Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        using var frame = factory.CreateClient();
+        frame.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.GetProperty("token").GetString());
+        var list = await frame.GetFromJsonAsync<JsonElement>(Url("/api/app/embed/person"), Cancel);
+        var item = list.GetProperty("items").EnumerateArray().Single();
+        var response = await frame.GetFromJsonAsync<JsonElement>(Url($"/api/app/embed/person/responses/{item.GetProperty("id").GetString()}"), Cancel);
+        var answers = response.GetProperty("answers");
+        var designer = await StartAsync(factory, HandoverApiTests.Token(key, audience, "u-9", "emil@acme.at", Editors, survey: id));
+        using var other = factory.CreateClient();
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await designer.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("token").GetString());
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.OK), (missing.StatusCode, started.StatusCode));
+        Assert.Contains("person-missing", await missing.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
+        Assert.Equal("person", session.GetProperty("view").GetString());
+        Assert.Equal(("104552", "partial", 2, 4), (list.GetProperty("person").GetString(), item.GetProperty("status").GetString(), item.GetProperty("answered").GetInt32(), item.GetProperty("questions").GetInt32()));
+        Assert.Equal(("scale", 1, 5, 4m), (answers[0].GetProperty("kind").GetString(), answers[0].GetProperty("scale").GetProperty("min").GetInt32(), answers[0].GetProperty("scale").GetProperty("max").GetInt32(), answers[0].GetProperty("scale").GetProperty("value").GetDecimal()));
+        Assert.Equal(("choice", "Ads"), (answers[1].GetProperty("kind").GetString(), answers[1].GetProperty("chosen")[0].GetString()));
+        Assert.Equal("none", answers[2].GetProperty("kind").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await frame.GetAsync(Url("/api/app/surveys"), Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await frame.GetAsync(Url($"/api/app/surveys/{id}/results"), Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await frame.GetAsync(Url($"/api/app/embed/person/responses/{Guid.NewGuid()}"), Cancel)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.GetAsync(Url("/api/app/embed/person"), Cancel)).StatusCode);
     }
 
     [Fact]

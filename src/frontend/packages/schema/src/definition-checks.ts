@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AnswerOption, LogicGroup, Question, QuestionType, SurveyDefinition, TranslatedText } from "./definition";
+import { privacyPlaceholders } from "./privacy";
+import { fileCounts, fileKinds, optionIcons, type AnswerOption, type LogicGroup, type Question, type QuestionType, type SurveyDefinition, type TranslatedText } from "./definition";
 
 export type IssueSeverity = "error" | "warning";
 
@@ -30,6 +31,12 @@ const otherTypes: ReadonlySet<QuestionType> = new Set(["single", "multiple", "dr
 
 /** Most steps a rating may have per look (W7, panel 7); faces come in 3 or 5. */
 const ratingStepLimits = { numbers: 11, stars: 10, dots: 10 } as const;
+
+/** At most this many key figures on the welcome page (W55). */
+const figureLimit = 3;
+
+/** A currency code: three capitals, as Intl.NumberFormat takes it. */
+const currencyPattern = /^[A-Z]{3}$/;
 
 const datePatterns = {
   date: /^(\d{4}-\d{2}-\d{2}|today)$/,
@@ -84,6 +91,7 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
   }
 
   const seenVariables = new Set<string>();
+  let privacySeen = false;
   const publishedOwners = new Map(questionsOf(previous).map((question) => [question.variable, question.id]));
 
   definition.pages.forEach((page, pageIndex) => {
@@ -102,6 +110,17 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
 
       seenVariables.add(question.variable);
 
+      if (question.type === "privacy") {
+        if (privacySeen) {
+          error("privacy-twice", path);
+        } else if (pageIndex !== 0 || questionIndex !== 0) {
+          error("privacy-not-first", path);
+        }
+
+        privacySeen = true;
+        checkPrivacy(question, path, definition, issues);
+      }
+
       if ((question.type === "text-block" || question.type === "image") && question.required) {
         error("required-not-allowed", `${path}/required`);
       }
@@ -109,6 +128,8 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
       // An image block's text is its caption, which may be left out.
       checkText(question.text, `${path}/text`, question.type !== "image");
       checkText(question.help, `${path}/help`, false);
+      checkText(question.notice, `${path}/notice`, question.type === "privacy");
+      checkText(question.privacy?.agree, `${path}/privacy/agree`, false);
 
       if (question.type === "image" && question.image === undefined) {
         error("image-missing", `${path}/image`);
@@ -142,7 +163,9 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
       checkText(question.scale?.minLabel, `${path}/scale/minLabel`, false);
       checkText(question.scale?.maxLabel, `${path}/scale/maxLabel`, false);
 
-      if (choiceTypes.has(question.type) && (question.options?.length ?? 0) < 2) {
+      // W56 (AWK-87): a multiple may have one option (a yes box, shown as a switch, e.g. consent); the other choice types need two.
+      const minimum = question.type === "multiple" ? 1 : 2;
+      if (choiceTypes.has(question.type) && (question.options?.length ?? 0) < minimum) {
         error("options-missing", `${path}/options`);
       }
 
@@ -152,6 +175,12 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
         if (option.image !== undefined && option.image.asset.trim() === "") {
           error("image-missing", `${path}/options/${index}/image`);
         }
+
+        if (option.icon !== undefined && !(optionIcons as readonly string[]).includes(option.icon)) {
+          error("icon-unknown", `${path}/options/${index}/icon`);
+        }
+
+        checkText(option.note, `${path}/options/${index}/note`, false);
       });
 
       if (question.other !== undefined) {
@@ -221,6 +250,10 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
         }
       }
 
+      if (question.type === "file") {
+        checkUpload(question, path, error);
+      }
+
       checkText(question.placeholder, `${path}/placeholder`, false);
     });
   });
@@ -281,6 +314,7 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
   if (definition.welcome?.enabled !== false) {
     checkText(definition.welcome?.title, "welcome/title", false);
     checkText(definition.welcome?.text, "welcome/text", false);
+    checkWelcomeExtras(definition.welcome, checkText, error);
   }
   checkText(definition.endPage?.text, "endPage/text", false);
 
@@ -289,6 +323,83 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
   }
 
   return issues;
+}
+
+/** A privacy notice (AWK-101): no template placeholder left in its heading or text, and its extra contact questions exist after it. */
+function checkPrivacy(question: Question, path: string, definition: SurveyDefinition, issues: DefinitionIssue[]) {
+  const all = questionsOf(definition);
+  const later = new Set(all.slice(all.indexOf(question) + 1).map((each) => each.id));
+
+  for (const [field, text] of [["text", question.text], ["notice", question.notice]] as const) {
+    for (const language of definition.languages) {
+      if (privacyPlaceholders.some((placeholder) => (text?.[language] ?? "").includes(placeholder))) {
+        issues.push({ code: "privacy-placeholder", severity: "error", path: `${path}/${field}`, language });
+      }
+    }
+  }
+
+  // A ticked question that is gone, or not after the notice, is ignored (contactQuestionIds); the author is told.
+  question.privacy?.contact?.forEach((id, index) => {
+    if (!later.has(id)) {
+      issues.push({ code: "privacy-contact-unknown", severity: "warning", path: `${path}/privacy/contact/${index}` });
+    }
+  });
+}
+
+/** A file upload (AWK-102): at least one known kind of file, and a count of 1, 2, 3, 5 or 10. */
+function checkUpload(question: Question, path: string, error: (code: string, path: string) => void) {
+  const kinds = question.upload?.kinds;
+
+  if (kinds !== undefined && kinds.length === 0) {
+    error("file-kinds-missing", `${path}/upload/kinds`);
+  }
+
+  kinds?.forEach((kind, index) => {
+    if (!(fileKinds as readonly string[]).includes(kind)) {
+      error("file-kind-unknown", `${path}/upload/kinds/${index}`);
+    }
+  });
+
+  const count = question.upload?.count;
+
+  if (count !== undefined && !(fileCounts as readonly number[]).includes(count)) {
+    error("file-count-invalid", `${path}/upload/count`);
+  }
+}
+
+/** The welcome page's extras (W55): optional texts, at most three figures with labels, a goal above zero. */
+function checkWelcomeExtras(
+  welcome: SurveyDefinition["welcome"],
+  checkText: (text: TranslatedText | undefined, path: string, required: boolean) => void,
+  error: (code: string, path: string) => void,
+) {
+  checkText(welcome?.eyebrow, "welcome/eyebrow", false);
+  checkText(welcome?.quote, "welcome/quote", false);
+  checkText(welcome?.signature, "welcome/signature", false);
+
+  if ((welcome?.figures?.length ?? 0) > figureLimit) {
+    error("figures-too-many", "welcome/figures");
+  }
+
+  welcome?.figures?.forEach((figure, index) => {
+    if (figure.currency !== undefined && !currencyPattern.test(figure.currency)) {
+      error("currency-invalid", `welcome/figures/${index}/currency`);
+    }
+
+    checkText(figure.label, `welcome/figures/${index}/label`, true);
+  });
+
+  const goal = welcome?.goal;
+
+  if (goal !== undefined) {
+    if (!(goal.target > 0) || !(goal.raised >= 0)) {
+      error("goal-invalid", "welcome/goal");
+    }
+
+    if (!currencyPattern.test(goal.currency)) {
+      error("currency-invalid", "welcome/goal/currency");
+    }
+  }
 }
 
 /** Questions present in both versions whose variable name changed, in the order of the draft. */

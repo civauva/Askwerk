@@ -22,13 +22,14 @@ public sealed class InvitationsApiTests(PostgresServer server)
 
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>(Cancel);
 
-    private static object Person(string email, string? name = null, string? language = null) => new { email, name, language };
+    // A participant needs first and last name (W59); people without one given get "Test" as their last name.
+    private static object Person(string email, string? name = null, string? language = null) => new { email, name = name ?? $"{char.ToUpperInvariant(email[0])}{email[1..email.IndexOf('@', StringComparison.Ordinal)]} Test", language };
 
-    private static async Task<(HttpClient Owner, string SurveyId)> PublishedAsync(AskwerkApiFactory factory, bool smtp = true)
+    private static async Task<(HttpClient Owner, string SurveyId)> PublishedAsync(AskwerkApiFactory factory, bool smtp = true, System.Text.Json.Nodes.JsonObject? definition = null)
     {
         var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
         var id = await SurveysApiTests.CreateSurveyAsync(owner);
-        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = definition ?? RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
         (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
 
         if (smtp)
@@ -64,9 +65,11 @@ public sealed class InvitationsApiTests(PostgresServer server)
             new { text = "anna.berger@acme.at\r\nJosef Huber <Josef.Huber@ACME.at>\n\nmaria@acme\nanna.berger@acme.at\n" },
             Cancel));
 
+        // AWK-102: a bare address is enough; names are optional.
         Assert.Equal(
             [("anna.berger@acme.at", ""), ("josef.huber@acme.at", "Josef Huber")],
             check.GetProperty("participants").EnumerateArray().Select(person => (person.GetProperty("email").GetString(), person.GetProperty("name").GetString() ?? "")));
+        Assert.Equal(0, check.GetProperty("missingNames").GetInt32());
         Assert.Equal(1, check.GetProperty("duplicates").GetInt32());
         Assert.Equal((4, "maria@acme"), (check.GetProperty("invalid")[0].GetProperty("line").GetInt32(), check.GetProperty("invalid")[0].GetProperty("text").GetString()));
     }
@@ -95,10 +98,12 @@ public sealed class InvitationsApiTests(PostgresServer server)
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
         var (owner, id) = await PublishedAsync(factory);
         using var _ = owner;
+        // A month ahead, so the test does not expire: the reminder goes three days before.
+        var deadline = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
 
         var invited = await owner.PostAsJsonAsync(
             Url($"/api/app/surveys/{id}/invitations"),
-            new { participants = new[] { Person("anna@acme.at", "Anna Berger", "en"), Person("josef@acme.at", "Josef Huber") }, deadline = "2026-10-28", reminder = true, send = true },
+            new { participants = new[] { Person("anna@acme.at", "Anna Berger", "en"), Person("josef@acme.at", "Josef Huber") }, deadline = deadline.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), reminder = true, send = true },
             Cancel);
         var before = await ParticipantsAsync(owner, id);
         await RunJobsAsync(factory);
@@ -112,12 +117,12 @@ public sealed class InvitationsApiTests(PostgresServer server)
         var josef = factory.Emails.Sent.Single(sent => sent.Message.To == "josef@acme.at").Message;
         var code = (string)(await SurveysApiTests.ScalarAsync(factory, $"SELECT code FROM survey WHERE id = '{id}'"))!;
         Assert.Contains("Hello Anna Berger,", anna.Body, StringComparison.Ordinal);
-        Assert.Contains("28 October 2026", anna.Body, StringComparison.Ordinal);
+        Assert.Contains(deadline.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB")), anna.Body, StringComparison.Ordinal);
         Assert.Contains($"/s/{code}?t=", anna.Body, StringComparison.Ordinal);
         Assert.Contains("Unsubscribe", anna.Body, StringComparison.Ordinal);
         Assert.Contains("Guten Tag Josef Huber,", josef.Body, StringComparison.Ordinal);
         Assert.NotEqual(TokenOf(anna.Body), TokenOf(josef.Body));
-        Assert.Equal("2026-10-25", after.GetProperty("reminderAt").GetString()![..10]);
+        Assert.Equal(deadline.AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), after.GetProperty("reminderAt").GetString()![..10]);
         Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM audit_log WHERE action = 'participants.invited'"));
     }
 
@@ -152,6 +157,63 @@ public sealed class InvitationsApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task PersonalLink_OnASecondDevice_GoesOnWithTheSameResponse()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("anna@acme.at") }, send = true }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single().Message.Body);
+        using var phone = await factory.CreateReadyClientAsync();
+        using var laptop = await factory.CreateReadyClientAsync();
+
+        (await phone.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token }, Cancel)).EnsureSuccessStatusCode();
+        (await phone.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1?t={token}"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        var opened = await laptop.GetFromJsonAsync<JsonElement>(Url($"/api/app/run/{id}?t={token}"), Cancel);
+        var started = await laptop.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "de", token }, Cancel);
+        (await laptop.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p2?t={token}"), new { answers = new { q3 = new { option = "1" } } }, Cancel)).EnsureSuccessStatusCode();
+        var completed = await laptop.PostAsync(Url($"/api/app/run/{id}/response/complete?t={token}"), null, Cancel);
+        var again = await phone.GetFromJsonAsync<JsonElement>(Url($"/api/app/run/{id}?t={token}"), Cancel);
+
+        var response = opened.GetProperty("response");
+        Assert.Equal(("partial", "p2", "en"), (response.GetProperty("status").GetString(), response.GetProperty("pageId").GetString(), response.GetProperty("language").GetString()));
+        Assert.Equal(4, response.GetProperty("answers").GetProperty("q1").GetProperty("number").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        Assert.Equal("p2", (await JsonAsync(started)).GetProperty("pageId").GetString());
+        Assert.Equal(HttpStatusCode.NoContent, completed.StatusCode);
+        Assert.Equal("complete", again.GetProperty("response").GetProperty("status").GetString());
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM response"));
+        Assert.Equal("answered", Statuses(await ParticipantsAsync(owner, id))["anna@acme.at"]);
+    }
+
+    [Fact]
+    public async Task AnswerClickedInTheEmail_IsStoredAtOnce_AndOneThatDoesNotFitIsRefused()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("anna@acme.at") }, send = true }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single().Message.Body);
+        using var respondent = await factory.CreateReadyClientAsync();
+        using var later = await factory.CreateReadyClientAsync();
+
+        var wrong = await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token, answers = new { q1 = new { number = 9 } } }, Cancel);
+        var started = await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token, answers = new { q1 = new { number = 2 } } }, Cancel);
+        var changed = await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token, answers = new { q1 = new { number = 5 } } }, Cancel);
+        var opened = await later.GetFromJsonAsync<JsonElement>(Url($"/api/app/run/{id}?t={token}"), Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(JsonValueKind.Array, (await JsonAsync(wrong)).GetProperty("errors").GetProperty("q1").ValueKind);
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        Assert.Equal(2, (await JsonAsync(started)).GetProperty("answers").GetProperty("q1").GetProperty("number").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal(5, opened.GetProperty("response").GetProperty("answers").GetProperty("q1").GetProperty("number").GetInt32());
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM response"));
+    }
+
+    [Fact]
     public async Task Unsubscribe_StopsEveryInvitationOfTheOrganisation()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -164,7 +226,7 @@ public sealed class InvitationsApiTests(PostgresServer server)
 
         var page = await respondent.GetFromJsonAsync<JsonElement>(Url($"/api/app/run/unsubscribe/{token}"), Cancel);
         var done = await respondent.PostAsync(Url($"/api/app/run/unsubscribe/{token}"), null, Cancel);
-        var again = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/check"), new { text = "anna@acme.at" }, Cancel));
+        var again = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/check"), new { text = "Anna Test <anna@acme.at>" }, Cancel));
 
         Assert.Equal(("Acme GmbH", "a***@acme.at"), (page.GetProperty("organisation").GetString(), page.GetProperty("email").GetString()));
         Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
@@ -243,6 +305,61 @@ public sealed class InvitationsApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task Check_NamesEachLeftOutPersonOnce_KnownPeopleFirst_AndSplitsAWholeName()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("mia@acme.at"), Person("max@acme.at") }, send = true }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single(sent => sent.Message.To == "max@acme.at").Message.Body);
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsync(Url($"/api/app/run/unsubscribe/{token}"), null, Cancel)).EnsureSuccessStatusCode();
+
+        // AWK-100: bare addresses of known people say "already invited" or "unsubscribed", not "without names"; Max counts once.
+        var known = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/check"), new { text = "mia@acme.at\nmax@acme.at\nMax Test <max2@acme.at>" }, Cancel));
+        var named = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/check"), new { text = "Max Test <max@acme.at>\nSam Later <sam@acme.at>\nneu@acme.at" }, Cancel));
+
+        Assert.Equal((1, 1, 0), (known.GetProperty("alreadyInvited").GetInt32(), known.GetProperty("unsubscribed").GetInt32(), known.GetProperty("missingNames").GetInt32()));
+        Assert.Equal((0, 1, 0), (named.GetProperty("alreadyInvited").GetInt32(), named.GetProperty("unsubscribed").GetInt32(), named.GetProperty("missingNames").GetInt32()));
+        var people = named.GetProperty("participants").EnumerateArray().ToList();
+        Assert.Equal(("Sam", "Later"), (people[0].GetProperty("firstName").GetString(), people[0].GetProperty("lastName").GetString()));
+        Assert.Equal("neu@acme.at", people[1].GetProperty("email").GetString());
+    }
+
+    [Fact]
+    public async Task RemindAndResend_SayHowManyReallyGetMail_LeavingOutTheUnsubscribedAndTheNotYetSent()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("anna@acme.at"), Person("max@acme.at") }, reminder = false, send = true }, Cancel);
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("ida@acme.at") }, send = false }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single(sent => sent.Message.To == "max@acme.at").Message.Body);
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsync(Url($"/api/app/run/unsubscribe/{token}"), null, Cancel)).EnsureSuccessStatusCode();
+        var list = await ParticipantsAsync(owner, id);
+        var ids = Ids(list);
+        factory.Emails.Sent.Clear();
+
+        var all = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remind"), new { all = true }, Cancel));
+        var ida = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remind"), new { participantIds = new[] { ids["ida@acme.at"] } }, Cancel));
+        await RunJobsAsync(factory);
+        var reminded = factory.Emails.Sent.Select(sent => sent.Message.To).ToList();
+        var again = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/resend"), new { participantIds = new[] { ids["max@acme.at"], ids["ida@acme.at"] } }, Cancel));
+        await RunJobsAsync(factory);
+
+        Assert.Equal((1, 1, 1), (all.GetProperty("sending").GetInt32(), all.GetProperty("unsubscribed").GetInt32(), all.GetProperty("notSent").GetInt32()));
+        Assert.Equal((0, 1), (ida.GetProperty("sending").GetInt32(), ida.GetProperty("notSent").GetInt32()));
+        Assert.Equal((1, 1), (again.GetProperty("sending").GetInt32(), again.GetProperty("unsubscribed").GetInt32()));
+        Assert.Equal(["anna@acme.at"], reminded);
+        Assert.Equal(["anna@acme.at", "ida@acme.at"], factory.Emails.Sent.Select(sent => sent.Message.To));
+        // The invitation went to Max before he unsubscribed: he still counts as sent.
+        Assert.Equal(2, list.GetProperty("sent").GetInt32());
+    }
+
+    [Fact]
     public async Task Remove_TheChosen_KeepsThoseWhoResponded()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -295,6 +412,51 @@ public sealed class InvitationsApiTests(PostgresServer server)
     }
 
     /// <summary>A minimal Excel workbook with shared strings, as Excel writes them.</summary>
+    /// <summary>The invitation sent to anna@acme.at for a survey with this definition.</summary>
+    private static async Task<string> InvitationBodyAsync(AskwerkApiFactory factory, System.Text.Json.Nodes.JsonObject definition)
+    {
+        var (owner, id) = await PublishedAsync(factory, definition: definition);
+        using var _ = owner;
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("anna@acme.at", "Anna Berger", "en") }, send = true }, Cancel)).EnsureSuccessStatusCode();
+        await RunJobsAsync(factory);
+
+        return factory.Emails.Sent.Single().Message.Html!;
+    }
+
+    [Fact]
+    public async Task MustAgreeInvitation_HasNoClickableAnswers()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+
+        var html = await InvitationBodyAsync(factory, PrivacyRunApiTests.Definition("required"));
+
+        Assert.Contains("?t=", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("answer=", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContactModeInvitation_WhoseFirstQuestionIsAContactQuestion_HasNoClickableAnswers()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        // The first question is a rating the author ticked as a contact question (an email question has no answer links anyway).
+        var definition = PrivacyRunApiTests.Definition("contact");
+        definition["pages"]![0]!["questions"]![0]!["privacy"]!["contact"] = new System.Text.Json.Nodes.JsonArray("q1");
+
+        var html = await InvitationBodyAsync(factory, definition);
+
+        Assert.DoesNotContain("answer=", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContactModeInvitation_WhoseFirstQuestionIsNoContactQuestion_KeepsItsClickableAnswers()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+
+        var html = await InvitationBodyAsync(factory, PrivacyRunApiTests.Definition("contact"));
+
+        Assert.Contains("answer=q1:5", html, StringComparison.Ordinal);
+    }
+
     private static byte[] Workbook(params string[][] rows)
     {
         var strings = rows.SelectMany(row => row).Distinct().ToList();
@@ -316,5 +478,20 @@ public sealed class InvitationsApiTests(PostgresServer server)
         }
 
         return output.ToArray();
+    }
+
+    [Fact]
+    public async Task ABareAddress_IsInvited_AndGreetedWithoutAName()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { new { email = "neu@acme.at", language = "de" } }, send = true }, Cancel)).EnsureSuccessStatusCode();
+        await RunJobsAsync(factory);
+
+        // AWK-102: no name needed; the greeting reads "Guten Tag," rather than "Guten Tag ,".
+        var body = factory.Emails.Sent.Single(sent => sent.Message.To == "neu@acme.at").Message.Body;
+        Assert.StartsWith("Guten Tag,\n", body, StringComparison.Ordinal);
     }
 }

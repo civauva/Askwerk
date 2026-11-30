@@ -28,6 +28,10 @@ const result = await askwerk.participants.invite(surveyId, {
 `send: false` makes the links only, for your CRM to send them itself. Fields become placeholders in the invitation,
 e.g. `{segment}`.
 
+For a printed letter, send a person with `externalId` and no `email`: with `send: false` they get a personal link
+(for example as a QR code) and never an email, and their responses carry the `externalId`, so your system knows
+whose answers they are.
+
 ## 3. Get the answers
 
 Askwerk posts `response.completed` to the address you gave, signed with the webhook secret. Check the signature, then

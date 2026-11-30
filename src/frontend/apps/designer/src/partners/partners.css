@@ -1,0 +1,193 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* A partner and its customers (W52, AWK-85): All customers, New customer, the team's roles in customers. */
+
+.customers__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.customers__tiles > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 12px 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+}
+
+.customers__tiles dd {
+  margin: 0;
+  font: 600 24px/1.2 var(--aw-font-mono);
+  color: var(--aw-ink);
+}
+
+.customers__tiles dt {
+  font-size: 13px;
+  color: var(--aw-graphite);
+}
+
+@media (max-width: 720px) {
+  .customers__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* In a customer's card on a phone the counts start at the left like every other label and value (AWK-100). */
+@media (max-width: 767px) {
+  .customers .aw-grid__table td.aw-grid__cell--end {
+    text-align: left;
+  }
+}
+
+.customers__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.customers__who > span:last-child {
+  display: grid;
+}
+
+.customers__mark,
+.partner-team__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--aw-graphite);
+  color: var(--aw-surface);
+  font: 600 10px/1 var(--aw-font-mono);
+}
+
+.customers__slug {
+  font: 400 12px/1.3 var(--aw-font-mono);
+  color: var(--aw-muted);
+}
+
+/* Closing within 7 days: an amber chip (W52). */
+.customers__chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--aw-warning);
+  border-radius: 2px;
+  font: 500 12px/1.4 var(--aw-font-mono);
+  color: var(--aw-warning);
+  background: color-mix(in srgb, var(--aw-warning) 12%, var(--aw-surface));
+}
+
+.customers__note,
+.customers__empty {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--aw-muted);
+}
+
+.customers__form {
+  display: grid;
+  gap: 12px;
+}
+
+.customers__start {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.customers__legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font: 500 11px/1.4 var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--aw-graphite);
+}
+
+.customers__invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: 8px;
+  align-items: center;
+}
+
+.customers__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The "From" chip of a partner's kit or theme (W52 section 5). */
+.partner-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--aw-signal);
+  border-radius: 2px;
+  font: 500 12px/1.4 var(--aw-font-mono);
+  color: var(--aw-signal-ink);
+  background: var(--aw-signal-soft);
+}
+
+/* The team's roles in customers on the partner's Members page (W52 section 4). */
+.partner-team {
+  margin-top: 32px;
+}
+
+.partner-team h2 {
+  margin: 0 0 4px;
+  font: 600 20px/1.2 var(--aw-font-display);
+}
+
+.partner-team__chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 2px;
+  font: 500 12px/1.4 var(--aw-font-mono);
+  color: var(--aw-ink);
+  background: var(--aw-surface);
+}
+
+.partner-team__chip--all {
+  border-color: var(--aw-signal);
+  color: var(--aw-signal-ink);
+  background: var(--aw-signal-soft);
+}
+
+.partner-team__rules {
+  display: grid;
+  gap: 8px;
+}
+
+.partner-team__rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.partner-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+}
+
+.partner-end p {
+  margin: 0;
+}

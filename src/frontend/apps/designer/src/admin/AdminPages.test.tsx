@@ -15,10 +15,14 @@ const rejected = (error: ApiError) => {
   return answer;
 };
 
-function organisationClient(role = "owner") {
+function organisationClient(role = "owner", contacts: { contactsOn?: boolean; contactsSetBy?: string | null; isPartner?: boolean; members?: number; surveys?: number; logo?: string | null } = {}) {
   const calls: unknown[][] = [];
+  let logo = contacts.logo ?? null;
   const client: OrganisationClient = {
-    get: () => Promise.resolve({ id: "t1", name: "Acme GmbH", slug: "acme", createdAt: "2026-10-12T10:00:00Z", members: 12, surveys: 24, role, timeZone: "Europe/Vienna" }),
+    get: () => Promise.resolve({ id: "t1", name: "Acme GmbH", slug: "acme", createdAt: "2026-10-12T10:00:00Z", members: 12, surveys: 24, role, timeZone: "Europe/Vienna", contactsOn: true, contactsSetBy: null, isPartner: false, ...contacts, logo }),
+    uploadLogo: (file) => (calls.push(["uploadLogo", file.name]), file.name === "huge.png" ? rejected(new ApiError(400, trace, "invalid", { errors: { file: ["file-too-large"] } })) : ((logo = "a1"), Promise.resolve())),
+    removeLogo: () => (calls.push(["removeLogo"]), (logo = null), Promise.resolve()),
+    setContacts: (on) => (calls.push(["contacts", on]), Promise.resolve()),
     change: (name, slug) => (calls.push(["change", name, slug]), slug === "taken" ? rejected(new ApiError(400, trace, "invalid", { errors: { slug: ["slug-taken"] } })) : Promise.resolve()),
     transfer: (userId) => (calls.push(["transfer", userId]), Promise.resolve()),
     remove: () => (calls.push(["remove"]), Promise.resolve()),
@@ -30,9 +34,40 @@ function organisationClient(role = "owner") {
 const members = { list: () => Promise.resolve({ members: [{ id: "u1", name: "Anna Berger", email: "anna@acme.at", role: "owner" as const, twoFactor: true, lastSignInAt: null, you: true }, { id: "u2", name: "Ben Huber", email: "ben@acme.at", role: "editor" as const, twoFactor: false, lastSignInAt: null, you: false }], invitations: [], canManageOwners: true, emailReady: false }) };
 
 describe("Organisation page (AWK-38, W29)", () => {
+  it("uploads, replaces and removes the logo, says when a file does not fit, and the sidebar follows (AWK-102)", async () => {
+    const { client, calls } = organisationClient();
+    const changed = vi.fn();
+    const { container } = render(<OrganisationPage client={client} members={members} locale="en" onDeleted={vi.fn()} onRenamed={changed} />);
+    const logo = within(await screen.findByRole("region", { name: "Logo" }));
+
+    expect(logo.getByText("No logo yet")).toBeTruthy();
+    fireEvent.change(logo.getByLabelText("Upload logo…"), { target: { files: [new File(["x"], "huge.png", { type: "image/png" })] } });
+    expect(await logo.findByText("This file is too large: up to 5 MB.")).toBeTruthy();
+    fireEvent.change(logo.getByLabelText("Upload logo…"), { target: { files: [new File(["x"], "acme.png", { type: "image/png" })] } });
+
+    expect(await logo.findByRole("img", { name: "Logo of Acme GmbH" })).toBeTruthy();
+    expect((logo.getByRole("img", { name: "Logo of Acme GmbH" }) as HTMLImageElement).getAttribute("src")).toBe("/api/app/organisation/logos/t1?v=a1");
+    expect(logo.getByLabelText("Replace…")).toBeTruthy();
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    await expectNoAxeViolations(container);
+    fireEvent.click(logo.getByRole("button", { name: "Remove" }));
+    expect(await logo.findByText("No logo yet")).toBeTruthy();
+    expect(calls).toEqual([["uploadLogo", "huge.png"], ["uploadLogo", "acme.png"], ["removeLogo"]]);
+  });
+
+  it("shows the logo read-only to people who may not change it", async () => {
+    render(<OrganisationPage client={organisationClient("editor", { logo: "a1" }).client} members={members} locale="en" onDeleted={vi.fn()} />);
+    const logo = within(await screen.findByRole("region", { name: "Logo" }));
+
+    expect(logo.getByRole("img", { name: "Logo of Acme GmbH" })).toBeTruthy();
+    expect(logo.queryByLabelText("Replace…")).toBeNull();
+    expect(logo.queryByRole("button", { name: "Remove" })).toBeNull();
+  });
+
   it("renames the organisation, explains a taken short name, and shows the time zone", async () => {
     const { client, calls } = organisationClient();
-    const { container } = render(<OrganisationPage client={client} members={members} locale="en" onDeleted={vi.fn()} />);
+    const renamed = vi.fn();
+    const { container } = render(<OrganisationPage client={client} members={members} locale="en" onDeleted={vi.fn()} onRenamed={renamed} />);
     const name = await screen.findByRole("textbox", { name: "Name" });
 
     expect(screen.getByText("Acme GmbH · since 12 Oct 2026 · 12 members · 24 surveys")).toBeTruthy();
@@ -45,7 +80,36 @@ describe("Organisation page (AWK-38, W29)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(calls).toContainEqual(["change", "Acme Holding", "acme"]));
+    // The sidebar reads the new name (AWK-99).
+    await waitFor(() => expect(renamed).toHaveBeenCalled());
     await expectNoAxeViolations(container);
+  });
+
+  it("counts one member and one survey in the singular", async () => {
+    render(<OrganisationPage client={organisationClient("owner", { members: 1, surveys: 1 }).client} members={members} locale="en" onDeleted={vi.fn()} />);
+
+    expect(await screen.findByText("Acme GmbH · since 12 Oct 2026 · 1 member · 1 survey")).toBeTruthy();
+  });
+
+  it("switches Contacts off, and a partner decides it for its customers (W59)", async () => {
+    const { client, calls } = organisationClient("owner", { isPartner: true });
+    const changed = vi.fn();
+    const { container } = render(<OrganisationPage client={client} members={members} locale="en" onDeleted={vi.fn()} onContactsChanged={changed} />);
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Contacts/ }));
+
+    expect(screen.getByText("Also applies to your customers.")).toBeTruthy();
+    await waitFor(() => expect(calls).toContainEqual(["contacts", false]));
+    expect(changed).toHaveBeenCalled();
+    await expectNoAxeViolations(container);
+    cleanup();
+
+    render(<OrganisationPage client={organisationClient("owner", { contactsOn: false, contactsSetBy: "Northwind Partners" }).client} members={members} locale="en" onDeleted={vi.fn()} />);
+    const box = (await screen.findByRole("checkbox", { name: /Contacts/ })) as HTMLInputElement;
+
+    expect([box.checked, box.disabled]).toEqual([false, true]);
+    expect(screen.getByText("Set by Northwind Partners")).toBeTruthy();
+    expect(screen.getByText("Your partner decides this for you.")).toBeTruthy();
   });
 
   it("hands ownership to another member and deletes the organisation, for owners only", async () => {
@@ -74,12 +138,14 @@ function installationClient() {
   const calls: unknown[][] = [];
   const client: InstallationClient = {
     info: () =>
-      Promise.resolve({ name: "Acme Surveys", baseAddress: "https://surveys.acme.at", defaultLanguage: "de", timeZone: "Europe/Vienna", emailConfigured: true, version: "1.4.0", smtpHost: "smtp.acme.at", smtpPort: 587, smtpUserName: "surveys@acme.at", smtpPasswordSet: true, smtpSender: "surveys@acme.at", locked: ["baseAddress", "timeZone"] }),
+      Promise.resolve({ name: "Acme Surveys", baseAddress: "https://surveys.acme.at", defaultLanguage: "de", timeZone: "Europe/Vienna", emailConfigured: true, version: "1.4.0", smtpHost: "smtp.acme.at", smtpPort: 587, smtpUserName: "surveys@acme.at", smtpPasswordSet: true, smtpSender: "surveys@acme.at", smtpPlain: false, locked: ["baseAddress", "timeZone"] }),
     organisations: () =>
       Promise.resolve({
         items: [
           { id: "t1", name: "Acme GmbH", slug: "acme", owner: "Anna Berger", members: 12, surveys: 24, responses: 1790, createdAt: "2026-10-12T10:00:00Z", status: "active" as const },
           { id: "t2", name: "Test lab", slug: "test", owner: null, members: 0, surveys: 0, responses: 0, createdAt: "2026-10-15T10:00:00Z", status: "suspended" as const },
+          { id: "t5", name: "Northwind Partners GmbH", slug: "northwind", owner: "Anna Berger", members: 3, surveys: 2, responses: 10, createdAt: "2026-10-02T10:00:00Z", status: "active" as const, isPartner: true, customers: 1 },
+          { id: "t6", name: "Acme Insurance", slug: "acme-insurance", owner: "Maria Huber", members: 3, surveys: 4, responses: 612, createdAt: "2026-10-03T10:00:00Z", status: "active" as const, partnerId: "t5", partnerName: "Northwind Partners GmbH" },
           { id: "t4", name: "Old lab", slug: "old", owner: "Anna Berger", members: 6, surveys: 4, responses: 0, createdAt: "2026-10-01T10:00:00Z", status: "deleted" as const, removesAt: new Date(Date.now() + 28.5 * 86_400_000).toISOString() },
         ],
         members: 12,
@@ -98,12 +164,33 @@ function installationClient() {
     administrators: () => Promise.resolve([{ id: "u1", name: "Anna Berger", email: "anna@acme.at", me: true }]),
     addAdministrator: (email) => (calls.push(["add", email]), email === "nobody@acme.at" ? rejected(new ApiError(404, trace, "user-not-found")) : Promise.resolve()),
     removeAdministrator: (userId) => (calls.push(["remove", userId]), rejected(new ApiError(409, trace, "last-admin"))),
+    markPartner: (id, isPartner) => (calls.push(["markPartner", id, isPartner]), id === "t5" && !isPartner ? rejected(new ApiError(409, trace, "has-customers", { code: "has-customers" })) : Promise.resolve()),
+    supportedBy: (id, partnerId) => (calls.push(["supportedBy", id, partnerId]), Promise.resolve()),
   };
 
   return { client, calls };
 }
 
 describe("This Askwerk (AWK-38, W29)", () => {
+  it("marks partners and chooses who supports an organisation (W52, AWK-85)", async () => {
+    const { client, calls } = installationClient();
+    render(<OrganisationsPage client={client} locale="en" />);
+    const grid = within(await screen.findByRole("grid", { name: "Organisations" }));
+
+    expect(grid.getByRole("switch", { name: "Partner: Northwind Partners GmbH" }).getAttribute("aria-checked")).toBe("true");
+    expect(grid.getByRole("switch", { name: "Partner: Acme Insurance" }).hasAttribute("disabled")).toBe(true);
+    expect(grid.getByText("1 customer")).toBeTruthy();
+    expect(grid.getByRole("button", { name: /^Supported by, for Acme Insurance/ }).textContent).toContain("Northwind Partners GmbH");
+    fireEvent.click(grid.getByRole("switch", { name: "Partner: Test lab" }));
+    await waitFor(() => expect(calls).toContainEqual(["markPartner", "t2", true]));
+    fireEvent.click(grid.getByRole("button", { name: /^Supported by, for Acme GmbH/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Northwind Partners GmbH" }));
+    await waitFor(() => expect(calls).toContainEqual(["supportedBy", "t1", "t5"]));
+    fireEvent.click(grid.getByRole("switch", { name: "Partner: Northwind Partners GmbH" }));
+
+    expect(await screen.findByText("A partner with customers stays one. End its partnerships first.")).toBeTruthy();
+  });
+
   it("lists every organisation with totals, creates one and gives the owner's link, suspends and resumes", async () => {
     const { client, calls } = installationClient();
     const { container } = render(<OrganisationsPage client={client} locale="en" />);
@@ -111,12 +198,17 @@ describe("This Askwerk (AWK-38, W29)", () => {
 
     expect(grid.getByText("Acme GmbH")).toBeTruthy();
     expect(grid.getByText("Invited")).toBeTruthy();
+    // The same initials as the sidebar (AWK-100).
+    expect(grid.getByText("AG")).toBeTruthy();
     expect(screen.getByText("3,412")).toBeTruthy();
     await expectNoAxeViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "New organisation" }));
     const dialog = within(screen.getByRole("dialog", { name: "New organisation" }));
     fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), { target: { value: "Falke & Co" } });
+    // The short name fills in while typing (AWK-100), and a hand-typed one stays.
+    expect((dialog.getByRole("textbox", { name: "Short name" }) as HTMLInputElement).value).toBe("falke-co");
     fireEvent.change(dialog.getByRole("textbox", { name: "Short name" }), { target: { value: "falke" } });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), { target: { value: "Falke & Co" } });
     fireEvent.change(dialog.getByRole("textbox", { name: /First owner/ }), { target: { value: "clara@falke.at" } });
     fireEvent.click(dialog.getByRole("button", { name: "Create" }));
     expect(await screen.findByText("https://surveys.acme.at/join/abc")).toBeTruthy();
@@ -177,13 +269,66 @@ describe("This Askwerk (AWK-38, W29)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(calls).toContainEqual(["change", { name: "Acme Umfragen", defaultLanguage: "de", timeZone: "Europe/Vienna", smtpHost: "smtp.acme.at", smtpPort: 587, smtpUserName: "surveys@acme.at", smtpPassword: null, smtpSender: "surveys@acme.at" }]),
+      expect(calls).toContainEqual(["change", { name: "Acme Umfragen", defaultLanguage: "de", timeZone: "Europe/Vienna", smtpHost: "smtp.acme.at", smtpPort: 587, smtpUserName: "surveys@acme.at", smtpPassword: null, smtpSender: "surveys@acme.at", smtpPlain: false }]),
     );
-    expect(calls).toContainEqual(["test", { host: "smtp.acme.at", port: 587, userName: "surveys@acme.at", password: null, sender: "surveys@acme.at" }]);
+    expect(calls).toContainEqual(["test", { host: "smtp.acme.at", port: 587, userName: "surveys@acme.at", password: null, sender: "surveys@acme.at", plain: false }]);
+    // Plain mail only when ticked (AWK-102).
+    fireEvent.click(screen.getByRole("checkbox", { name: /Send without encryption/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.filter(([name]) => name === "change").at(-1)?.[1]).toMatchObject({ smtpPlain: true }));
+  });
+
+  it("turns Save off when the configuration sets everything, and notes the lock below the email fields (AWK-100)", async () => {
+    const { client } = installationClient();
+    const info = await client.info();
+    render(<InstallationPage client={{ ...client, info: () => Promise.resolve({ ...info, locked: ["name", "defaultLanguage", "timeZone", "email", "baseAddress"] }) }} locale="en" />);
+    const sender = await screen.findByRole("textbox", { name: "Sender" });
+
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    expect(sender.hasAttribute("readonly")).toBe(true);
+    const notes = screen.getAllByText("Set in configuration");
+    const emailNote = notes.find((note) => note.closest("section")?.contains(sender))!;
+    expect(sender.compareDocumentPosition(emailNote) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
-describe("Templates (AWK-38, W29)", () => {
+describe("Survey kits (AWK-38, W29, W49c)", () => {
+  it("shows a partner's kits read-only with its name, uses and copies them, and offers ours in a partner (W52)", async () => {
+    const calls: unknown[][] = [];
+    const client = {
+      listTemplates: () =>
+        Promise.resolve([
+          { id: "k1", scope: "partner" as const, name: "Customer satisfaction", names: null, questions: 8, languages: ["de"], from: "Northwind Partners", theme: { id: "t1", name: "Panorama", accent: "#1f5f8b" } },
+          { id: "k2", scope: "organisation" as const, name: "Claims follow-up", names: null, questions: 5, languages: ["de"], offered: false },
+        ]),
+      listSamples: () => Promise.resolve([]),
+      create: (survey: unknown) => (calls.push(["create", survey]), Promise.resolve("s9")),
+      createSample: () => Promise.resolve("s8"),
+      deleteTemplate: () => Promise.resolve(),
+      editTemplate: (id: string) => (calls.push(["edit", id]), Promise.resolve({ id, surveyId: "e1" })),
+      copyTemplate: (id: string, language: string) => (calls.push(["copy", id, language]), Promise.resolve({ id: "c1", surveyId: "e2" })),
+      newTemplate: () => Promise.resolve({ id: "n1", surveyId: "e3" }),
+      offerTemplate: (id: string, offered: boolean) => (calls.push(["offer", id, offered]), Promise.resolve()),
+    };
+    const onOpen = vi.fn();
+    const { container } = render(<TemplatesPage client={client} locale="en" canEdit onOpen={onOpen} organisation="Acme Insurance" />);
+    const grid = within(await screen.findByRole("grid", { name: "Survey kits" }));
+    const partnerRow = within(grid.getByRole("row", { name: /Customer satisfaction/ }));
+
+    expect(partnerRow.getByText("Northwind Partners", { selector: ".partner-chip" })).toBeTruthy();
+    expect(partnerRow.queryByRole("button", { name: /^Delete/ })).toBeNull();
+    expect(partnerRow.queryByRole("button", { name: /^Edit/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Northwind Partners 1" })).toBeTruthy();
+    await expectNoAxeViolations(container);
+    fireEvent.click(partnerRow.getByRole("button", { name: "Use kit Customer satisfaction" }));
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith("s9"));
+    fireEvent.click(partnerRow.getByRole("button", { name: "Make a copy of Customer satisfaction" }));
+    await waitFor(() => expect(calls).toContainEqual(["copy", "k1", "en"]));
+    fireEvent.click(grid.getByRole("switch", { name: "Offer Claims follow-up to customers" }));
+
+    await waitFor(() => expect(calls).toContainEqual(["offer", "k2", true]));
+  });
+
   it("lists Askwerk's, the organisation's and the samples, starts a survey from one and deletes the organisation's", async () => {
     const calls: unknown[][] = [];
     const client = {
@@ -202,12 +347,12 @@ describe("Templates (AWK-38, W29)", () => {
     };
     const onOpen = vi.fn();
     render(<TemplatesPage client={client} locale="en" canEdit onOpen={onOpen} />);
-    const grid = within(await screen.findByRole("grid", { name: "Templates" }));
+    const grid = within(await screen.findByRole("grid", { name: "Survey kits" }));
 
     expect(grid.getByText("NPS, short")).toBeTruthy();
-    fireEvent.click(grid.getByRole("button", { name: "Start a survey from Café visit" }));
+    fireEvent.click(grid.getByRole("button", { name: "Use kit Café visit" }));
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("s8"));
-    fireEvent.click(grid.getByRole("button", { name: "Start a survey from NPS, short" }));
+    fireEvent.click(grid.getByRole("button", { name: "Use kit NPS, short" }));
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("s9"));
     fireEvent.click(grid.getByRole("button", { name: /^Delete: / }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
@@ -216,14 +361,14 @@ describe("Templates (AWK-38, W29)", () => {
     expect(calls).toContainEqual(["create", { title: "NPS, short", languages: [], defaultLanguage: "", templateId: "askwerk:nps-short" }]);
   });
 
-  it("edits our templates in the designer, copies Askwerk's to ours, and shows them as cards (W32)", async () => {
+  it("edits our kits in the designer, copies Askwerk's to ours, and shows them as cards (W32)", async () => {
     const calls: unknown[][] = [];
     const look = (await import("@askwerk/schema")).themePresets[0]!.tokens;
     const client = {
       listTemplates: () =>
         Promise.resolve([
           { id: "askwerk:nps-short", scope: "askwerk" as const, name: null, names: { en: "NPS, short" }, questions: 3, languages: ["de", "en"], front: { title: { en: "How likely?" }, text: null, defaultLanguage: "en", look } },
-          { id: "7f1c", scope: "organisation" as const, name: "Acme check-in", names: null, questions: 14, languages: ["de"], front: { title: { de: "Willkommen bei Acme" }, text: null, defaultLanguage: "de", look } },
+          { id: "7f1c", scope: "organisation" as const, name: "Acme check-in", names: null, questions: 14, languages: ["de"], front: { title: { de: "Willkommen bei Acme" }, text: null, defaultLanguage: "de", look, lookName: "Minimal" } },
         ]),
       listSamples: () => Promise.resolve([]),
       create: () => Promise.resolve("s9"),
@@ -235,18 +380,24 @@ describe("Templates (AWK-38, W29)", () => {
     };
     const onOpen = vi.fn();
     const { container } = render(<TemplatesPage client={client} locale="en" canEdit onOpen={onOpen} userId="u1" organisation="Acme GmbH" />);
-    const grid = within(await screen.findByRole("grid", { name: "Templates" }));
+    await screen.findByRole("grid", { name: "Survey kits" });
 
-    fireEvent.click(grid.getByRole("button", { name: "Edit Acme check-in" }));
+    // Without a theme of its own, ours names the default theme it draws in, like Askwerk's (AWK-99).
+    expect(within(screen.getByRole("row", { name: /Acme check-in/ })).getByText("Minimal")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search kits" }), { target: { value: "zzz" } });
+    expect(screen.getByText("No kit matches “zzz”.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search kits" }), { target: { value: "" } });
+    const again = within(screen.getByRole("grid", { name: "Survey kits" }));
+    fireEvent.click(again.getByRole("button", { name: "Edit Acme check-in" }));
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("e1"));
-    fireEvent.click(grid.getByRole("button", { name: "Copy NPS, short to our templates" }));
+    fireEvent.click(again.getByRole("button", { name: "Copy NPS, short to our kits" }));
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("e2"));
     expect(calls).toEqual([["edit", "7f1c"], ["copy", "askwerk:nps-short", "en"]]);
 
     fireEvent.click(screen.getByRole("button", { name: "Ours 1" }));
     fireEvent.click(screen.getByRole("button", { name: "▦ Cards" }));
-    const cards = within(screen.getByRole("list", { name: "Templates" }));
-    expect(screen.getByRole("list", { name: "Templates" }).children).toHaveLength(1);
+    const cards = within(screen.getByRole("list", { name: "Survey kits" }));
+    expect(screen.getByRole("list", { name: "Survey kits" }).children).toHaveLength(1);
     expect(cards.getByText("Willkommen bei Acme")).toBeTruthy();
     await expectNoAxeViolations(container);
   });
@@ -273,24 +424,69 @@ describe("Templates (AWK-38, W29)", () => {
     };
     const onOpen = vi.fn();
     render(<TemplatesPage client={client} locale="en" canEdit onOpen={onOpen} storage={{ get: () => "cards", set: () => undefined }} />);
-    const list = await screen.findByRole("list", { name: "Templates" });
+    const list = await screen.findByRole("list", { name: "Survey kits" });
     const [askwerk, ours, sample] = [...list.children].map((card) => within(card as HTMLElement));
 
     expect(askwerk!.getAllByRole("button", { name: /NPS, short/ }).length).toBe(2);
     expect(askwerk!.getByText("Askwerk")).toBeTruthy();
     expect(askwerk!.getByText("3 questions")).toBeTruthy();
-    expect(askwerk!.getByText("Use")).toBeTruthy();
-    expect(askwerk!.queryByText("Copy to our templates")).toBeNull();
+    expect(askwerk!.getByText("Use kit")).toBeTruthy();
+    expect(askwerk!.queryByText("Copy to our kits")).toBeNull();
     expect(ours!.getByText("Ours")).toBeTruthy();
-    expect(ours!.getByText("Edit")).toBeTruthy();
+    expect(ours!.getByText("Edit kit")).toBeTruthy();
     expect(ours!.queryByText("Delete")).toBeNull();
-    // Samples show what they ask, like templates.
+    // Samples show what they ask, like kits.
     expect(sample!.getByText("How was the coffee?")).toBeTruthy();
     fireEvent.click(ours!.getAllByRole("button", { name: "Edit Acme check-in" })[0]!);
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("e1"));
   });
 
-  it("makes a new template from a name and opens it (W32)", async () => {
+  it("shows each kit's theme as a chip, how many surveys were made from ours and when they changed (W49c)", async () => {
+    const look = (await import("@askwerk/schema")).themePresets[0]!.tokens;
+    const client = {
+      listTemplates: () =>
+        Promise.resolve([
+          { id: "askwerk:nps-short", scope: "askwerk" as const, name: null, names: { en: "NPS, short" }, questions: 3, languages: ["en"], front: { title: null, text: null, defaultLanguage: "en", look, lookPreset: "werkstatt" } },
+          {
+            id: "7f1c",
+            scope: "organisation" as const,
+            name: "Employee pulse",
+            names: null,
+            questions: 9,
+            languages: ["en"],
+            theme: { id: "th1", name: "Panorama", accent: "#1f5f8b" },
+            surveysMade: 4,
+            changedAt: "2026-11-02T10:00:00Z",
+          },
+          { id: "8a2d", scope: "organisation" as const, name: "Customer check-in", names: null, questions: 6, languages: ["en"], theme: null, surveysMade: 0, changedAt: "2026-11-12T10:00:00Z" },
+        ]),
+      listSamples: () => Promise.resolve([]),
+      create: () => Promise.resolve("s9"),
+      createSample: () => Promise.resolve("s8"),
+      deleteTemplate: () => Promise.resolve(),
+      editTemplate: (id: string) => Promise.resolve({ id, surveyId: "e1" }),
+      copyTemplate: () => Promise.resolve({ id: "c1", surveyId: "e2" }),
+      newTemplate: () => Promise.resolve({ id: "n1", surveyId: "e3" }),
+    };
+    const { container } = render(<TemplatesPage client={client} locale="en" canEdit onOpen={vi.fn()} organisation="Acme GmbH" />);
+    const grid = within(await screen.findByRole("grid", { name: "Survey kits" }));
+    const [askwerk, pulse, checkIn] = grid.getAllByRole("row").slice(1).map((row) => within(row));
+
+    expect(screen.getByText("Ready-made surveys to start from: questions, pages and texts. How they look comes from their theme.")).toBeTruthy();
+    expect(grid.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Kit", "Theme", "Questions", "Surveys made", "Changed", "Actions"]);
+    expect(askwerk!.getByText("by Askwerk")).toBeTruthy();
+    expect(askwerk!.getByText("Werkstatt")).toBeTruthy();
+    expect(askwerk!.getAllByText("—")).toHaveLength(2);
+    expect(pulse!.getByText("by Acme GmbH")).toBeTruthy();
+    expect(pulse!.getByText("Panorama")).toBeTruthy();
+    expect(pulse!.getByText("4")).toBeTruthy();
+    expect(pulse!.getByText("2 Nov")).toBeTruthy();
+    expect(pulse!.getByRole("button", { name: "Use kit Employee pulse" }).textContent).toBe("Use kit");
+    expect(checkIn!.getByText("Default theme")).toBeTruthy();
+    await expectNoAxeViolations(container);
+  });
+
+  it("makes a new kit from a name and opens it (W32)", async () => {
     const calls: unknown[][] = [];
     const client = {
       listTemplates: () => Promise.resolve([]),
@@ -305,8 +501,8 @@ describe("Templates (AWK-38, W29)", () => {
     const onOpen = vi.fn();
     render(<TemplatesPage client={client} locale="de" canEdit onOpen={onOpen} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Neue Vorlage" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Neue Vorlage" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Neues Kit" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Neues Kit" }));
     fireEvent.click(dialog.getByRole("button", { name: "Anlegen" }));
     expect(dialog.getByText("Geben Sie einen Namen ein.")).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Acme check-in" } });

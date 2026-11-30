@@ -119,7 +119,7 @@ public sealed class SurveysApiTests(PostgresServer server)
         Assert.Equal("draft", items[1].GetProperty("status").GetString());
         Assert.Equal("Anna Berger", items[1].GetProperty("createdBy").GetString());
         Assert.Equal(["de", "en"], items[1].GetProperty("languages").EnumerateArray().Select(language => language.GetString()));
-        Assert.Equal(new Dictionary<string, int> { ["all"] = 2, ["draft"] = 1, ["published"] = 1, ["closed"] = 0 }, all.GetProperty("counts").Deserialize<Dictionary<string, int>>());
+        Assert.Equal(new Dictionary<string, int> { ["all"] = 2, ["draft"] = 1, ["published"] = 1, ["closed"] = 0, ["archived"] = 0 }, all.GetProperty("counts").Deserialize<Dictionary<string, int>>());
         Assert.Equal([first], published.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetString()));
         Assert.Equal([second], search.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetString()));
     }

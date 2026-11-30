@@ -1,6 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Askwerk.Tests.Api" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Askwerk.Application\Askwerk.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -15,6 +18,7 @@
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="SSH.NET" />
     <PackageReference Include="PDFsharp-MigraDoc" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />

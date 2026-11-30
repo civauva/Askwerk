@@ -91,6 +91,7 @@ any framework or in plain HTML. Developers & API → Drop-in components shows th
 <askwerk-designer token="eyJ…"></askwerk-designer>                       <!-- the designer of the token's survey -->
 <askwerk-results token="eyJ…"></askwerk-results>                         <!-- Results of the token's survey -->
 <askwerk-result token="eyJ…" question="SAT"></askwerk-result>            <!-- one key result, live -->
+<askwerk-person token="eyJ…"></askwerk-person>                           <!-- one person's answers, read-only -->
 ```
 
 - `<askwerk-survey>` takes `survey` (the code of its link), `lang` and `identity` as the embed script does.
@@ -98,6 +99,11 @@ any framework or in plain HTML. Developers & API → Drop-in components shows th
   shows the list only; `<askwerk-designer>`, `<askwerk-results>` and `<askwerk-result>` open the token's survey.
 - `<askwerk-result>` shows the survey's key question, or the question whose variable `question` names: a scale as the
   share of its top two values, NPS as its score, a choice as its top option's share.
+- `<askwerk-person>` shows one person's answers across surveys: the token names the person in the claim `person`, the
+  External ID your system gives them (for example a customer or member number). It lists every response of that person,
+  newest first, beside the chosen one with each question and its answer; narrow places show the list, then one response.
+  Responses count as the person's when they answered with an `identity` whose `sub` is that ID, or through an invitation
+  with that External ID. The view is read-only and reaches nothing else; the token needs no `survey` claim.
 
 The list sends `askwerk:open` `{surveyId, view}` for Results and Edit, and `askwerk:create` for New survey: your app
 decides where they lead, usually to a page with `<askwerk-results>` or `<askwerk-designer>` and a new token.
@@ -111,7 +117,7 @@ Askwerk's look, and `<askwerk-survey look="survey">` the survey's own. Only colo
 pass.
 
 ```css
-askwerk-survey, askwerk-surveys, askwerk-designer, askwerk-results, askwerk-result {
+askwerk-survey, askwerk-surveys, askwerk-designer, askwerk-results, askwerk-result, askwerk-person {
   --askwerk-accent: #1456b8;
   --askwerk-font: "Segoe UI", sans-serif;
   --askwerk-radius: 4px;

@@ -25,8 +25,8 @@ public sealed class LogicSentencesTests
     {
         var group = new LogicGroup(LogicMatch.All, [new LogicCondition("q1", LogicOperator.AtMost, Number: 2), new LogicCondition("q2", LogicOperator.Is, Value: "1")]);
 
-        Assert.Equal("SAT is at most 2 and BEFORE is Yes", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("en") ?? "", german: false));
-        Assert.Equal("SAT ist höchstens 2 und BEFORE ist Ja", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("de") ?? "", german: true));
+        Assert.Equal("question 1 is at most 2 and question 2 is Yes", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("en") ?? "", german: false, Numbered("question")));
+        Assert.Equal("Frage 1 höchstens 2 ist und Frage 2 Ja ist", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("de") ?? "", german: true, Numbered("Frage")));
     }
 
     [Fact]
@@ -34,6 +34,17 @@ public sealed class LogicSentencesTests
     {
         var group = new LogicGroup(LogicMatch.Any, [new LogicCondition("q3", LogicOperator.IsOneOf, Values: ["guest", "staff"]), new LogicCondition("q1", LogicOperator.Between, Number: 2, To: 4)]);
 
-        Assert.Equal("ROLE is one of Guest, Staff or SAT is between 2 and 4", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("en") ?? "", german: false));
+        Assert.Equal("question 3 is one of Guest, Staff or question 1 is between 2 and 4", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("en") ?? "", german: false, Numbered("question")));
     }
+
+    [Fact]
+    public void Of_WithoutNumbers_NamesTheQuestionByItsText_NeverItsVariable()
+    {
+        var group = new LogicGroup(LogicMatch.All, [new LogicCondition("q3", LogicOperator.IsNot, Value: "guest"), new LogicCondition("q1", LogicOperator.Between, Number: 2, To: 4)]);
+
+        Assert.Equal("“Role” is not Guest and “Satisfied?” is between 2 and 4", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("en") ?? "", german: false));
+        Assert.Equal("„Rolle“ nicht Gast ist und „Zufrieden?“ zwischen 2 und 4 liegt", LogicSentences.Of(group, Survey, text => text?.GetValueOrDefault("de") ?? "", german: true));
+    }
+
+    private static Func<Question, string> Numbered(string word) => question => $"{word} {question.Id[1..]}";
 }

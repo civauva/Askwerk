@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A hand-written MessagesClient for the Messages page's tests.
-import { ApiError, type EmailPreview, type EmailRequest, type MessageKind, type MessageText, type MessagesClient, type SavedMessage } from "@askwerk/app-client";
+import { ApiError, type EmailPreview, type EmailRequest, type MessageKind, type MessageList, type MessageText, type MessagesClient, type SavedMessage } from "@askwerk/app-client";
 
 const both = (de: string, en: string) => ({ de, en });
 
@@ -10,13 +10,16 @@ export const defaultMessages: MessageText[] = [
   { kind: "thanks", subject: both("Danke", "Thank you"), body: both("Danke.", "Thank you."), answerInEmail: false, isDefault: true },
 ];
 
+/** What the server names (Placeholders.Known, then the people's fields); its test checks that Save accepts exactly these. */
+export const serverPlaceholders = ["name", "first_name", "last_name", "link", "deadline", "duration", "organisation", "survey", "external_id", "customer_id", "birthdate", "street", "zip", "city", "department"];
+
 export class FakeMessagesClient implements MessagesClient {
   readonly calls: [string, ...unknown[]][] = [];
   testAnswer: "ok" | ApiError = "ok";
 
   list = () => {
     this.calls.push(["list"]);
-    return Promise.resolve(defaultMessages);
+    return Promise.resolve<MessageList>({ items: defaultMessages, placeholders: serverPlaceholders });
   };
 
   save = (kind: MessageKind, message: SavedMessage) => {

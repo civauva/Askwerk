@@ -34,6 +34,7 @@ public sealed class InstallationController(
     TenantStates states,
     TenantRemoval removal,
     InstallationOverrides overrides,
+    Askwerk.Api.App.Partners.PartnerTeam team,
     TimeProvider time,
     ITraceContext trace) : ControllerBase
 {
@@ -64,7 +65,8 @@ public sealed class InstallationController(
             settings?.SmtpUserName,
             settings?.SmtpPassword is not null,
             settings?.SmtpSender,
-            overrides.Locked));
+            overrides.Locked,
+            settings?.SmtpPlain ?? false));
     }
 
     /// <summary>
@@ -146,7 +148,7 @@ public sealed class InstallationController(
         {
             var user = string.IsNullOrWhiteSpace(request.SmtpUserName) ? null : request.SmtpUserName.Trim();
             changed = host.Length == 0
-                ? changed with { SmtpHost = null, SmtpPort = null, SmtpUserName = null, SmtpPassword = null, SmtpSender = null }
+                ? changed with { SmtpHost = null, SmtpPort = null, SmtpUserName = null, SmtpPassword = null, SmtpSender = null, SmtpPlain = false }
                 : changed with
                 {
                     SmtpHost = host,
@@ -154,11 +156,12 @@ public sealed class InstallationController(
                     SmtpUserName = user,
                     SmtpPassword = user is null ? null : request.SmtpPassword is null ? stored.SmtpPassword : request.SmtpPassword.Length == 0 ? null : secrets.Protect(request.SmtpPassword),
                     SmtpSender = sender,
+                    SmtpPlain = request.SmtpPlain == true,
                 };
         }
 
         owner.Entry(stored).CurrentValues.SetValues(changed);
-        var diff = JsonSerializer.Serialize(new { changed.Name, changed.DefaultLanguage, changed.TimeZone, changed.SmtpHost, changed.SmtpPort, changed.SmtpUserName, changed.SmtpSender, passwordChanged = changed.SmtpPassword != stored.SmtpPassword });
+        var diff = JsonSerializer.Serialize(new { changed.Name, changed.DefaultLanguage, changed.TimeZone, changed.SmtpHost, changed.SmtpPort, changed.SmtpUserName, changed.SmtpSender, changed.SmtpPlain, passwordChanged = changed.SmtpPassword != stored.SmtpPassword });
         await new EfAuditWriter(owner).WriteAsync(new AuditContent(time.GetUtcNow(), null, AuditActorKind.User, User.UserId().ToString(), "installation.changed", "Instance", stored.InstanceId.ToString(), diff, trace.CurrentTraceId), cancellationToken);
         await new EfUnitOfWork(owner).SaveChangesAsync(cancellationToken);
 
@@ -190,12 +193,12 @@ public sealed class InstallationController(
         var effective = await instance.FindAsync(cancellationToken);
         var stored = effective?.SmtpPassword is null ? null : secrets.Unprotect(effective.SmtpPassword);
         var smtp = overrides.LocksEmail && effective?.SmtpHost is not null && effective.SmtpSender is not null
-            ? new SmtpSettings(effective.SmtpHost, effective.SmtpPort ?? 587, effective.SmtpUserName, stored, effective.SmtpSender)
-            : new SmtpSettings(request.Host?.Trim() ?? "", request.Port ?? 587, string.IsNullOrWhiteSpace(request.UserName) ? null : request.UserName.Trim(), request.Password ?? stored, request.Sender?.Trim() ?? "");
+            ? new SmtpSettings(effective.SmtpHost, effective.SmtpPort ?? 587, effective.SmtpUserName, stored, effective.SmtpSender, effective.Name, effective.SmtpPlain)
+            : new SmtpSettings(request.Host?.Trim() ?? "", request.Port ?? 587, string.IsNullOrWhiteSpace(request.UserName) ? null : request.UserName.Trim(), request.Password ?? stored, request.Sender?.Trim() ?? "", effective?.Name, request.Plain == true);
 
         try
         {
-            await sender.SendAsync(smtp, EmailTexts.Test(to, effective?.DefaultLanguage ?? "en"), cancellationToken);
+            await sender.SendAsync(smtp, EmailTexts.Test(to, effective?.DefaultLanguage ?? "en", EmailTexts.Product(smtp)), cancellationToken);
         }
         catch (Exception error) when (error is System.Net.Mail.SmtpException or FormatException or InvalidOperationException or ArgumentException or EmailRejectedException)
         {
@@ -233,10 +236,14 @@ public sealed class InstallationController(
                 tenant.CreatedAt,
                 tenant.Status,
                 tenant.DeletedAt,
+                tenant.IsPartner,
+                tenant.PartnerId,
+                PartnerName = owner.Tenants.Where(partner => partner.Id == tenant.PartnerId).Select(partner => partner.Name).FirstOrDefault(),
+                Customers = owner.Tenants.Count(customer => customer.PartnerId == tenant.Id && customer.Status != TenantStatus.Deleted),
                 Owner = owner.Memberships.Where(membership => membership.TenantId == tenant.Id && membership.Role == TenantRole.Owner)
                     .Join(owner.Users, membership => membership.UserId, user => user.Id, (membership, user) => user.DisplayName)
                     .FirstOrDefault(),
-                Members = owner.Memberships.Count(membership => membership.TenantId == tenant.Id),
+                Members = owner.Memberships.Count(membership => membership.TenantId == tenant.Id && membership.Source == MembershipSource.Own),
                 Surveys = owner.Surveys.Count(survey => survey.TenantId == tenant.Id && survey.DeletedAt == null),
                 Responses = owner.Responses.Count(response => response.TenantId == tenant.Id),
                 Recent = owner.Responses.Count(response => response.TenantId == tenant.Id && response.StartedAt >= since),
@@ -244,7 +251,13 @@ public sealed class InstallationController(
             .ToListAsync(cancellationToken);
 
         return Ok(new InstallationOrganisationList(
-            [.. rows.Select(row => new InstallationOrganisation(row.Id, row.Name, row.Slug, row.Owner, row.Members, row.Surveys, row.Responses, row.CreatedAt, row.Status.ToString().ToLowerInvariant(), row.Status == TenantStatus.Deleted ? row.DeletedAt + Tenant.GracePeriod : null))],
+            [.. rows.Select(row => new InstallationOrganisation(row.Id, row.Name, row.Slug, row.Owner, row.Members, row.Surveys, row.Responses, row.CreatedAt, row.Status.ToString().ToLowerInvariant(), row.Status == TenantStatus.Deleted ? row.DeletedAt + Tenant.GracePeriod : null)
+            {
+                IsPartner = row.IsPartner,
+                PartnerId = row.PartnerId,
+                PartnerName = row.PartnerName,
+                Customers = row.Customers,
+            })],
             rows.Where(row => row.Status != TenantStatus.Deleted).Sum(row => row.Members),
             rows.Where(row => row.Status != TenantStatus.Deleted).Sum(row => row.Surveys),
             rows.Sum(row => row.Recent)));
@@ -330,7 +343,7 @@ public sealed class InstallationController(
             try
             {
                 var inviter = await context.Users.Where(user => user.Id == me).Select(user => user.DisplayName).FirstAsync(cancellationToken);
-                await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation.Email, name, inviter, link, found.Language), cancellationToken);
+                await sender.SendAsync(found.Smtp, EmailTexts.MemberInvitation(invitation.Email, name, inviter, link, found.Language, EmailTexts.Product(found.Smtp)), cancellationToken);
                 invitation.MarkSent(now);
                 await owner.SaveChangesAsync(cancellationToken);
                 sent = true;
@@ -342,6 +355,130 @@ public sealed class InstallationController(
         }
 
         return Created($"/api/app/installation/organisations/{tenant.Id}", new CreatedOrganisationResponse(tenant.Id, existing is not null, link, sent));
+    }
+
+    /// <summary>
+    /// Makes an organisation a partner, or not (W52, AWK-85): a partner supports customer organisations. A customer cannot
+    /// be one; a partner with customers stays one until they have left.
+    /// </summary>
+    /// <param name="id">The organisation.</param>
+    /// <param name="request">Whether it is a partner.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 customer-cannot-be-partner; 403; 404; 409 has-customers.</returns>
+    [HttpPut("organisations/{id:guid}/partner")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<OrganisationProblemResponse>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> MarkPartner(Guid id, MarkPartnerRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!await IsAdminAsync(cancellationToken))
+        {
+            return Forbid();
+        }
+
+        await using var owner = AskwerkDbContext.Create(askwerk.OwnerConnectionString);
+        var tenant = await owner.Tenants.FirstOrDefaultAsync(row => row.Id == id && row.Status != TenantStatus.Deleted, cancellationToken);
+
+        if (tenant is null)
+        {
+            return NotFound();
+        }
+
+        if (!request.IsPartner && await owner.Tenants.AnyAsync(customer => customer.PartnerId == id && customer.Status != TenantStatus.Deleted, cancellationToken))
+        {
+            return Conflict(new OrganisationProblemResponse("has-customers"));
+        }
+
+        if (tenant.IsPartner == request.IsPartner)
+        {
+            return NoContent();
+        }
+
+        tenant.MarkPartner(request.IsPartner);
+        await new EfAuditWriter(owner).WriteAsync(new AuditContent(time.GetUtcNow(), tenant.Id, AuditActorKind.User, User.UserId().ToString(), request.IsPartner ? "organisation.partner-marked" : "organisation.partner-unmarked", "Tenant", tenant.Id.ToString(), null, trace.CurrentTraceId), cancellationToken);
+        await new EfUnitOfWork(owner).SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Chooses the partner that supports an organisation (W52, AWK-85), or none: its team gets access at once; a previous
+    /// partnership ends first. Null ends the partnership.
+    /// </summary>
+    /// <param name="id">The organisation.</param>
+    /// <param name="request">The partner, or null.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 partner-invalid or partner-cannot-be-customer; 403; 404.</returns>
+    [HttpPut("organisations/{id:guid}/supported-by")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SupportedBy(Guid id, SupportedByRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (!await IsAdminAsync(cancellationToken))
+        {
+            return Forbid();
+        }
+
+        Guid? current;
+
+        await using (var owner = AskwerkDbContext.Create(askwerk.OwnerConnectionString))
+        {
+            var tenant = await owner.Tenants.AsNoTracking().FirstOrDefaultAsync(row => row.Id == id && row.Status != TenantStatus.Deleted, cancellationToken);
+
+            if (tenant is null)
+            {
+                return NotFound();
+            }
+
+            if (request.PartnerId is { } partnerId && (partnerId == id || tenant.IsPartner || !await owner.Tenants.AnyAsync(row => row.Id == partnerId && row.IsPartner && row.Status != TenantStatus.Deleted, cancellationToken)))
+            {
+                ModelState.AddModelError("partnerId", "partner-invalid");
+                return ValidationProblem(ModelState);
+            }
+
+            current = tenant.PartnerId;
+        }
+
+        if (current == request.PartnerId)
+        {
+            return NoContent();
+        }
+
+        var me = User.UserId();
+
+        if (current is not null)
+        {
+            await team.EndAsync(id, me, "installation", cancellationToken);
+        }
+
+        if (request.PartnerId is not { } chosen)
+        {
+            return NoContent();
+        }
+
+        await using (var owner = AskwerkDbContext.Create(askwerk.OwnerConnectionString))
+        {
+            var tenant = await owner.Tenants.FirstAsync(row => row.Id == id, cancellationToken);
+            tenant.LinkTo(chosen);
+            var now = time.GetUtcNow();
+            var audit = new EfAuditWriter(owner);
+            var diff = JsonSerializer.Serialize(new { partner = chosen, customer = id });
+            await audit.WriteAsync(new AuditContent(now, id, AuditActorKind.User, me.ToString(), "organisation.supported-by", "Tenant", id.ToString(), diff, trace.CurrentTraceId), cancellationToken);
+            await audit.WriteAsync(new AuditContent(now, chosen, AuditActorKind.User, me.ToString(), "partner.customer-linked", "Tenant", id.ToString(), diff, trace.CurrentTraceId), cancellationToken);
+            await new EfUnitOfWork(owner).SaveChangesAsync(cancellationToken);
+        }
+
+        await team.SyncAsync(chosen, me, cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>Closes an organisation to its members, keys and survey links until it is resumed.</summary>
@@ -594,6 +731,7 @@ public sealed class InstallationController(
 /// <param name="SmtpPasswordSet">Whether a password is stored; it is never sent back.</param>
 /// <param name="SmtpSender">From address.</param>
 /// <param name="Locked">What the configuration fixes: baseAddress always, and name, defaultLanguage, timeZone or email.</param>
+/// <param name="SmtpPlain">Whether mail goes without STARTTLS (AWK-102).</param>
 public sealed record InstallationResponse(
     string Name,
     string BaseAddress,
@@ -606,7 +744,8 @@ public sealed record InstallationResponse(
     string? SmtpUserName = null,
     bool SmtpPasswordSet = false,
     string? SmtpSender = null,
-    IReadOnlyList<string>? Locked = null);
+    IReadOnlyList<string>? Locked = null,
+    bool SmtpPlain = false);
 
 /// <summary>The installation's settings to save (AWK-39).</summary>
 /// <param name="Name">Its name.</param>
@@ -617,7 +756,8 @@ public sealed record InstallationResponse(
 /// <param name="SmtpUserName">SMTP login, if any.</param>
 /// <param name="SmtpPassword">New password; null keeps the stored one, empty removes it.</param>
 /// <param name="SmtpSender">From address.</param>
-public sealed record ChangeInstallationRequest(string? Name, string? DefaultLanguage, string? TimeZone, string? SmtpHost, int? SmtpPort, string? SmtpUserName, string? SmtpPassword, string? SmtpSender);
+/// <param name="SmtpPlain">Send without STARTTLS (AWK-102), for a relay inside the network; off when not given.</param>
+public sealed record ChangeInstallationRequest(string? Name, string? DefaultLanguage, string? TimeZone, string? SmtpHost, int? SmtpPort, string? SmtpUserName, string? SmtpPassword, string? SmtpSender, bool? SmtpPlain = null);
 
 /// <summary>Email settings to try (AWK-39).</summary>
 /// <param name="Host">SMTP server.</param>
@@ -625,7 +765,8 @@ public sealed record ChangeInstallationRequest(string? Name, string? DefaultLang
 /// <param name="UserName">Login, if any.</param>
 /// <param name="Password">Password; null uses the stored one.</param>
 /// <param name="Sender">From address.</param>
-public sealed record InstallationEmailRequest(string? Host, int? Port, string? UserName, string? Password, string? Sender);
+/// <param name="Plain">Send without STARTTLS (AWK-102).</param>
+public sealed record InstallationEmailRequest(string? Host, int? Port, string? UserName, string? Password, string? Sender, bool? Plain = null);
 
 /// <summary>Where the test email went.</summary>
 /// <param name="To">The administrator's address.</param>
@@ -649,7 +790,28 @@ public sealed record InstallationOrganisationList(IReadOnlyList<InstallationOrga
 /// <param name="CreatedAt">When it was created.</param>
 /// <param name="Status">active, suspended or deleted.</param>
 /// <param name="RemovesAt">For a deleted organisation, when its data is removed (AWK-39).</param>
-public sealed record InstallationOrganisation(Guid Id, string Name, string Slug, string? Owner, int Members, int Surveys, int Responses, DateTimeOffset CreatedAt, string Status, DateTimeOffset? RemovesAt = null);
+public sealed record InstallationOrganisation(Guid Id, string Name, string Slug, string? Owner, int Members, int Surveys, int Responses, DateTimeOffset CreatedAt, string Status, DateTimeOffset? RemovesAt = null)
+{
+    /// <summary>Gets whether it is a partner (W52, AWK-85).</summary>
+    public bool IsPartner { get; init; }
+
+    /// <summary>Gets the partner that supports it, if any.</summary>
+    public Guid? PartnerId { get; init; }
+
+    /// <summary>Gets that partner's name.</summary>
+    public string? PartnerName { get; init; }
+
+    /// <summary>Gets a partner's customers.</summary>
+    public int Customers { get; init; }
+}
+
+/// <summary>Whether an organisation is a partner (W52).</summary>
+/// <param name="IsPartner">True to make it one.</param>
+public sealed record MarkPartnerRequest(bool IsPartner);
+
+/// <summary>The partner that supports an organisation (W52).</summary>
+/// <param name="PartnerId">The partner; null for none.</param>
+public sealed record SupportedByRequest(Guid? PartnerId);
 
 /// <summary>Confirms removing an organisation's data (AWK-39).</summary>
 /// <param name="Slug">The organisation's short name, typed.</param>

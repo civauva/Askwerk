@@ -15,6 +15,12 @@ export interface MessageText {
   readonly isDefault: boolean;
 }
 
+/** The three texts, and every placeholder they may use (AWK-100): Askwerk's, then the fields people have, without braces. */
+export interface MessageList {
+  readonly items: MessageText[];
+  readonly placeholders: readonly string[];
+}
+
 export interface SavedMessage {
   readonly subject: Texts;
   readonly body: Texts;
@@ -38,7 +44,7 @@ export interface EmailPreview {
 
 /** Message texts of the current organisation (AWK-17 step 6): list, save, preview, test send to the signed-in user. */
 export interface MessagesClient {
-  list(): Promise<MessageText[]>;
+  list(): Promise<MessageList>;
   save(kind: MessageKind, message: SavedMessage): Promise<void>;
   preview(kind: MessageKind, request: EmailRequest): Promise<EmailPreview>;
   sendTest(kind: MessageKind, request: EmailRequest): Promise<void>;
@@ -49,7 +55,7 @@ export function createMessagesClient(options: AppClientOptions): MessagesClient 
   const at = (kind: MessageKind) => `/api/app/messages/${kind}`;
 
   return {
-    list: () => request<{ items: MessageText[] }>("GET", "/api/app/messages").then((answer) => answer.items),
+    list: () => request<MessageList>("GET", "/api/app/messages"),
     save: (kind, message) => request("PUT", at(kind), message),
     preview: (kind, body) => request<EmailPreview>("POST", `${at(kind)}/preview`, body),
     sendTest: (kind, body) => request("POST", `${at(kind)}/test`, body),

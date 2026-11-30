@@ -12,6 +12,20 @@ export interface AnswerValue {
   readonly rows?: Readonly<Record<string, string>>;
   readonly order?: readonly string[];
   readonly dontKnow?: boolean;
+  /** File uploads (AWK-102): the files attached, as the upload answered. */
+  readonly files?: readonly AnswerFile[];
+}
+
+/** A file attached to a file upload question (AWK-102). */
+export interface AnswerFile {
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
+}
+
+/** A file the server stored for the response, with the media type it found from the content (AWK-102). */
+export interface RunFile extends AnswerFile {
+  readonly contentType: string;
 }
 
 export type Answers = Readonly<Record<string, AnswerValue>>;
@@ -47,12 +61,28 @@ export interface RunSurvey<TDefinition = unknown> {
 /** The runner's calls (AWK-6). A survey that is not published answers null; errors are ApiError with the problems per question. */
 export interface RunClient {
   open<TDefinition = unknown>(surveyId: string): Promise<RunSurvey<TDefinition> | null>;
-  start(surveyId: string, language: string): Promise<RunResponse>;
+  /**
+   * Starts, or for a personal link goes on with that person's response (AWK-100); answers given here are stored at once.
+   * A survey whose privacy notice must be agreed to starts only with that agreement, and takes no other answer (AWK-101).
+   */
+  start(surveyId: string, language: string, answers?: Answers): Promise<RunResponse>;
   savePage(surveyId: string, pageId: string, answers: Answers): Promise<void>;
   complete(surveyId: string): Promise<void>;
+  /** Deletes the caller's own unfinished response and its answers: the agreement to the privacy notice taken back (AWK-101). */
+  withdraw(surveyId: string): Promise<void>;
   /** Where the browser loads a file of the survey's look; a width asks for a smaller copy of an image. */
   assetUrl(surveyId: string, assetId: string, width?: number): string;
+  /**
+   * Attaches a file to a file upload question of the started response (AWK-102); progress in percent while it goes
+   * up. Refusals are ApiError with errors.file: file-type-not-allowed, file-too-large or files-too-many.
+   */
+  uploadFile(surveyId: string, questionId: string, file: File, onProgress?: (percent: number) => void, signal?: AbortSignal): Promise<RunFile>;
+  /** Removes an attached file; it is deleted on the server. */
+  removeFile(surveyId: string, fileId: string): Promise<void>;
 }
+
+/** File uploads (AWK-102) are loaded only when a file goes up, so the runner's first page stays small. */
+const uploads = () => import("./upload");
 
 const widthQuery = (width?: number) => (width === undefined ? "" : `?w=${width}`);
 
@@ -76,27 +106,38 @@ export async function surveyIdOf(options: AppClientOptions, segment: string): Pr
 }
 
 /**
- * The runner's calls for a published survey. A personal link's token (AWK-7, /s/{code}?t=…) goes with opening and
- * starting, so the response stays with the invited person.
+ * The runner's calls for a published survey. A personal link's token (AWK-7, /s/{code}?t=…) goes with every call, so
+ * the response stays with the invited person and goes on from any device (AWK-100).
  */
 export function createRunClient(options: AppClientOptions, participantToken?: string, identity?: string): RunClient {
   const request = createRequest(options);
   const at = (surveyId: string) => `/api/app/run/${encodeURIComponent(surveyId)}`;
   const token = participantToken === undefined || participantToken === "" ? undefined : participantToken;
+  const withToken = token === undefined ? "" : `?t=${encodeURIComponent(token)}`;
 
   return {
     open: <TDefinition>(surveyId: string) =>
-      request<RunSurvey<TDefinition>>("GET", `${at(surveyId)}${token === undefined ? "" : `?t=${encodeURIComponent(token)}`}`).catch((error: unknown) => {
+      request<RunSurvey<TDefinition>>("GET", `${at(surveyId)}${withToken}`).catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) {
           return null;
         }
 
         throw error;
       }),
-    start: (surveyId, language) => request<RunResponse>("POST", `${at(surveyId)}/response`, { language, ...(token === undefined ? {} : { token }), ...(identity === undefined || identity === "" ? {} : { identity }) }),
-    savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/response/pages/${encodeURIComponent(pageId)}`, { answers }),
-    complete: (surveyId) => request("POST", `${at(surveyId)}/response/complete`),
+    start: (surveyId, language, answers) =>
+      request<RunResponse>("POST", `${at(surveyId)}/response`, {
+        language,
+        ...(token === undefined ? {} : { token }),
+        ...(identity === undefined || identity === "" ? {} : { identity }),
+        ...(answers === undefined ? {} : { answers }),
+      }),
+    savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/response/pages/${encodeURIComponent(pageId)}${withToken}`, { answers }),
+    complete: (surveyId) => request("POST", `${at(surveyId)}/response/complete${withToken}`),
+    withdraw: (surveyId) => request("DELETE", `${at(surveyId)}/response${withToken}`),
     assetUrl: (surveyId, assetId, width) => `${at(surveyId)}/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    uploadFile: (surveyId, questionId, file, onProgress, signal) =>
+      uploads().then((loaded) => loaded.uploadFile(options, request, `${at(surveyId)}/response/files${withToken}`, questionId, file, onProgress, signal)),
+    removeFile: (surveyId, fileId) => request("DELETE", `${at(surveyId)}/response/files/${encodeURIComponent(fileId)}${withToken}`),
   };
 }
 
@@ -142,10 +183,14 @@ export function createPreviewClient(options: AppClientOptions): RunClient {
         throw error;
       }
     },
-    start: (_surveyId, language) => Promise.resolve<RunResponse>({ status: "partial", pageId: firstPage, language, answers: {} }),
+    start: (_surveyId, language, answers) => Promise.resolve<RunResponse>({ status: "partial", pageId: firstPage, language, answers: answers ?? {} }),
     savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/pages/${encodeURIComponent(pageId)}`, { answers }),
     complete: () => Promise.resolve(),
+    withdraw: () => Promise.resolve(),
     // The editor is signed in; the draft's files come from the organisation's own address.
     assetUrl: (_surveyId, assetId, width) => `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    // Nothing is stored in preview (AWK-102): a file stays in the browser under a made-up id.
+    uploadFile: (_surveyId, _questionId, file, onProgress) => uploads().then((loaded) => loaded.previewFile(file, onProgress)),
+    removeFile: () => Promise.resolve(),
   };
 }

@@ -97,9 +97,12 @@
   flex: 1;
   display: flex;
   align-items: flex-start;
+  min-width: 0;
   min-height: 0;
   padding: 24px;
   overflow: auto;
+  /* Room for a scrollbar is kept, so one showing up never changes the room the page is sized to. */
+  scrollbar-gutter: stable;
 }
 
 .aw-stage__frame {
@@ -141,6 +144,7 @@
 .aw-stage__zoom output {
   padding: 6px 10px;
   font: inherit;
+  white-space: nowrap;
 }
 
 .aw-stage__zoom button {

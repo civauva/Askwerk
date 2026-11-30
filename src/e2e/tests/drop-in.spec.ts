@@ -8,6 +8,8 @@ import { owner, readTwoFactorKey, totp } from "./owner";
 // The host app's page is served by the test itself, which Chrome counts as a public website calling a local one; in
 // production both are public, so the check that blocks that is off here.
 const host = "http://portal.localhost";
+// Tests run side by side and share the organisation: each sets every host page the tests use, never only its own.
+const hostSites = ["http://portal.localhost", "http://donors.localhost"];
 
 test.use({ launchOptions: { args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests"] } });
 
@@ -30,7 +32,7 @@ test("a host app shows a survey with one tag, in its own look", async ({ page },
   expect((await page.request.post(`/api/app/surveys/${id}/publish`)).ok()).toBe(true);
   const links = (await (await page.request.get(`/api/app/surveys/${id}/links`)).json()) as { items?: { url: string }[] } | { url: string }[];
   const code = /\/s\/([^/?#]+)/.exec(JSON.stringify(links))![1]!;
-  expect((await page.request.put("/api/app/embedding", { data: { origins: [host], designerOrigins: [host] } })).ok()).toBe(true);
+  expect((await page.request.put("/api/app/embedding", { data: { origins: hostSites, designerOrigins: hostSites } })).ok()).toBe(true);
 
   // Developers & API → Drop-in components: the host look, then the code.
   await goTo(page, "Developers & API");

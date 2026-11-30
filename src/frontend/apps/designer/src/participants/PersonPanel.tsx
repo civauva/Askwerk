@@ -3,8 +3,9 @@ import { ApiError, type ParticipantDetail, type ParticipantEvent, type Participa
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, Dialog } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
-import { dayTimeText, fieldLabel, shortLink } from "./peopleFormat";
+import { dayTimeText, fieldLabel, sendingText, shortLink } from "./peopleFormat";
 import { peopleMessages, type PeopleMessageKey } from "./peopleMessages";
+import { Locked } from "../workspace/Locked";
 
 const historyKeys: Record<ParticipantEvent["kind"], PeopleMessageKey> = {
   invited: "historyInvited",
@@ -30,6 +31,10 @@ type PersonPanelProps = {
   writeClipboard: (text: string) => Promise<void>;
   onClose: (changed: boolean) => void;
   onRemove: () => void;
+  /** After a save or a reminders change, so the list behind shows it at once (AWK-99). */
+  onChanged?: () => void;
+  /** An archived survey (AWK-95): the person is shown, nothing changes. */
+  readOnly?: boolean;
 };
 
 /** What happened, in words (W35): where they came from, and whether a reminder was automatic. */
@@ -57,26 +62,30 @@ function eventText(t: ReturnType<typeof createTranslator<PeopleMessageKey>>, ent
  * One person (W35): email, name, language, fields and External ID to change; the personal link; what happened and the
  * next automatic reminder; a reminder now, no more reminders, remove, save.
  */
-export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove }: PersonPanelProps) {
+export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove, onChanged, readOnly = false }: PersonPanelProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [person, setPerson] = useState<ParticipantDetail | null>(null);
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [language, setLanguage] = useState("");
   const [externalId, setExternalId] = useState("");
+  // W59: the fixed details; first and last name are needed.
+  const [details, setDetails] = useState<Details>(emptyDetails);
   const [fields, setFields] = useState<[string, string][]>([]);
-  const [errors, setErrors] = useState<Partial<Record<"email" | "externalId", PeopleMessageKey>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"email" | "externalId" | "firstName" | "lastName" | "birthdate", PeopleMessageKey>>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Hidden until asked for (AWK-102): the link lets anyone answer as this person.
+  const [linkShown, setLinkShown] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const when = (at: string) => dayTimeText(locale, at, timeZone);
 
   const load = () =>
     client.detail(surveyId, participantId).then((detail) => {
       setPerson(detail);
       setEmail(detail.email);
-      setName(detail.name ?? "");
+      setDetails(detailsOf(detail));
       setLanguage(detail.language ?? "");
       setExternalId(detail.externalId ?? "");
       setFields(Object.entries(detail.fields));
@@ -92,19 +101,38 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
     setErrors({});
     setNotice(null);
     client
-      .change(surveyId, participantId, { email, name: name || null, language: language || null, externalId: externalId || null, fields: Object.fromEntries(fields.filter(([key, value]) => key.trim() !== "" && value.trim() !== "")) })
+      .change(surveyId, participantId, {
+        email,
+        name: null,
+        ...Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value.trim() || null])),
+        language: language || null,
+        externalId: externalId || null,
+        fields: Object.fromEntries(fields.filter(([key, value]) => key.trim() !== "" && value.trim() !== "")),
+      })
       .then(
         () => {
           setChanged(true);
           setNotice(t("changed"));
+          onChanged?.();
           void load();
         },
         (caught: unknown) => {
           const problem = caught instanceof ApiError ? caught.problem.errors : undefined;
-          const codes: Record<string, PeopleMessageKey> = { "email-invalid": "emailInvalid", "email-taken": "emailTaken", "external-id-taken": "externalIdTaken" };
+          const codes: Record<string, PeopleMessageKey> = {
+            "email-invalid": "emailInvalid",
+            "email-taken": "emailTaken",
+            "external-id-taken": "externalIdTaken",
+            "first-name-required": "firstNameRequired",
+            "last-name-required": "lastNameRequired",
+            "birthdate-invalid": "birthdateInvalid",
+          };
           const next: typeof errors = {};
-          problem?.email?.[0] !== undefined && (next.email = codes[problem.email[0]] ?? "failed");
-          problem?.externalId?.[0] !== undefined && (next.externalId = codes[problem.externalId[0]] ?? "failed");
+
+          for (const key of ["email", "externalId", "firstName", "lastName", "birthdate"] as const) {
+            const code = problem?.[key]?.[0];
+            code !== undefined && (next[key] = codes[code] ?? "failed");
+          }
+
           setErrors(next);
           Object.keys(next).length === 0 && setNotice(t("failed"));
         },
@@ -113,7 +141,7 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
 
   const remind = () =>
     client.remind(surveyId, { participantIds: [participantId] }).then(
-      () => setNotice(t("reminded", { count: 1 })),
+      (sending) => setNotice(sendingText(t, "reminder", sending)),
       (caught: unknown) => setNotice(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("noEmail") : t("failed")),
     );
 
@@ -121,6 +149,7 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
     person !== null &&
     client.setRemindersOff(surveyId, participantId, !person.remindersOff).then(() => {
       setChanged(true);
+      onChanged?.();
       void load();
     });
 
@@ -131,6 +160,7 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
       title={person?.name ?? person?.email ?? t("participant")}
       kicker={t("participant")}
       onClose={() => onClose(changed)}
+      closeLabel={t("close")}
       className="person-panel"
       head={
         <p className="person-panel__status" data-status={status}>
@@ -140,15 +170,33 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
         </p>
       }
       footer={
-        person !== null && (
+        person === null ? null : readOnly ? (
+          <button type="button" className="participants__button" onClick={() => onClose(changed)}>
+            {t("close")}
+          </button>
+        ) : removing ? (
+          // The same question as the list's Remove (AWK-99): the link stops working, and it cannot be undone.
           <>
-            <button type="button" className="participants__button" onClick={() => void remind()}>
-              {t("remindNow")}
+            <span className="person-panel__ask">{t("removeAskOne")}</span>
+            <button type="button" className="participants__button person-panel__remove" onClick={onRemove}>
+              {t("removeYes")}
             </button>
+            <button type="button" className="participants__button" autoFocus onClick={() => setRemoving(false)}>
+              {t("keep")}
+            </button>
+          </>
+        ) : (
+          <>
+            {/* A reminder only for people who got the invitation and have not answered (AWK-100). */}
+            {(status === undefined || status === "sent" || status === "opened" || status === "started") && (
+              <button type="button" className="participants__button" onClick={() => void remind()}>
+                {t("remindNow")}
+              </button>
+            )}
             <button type="button" className="participants__button" onClick={() => void toggleReminders()}>
               {person.remindersOff ? t("remindersOn") : t("remindersOff")}
             </button>
-            <button type="button" className="participants__button person-panel__remove" onClick={onRemove}>
+            <button type="button" className="participants__button person-panel__remove" onClick={() => setRemoving(true)}>
               {t("remove")}
             </button>
             <button type="button" className="participants__button participants__button--primary" onClick={save}>
@@ -164,14 +212,27 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
         </p>
       ) : (
         <div className="person-panel__body">
+          <Locked locked={readOnly}>
           <div className="person-panel__form">
-            <label htmlFor={`${id}-email`}>{t("email")}</label>
+            <label htmlFor={`${id}-email`}>
+              {t("email")}
+              <b className="person-panel__required" aria-hidden="true">
+                *
+              </b>
+            </label>
             <span>
               <input id={`${id}-email`} className="designer-input" type="email" value={email} aria-invalid={errors.email !== undefined} onChange={(event) => setEmail(event.target.value)} />
               {errors.email !== undefined && <span className="designer-error">{t(errors.email)}</span>}
             </span>
-            <label htmlFor={`${id}-name`}>{t("name")}</label>
-            <input id={`${id}-name`} className="designer-input" value={name} onChange={(event) => setName(event.target.value)} />
+            <DetailRow id={`${id}-first`} label={t("firstName")} required value={details.firstName} error={errors.firstName && t(errors.firstName)} onChange={(firstName) => setDetails({ ...details, firstName })} />
+            <DetailRow id={`${id}-last`} label={t("lastName")} required value={details.lastName} error={errors.lastName && t(errors.lastName)} onChange={(lastName) => setDetails({ ...details, lastName })} />
+            <DetailRow id={`${id}-birthdate`} label={t("birthdate")} type="date" value={details.birthdate} error={errors.birthdate && t(errors.birthdate)} onChange={(birthdate) => setDetails({ ...details, birthdate })} />
+            <DetailRow id={`${id}-street`} label={t("street")} value={details.street} onChange={(street) => setDetails({ ...details, street })} />
+            <span id={`${id}-place`}>{t("zipCity")}</span>
+            <span className="person-panel__place" role="group" aria-labelledby={`${id}-place`}>
+              <input className="designer-input" aria-label={t("zip")} value={details.zip} onChange={(event) => setDetails({ ...details, zip: event.target.value })} />
+              <input className="designer-input" aria-label={t("city")} value={details.city} onChange={(event) => setDetails({ ...details, city: event.target.value })} />
+            </span>
             <span id={`${id}-language`}>{t("language")}</span>
             <ComboBox
               labelledBy={`${id}-language`}
@@ -184,9 +245,7 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
               onChange={setLanguage}
               texts={{ choose: t("languageNone") }}
             />
-            {fields.map(([key, value], index) => (
-              <FieldRow key={key} id={`${id}-field-${index}`} label={fieldLabel(key)} value={value} onChange={(next) => setFields((current) => current.map((field, at) => (at === index ? [key, next] : field)))} />
-            ))}
+            <p className="person-panel__section">{t("fromYourSystem")}</p>
             <label htmlFor={`${id}-external`}>{t("externalId")}</label>
             <span>
               <input id={`${id}-external`} className="designer-input person-panel__mono" value={externalId} aria-invalid={errors.externalId !== undefined} aria-describedby={`${id}-external-hint`} onChange={(event) => setExternalId(event.target.value)} />
@@ -195,14 +254,29 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
               </span>
               {errors.externalId !== undefined && <span className="designer-error">{t(errors.externalId)}</span>}
             </span>
+            <label htmlFor={`${id}-customer`}>{t("customerId")}</label>
+            <input id={`${id}-customer`} className="designer-input person-panel__mono" value={details.customerId} onChange={(event) => setDetails({ ...details, customerId: event.target.value })} />
+            {fields.map(([key, value], index) => (
+              <FieldRow key={key} id={`${id}-field-${index}`} label={fieldLabel(key)} value={value} onChange={(next) => setFields((current) => current.map((field, at) => (at === index ? [key, next] : field)))} />
+            ))}
           </div>
+          </Locked>
 
-          <p className="person-panel__label">{t("personalLink")}</p>
+          <p className="person-panel__label" id={`${id}-link`}>
+            {t("personalLink")}
+          </p>
           <div className="person-panel__link">
-            <code>{shortLink(person.link)}</code>
-            <button type="button" className="participants__button participants__button--small" aria-label={copied ? t("copied") : t("copyLink")} onClick={() => void writeClipboard(person.link).then(() => setCopied(true), () => undefined)}>
-              {copied ? t("copied") : t("copy")}
-            </button>
+            {linkShown ? <code>{shortLink(person.link)}</code> : <span className="person-panel__hidden-link">{t("linkHidden")}</span>}
+            {person.ownToken === true && <span className="person-panel__own-token">{t("ownToken")}</span>}
+            {linkShown ? (
+              <button type="button" className="participants__button participants__button--small" aria-describedby={`${id}-link`} onClick={() => void writeClipboard(person.link).then(() => setCopied(true), () => undefined)}>
+                {copied ? t("copied") : t("copy")}
+              </button>
+            ) : (
+              <button type="button" className="participants__button participants__button--small" aria-describedby={`${id}-link`} onClick={() => setLinkShown(true)}>
+                {t("showLink")}
+              </button>
+            )}
           </div>
 
           <p className="person-panel__label">{t("history")}</p>
@@ -229,6 +303,43 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** The fixed details (W59), as the form holds them. */
+type Details = { firstName: string; lastName: string; birthdate: string; street: string; zip: string; city: string; customerId: string };
+
+const emptyDetails: Details = { firstName: "", lastName: "", birthdate: "", street: "", zip: "", city: "", customerId: "" };
+
+function detailsOf(person: ParticipantDetail): Details {
+  return {
+    firstName: person.firstName ?? "",
+    lastName: person.lastName ?? "",
+    birthdate: person.birthdate ?? "",
+    street: person.street ?? "",
+    zip: person.zip ?? "",
+    city: person.city ?? "",
+    customerId: person.customerId ?? "",
+  };
+}
+
+/** One of the fixed details: its label (with * when needed), the input, and what is wrong. */
+function DetailRow({ id, label, value, onChange, required = false, type = "text", error }: { id: string; label: string; value: string; onChange: (value: string) => void; required?: boolean; type?: "text" | "date"; error?: string | undefined }) {
+  return (
+    <>
+      <label htmlFor={id}>
+        {label}
+        {required && (
+          <b className="person-panel__required" aria-hidden="true">
+            *
+          </b>
+        )}
+      </label>
+      <span>
+        <input id={id} className="designer-input" type={type} value={value} required={required} aria-invalid={error !== undefined} onChange={(event) => onChange(event.target.value)} />
+        {error !== undefined && <span className="designer-error">{error}</span>}
+      </span>
+    </>
   );
 }
 

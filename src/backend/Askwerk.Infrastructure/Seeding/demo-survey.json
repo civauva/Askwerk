@@ -90,6 +90,27 @@
           "required": false
         },
         {
+          "id": "receipt",
+          "variable": "RECEIPT",
+          "type": "file",
+          "upload": {
+            "kinds": [
+              "pictures",
+              "pdf"
+            ],
+            "count": 1
+          },
+          "text": {
+            "de": "Möchten Sie ein Foto Ihres Belegs anhängen?",
+            "en": "Would you like to attach a photo of your receipt?"
+          },
+          "help": {
+            "de": "Ein Foto oder ein PDF genügt.",
+            "en": "A photo or a PDF is fine."
+          },
+          "required": false
+        },
+        {
           "id": "branch",
           "variable": "BRANCH",
           "type": "dropdown",

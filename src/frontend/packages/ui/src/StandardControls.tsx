@@ -31,22 +31,59 @@ type DialogProps = {
   head?: ReactNode;
   /** A bar below the content that stays in view, e.g. the actions (W35). */
   footer?: ReactNode;
+  /** The name of the ✕ in the head; without it the dialog closes with Escape or its own buttons only. */
+  closeLabel?: string;
 };
 
 /**
  * A modal dialog (W20 1): title, content, Escape and ✕ close it, focus stays inside and goes back where it was.
  * On phones it opens as a sheet from the bottom.
  */
-export function Dialog({ title, onClose, children, wide = false, kicker, className, head, footer }: DialogProps) {
+export function Dialog({ title, onClose, children, wide = false, kicker, className, head, footer, closeLabel }: DialogProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Escape also closes when the focus has left every dialog (a click beside it, or what had the focus went away):
+  // the dialog on top closes, never the page behind it.
+  useEffect(() => {
+    const onDocumentKey = (event: globalThis.KeyboardEvent) => {
+      const active = document.activeElement;
+      const inDialog = active !== null && active !== document.body && active.closest('[role="dialog"], [role="alertdialog"]') !== null;
+      const dialogs = document.querySelectorAll('.aw-dialog[role="dialog"]');
+
+      if (event.key === "Escape" && !event.defaultPrevented && !inDialog && dialogs[dialogs.length - 1] === box.current) {
+        event.preventDefault();
+        closeRef.current();
+      }
+    };
+
+    document.addEventListener("keydown", onDocumentKey);
+
+    return () => document.removeEventListener("keydown", onDocumentKey);
+  }, []);
+
+  // What had the focus when the dialog opened, read while rendering: an autoFocus button inside it takes the focus
+  // before any effect runs.
+  const [before] = useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
 
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
     const first = box.current?.querySelector<HTMLElement>("[autofocus]") ?? box.current?.querySelector<HTMLElement>(focusable);
     (first ?? box.current)?.focus();
 
-    return () => before?.focus?.();
+    // Back to what opened it; when that is gone (a menu item, a row just removed), to the page's main heading.
+    return () => {
+      if (before !== null && before !== document.body && before.isConnected) {
+        before.focus?.();
+      } else {
+        const heading = document.querySelector<HTMLElement>("main h1, h1");
+        if (heading !== null) {
+          heading.tabIndex = heading.tabIndex >= 0 ? heading.tabIndex : -1;
+          heading.focus({ preventScroll: true });
+        }
+      }
+    };
   }, []);
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -78,7 +115,17 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
   };
 
   return (
-    <div className="aw-backdrop" onClick={(event) => event.stopPropagation()}>
+    <div
+      className="aw-backdrop"
+      onClick={(event) => event.stopPropagation()}
+      // A click beside the dialog keeps the focus inside it, so Escape and Tab still work.
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          event.preventDefault();
+          box.current?.focus();
+        }
+      }}
+    >
       <div
         ref={box}
         className={`aw-dialog${wide ? " aw-dialog--wide" : ""}${className ? ` ${className}` : ""}`}
@@ -89,6 +136,11 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
         onKeyDown={onKeyDown}
       >
         <div className="aw-dialog__head">
+          {closeLabel !== undefined && (
+            <button type="button" className="aw-dialog__close" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+              <span aria-hidden="true">×</span>
+            </button>
+          )}
           {kicker !== undefined && <span className="aw-dialog__kicker">{kicker}</span>}
           <h2 id={`${id}-title`}>{title}</h2>
           {head}
@@ -198,6 +250,8 @@ export function Menu({ label, trigger, children, alignEnd = true, className }: M
       ? cloneElement(child as ReactElement<{ onSelect?: () => void }>, {
           onSelect: () => {
             close();
+            // The focus goes back to the menu's button first, so a dialog the item opens returns it there (AWK-99).
+            button.current?.focus();
             child.props.onSelect!();
           },
         })
@@ -208,7 +262,7 @@ export function Menu({ label, trigger, children, alignEnd = true, className }: M
     <span ref={anchor} className="aw-menu-anchor">
       {trigger({ ref: button, "aria-haspopup": "menu", "aria-expanded": open, onClick: () => setOpen((current) => !current) })}
       {open && (
-        <div ref={list} role="menu" aria-label={label} className={`aw-menu${alignEnd ? "" : " aw-menu--start"}${className ? ` ${className}` : ""}`} onKeyDown={onKeyDown} onClick={(event) => (event.target as HTMLElement).closest("a[role='menuitem']") && close()}>
+        <div ref={list} role="menu" aria-label={label} className={`aw-menu${alignEnd ? "" : " aw-menu--start"}${className ? ` ${className}` : ""}`} onKeyDown={onKeyDown} onClick={(event) => (event.target as HTMLElement).closest("[role='menuitem']:not([aria-disabled='true'])") && close()}>
           {items}
         </div>
       )}

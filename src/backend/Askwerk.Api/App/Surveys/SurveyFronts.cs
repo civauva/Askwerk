@@ -42,6 +42,16 @@ internal sealed class SurveyFronts
             }
         }
 
+        // A partner's themes (W52, AWK-85) draw too; its default is the organisation's while it has none of its own.
+        foreach (var theme in await PartnerLibrary.ThemesAsync(context, cancellationToken))
+        {
+            if (ThemeTokensJson.Read(theme.Tokens) is { } tokens)
+            {
+                themes[theme.Id] = (tokens, theme.Name);
+                fallback ??= theme.IsDefault ? (tokens, theme.Name) : null;
+            }
+        }
+
         // Without a look of its own, an organisation's surveys look like Askwerk's Werkstatt.
         return new SurveyFronts(themes, fallback ?? (DefaultTheme.Werkstatt, null));
     }
@@ -87,17 +97,29 @@ internal sealed class SurveyFronts
             return null;
         }
 
-        // As the runner counts them: text blocks and pictures are not questions.
-        var questions = definition.Pages.SelectMany(page => page.Questions).Where(question => question.Type is not (QuestionType.TextBlock or QuestionType.Image)).ToList();
+        var questions = QuestionsOf(definition);
         var types = questions.GroupBy(question => TypeName(question.Type)).OrderByDescending(group => group.Count()).ToDictionary(group => group.Key, group => group.Count());
 
         return new SurveyContents(
             questions.Count,
             definition.Pages.Count,
-            Math.Max(1, (int)Math.Round(questions.Count * 0.3, MidpointRounding.AwayFromZero)),
+            MinutesFor(questions.Count),
             [.. questions.Take(3).Select(question => new SurveyQuestionLine(question.Text, TypeName(question.Type)))],
             types);
     }
+
+    /// <summary>
+    /// The questions of a survey, counted the same everywhere (AWK-100): the publish dialog, the welcome page, the
+    /// invitation and Results. Text blocks, pictures and the privacy notice are not questions; questions shown only by logic are.
+    /// </summary>
+    /// <param name="definition">The definition.</param>
+    /// <returns>Its questions in order.</returns>
+    public static IReadOnlyList<Question> QuestionsOf(SurveyDefinition definition) => SurveyQuestions.Of(definition);
+
+    /// <summary>About how long a survey takes: 0.3 minutes a question, half a minute rounded up, at least one (as the runner).</summary>
+    /// <param name="questions">Its number of questions.</param>
+    /// <returns>Whole minutes.</returns>
+    public static int MinutesFor(int questions) => Math.Max(1, ((questions * 3) + 5) / 10);
 
     /// <summary>The type as the definition's JSON names it: single, rating, nps, short-text…</summary>
     private static string TypeName(QuestionType type) => JsonSerializer.Serialize(type, SurveyDefinitionJson.Options).Trim('"');

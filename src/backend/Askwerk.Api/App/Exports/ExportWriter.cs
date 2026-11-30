@@ -73,15 +73,22 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
     /// <param name="target">Where the file goes.</param>
     /// <param name="progress">Called after every batch with the responses written so far.</param>
     /// <param name="cancellationToken">Cancels the export.</param>
+    /// <param name="completed">Only responses completed in this window (after, up to and including), for a file delivery's
+    /// new answers (W49, AWK-105); all that the filter selects when null.</param>
+    /// <param name="fileLink">File uploads (AWK-102): the absolute link to an attached file, for the _links column.</param>
     /// <returns>The file's name.</returns>
     /// <exception cref="ExportTooLargeException">The format cannot hold the export.</exception>
-    public async Task<string> WriteAsync(Survey survey, IExporter exporter, ExportRequest request, DateTimeOffset exportedAt, Stream target, Func<int, Task> progress, CancellationToken cancellationToken)
+    public async Task<string> WriteAsync(Survey survey, IExporter exporter, ExportRequest request, DateTimeOffset exportedAt, Stream target, Func<int, Task> progress, CancellationToken cancellationToken, (DateTimeOffset After, DateTimeOffset Until)? completed = null, Func<Guid, string>? fileLink = null)
     {
         ArgumentNullException.ThrowIfNull(survey);
         ArgumentNullException.ThrowIfNull(exporter);
         ArgumentNullException.ThrowIfNull(request);
         var versions = await PublishedVersionsAsync(survey.Id, cancellationToken);
-        var definition = (Shown(versions, request.Version) ?? throw new InvalidOperationException("The survey is not published.")).ReadDefinition();
+        var shown = Shown(versions, request.Version) ?? throw new InvalidOperationException("The survey is not published.");
+        // All versions: a privacy notice removed later keeps its column for the responses that agreed to it (AWK-101).
+        var definition = request.Version is > 0
+            ? shown.ReadDefinition()
+            : PrivacyNotice.WithEarlierNotice(shown.ReadDefinition(), versions.Where(version => version.Id != shown.Id).Select(version => version.ReadDefinition()));
         var language = definition.Languages.Contains(request.Language ?? "") ? request.Language! : definition.DefaultLanguage;
         var versionIds = versions.Select(version => version.Id).ToList();
         var questions = (await context.SurveyQuestions
@@ -94,7 +101,7 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
             Enum.TryParse<ExportValues>(request.Values, ignoreCase: true, out var values) ? values : ExportValues.Labels);
         var filter = new ResultsFilter(request.Status, request.From, request.To, request.Version);
         var fileName = Slug(survey.Title);
-        var data = new ExportData(survey.Id, survey.Title, fileName, Codebook.Of(definition, language), exportedAt, ReadAsync(survey.Id, filter, versions, questions, progress, cancellationToken));
+        var data = new ExportData(survey.Id, survey.Title, fileName, Codebook.Of(definition, language, fileLink), exportedAt, ReadAsync(survey.Id, filter, versions, questions, progress, completed, cancellationToken));
 
         await exporter.WriteAsync(data, options, target, cancellationToken);
 
@@ -137,6 +144,7 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
         List<SurveyVersion> versions,
         Dictionary<Guid, (string QuestionKey, QuestionType Type)> questions,
         Func<int, Task> progress,
+        (DateTimeOffset After, DateTimeOffset Until)? completed,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var numbers = versions.ToDictionary(version => version.Id, version => version.Number);
@@ -147,14 +155,17 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
         while (true)
         {
             var ids = (await QueryAsync<IdRow>(
-                "SELECT r.id AS \"Value\"" + Responses + " AND (NOT @paged OR (r.started_at, r.id) > (@after, @afterId)) ORDER BY r.started_at, r.id LIMIT @take",
+                "SELECT r.id AS \"Value\"" + Responses + " AND (NOT @paged OR (r.started_at, r.id) > (@after, @afterId)) AND (NOT @window OR (r.completed_at > @completedAfter AND r.completed_at <= @completedUntil)) ORDER BY r.started_at, r.id LIMIT @take",
                 surveyId,
                 filter,
                 cancellationToken,
                 new NpgsqlParameter("paged", after is not null),
                 new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
                 new NpgsqlParameter("afterId", afterId),
-                new NpgsqlParameter("take", Batch))).Select(row => row.Value).ToList();
+                new NpgsqlParameter("take", Batch),
+                new NpgsqlParameter("window", completed is not null),
+                new NpgsqlParameter("completedAfter", NpgsqlDbType.TimestampTz) { Value = completed?.After.ToUniversalTime() ?? Beginning },
+                new NpgsqlParameter("completedUntil", NpgsqlDbType.TimestampTz) { Value = completed?.Until.ToUniversalTime() ?? End })).Select(row => row.Value).ToList();
 
             if (ids.Count == 0)
             {

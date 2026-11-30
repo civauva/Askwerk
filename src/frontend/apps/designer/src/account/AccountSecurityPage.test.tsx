@@ -218,6 +218,15 @@ describe("AccountSecurityPage (W4)", () => {
     expect(within(password).getByLabelText("Current password").getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("asks for the current password when it is empty", async () => {
+    renderPage();
+    const password = section("Password");
+
+    fireEvent.click(within(password).getByRole("button", { name: "Change password" }));
+
+    expect(await within(password).findByText("Enter your current password.")).toBeTruthy();
+  });
+
   it("saves language and theme as they change", async () => {
     const { client, onLocaleChange, onThemeChange } = renderPage();
 
@@ -228,6 +237,14 @@ describe("AccountSecurityPage (W4)", () => {
     await waitFor(() => expect(client.calls).toContainEqual(["savePreferences", "de", "dark"]));
     expect(onLocaleChange).toHaveBeenCalledWith("de");
     expect(onThemeChange).toHaveBeenCalledWith("dark");
+  });
+
+  it("saves where Play opens the preview", async () => {
+    const { client } = renderPage();
+
+    choose(screen, "Play opens the preview", "In a side panel");
+
+    await waitFor(() => expect(client.calls).toContainEqual(["savePlay", "panel"]));
   });
 
   it("signs out everywhere else", async () => {

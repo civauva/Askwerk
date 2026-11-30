@@ -29,7 +29,7 @@ public sealed class HandoverApiTests(PostgresServer server)
     private static string Base64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     /// <summary>A token as a host would sign it.</summary>
-    internal static string Token(AsymmetricAlgorithm key, string audience, string subject, string email, string[] groups, DateTimeOffset? expires = null, string? jti = null, string issuer = Issuer, string? returnTo = null, string? survey = null, string? locale = null)
+    internal static string Token(AsymmetricAlgorithm key, string audience, string subject, string email, string[] groups, DateTimeOffset? expires = null, string? jti = null, string issuer = Issuer, string? returnTo = null, string? survey = null, string? locale = null, string? person = null)
     {
         var es = key is ECDsa;
         var header = Base64Url(JsonSerializer.SerializeToUtf8Bytes(new { alg = es ? "ES256" : "RS256", typ = "JWT" }));
@@ -46,6 +46,7 @@ public sealed class HandoverApiTests(PostgresServer server)
             ["return"] = returnTo,
             ["survey"] = survey,
             ["locale"] = locale,
+            ["person"] = person,
         }));
         var signed = Encoding.ASCII.GetBytes(header + "." + payload);
         var signature = key is ECDsa ec ? ec.SignData(signed, HashAlgorithmName.SHA256) : ((RSA)key).SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);

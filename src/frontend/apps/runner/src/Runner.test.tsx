@@ -61,25 +61,83 @@ describe("Classic layout (W8 A, M4 A)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Your email address" }), { target: { value: "anna@acme.at" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("Thank you! Your answers are saved.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Thank you!" })).toBeTruthy();
     expect(client.calls).toContainEqual(["savePage", "s1", "p2", { q3: { option: "0" }, q4: { text: "anna@acme.at" } }]);
     expect(client.calls.at(-1)).toEqual(["complete", "s1"]);
   });
 
-  it("lists missing answers at the top, takes the focus there, and explains each at its question (DE)", async () => {
+  it("lists missing answers at the top, takes the focus there, and does not send the page (DE)", async () => {
     const client = new FakeRunClient();
-    client.saveAnswers = [fieldErrors({ q1: ["required"], q2: ["other-text-missing"] })];
     renderRunner(client, "de");
     await startSurvey("Umfrage starten");
 
     fireEvent.click(await screen.findByRole("button", { name: "Weiter" }));
 
     const summary = await screen.findByRole("alert");
-    expect(within(summary).getByText("2 Antworten fehlen noch")).toBeTruthy();
+    expect(within(summary).getByText("1 Antwort fehlt noch")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(summary));
     expect(within(summary).getByRole("link", { name: "Wie zufrieden sind Sie?" })).toBeTruthy();
     expect(within(question("Wie zufrieden")).getByText("Bitte wählen Sie einen Wert von 1 bis 5.")).toBeTruthy();
-    expect(within(question("Wie haben Sie")).getByText("Bitte geben Sie an, was „Sonstiges“ ist.")).toBeTruthy();
+    expect(client.calls.map(([name]) => name)).not.toContain("savePage");
+  });
+
+  it("says answers that are there but wrong need fixing, without sending the page (AWK-100)", async () => {
+    const client = new FakeRunClient();
+    renderRunner(client);
+    await startSurvey();
+    fireEvent.click(within(await screen.findByRole("group", { name: /How satisfied/ })).getByRole("radio", { name: /^4/ }));
+    fireEvent.click(within(question("How did you hear")).getByRole("checkbox", { name: "Other, please specify:" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    const summary = await screen.findByRole("alert");
+    expect(within(summary).getByText("1 answer needs fixing")).toBeTruthy();
+    expect(within(question("How did you hear")).getByText("Please say what “Other” is.")).toBeTruthy();
+    expect(client.calls.map(([name]) => name)).not.toContain("savePage");
+  });
+
+  it("shows what the server finds wrong at its questions (DE)", async () => {
+    const client = new FakeRunClient();
+    client.saveAnswers = [fieldErrors({ q1: ["number-out-of-range"], q2: ["option-unknown"] })];
+    renderRunner(client, "de");
+    await startSurvey("Umfrage starten");
+    fireEvent.click(within(await screen.findByRole("group", { name: /Wie zufrieden/ })).getByRole("radio", { name: /^4/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+
+    const summary = await screen.findByRole("alert");
+    expect(within(summary).getByText("2 Antworten müssen korrigiert werden")).toBeTruthy();
+    expect(within(question("Wie zufrieden")).getByText("Bitte wählen Sie einen Wert von 1 bis 5.")).toBeTruthy();
+    expect(within(question("Wie haben Sie")).getByText("Bitte prüfen Sie diese Antwort.")).toBeTruthy();
+  });
+
+  it("checks the format of an email address before sending (AWK-100)", async () => {
+    const client = new FakeRunClient(sampleDefinition, { status: "partial", pageId: "p2", language: "en", answers: { q1: { number: 4 } } });
+    renderRunner(client);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.click(within(await screen.findByRole("group", { name: /Have you been here/ })).getByRole("radio", { name: /^No/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Your email address" }), { target: { value: "not-an-email" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(within(await screen.findByRole("alert")).getByText("1 answer needs fixing")).toBeTruthy();
+    expect(within(question("Your email address")).getByText("Enter an email address, e.g. name@example.com.")).toBeTruthy();
+    expect(client.calls.map(([name]) => name)).toEqual(["open"]);
+  });
+
+  it("takes the focus to the new page's heading on every page change, for screen readers (AWK-100)", async () => {
+    renderRunner();
+    await startSurvey();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Your visit" })));
+    fireEvent.click(within(question("How satisfied")).getByRole("radio", { name: /^4/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await screen.findByRole("group", { name: /Have you been here/ });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Customer satisfaction 2026" })));
+    fireEvent.click(within(question("Have you been here")).getByRole("radio", { name: /^No/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Thank you!" })));
   });
 
   it("goes back without losing answers", async () => {
@@ -187,7 +245,7 @@ describe("Other screens (W8 F)", () => {
     client.change({ oneResponsePerPerson: false });
     renderRunner(client);
 
-    expect(await screen.findByText("Thank you! Your answers are saved.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Thank you!" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Answer again" }));
 
     await screen.findByText("Page 1 of 2 · Your visit");
@@ -456,6 +514,19 @@ describe("Theme (AWK-17 step 3, W10 E)", () => {
     expect(page().style.getPropertyValue("--aw-signal")).toBe(graphit.colours.accent);
     expect(page().dataset.marker).toBe("check");
   });
+
+  it("shows a header picture uploaded or removed in the designer at once (AWK-100)", async () => {
+    render(<Runner liveLook client={new FakeRunClient(sampleDefinition, null, "open", { ...werkstatt, layout: "card" })} surveyId="s1" initialLocale="en" reducedMotion />);
+    await screen.findByRole("heading", { level: 1, name: "Customer satisfaction 2026" });
+    const send = (headerImage: SurveyDefinition["headerImage"] | null) =>
+      act(() => window.dispatchEvent(new MessageEvent("message", { origin: window.location.origin, data: { type: "askwerk:look", tokens: { ...werkstatt, layout: "card" }, headerImage } })));
+
+    send({ asset: "s9", alt: { en: "Our shop" } });
+    expect(screen.getByRole("img", { name: "Our shop" }).getAttribute("src")).toBe("/api/app/run/s1/assets/s9?w=1600");
+
+    send(null);
+    expect(screen.queryByRole("img", { name: "Our shop" })).toBeNull();
+  });
 });
 
 describe("Images in the survey (AWK-17 step 4b, W10 F1)", () => {
@@ -532,7 +603,21 @@ describe("Answered in the email (AWK-17 step 6, W10 E)", () => {
 
     expect(await screen.findByText("Page 1 of 2 · Your visit")).toBeTruthy();
     expect((within(question("How satisfied")).getByRole("radio", { name: /^4/ }) as HTMLInputElement).checked).toBe(true);
-    expect(client.calls.map(([name]) => name)).toEqual(["open", "start"]);
+    // Stored at once with the start (AWK-100), not only with Next.
+    expect(client.calls).toEqual([
+      ["open", "s1"],
+      ["start", "s1", "en", { q1: { number: 4 } }],
+    ]);
+  });
+
+  it("stores the answer into a response begun earlier, keeping its other answers (AWK-100)", async () => {
+    const client = new FakeRunClient(sampleDefinition, { status: "partial", pageId: "p2", language: "de", answers: { q2: { options: ["1"] } } });
+    render(<Runner client={client} surveyId="s1" initialLocale="en" reducedMotion initialAnswer={{ questionId: "q1", value: "2" }} />);
+
+    expect(await screen.findByText("Seite 1 von 2 · Ihr Besuch")).toBeTruthy();
+    expect((within(question("Wie zufrieden")).getByRole("radio", { name: /^2/ }) as HTMLInputElement).checked).toBe(true);
+    expect((within(question("Wie haben Sie")).getByRole("checkbox", { name: "Suchmaschine" }) as HTMLInputElement).checked).toBe(true);
+    expect(client.calls.at(-1)).toEqual(["start", "s1", "de", { q1: { number: 2 } }]);
   });
 
   it("ignores an answer that does not fit the question", async () => {
@@ -558,6 +643,12 @@ describe("Logic (AWK-31, W19)", () => {
     ],
   };
 
+  it("counts a question that logic may hide on the welcome page, as the publish dialog and the invitation do (AWK-100)", async () => {
+    renderRunner(new FakeRunClient(withLogic));
+
+    expect(await screen.findByText("About 1 minute · 4 questions")).toBeTruthy();
+  });
+
   it("shows a question once an earlier answer asks for it, and sends only shown answers", async () => {
     const client = new FakeRunClient(withLogic);
     renderRunner(client);
@@ -581,7 +672,39 @@ describe("Logic (AWK-31, W19)", () => {
     fireEvent.click(within(await screen.findByRole("group", { name: /How satisfied/ })).getByRole("radio", { name: /^5/ }));
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("Thank you! Your answers are saved.")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Thank you!" })).toBeTruthy();
     expect(client.calls.at(-1)).toEqual(["complete", "s1"]);
   });
 });
+
+describe("File upload (AWK-102)", () => {
+  const withReceipt: SurveyDefinition = {
+    ...sampleDefinition,
+    welcome: { enabled: false },
+    pages: [{ id: "p1", questions: [{ id: "q7", variable: "RECEIPT", type: "file", text: { de: "Beleg", en: "Your receipt" }, required: true }] }, ...sampleDefinition.pages.slice(1)],
+  };
+
+  it("starts the response before the first file goes up, and saves the page with the file", async () => {
+    const { client } = renderRunner(new FakeRunClient(withReceipt));
+
+    await screen.findByRole("button", { name: "Choose a file" });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["%PDF"], "Beleg.pdf", { type: "application/pdf" })] } });
+    expect(await screen.findByRole("button", { name: "Remove Beleg.pdf" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["savePage", "s1", "p1", { q7: { files: [{ id: "f-Beleg.pdf", name: "Beleg.pdf", size: 4 }] } }]));
+    expect(client.calls.slice(1, 3)).toEqual([
+      ["start", "s1", "en"],
+      ["uploadFile", "s1", "q7", "Beleg.pdf"],
+    ]);
+  });
+
+  it("asks to choose a file when one is required", async () => {
+    renderRunner(new FakeRunClient(withReceipt));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Please choose an answer.")).toBeTruthy();
+  });
+});
+

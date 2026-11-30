@@ -30,6 +30,14 @@ describe("Unsubscribe (AWK-7): one click, no account", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("sits in the runner's frame, with the organisation's mark on top (AWK-100)", async () => {
+    const { container } = render(<Unsubscribe load={() => Promise.resolve(info)} confirm={vi.fn()} initialLocale="en" />);
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(container.querySelector(".run-head .run-org")?.textContent).toBe("AGAcme GmbH");
+    expect(container.querySelector("main.run-main .run-message h1")).toBeTruthy();
+  });
+
   it("says when the link is not valid", async () => {
     render(<Unsubscribe load={() => Promise.reject(new ApiError(404, undefined, "not found"))} confirm={vi.fn()} initialLocale="en" />);
 

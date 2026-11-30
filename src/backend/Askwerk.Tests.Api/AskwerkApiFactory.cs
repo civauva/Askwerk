@@ -43,6 +43,9 @@ internal sealed class AskwerkApiFactory(string ownerConnectionString, string dat
     /// <summary>Every email Askwerk sent during the test.</summary>
     public RecordingEmailSender Emails { get; } = new();
 
+    /// <summary>Gets the SFTP server behind every file delivery (W49, AWK-105).</summary>
+    public FakeSftp Sftp { get; } = new();
+
     /// <summary>Gets the integrator's server behind every webhook URL (AWK-32).</summary>
     public FakeWebhookReceiver Webhooks { get; } = new();
 
@@ -120,6 +123,7 @@ internal sealed class AskwerkApiFactory(string ownerConnectionString, string dat
         {
             services.AddLogging(logging => logging.AddProvider(Logs));
             services.AddSingleton<Askwerk.Application.Email.IEmailSender>(Emails);
+            services.AddSingleton<Askwerk.Application.Deliveries.ISftpTransfer>(Sftp);
             services.AddSingleton<Askwerk.Application.Domains.IDnsLookup>(Dns);
             services.AddHttpClient(Askwerk.Api.Integrations.DeliverWebhookJob.Client).ConfigurePrimaryHttpMessageHandler(Webhooks.Handler);
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));

@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createTranslator, variableNamePattern, type Question, type QuestionType } from "@askwerk/schema";
-import { ComboBox, DatePicker, TimeField, Switch, Tabs, RadioGroup as SharedRadioGroup } from "@askwerk/ui";
-import { useId, useRef, useState } from "react";
-import { designerMessages } from "./messages";
+import { checkDefinition, createTranslator, fileCounts, fileKinds, optionIcons, uploadCount, uploadKinds, variableNamePattern, type FileKind, type Question, type QuestionType, type TranslatedText, type WelcomeFigure, type WelcomePage } from "@askwerk/schema";
+import { ComboBox, DatePicker, LineIcon, Menu, MenuItem, TimeField, Switch, Tabs, RadioGroup as SharedRadioGroup } from "@askwerk/ui";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { designerMessages, type DesignerMessageKey } from "./messages";
 import { ImageButton, useImages } from "./images";
 import { LogicOverview, PageLogic, QuestionLogic } from "./LogicEditor";
 import { pageName } from "./Outline";
+import { PrivacySettings } from "./privacy";
+import { describeError } from "./PublishDialog";
 import { findQuestion, type ItemList } from "./state";
-import { languageName, type RegionProps } from "./text";
+import { displayText, languageName, type RegionProps } from "./text";
 import { missingTexts, translationProgress } from "./translations";
-import { useShellView } from "../shell/AppShell";
+import { useRememberedOpen } from "../shell/AppShell";
 
 type InspectorProps = RegionProps & { typeNames: Record<QuestionType, string>; locale: string };
 
@@ -28,6 +30,7 @@ export function Inspector({ t, typeNames, state, dispatch, locale }: InspectorPr
           <h2 className="designer-inspector__heading">{t("welcomePage")}</h2>
           <Switch label={t("welcomeShow")} checked={state.definition.welcome?.enabled !== false} onChange={(enabled) => dispatch({ type: "setWelcomeEnabled", enabled })} />
           <p className="designer-note">{t("welcomeShowNote")}</p>
+          <WelcomeExtras t={t} state={state} dispatch={dispatch} />
         </div>
       </aside>
     );
@@ -80,8 +83,13 @@ export function Inspector({ t, typeNames, state, dispatch, locale }: InspectorPr
         <Tabs label={t("questionSettings")} tabs={tabs} value={tab} onChange={setTab} idPrefix={id} />
       </div>
       <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} className="designer-inspector__panel">
-        {tab === "question" ? (
-          <QuestionSettings t={t} typeNames={typeNames} state={state} dispatch={dispatch} question={question} locale={locale} />
+        {tab === "question" && question.type === "privacy" ? (
+          <>
+            <h2 className="designer-inspector__heading">{t("privacyLabel")}</h2>
+            <PrivacySettings key={question.id} t={t} state={state} dispatch={dispatch} question={question} />
+          </>
+        ) : tab === "question" ? (
+          <QuestionSettings key={question.id} t={t} typeNames={typeNames} state={state} dispatch={dispatch} question={question} locale={locale} />
         ) : (
           <TranslationStatus t={t} state={state} dispatch={dispatch} />
         )}
@@ -90,11 +98,46 @@ export function Inspector({ t, typeNames, state, dispatch, locale }: InspectorPr
   );
 }
 
-function QuestionSettings({ t, typeNames, state, dispatch, question, locale }: InspectorProps & { question: Question }) {
+/** Findings of the publish checks on a question's own settings; shown while editing, not only at publish (AWK-99). */
+const settingChecks = new Set([
+  "scale-invalid",
+  "rating-steps-too-many",
+  "faces-need-three-or-five-steps",
+  "slider-range-invalid",
+  "option-code-duplicate",
+  "row-code-duplicate",
+  "other-code-taken",
+  "yes-no-codes-equal",
+  "date-value-invalid",
+  "date-range-invalid",
+  "minute-step-invalid",
+  "file-kinds-missing",
+  "file-kind-unknown",
+  "file-count-invalid",
+]);
+
+function SettingProblems({ t, state, question }: Pick<RegionProps, "t" | "state"> & { question: Question }) {
+  // The question alone, so other questions' findings (and the work of finding them) stay out.
+  const alone = { ...state.definition, pages: [{ id: "check", questions: [question] }] };
+  const issues = checkDefinition(alone).filter((issue) => settingChecks.has(issue.code));
+
+  return (
+    <div role="status" aria-live="polite">
+      {issues.length > 0 && (
+        <ul className="designer-problems">
+          {issues.map((issue) => (
+            <li key={`${issue.code}-${issue.path}`}>{describeError(t, issue, alone, question.variable)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function QuestionSettings({
+ t, typeNames, state, dispatch, question, locale }: InspectorProps & { question: Question }) {
   const variableValid = variableNamePattern.test(question.variable);
-  // Simple (W45, AWK-71): the type, its own settings, a picture and Required; the rest waits in Advanced.
-  const { view, setView } = useShellView();
-  const simple = view === "simple";
+  const moreId = useId();
 
   return (
     <>
@@ -111,29 +154,6 @@ function QuestionSettings({ t, typeNames, state, dispatch, question, locale }: I
           texts={{ choose: t("type"), search: t("comboSearch"), results: (shown, total) => t("comboResults", { shown, total }), noResults: t("comboNoResults") }}
         />
       </div>
-      {!simple && (
-      <div className="designer-field">
-        <label className="designer-label" htmlFor="inspector-variable">
-          {t("variableName")}
-        </label>
-        <div className="designer-input designer-input--with-hint">
-          <input
-            id="inspector-variable"
-            className="designer-mono"
-            value={question.variable}
-            aria-invalid={!variableValid}
-            aria-describedby="inspector-variable-note"
-            onChange={(event) => dispatch({ type: "setVariable", questionId: question.id, variable: event.target.value })}
-          />
-          <span className="designer-meta" aria-hidden="true">
-            {t("variableRule")}
-          </span>
-        </div>
-        <p id="inspector-variable-note" className={variableValid ? "designer-note" : "designer-note designer-note--error"}>
-          {variableValid ? t("variableNote") : t("variableInvalid")}
-        </p>
-      </div>
-      )}
       {question.type === "rating" && <ScaleSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type === "slider" && <SliderSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type === "dropdown" && <OrderSettings t={t} state={state} dispatch={dispatch} question={question} />}
@@ -142,50 +162,112 @@ function QuestionSettings({ t, typeNames, state, dispatch, question, locale }: I
       {question.type === "yes-no" && <YesNoSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type === "short-text" && <FormatSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type === "date" && <DateSettings t={t} state={state} dispatch={dispatch} question={question} locale={locale} />}
+      {question.type === "file" && <FileSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.rows !== undefined && <ItemSettings t={t} state={state} dispatch={dispatch} question={question} list="rows" />}
+      <SettingProblems t={t} state={state} question={question} />
       {question.type === "image" && <ImageBlockSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type !== "text-block" && question.type !== "image" && <QuestionImageSettings t={t} state={state} dispatch={dispatch} question={question} />}
       {question.type !== "text-block" && question.type !== "image" && (
         <Switch label={t("required")} checked={question.required} onChange={(required) => dispatch({ type: "setRequired", questionId: question.id, required })} />
       )}
-      {simple && (
-        <p className="designer-note designer-simple-more">
-          {t("simpleMore")}{" "}
-          <button type="button" className="designer-link" onClick={() => setView("advanced")}>
-            {t("switchToAdvanced")}
-          </button>
-        </p>
-      )}
-      {!simple && keyTypes.includes(question.type) && (
-        <>
-          <Switch
-            label={
-              <>
-                {t("keyQuestion")} <span className="designer-key" aria-hidden="true">★</span>
-              </>
-            }
-            checked={question.key === true}
-            onChange={(on) => dispatch(on ? { type: "patch", questionId: question.id, patch: { key: true } } : { type: "patch", questionId: question.id, patch: {}, remove: ["key"] })}
-          />
-          <p className="designer-note designer-note--switch">{t("keyQuestionHint")}</p>
-        </>
-      )}
-      {!simple && question.options !== undefined && (
-        <Switch
-          label={t("randomize")}
-          checked={question.randomize === true}
-          onChange={(value) => dispatch({ type: "setFlag", questionId: question.id, flag: "randomize", value })}
-        />
-      )}
-      {!simple && question.type !== "text-block" && question.type !== "image" && (
-        <Switch
-          label={t("dontKnow")}
-          checked={question.dontKnow === true}
-          onChange={(value) => dispatch({ type: "setFlag", questionId: question.id, flag: "dontKnow", value })}
-        />
-      )}
-      {!simple && <QuestionLogic t={t} state={state} dispatch={dispatch} question={question} />}
+      <MoreSettings t={t} id={moreId} question={question}>
+        <div className="designer-field">
+          <label className="designer-label" htmlFor="inspector-variable">
+            {t("variableName")}
+          </label>
+          <div className="designer-input designer-input--with-hint">
+            <input
+              id="inspector-variable"
+              className="designer-mono"
+              value={question.variable}
+              aria-invalid={!variableValid}
+              aria-describedby="inspector-variable-note"
+              onChange={(event) => dispatch({ type: "setVariable", questionId: question.id, variable: event.target.value })}
+            />
+            <span className="designer-meta" aria-hidden="true">
+              {t("variableRule")}
+            </span>
+          </div>
+          <p id="inspector-variable-note" className={variableValid ? "designer-note" : "designer-note designer-note--error"}>
+            {variableValid ? t("variableNote") : t("variableInvalid")}
+          </p>
+        </div>
+        {keyTypes.includes(question.type) && (
+          <>
+            <Switch
+              label={
+                <>
+                  {t("keyQuestion")} <span className="designer-key" aria-hidden="true">★</span>
+                </>
+              }
+              checked={question.key === true}
+              onChange={(on) => dispatch(on ? { type: "patch", questionId: question.id, patch: { key: true } } : { type: "patch", questionId: question.id, patch: {}, remove: ["key"] })}
+            />
+            <p className="designer-note designer-note--switch">{t("keyQuestionHint")}</p>
+          </>
+        )}
+        {question.options !== undefined && (
+          <Switch label={t("randomize")} checked={question.randomize === true} onChange={(value) => dispatch({ type: "setFlag", questionId: question.id, flag: "randomize", value })} />
+        )}
+        {question.type !== "text-block" && question.type !== "image" && (
+          <Switch label={t("dontKnow")} checked={question.dontKnow === true} onChange={(value) => dispatch({ type: "setFlag", questionId: question.id, flag: "dontKnow", value })} />
+        )}
+        {extrasTypes.includes(question.type) && <OptionExtras t={t} state={state} dispatch={dispatch} question={question} />}
+        <QuestionLogic t={t} state={state} dispatch={dispatch} question={question} />
+      </MoreSettings>
     </>
+  );
+}
+
+/** A name the designer gives a new question (Q1, Q2, …); any other is one someone chose. */
+const generatedVariable = /^Q\d+$/;
+
+/**
+ * More settings (W50, AWK-83): the rarer settings of a question folded under one button, with a hint of what is inside.
+ * It opens by itself when one of them differs from its default, so nothing that is set stays hidden; otherwise it
+ * remembers being open per person on this device.
+ */
+function MoreSettings({ t, id, question, children }: Pick<RegionProps, "t"> & { id: string; question: Question; children: ReactNode }) {
+  const set =
+    !generatedVariable.test(question.variable) ||
+    question.key === true ||
+    question.randomize === true ||
+    question.dontKnow === true ||
+    question.showWhen !== undefined ||
+    question.options?.some((option) => option.icon !== undefined || option.note !== undefined) === true;
+  const [remembered, remember] = useRememberedOpen("askwerk.inspector.more", false);
+  // Settings already made open it for this question; a click then folds it, and is remembered like any other.
+  const [opened, setOpened] = useState(set);
+  const open = opened || remembered;
+
+  return (
+    <div className="designer-more">
+      <div className="designer-more__head">
+        <button
+          type="button"
+          id={`${id}-more`}
+          className="designer-more__toggle"
+          aria-expanded={open}
+          aria-controls={`${id}-more-panel`}
+          {...(!open && { "aria-describedby": `${id}-more-hint` })}
+          onClick={() => {
+            setOpened(false);
+            remember(!open);
+          }}
+        >
+          <span className="designer-more__marker" aria-hidden="true" />
+          {t("moreSettings")}
+        </button>
+        {!open && (
+          <span id={`${id}-more-hint`} className="designer-more__hint">
+            {t("moreSettingsHint")}
+          </span>
+        )}
+      </div>
+      <div id={`${id}-more-panel`} className="designer-more__panel" hidden={!open}>
+        {open && children}
+      </div>
+    </div>
   );
 }
 
@@ -203,6 +285,7 @@ const questionTypes: readonly QuestionType[] = [
   "date",
   "matrix",
   "ranking",
+  "file",
   "text-block",
   "image",
 ];
@@ -489,6 +572,55 @@ function DateSettings({ t, dispatch, question, locale }: RegionProps & { questio
   );
 }
 
+/** A file upload's settings (AWK-102): which kinds of files, how many, and the limit of 10 MB a file. */
+function FileSettings({ t, dispatch, question }: RegionProps & { question: Question }) {
+  const kinds = uploadKinds(question);
+  const count = uploadCount(question);
+  const howMany = useId();
+  const patch = (upload: { kinds: readonly FileKind[]; count: number }) => dispatch({ type: "patch", questionId: question.id, patch: { upload } });
+  const kindChoices: readonly (readonly [FileKind, DesignerMessageKey, DesignerMessageKey | undefined])[] = [
+    ["pictures", "filePictures", "filePicturesHint"],
+    ["pdf", "filePdf", undefined],
+    ["office", "fileOffice", "fileOfficeHint"],
+  ];
+
+  return (
+    <>
+      <fieldset className="designer-field designer-filekinds">
+        <legend className="designer-label">{t("whichFiles")}</legend>
+        {kindChoices.map(([kind, name, hint]) => (
+          <label key={kind} className="designer-check">
+            <input
+              type="checkbox"
+              checked={kinds.includes(kind)}
+              onChange={(event) =>
+                patch({ kinds: fileKinds.filter((each) => (each === kind ? event.target.checked : kinds.includes(each))), count })
+              }
+            />
+            <span>
+              {t(name)}
+              {hint !== undefined && <small className="designer-check__hint">{t(hint)}</small>}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="designer-field">
+        <span className="designer-label" id={howMany}>
+          {t("howMany")}
+        </span>
+        <span className="designer-segment" role="group" aria-labelledby={howMany}>
+          {fileCounts.map((each) => (
+            <button key={each} type="button" aria-pressed={count === each} onClick={() => patch({ kinds: [...kinds], count: each })}>
+              {each}
+            </button>
+          ))}
+        </span>
+      </div>
+      <p className="designer-note">{t("fileNote")}</p>
+    </>
+  );
+}
+
 /** Earliest or latest, written for the mode: "2026-10-14" or "today", "2026-10-14T09:30", "09:30" (AWK-19 pickers). */
 function DateLimit({
   t,
@@ -509,7 +641,8 @@ function DateLimit({
 }) {
   const label = t(end);
   const id = `inspector-${end}`;
-  const dateTexts = { openCalendar: t("chooseDate"), previousMonth: t("previousMonth"), nextMonth: t("nextMonth"), invalid: t("dateInvalid") };
+  const dateTexts = { openCalendar: t("chooseDate"), previousMonth: t("previousMonth"), nextMonth: t("nextMonth"), invalid: t("dateInvalid"), close: t("closeCalendar") };
+
   const timeTexts = { chooseTime: t("chooseTime"), invalid: t("timeInvalid") };
   const [datePart, timePart] = mode === "date-time" && value !== undefined ? value.split("T") : [undefined, undefined];
 
@@ -624,6 +757,11 @@ function TextField({
 }
 
 const otherTypes: readonly QuestionType[] = ["single", "multiple", "dropdown"];
+/** Options that may show an icon and a note (W56). */
+const extrasTypes: readonly QuestionType[] = ["single", "multiple", "ranking"];
+/** At most three key figures on the welcome page (W55). */
+const figureLimit = 3;
+const currencyCode = /^[A-Z]{3}$/;
 /** Questions with a result a card can show (W38): choices, yes/no, rating, NPS, slider. */
 const keyTypes: readonly QuestionType[] = ["single", "multiple", "dropdown", "yes-no", "rating", "nps", "slider"];
 
@@ -632,6 +770,8 @@ function ItemSettings({ t, state, dispatch, question, list }: RegionProps & { qu
   const isRows = list === "rows";
   // Picture choices: single and multiple choice only (W10 F1).
   const pictures = !isRows && (question.type === "single" || question.type === "multiple");
+  // A picture that was not used is told under the options (AWK-100): the 40 px slot has no room for it.
+  const [pictureProblem, setPictureProblem] = useState<string | null>(null);
 
   return (
     <fieldset className="designer-items">
@@ -641,7 +781,7 @@ function ItemSettings({ t, state, dispatch, question, list }: RegionProps & { qu
 
         return (
           <div key={index} className={pictures ? "designer-items__row designer-items__row--picture" : "designer-items__row"}>
-            {pictures && <OptionPicture t={t} dispatch={dispatch} question={question} index={index} n={n} asset={item.image?.asset} />}
+            {pictures && <OptionPicture t={t} dispatch={dispatch} question={question} index={index} n={n} asset={item.image?.asset} onProblem={setPictureProblem} />}
             <input
               className="designer-input designer-input--text"
               aria-label={isRows ? t("rowLabel", { n }) : t("optionLabel", { n })}
@@ -668,6 +808,11 @@ function ItemSettings({ t, state, dispatch, question, list }: RegionProps & { qu
           </div>
         );
       })}
+      {pictureProblem !== null && (
+        <p className="designer-upload-error" role="alert">
+          {pictureProblem}
+        </p>
+      )}
       <button type="button" className="designer-outline__add" onClick={() => dispatch({ type: "addItem", questionId: question.id, list })}>
         <span aria-hidden="true">+ </span>
         {isRows ? t("addRow") : t("addOption")}
@@ -792,16 +937,19 @@ function ImageBlockSettings({ t, state, dispatch, question }: RegionProps & { qu
 function QuestionImageSettings({ t, state, dispatch, question }: RegionProps & { question: Question }) {
   const { url } = useImages();
   const image = question.image;
+  const [problem, setProblem] = useState<string | null>(null);
 
   return (
     <div className="designer-field">
       <span className="designer-label">{t("questionImage")}</span>
       {image !== undefined && <img className="designer-header-image" src={url(image.asset, 480)} alt="" />}
-      <div className="designer-row">
+      {/* Room below the buttons, so they never touch the alt text's label (AWK-100). */}
+      <div className="designer-row designer-image-actions">
         <ImageButton
           label={image === undefined ? t("uploadImage") : t("replaceImage")}
           fileLabel={t("questionImageFile")}
           onImage={(asset) => dispatch({ type: "patch", questionId: question.id, patch: { image: { ...image, asset } } })}
+          onProblem={setProblem}
         />
         {image !== undefined && (
           <button type="button" className="designer-button designer-button--quiet" onClick={() => dispatch({ type: "patch", questionId: question.id, patch: {}, remove: ["image"] })}>
@@ -809,6 +957,11 @@ function QuestionImageSettings({ t, state, dispatch, question }: RegionProps & {
           </button>
         )}
       </div>
+      {problem !== null && (
+        <p className="designer-upload-error" role="alert">
+          {problem}
+        </p>
+      )}
       {image !== undefined && (
         <AltText
           t={t}
@@ -822,24 +975,27 @@ function QuestionImageSettings({ t, state, dispatch, question }: RegionProps & {
   );
 }
 
-/** An option's picture: upload or remove; the option's label is its alt text. */
-function OptionPicture({ t, dispatch, question, index, n, asset }: Pick<RegionProps, "t" | "dispatch"> & { question: Question; index: number; n: number; asset: string | undefined }) {
+/** An option's picture: upload, replace or remove; the option's label is its alt text. */
+function OptionPicture({ t, dispatch, question, index, n, asset, onProblem }: Pick<RegionProps, "t" | "dispatch"> & { question: Question; index: number; n: number; asset: string | undefined; onProblem: (message: string | null) => void }) {
   const { url } = useImages();
+  const set = (chosen: string) => dispatch({ type: "setOptionImage", questionId: question.id, index, asset: chosen });
 
-  // A 40 px slot before the option (W31): a dashed "+" to add a picture, or the picture with its own × to remove it.
+  // A 40 px slot before the option (W31): a dashed "+" to add a picture, or the picture, which replaces it when
+  // clicked (AWK-100), with its own × to remove it.
   return asset === undefined ? (
     <span className="designer-items__picture">
-      <ImageButton
-        className="designer-items__add-picture"
-        label="+"
-        title={t("addPictureFor", { n })}
-        fileLabel={t("pictureFor", { n })}
-        onImage={(chosen) => dispatch({ type: "setOptionImage", questionId: question.id, index, asset: chosen })}
-      />
+      <ImageButton className="designer-items__add-picture" label="+" title={t("addPictureFor", { n })} fileLabel={t("pictureFor", { n })} onImage={set} onProblem={onProblem} />
     </span>
   ) : (
     <span className="designer-items__picture">
-      <img src={url(asset, 160)} alt="" />
+      <ImageButton
+        className="designer-items__replace-picture"
+        label={<img src={url(asset, 160)} alt="" />}
+        title={t("replacePictureFor", { n })}
+        fileLabel={t("pictureFor", { n })}
+        onImage={set}
+        onProblem={onProblem}
+      />
       <button type="button" className="designer-items__picture-remove" aria-label={t("removePicture", { n })} onClick={() => dispatch({ type: "setOptionImage", questionId: question.id, index, asset: null })}>
         ×
       </button>
@@ -880,5 +1036,224 @@ function PageSettings({ t, state, dispatch, pageIndex }: Pick<InspectorProps, "t
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * The welcome page's extras (W55, AWK-87), folded under one button so the panel stays stupid simple: a line above the
+ * title, a quote, a signature, the facts row, up to three key figures and a fundraising goal. The look's welcome style
+ * decides which of them show.
+ */
+function WelcomeExtras({ t, state, dispatch }: Pick<RegionProps, "t" | "state" | "dispatch">) {
+  const id = useId();
+  const welcome: WelcomePage = state.definition.welcome ?? {};
+  const { language } = state;
+  const used = welcome.eyebrow !== undefined || welcome.quote !== undefined || welcome.signature !== undefined || welcome.facts === false || welcome.figures !== undefined || welcome.goal !== undefined;
+  const [open, setOpen] = useState(used);
+  const set = (patch: Partial<WelcomePage>) => dispatch({ type: "setWelcome", patch });
+  const remove = (key: keyof WelcomePage) => dispatch({ type: "setWelcome", patch: {}, remove: [key] });
+  const translated = (current: TranslatedText | undefined, value: string): TranslatedText | undefined => {
+    const next: Record<string, string> = { ...current, [language]: value };
+
+    if (value === "") {
+      delete next[language];
+    }
+
+    return Object.keys(next).length === 0 ? undefined : next;
+  };
+  const textField = (key: "eyebrow" | "quote" | "signature", label: string) => (
+    <TextField
+      id={`${id}-${key}`}
+      label={label}
+      value={welcome[key]?.[language] ?? ""}
+      placeholder={welcome[key]?.[state.definition.defaultLanguage] ?? ""}
+      onChange={(value) => {
+        const text = translated(welcome[key], value);
+
+        if (text === undefined) {
+          remove(key);
+        } else {
+          set({ [key]: text });
+        }
+      }}
+    />
+  );
+  const figures = welcome.figures ?? [];
+  const setFigures = (next: readonly WelcomeFigure[]) => (next.length === 0 ? remove("figures") : set({ figures: next }));
+  const changeFigure = (index: number, change: Partial<WelcomeFigure>, drop: readonly ("unit" | "currency")[] = []) =>
+    setFigures(
+      figures.map((figure, at) => {
+        if (at !== index) {
+          return figure;
+        }
+
+        const next: Record<string, unknown> = { ...figure, ...change };
+        drop.forEach((key) => delete next[key]);
+
+        return next as unknown as WelcomeFigure;
+      }),
+    );
+  const changeUnit = (index: number, raw: string) => {
+    const value = raw.trim();
+
+    // A three-letter code in capitals is a currency (EUR); anything else is a unit (km).
+    if (value === "") {
+      changeFigure(index, {}, ["unit", "currency"]);
+    } else if (currencyCode.test(value)) {
+      changeFigure(index, { currency: value }, ["unit"]);
+    } else {
+      changeFigure(index, { unit: value }, ["currency"]);
+    }
+  };
+
+  return (
+    <div className="designer-more">
+      <div className="designer-more__head">
+        <button type="button" className="designer-more__toggle" aria-expanded={open} aria-controls={`${id}-panel`} {...(!open && { "aria-describedby": `${id}-hint` })} onClick={() => setOpen(!open)}>
+          <span className="designer-more__marker" aria-hidden="true" />
+          {t("welcomeMore")}
+        </button>
+        {!open && (
+          <span id={`${id}-hint`} className="designer-more__hint">
+            {t("welcomeMoreHint")}
+          </span>
+        )}
+      </div>
+      <div id={`${id}-panel`} className="designer-more__panel" hidden={!open}>
+        {open && (
+          <>
+            <p className="designer-note">{t("welcomeExtrasNote")}</p>
+            {textField("eyebrow", t("welcomeEyebrow"))}
+            {textField("quote", t("welcomeQuote"))}
+            {textField("signature", t("welcomeSignature"))}
+            <Switch label={t("welcomeFacts")} checked={welcome.facts !== false} onChange={(on) => (on ? remove("facts") : set({ facts: false }))} />
+            <fieldset className="designer-items">
+              <legend className="designer-label">{t("figuresGroup")}</legend>
+              {figures.map((figure, index) => {
+                const n = index + 1;
+
+                return (
+                  <div key={index} className="designer-items__row designer-items__row--figure">
+                    <input
+                      type="number"
+                      className="designer-input designer-input--text designer-mono"
+                      aria-label={t("figureNumber", { n })}
+                      value={figure.value}
+                      onChange={(event) => {
+                        const value = Number(event.target.value);
+
+                        if (Number.isFinite(value)) {
+                          changeFigure(index, { value });
+                        }
+                      }}
+                    />
+                    <input
+                      className="designer-input designer-input--text designer-mono designer-items__code"
+                      aria-label={t("figureUnit", { n })}
+                      title={t("figureUnitHint")}
+                      placeholder={t("figureUnitShort")}
+                      value={figure.currency ?? figure.unit ?? ""}
+                      onChange={(event) => changeUnit(index, event.target.value)}
+                    />
+                    <input
+                      className="designer-input designer-input--text"
+                      aria-label={t("figureLabel", { n })}
+                      value={figure.label[language] ?? ""}
+                      placeholder={figure.label[state.definition.defaultLanguage] || t("figureLabelShort")}
+                      onChange={(event) => changeFigure(index, { label: translated(figure.label, event.target.value) ?? {} })}
+                    />
+                    <button type="button" className="designer-items__remove" aria-label={t("figureRemove", { n })} onClick={() => setFigures(figures.filter((_, at) => at !== index))}>
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+              {figures.length < figureLimit && (
+                <button type="button" className="designer-outline__add" onClick={() => setFigures([...figures, { value: 0, label: {} }])}>
+                  <span aria-hidden="true">+ </span>
+                  {t("figureAdd")}
+                </button>
+              )}
+            </fieldset>
+            <Switch label={t("goalShow")} checked={welcome.goal !== undefined} onChange={(on) => (on ? set({ goal: { raised: 0, target: 10000, currency: "EUR" } }) : remove("goal"))} />
+            {welcome.goal !== undefined && (
+              <div className="designer-row designer-row--fields">
+                <NumberField id={`${id}-raised`} label={t("goalRaised")} value={welcome.goal.raised} onChange={(raised) => set({ goal: { ...welcome.goal!, raised } })} />
+                <NumberField id={`${id}-target`} label={t("goalTarget")} value={welcome.goal.target} onChange={(target) => set({ goal: { ...welcome.goal!, target } })} />
+                <TextField id={`${id}-currency`} label={t("goalCurrency")} mono value={welcome.goal.currency} onChange={(currency) => set({ goal: { ...welcome.goal!, currency: currency.toUpperCase() } })} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Each option's icon from Askwerk's small set, and a short note under its label (W56). */
+function OptionExtras({ t, state, dispatch, question }: RegionProps & { question: Question }) {
+  const iconName = (icon: string) => t(`icon_${icon}` as Parameters<typeof t>[0]);
+
+  return (
+    <fieldset className="designer-items">
+      <legend className="designer-label">{t("optionExtras")}</legend>
+      {(question.options ?? []).map((option, index) => {
+        const n = index + 1;
+        const name = displayText(option.label, state.language, state.definition);
+
+        return (
+          <div key={index} className="designer-items__row designer-items__row--extras">
+            {/* Which option the row is for (AWK-99). */}
+            <span className="designer-items__for" aria-hidden="true">
+              {n} · {name ?? t("untitled")}
+            </span>
+            <Menu
+              label={t("optionIcon", { n })}
+              alignEnd={false}
+              className="designer-icon-menu"
+              trigger={(props) => (
+                <button
+                  type="button"
+                  {...props}
+                  onClick={(event) => {
+                    const anchor = event.currentTarget.parentElement;
+                    props.onClick();
+                    // The grid opens below the button; the inspector scrolls so it shows whole (AWK-99).
+                    requestAnimationFrame(() => anchor?.querySelector(".designer-icon-menu")?.scrollIntoView?.({ block: "nearest" }));
+                  }}
+                  className="designer-input designer-items__icon"
+ aria-label={t("optionIcon", { n })} title={option.icon === undefined ? t("iconNone") : iconName(option.icon)}>
+                  {option.icon === undefined ? <span aria-hidden="true">–</span> : <LineIcon name={option.icon} />}
+                </button>
+              )}
+            >
+              {/* A compact grid of the icons themselves (AWK-99); the name is the tooltip and what a screen reader says. */}
+              <MenuItem onSelect={() => dispatch({ type: "setOptionExtra", questionId: question.id, index, icon: null })}>
+                <span title={t("iconNone")} aria-hidden="true">
+                  –
+                </span>
+                <span className="aw-visually-hidden">{t("iconNone")}</span>
+              </MenuItem>
+              {optionIcons.map((icon) => (
+                <MenuItem key={icon} onSelect={() => dispatch({ type: "setOptionExtra", questionId: question.id, index, icon })}>
+                  <span title={iconName(icon)} aria-hidden="true">
+                    <LineIcon name={icon} />
+                  </span>
+                  <span className="aw-visually-hidden">{iconName(icon)}</span>
+                </MenuItem>
+              ))}
+            </Menu>
+            <input
+              className="designer-input designer-input--text"
+              aria-label={name === undefined ? t("optionNote", { n }) : t("optionNoteFor", { n, name })}
+              value={option.note?.[state.language] ?? ""}
+              placeholder={option.note?.[state.definition.defaultLanguage] ?? t("optionNotePlaceholder")}
+
+              onChange={(event) => dispatch({ type: "setOptionExtra", questionId: question.id, index, note: { language: state.language, value: event.target.value } })}
+            />
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }

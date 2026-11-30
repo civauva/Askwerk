@@ -2,17 +2,18 @@
 /* Developers & API → Drop-in components (W37), as design/AWK-50-drop-in/w37-drop-in.html?v=d. */
 .dropin {
   display: grid;
+  /* One column that never grows past the screen; the code scrolls inside its box (AWK-99). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   align-content: start;
 }
 
-.dropin__title {
-  margin: 0;
-  font: 700 26px/1.2 var(--aw-font-display);
+.dropin-card {
+  min-width: 0;
 }
 
 .dropin__lead {
-  margin: -8px 0 4px;
+  margin: 0 0 4px;
   font-size: 13px;
   color: var(--aw-muted);
 }

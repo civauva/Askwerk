@@ -11,6 +11,8 @@ export type DatePickerTexts = {
   readonly nextMonth: string;
   /** Shown at the field when the typed text is no date. */
   readonly invalid: string;
+  /** Name of a ✕ that closes the calendar; without it, Escape and a click outside close it. */
+  readonly close?: string;
 };
 
 type DatePickerProps = {
@@ -177,6 +179,12 @@ export function DatePicker({ id, value, onChange, locale, texts, min, max, descr
             <button type="button" className="aw-date__nav" aria-label={texts.nextMonth} onClick={() => setFocused(addMonths(focused, 1))}>
               <span aria-hidden="true">›</span>
             </button>
+            {texts.close !== undefined && (
+              <button type="button" className="aw-date__nav" aria-label={texts.close} onClick={() => close()}>
+                <span aria-hidden="true">✕</span>
+              </button>
+            )}
+
           </span>
           <table ref={grid} role="grid" aria-labelledby={titleId} className="aw-date__grid">
             <thead>
@@ -292,6 +300,7 @@ export function TimeField({ id, value, onChange, texts, minuteStep = 15, describ
           id={id}
           className="aw-field aw-time__input"
           inputMode="numeric"
+          placeholder="hh:mm"
           autoComplete="off"
           value={text}
           aria-invalid={invalid || undefined}

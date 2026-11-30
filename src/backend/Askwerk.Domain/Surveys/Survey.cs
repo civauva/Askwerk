@@ -84,6 +84,12 @@ public sealed class Survey
     /// <summary>Soft delete (UTC).</summary>
     public DateTimeOffset? DeletedAt { get; private set; }
 
+    /// <summary>One of Askwerk's demo surveys (W48, AWK-78): marked in the lists, where each person may hide them.</summary>
+    public bool IsDemo { get; private set; }
+
+    /// <summary>Marks the survey as one of Askwerk's demos.</summary>
+    public void MarkAsDemo() => IsDemo = true;
+
     /// <summary>Gets the theme the survey uses; null for the organisation's default (AWK-17).</summary>
     public Guid? ThemeId { get; private set; }
 
@@ -92,6 +98,20 @@ public sealed class Survey
 
     /// <summary>Gets the look the own look started from (W26): "preset:konfetti" or "theme:{id}", for the gallery and its reset.</summary>
     public string? LookBase { get; private set; }
+
+    /// <summary>
+    /// Gets the survey kit it was made from (W49c, AWK-82): the organisation's template id, or Askwerk's "askwerk:…".
+    /// It follows the kit's theme until it gets a look of its own. Null for surveys started empty or made before W49c.
+    /// </summary>
+    public string? MadeFromTemplate { get; private set; }
+
+    /// <summary>Remembers the kit the survey was made from (W49c).</summary>
+    /// <param name="templateId">The template id.</param>
+    public void MadeFrom(string templateId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(templateId);
+        MadeFromTemplate = templateId;
+    }
 
     /// <summary>Creates a survey and its first draft: one empty page in the given languages.</summary>
     /// <param name="id">New id.</param>
@@ -288,6 +308,22 @@ public sealed class Survey
     public void Archive(DateTimeOffset now)
     {
         Status = SurveyStatus.Archived;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Brings an archived survey back (AWK-100): one never published as a draft, any other as closed, so restoring
+    /// never starts taking responses (or sending reminders) by itself; Reopen does that.
+    /// </summary>
+    /// <param name="now">The time.</param>
+    public void Restore(DateTimeOffset now)
+    {
+        if (Status != SurveyStatus.Archived)
+        {
+            throw new InvalidOperationException("Only an archived survey can be restored.");
+        }
+
+        Status = PublishedVersion is null ? SurveyStatus.Draft : SurveyStatus.Closed;
         UpdatedAt = now;
     }
 

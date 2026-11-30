@@ -18,6 +18,9 @@ public enum VariablePart
 
     /// <summary>The text typed for "Other, please specify".</summary>
     Other,
+
+    /// <summary>File uploads (AWK-102): the links to the files, beside the variable with their names.</summary>
+    Links,
 }
 
 /// <summary>A code and what it means.</summary>
@@ -47,17 +50,24 @@ public sealed class Codebook
 
     private static readonly TranslatedText NotChosen = new(new Dictionary<string, string> { ["de"] = "Nicht gewählt", ["en"] = "Not chosen" });
     private static readonly TranslatedText DontKnow = new(new Dictionary<string, string> { ["de"] = "Weiß nicht", ["en"] = "Don't know" });
+    private static readonly TranslatedText Agreed = new(new Dictionary<string, string> { ["de"] = "Zugestimmt", ["en"] = "Agreed" });
+    private static readonly TranslatedText MustAgree = new(new Dictionary<string, string> { ["de"] = "Datenschutzhinweis: Muss zustimmen", ["en"] = "Privacy notice: must agree" });
+    private static readonly TranslatedText MayAgree = new(new Dictionary<string, string> { ["de"] = "Datenschutzhinweis: Kann der Kontaktaufnahme zustimmen", ["en"] = "Privacy notice: may agree to contact" });
+
+    private static readonly TranslatedText LinksLabel = new(new Dictionary<string, string> { ["de"] = "Links", ["en"] = "Links" });
 
     private readonly Dictionary<string, Question> questions;
     private readonly string language;
     private readonly string fallback;
+    private readonly Func<Guid, string> fileLink;
 
-    private Codebook(IReadOnlyList<CodebookVariable> variables, Dictionary<string, Question> questions, string language, string fallback)
+    private Codebook(IReadOnlyList<CodebookVariable> variables, Dictionary<string, Question> questions, string language, string fallback, Func<Guid, string> fileLink)
     {
         Variables = variables;
         this.questions = questions;
         this.language = language;
         this.fallback = fallback;
+        this.fileLink = fileLink;
     }
 
     /// <summary>The language of the labels.</summary>
@@ -69,8 +79,9 @@ public sealed class Codebook
     /// <summary>The codebook of a definition, with labels in a language.</summary>
     /// <param name="definition">The version's definition.</param>
     /// <param name="language">The language for labels; the default language fills gaps.</param>
+    /// <param name="fileLink">File uploads (AWK-102): the link to an uploaded file; its id when not given.</param>
     /// <returns>The codebook.</returns>
-    public static Codebook Of(SurveyDefinition definition, string language)
+    public static Codebook Of(SurveyDefinition definition, string language, Func<Guid, string>? fileLink = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var fallback = definition.DefaultLanguage;
@@ -78,7 +89,7 @@ public sealed class Codebook
         var variables = new List<CodebookVariable>();
         var questions = new Dictionary<string, Question>(StringComparer.Ordinal);
 
-        foreach (var question in definition.Pages.SelectMany(page => page.Questions).Where(question => question.Type is not (QuestionType.TextBlock or QuestionType.Image)))
+        foreach (var question in definition.Pages.SelectMany(page => page.Questions).Where(question => question.Type is not (QuestionType.TextBlock or QuestionType.Image) && (question.Type != QuestionType.Privacy || PrivacyNotice.Recorded(question))))
         {
             questions[question.Id] = question;
             var text = In(question.Text);
@@ -89,11 +100,21 @@ public sealed class Codebook
 
             switch (question.Type)
             {
+                case QuestionType.Privacy:
+                    // One variable (AWK-101): 1 = agreed, empty otherwise; its label names the type and the mode.
+                    var kind = In(question.Privacy?.Mode == PrivacyMode.Required ? MustAgree : MayAgree);
+                    variables.Add(new CodebookVariable(question.Variable, $"{text} – {kind}", question.Id, VariablePart.Answer, null, true, [new ValueLabel("1", In(Agreed))]));
+                    break;
                 case QuestionType.MultipleChoice:
                     variables.AddRange(options.Select(option => Part(VariablePart.Option, option.Code, option.Label, true, [new ValueLabel("1", option.Label), new ValueLabel("0", In(NotChosen)), .. dontKnow])));
                     break;
                 case QuestionType.Ranking:
                     variables.AddRange(options.Select(option => Part(VariablePart.Option, option.Code, option.Label, true, dontKnow)));
+                    break;
+                case QuestionType.File:
+                    // Two variables (AWK-102): the names of the files, and the links to them.
+                    variables.Add(new CodebookVariable(question.Variable, text, question.Id, VariablePart.Answer, null, false, []));
+                    variables.Add(new CodebookVariable($"{question.Variable}_links", $"{text} – {In(LinksLabel)}", question.Id, VariablePart.Links, null, false, []));
                     break;
                 case QuestionType.Matrix:
                     variables.AddRange((question.Rows ?? []).Select(row => Part(VariablePart.Row, row.Code, In(row.Label), options.All(option => IsNumber(option.Code)), [.. options, .. dontKnow])));
@@ -112,7 +133,7 @@ public sealed class Codebook
             }
         }
 
-        return new Codebook(variables, questions, language, fallback);
+        return new Codebook(variables, questions, language, fallback, fileLink ?? (id => id.ToString()));
     }
 
     /// <summary>One cell: the variable's value in an answer, as a code or as its label.</summary>
@@ -140,12 +161,15 @@ public sealed class Codebook
         return variable.Part switch
         {
             VariablePart.Other => string.IsNullOrWhiteSpace(value.Other) ? null : value.Other,
+            VariablePart.Links => value.Files is { Count: > 0 } links ? string.Join("; ", links.Select(file => fileLink(file.Id))) : null,
+            _ when question.Type == QuestionType.File => value.Files is { Count: > 0 } files ? string.Join("; ", files.Select(file => file.Name)) : null,
             VariablePart.Row => value.Rows?.GetValueOrDefault(variable.PartCode!) is { } code ? (labels ? Label(code) : code) : null,
             VariablePart.Option when question.Type == QuestionType.Ranking =>
                 value.Order?.ToList().IndexOf(variable.PartCode!) is >= 0 and var place ? (place + 1).ToString(CultureInfo.InvariantCulture) : null,
             VariablePart.Option => value.Options is null
                 ? null
                 : value.Options.Contains(variable.PartCode!) ? (labels ? Label("1") : "1") : (labels ? null : "0"),
+            _ when question.Type == QuestionType.Privacy => value.Option == PrivacyNotice.AgreedCode ? (labels ? Label("1") : "1") : null,
             _ => Whole(question, value, labels, Label),
         };
     }

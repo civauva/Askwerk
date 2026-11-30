@@ -4,6 +4,8 @@
 import atelier from "../presets/atelier.json";
 import blaupause from "../presets/blaupause.json";
 import graphit from "../presets/graphit.json";
+import hoffnung from "../presets/hoffnung.json";
+import kerzenlicht from "../presets/kerzenlicht.json";
 import kiosk from "../presets/kiosk.json";
 import klar from "../presets/klar.json";
 import konfetti from "../presets/konfetti.json";
@@ -14,10 +16,12 @@ import panorama from "../presets/panorama.json";
 import papier from "../presets/papier.json";
 import pastell from "../presets/pastell.json";
 import sonne from "../presets/sonne.json";
+import spende from "../presets/spende.json";
 import wald from "../presets/wald.json";
 import warm from "../presets/warm.json";
 import werkstatt from "../presets/werkstatt.json";
 import zeitung from "../presets/zeitung.json";
+import ziellinie from "../presets/ziellinie.json";
 import type { TranslatedText } from "./definition";
 import type { ThemeImage, ThemeTokens } from "./theme";
 
@@ -44,7 +48,7 @@ export interface ThemePreset {
 }
 
 /** Askwerk's looks (W10 A, W26): Werkstatt first, then the rest of the gallery. */
-export const themePresets: readonly ThemePreset[] = [werkstatt, klar, warm, kontrast, atelier, konfetti, graphit, papier, nacht, pastell, kiosk, zeitung, blaupause, wald, sonne, minimal, panorama] as ThemePreset[];
+export const themePresets: readonly ThemePreset[] = [werkstatt, klar, warm, kontrast, atelier, konfetti, graphit, papier, nacht, pastell, kiosk, zeitung, blaupause, wald, sonne, minimal, panorama, hoffnung, ziellinie, spende, kerzenlicht] as ThemePreset[];
 
 type Rgb = readonly [number, number, number];
 type ColourName = keyof ThemeTokens["colours"];

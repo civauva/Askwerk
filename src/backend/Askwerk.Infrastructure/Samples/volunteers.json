@@ -1,0 +1,392 @@
+{
+  "order": 12,
+  "look": "spende",
+  "responses": 118,
+  "names": {
+    "de": "Ehrenamts-Puls",
+    "en": "Volunteer pulse"
+  },
+  "kind": {
+    "de": "Fundraising",
+    "en": "Fundraising"
+  },
+  "features": {
+    "de": [
+      "Dankesbrief",
+      "Stempel",
+      "Schieberegler",
+      "Auswahl als Chips"
+    ],
+    "en": [
+      "thank-you letter",
+      "stamp",
+      "slider",
+      "chips"
+    ]
+  },
+  "texts": {
+    "missing": {
+      "de": [
+        "Ein fester Ansprechpartner pro Projekt",
+        "Mehr Austausch mit den anderen",
+        "Fahrtkosten werden spät erstattet",
+        "Eine kurze Einführung für Neue",
+        "Ich bin rundum zufrieden"
+      ],
+      "en": [
+        "One fixed contact per project",
+        "More time with the others",
+        "Travel costs come back late",
+        "A short welcome for new helpers",
+        "I am happy as it is"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "layout": "classic",
+    "welcome": {
+      "eyebrow": {
+        "de": "An alle, die helfen",
+        "en": "To everyone who helps"
+      },
+      "title": {
+        "de": "Danke.",
+        "en": "Thank you."
+      },
+      "text": {
+        "de": "In diesem Jahr haben 140 von Ihnen 6.200 Stunden geschenkt: Einkaufsfahrten, Hausaufgabenhilfe, Sonntagsessen.\n\nSagen Sie uns, was Sie antreibt und was fehlt. Es ist anonym und dauert etwa drei Minuten.",
+        "en": "This year, 140 of you gave 6,200 hours: shopping runs, homework clubs, Sunday lunches.\n\nTell us what keeps you going and what is missing. It is anonymous and takes about three minutes."
+      },
+      "signature": {
+        "de": "— Mara und das Koordinationsteam",
+        "en": "— Mara and the coordination team"
+      },
+      "figures": [
+        {
+          "value": 140,
+          "label": {
+            "de": "Helfer · 2026",
+            "en": "helpers · 2026"
+          }
+        }
+      ]
+    },
+    "endPage": {
+      "text": {
+        "de": "Danke, wirklich. Ihre Antworten bleiben anonym; das Team sieht nur Summen.",
+        "en": "Thank you, really. Your answers stay anonymous; the team sees only totals."
+      }
+    },
+    "pages": [
+      {
+        "id": "you",
+        "title": {
+          "de": "Sie und wir",
+          "en": "You and us"
+        },
+        "questions": [
+          {
+            "id": "start",
+            "variable": "START",
+            "type": "single",
+            "text": {
+              "de": "Wie sind Sie zum Helfen gekommen?",
+              "en": "How did you start helping?"
+            },
+            "required": true,
+            "options": [
+              {
+                "code": "1",
+                "icon": "people",
+                "label": {
+                  "de": "Über Freunde oder Nachbarn",
+                  "en": "Through friends or neighbours"
+                }
+              },
+              {
+                "code": "2",
+                "icon": "news",
+                "label": {
+                  "de": "Über einen Aushang",
+                  "en": "From a notice"
+                }
+              },
+              {
+                "code": "3",
+                "icon": "screen",
+                "label": {
+                  "de": "Über unsere Website",
+                  "en": "Through our website"
+                }
+              },
+              {
+                "code": "4",
+                "icon": "home",
+                "label": {
+                  "de": "Ich wohne gleich nebenan",
+                  "en": "I live right next door"
+                }
+              },
+              {
+                "code": "5",
+                "icon": "heart",
+                "label": {
+                  "de": "Ich wollte einfach helfen",
+                  "en": "I just wanted to help"
+                }
+              }
+            ]
+          },
+          {
+            "id": "hours",
+            "variable": "HOURS",
+            "type": "slider",
+            "text": {
+              "de": "Wie viele Stunden im Monat helfen Sie?",
+              "en": "How many hours a month do you help?"
+            },
+            "required": false,
+            "help": {
+              "de": "Eine grobe Schätzung genügt.",
+              "en": "A rough guess is fine."
+            },
+            "scale": {
+              "min": 0,
+              "max": 20,
+              "maxLabel": {
+                "de": "20 oder mehr",
+                "en": "20 or more"
+              },
+              "step": 1,
+              "showValue": true
+            }
+          },
+          {
+            "id": "where",
+            "variable": "WHERE",
+            "type": "multiple",
+            "text": {
+              "de": "Wo helfen Sie?",
+              "en": "Where do you help?"
+            },
+            "required": false,
+            "help": {
+              "de": "Alles Zutreffende auswählen.",
+              "en": "Pick all that apply."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Einkaufsfahrten",
+                  "en": "Shopping runs"
+                }
+              },
+              {
+                "code": "2",
+                "label": {
+                  "de": "Hausaufgabenhilfe",
+                  "en": "Homework club"
+                }
+              },
+              {
+                "code": "3",
+                "label": {
+                  "de": "Sonntagsessen",
+                  "en": "Sunday lunch"
+                }
+              },
+              {
+                "code": "4",
+                "label": {
+                  "de": "Reparaturcafé",
+                  "en": "Repair café"
+                }
+              },
+              {
+                "code": "5",
+                "label": {
+                  "de": "Besuche",
+                  "en": "Visits"
+                }
+              },
+              {
+                "code": "6",
+                "label": {
+                  "de": "Fahrdienst",
+                  "en": "Driving"
+                }
+              },
+              {
+                "code": "7",
+                "label": {
+                  "de": "Büroarbeit",
+                  "en": "Office work"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "time",
+        "title": {
+          "de": "Ihre Zeit",
+          "en": "Your time"
+        },
+        "questions": [
+          {
+            "id": "valued",
+            "variable": "VALUED",
+            "type": "rating",
+            "text": {
+              "de": "Wie wertgeschätzt fühlen Sie sich?",
+              "en": "How valued do you feel?"
+            },
+            "required": true,
+            "key": true,
+            "scale": {
+              "min": 1,
+              "max": 5,
+              "minLabel": {
+                "de": "Kaum",
+                "en": "Hardly"
+              },
+              "maxLabel": {
+                "de": "Sehr",
+                "en": "Very much"
+              }
+            }
+          },
+          {
+            "id": "recommend",
+            "variable": "RECOMMEND",
+            "type": "nps",
+            "text": {
+              "de": "Wie wahrscheinlich ist es, dass Sie das Ehrenamt bei uns weiterempfehlen?",
+              "en": "How likely are you to recommend volunteering with us?"
+            },
+            "required": false,
+            "help": {
+              "de": "0 heißt gar nicht, 10 sehr wahrscheinlich.",
+              "en": "0 is not at all, 10 is very likely."
+            },
+            "key": true,
+            "scale": {
+              "min": 0,
+              "max": 10,
+              "minLabel": {
+                "de": "Gar nicht",
+                "en": "Not at all"
+              },
+              "maxLabel": {
+                "de": "Sehr wahrscheinlich",
+                "en": "Very likely"
+              }
+            }
+          },
+          {
+            "id": "keeps",
+            "variable": "KEEPS",
+            "type": "ranking",
+            "text": {
+              "de": "Was hält Sie dabei?",
+              "en": "What keeps you going?"
+            },
+            "required": false,
+            "help": {
+              "de": "Verschieben Sie die Einträge, das Wichtigste zuerst.",
+              "en": "Move them up or down, the most important first."
+            },
+            "options": [
+              {
+                "code": "people",
+                "icon": "heart",
+                "label": {
+                  "de": "Die Menschen, denen ich helfe",
+                  "en": "The people I help"
+                }
+              },
+              {
+                "code": "team",
+                "icon": "people",
+                "label": {
+                  "de": "Das Team",
+                  "en": "The team"
+                }
+              },
+              {
+                "code": "times",
+                "icon": "clock",
+                "label": {
+                  "de": "Feste Zeiten",
+                  "en": "Regular times"
+                }
+              },
+              {
+                "code": "learn",
+                "icon": "book",
+                "label": {
+                  "de": "Neues lernen",
+                  "en": "Learning something new"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "missing",
+        "title": {
+          "de": "Was fehlt",
+          "en": "What is missing"
+        },
+        "questions": [
+          {
+            "id": "missing",
+            "variable": "MISSING",
+            "type": "long-text",
+            "text": {
+              "de": "Was würde Ihnen helfen, gern weiterzumachen?",
+              "en": "What would help you keep going?"
+            },
+            "required": false,
+            "help": {
+              "de": "Freiwillig. Ein Satz genügt.",
+              "en": "Optional. A sentence is plenty."
+            }
+          },
+          {
+            "id": "evening",
+            "variable": "EVENING",
+            "type": "multiple",
+            "text": {
+              "de": "Dürfen wir Sie zum Helfertreffen im Frühjahr einladen?",
+              "en": "May we invite you to the helpers' evening in spring?"
+            },
+            "required": false,
+            "help": {
+              "de": "Per E-Mail, einmal.",
+              "en": "By email, once."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Ja, gern",
+                  "en": "Yes, please"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

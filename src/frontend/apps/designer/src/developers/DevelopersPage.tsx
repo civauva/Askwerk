@@ -8,6 +8,7 @@ import { guides, withBaseUrl } from "./guides";
 import { Markdown } from "./markdown";
 import { developersMessages, type DevelopersMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { formatTag } from "../shell/dates";
 
 type T = (key: DevelopersMessageKey, values?: Record<string, string | number>) => string;
 
@@ -184,7 +185,7 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
         )}
         {view.kind === "guide" && (
           <article className="dev-article">
-            <h1 className="dev-title">{t(guides.find((guide) => guide.id === view.id)!.title)}</h1>
+            <h2 className="dev-title">{t(guides.find((guide) => guide.id === view.id)!.title)}</h2>
             <Markdown source={withBaseUrl(guides.find((guide) => guide.id === view.id)!.source, baseUrl)} />
           </article>
         )}
@@ -220,7 +221,6 @@ function Start({
 }) {
   return (
     <>
-      <h1 className="dev-title">{t("title")}</h1>
       <p className="dev-lead">{t("lead")}</p>
       <div className="dev-base">
         <span className="dev-label">{t("baseUrl")}</span>
@@ -311,7 +311,7 @@ function Reference({ t, area, operations, baseUrl, trial, locale, fetcher, onCop
   return (
     <div className="dev-reference">
       <div className="dev-endpoints">
-        <h1 className="dev-title">{area}</h1>
+        <h2 className="dev-title">{area}</h2>
         <ul aria-label={t("endpoints")}>
           {operations.map((each) => (
             <li key={each.id}>
@@ -374,7 +374,7 @@ function TryIt({ t, operation, baseUrl, trial, locale, fetcher, onCopy }: { t: T
     }
   };
 
-  const expires = trial?.key.expiresAt === null || trial === null ? null : new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(new Date(trial.key.expiresAt));
+  const expires = trial?.key.expiresAt === null || trial === null ? null : new Intl.DateTimeFormat(formatTag(locale), { hour: "2-digit", minute: "2-digit" }).format(new Date(trial.key.expiresAt));
 
   return (
     <>
@@ -457,7 +457,7 @@ function TryIt({ t, operation, baseUrl, trial, locale, fetcher, onCopy }: { t: T
 function Tools({ t, client, operations, areas }: { t: T; client: DevelopersClient; operations: Operation[]; areas: number }) {
   return (
     <>
-      <h1 className="dev-title">{t("tools")}</h1>
+      <h2 className="dev-title">{t("tools")}</h2>
       <div className="dev-three">
         <div className="dev-card">
           <span className="dev-label">{t("postmanTitle")}</span>

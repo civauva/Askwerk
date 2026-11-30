@@ -69,6 +69,15 @@ public sealed class User
     /// </summary>
     public string View { get; set; } = "simple";
 
+    /// <summary>Whether this person's survey lists show the demo surveys (W48, AWK-78); it changes no one else's lists.</summary>
+    public bool ShowDemos { get; set; } = true;
+
+    /// <summary>Where the survey bar's Play opens the preview for this person: tab (a new tab) or panel (the side panel).</summary>
+    public string PlayOpens { get; set; } = "tab";
+
+    /// <summary>The newest Askwerk version whose What's new this person has seen (W51, AWK-84); null before the first.</summary>
+    public string? SeenVersion { get; set; }
+
     /// <summary>Where the account comes from.</summary>
     public UserSource Source { get; private set; }
 

@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W51 (AWK-84): versions and release notes: the version in the app, the update offer, what's new, the history. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W51 Versions and release notes</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #fdf0e8;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; width: 1480px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 24px/1.2 var(--display); }
+  h2 { margin: 24px 0 6px; font: 700 18px/1.2 var(--display); }
+  .intro, .sub { margin: 0 0 12px; color: var(--graphite); font-size: 13px; max-width: 1340px; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  .cap { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--graphite); margin-bottom: 6px; }
+  .side { width: 232px; height: 420px; background: #fff; border: 1px solid var(--line-strong); display: flex; flex-direction: column; font-size: 13.5px; }
+  .side .logo { padding: 14px 16px; border-bottom: 1px solid var(--line); font: 700 17px var(--font); } .side .logo b { color: var(--signal); }
+  .i { padding: 6px 20px; } .i.on { background: #ecebe7; font-weight: 600; margin: 0 10px; padding: 6px 10px; border-radius: 5px; }
+  .grow { flex: 1; }
+  .me { border-top: 1px solid var(--line); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
+  .me i { width: 28px; height: 28px; border-radius: 50%; background: #34404a; color: #fff; font: 600 11px/28px var(--font); text-align: center; font-style: normal; }
+  .me b { display: block; font-size: 13px; }
+  .ver { padding: 6px 16px 10px; font: 500 11px var(--mono); color: var(--muted); display: flex; justify-content: space-between; }
+  .ver a { color: var(--graphite); text-decoration: underline; }
+  .ver .dot { color: var(--signal); }
+  .app { width: 900px; height: 420px; background: var(--paper); border: 1px solid var(--line-strong); position: relative; overflow: hidden; }
+  .app .bar { height: 46px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 18px; font-weight: 600; }
+  .app .content { padding: 18px 22px; color: var(--muted); }
+  .ghost { height: 14px; background: #e9e6df; border-radius: 3px; margin: 10px 0; }
+  .banner { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: 600px; background: var(--ink); color: #fff; border-radius: 8px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; box-shadow: 0 10px 28px rgba(0,0,0,.25); font-size: 13.5px; }
+  .banner .t { flex: 1; } .banner .t small { display: block; color: #c9c4ba; font-size: 12px; }
+  .btn { display: inline-block; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 5px; font-weight: 600; font-size: 13px; background: #fff; color: var(--ink); white-space: nowrap; }
+  .btn.p { background: var(--signal); border-color: var(--signal); color: #fff; }
+  .btn.q { background: transparent; border-color: #6b6862; color: #fff; }
+  .scrim { position: absolute; inset: 0; background: rgba(26,25,23,.35); }
+  .dialog { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 620px; background: #fff; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.3); overflow: hidden; }
+  .dialog header { padding: 16px 20px 6px; } .dialog header small { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--signal); }
+  .dialog header h3 { margin: 4px 0 0; font: 700 22px/1.15 var(--display); }
+  .dialog .body { padding: 6px 20px 8px; max-height: 270px; overflow: hidden; }
+  .item { display: grid; grid-template-columns: 1fr 200px; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item b { display: block; font-size: 14px; } .item p { margin: 3px 0 0; color: var(--graphite); font-size: 13px; }
+  .shot { height: 112px; border: 1px solid var(--line-strong); border-radius: 6px; background: linear-gradient(180deg, #fff 0 18%, #f3f1ec 18%); position: relative; overflow: hidden; }
+  .shot::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 0; width: 28%; background: #fbfaf7; border-right: 1px solid var(--line); }
+  .shot i { position: absolute; left: 34%; right: 8%; height: 8px; background: #e2ded6; border-radius: 2px; } .shot i:nth-child(1) { top: 30%; } .shot i:nth-child(2) { top: 46%; width: 40%; } .shot i:nth-child(3) { top: 62%; }
+  .shot em { position: absolute; right: 6px; bottom: 6px; font: 500 10px var(--mono); color: var(--graphite); background: #fff; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-style: normal; }
+  .shot.acc::after { content: ""; position: absolute; left: 34%; top: 30%; width: 18%; height: 10px; background: var(--signal); border-radius: 2px; }
+  .dialog footer { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .dialog footer a { color: var(--signal); text-decoration: underline; }
+  .page { width: 1140px; background: var(--paper); border: 1px solid var(--line-strong); display: flex; }
+  .page .main { flex: 1; padding: 18px 24px; }
+  .page .t { font: 700 28px/1.1 var(--display); margin: 0; } .page .lead { margin: 4px 0 16px; color: var(--graphite); font-size: 13px; }
+  .vers { width: 200px; border-right: 1px solid var(--line); padding: 16px 10px; background: #fff; font-size: 13px; }
+  .vers .h { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 8px 6px; }
+  .vers div.v { padding: 6px 8px; border-radius: 5px; display: flex; justify-content: space-between; } .vers div.v.on { background: #ecebe7; font-weight: 600; }
+  .vers div.v small { color: var(--muted); font-weight: 400; }
+  .rel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; }
+  .rel .vh { display: flex; align-items: baseline; gap: 10px; } .rel .vh b { font: 700 20px var(--display); } .rel .vh span { color: var(--muted); font-size: 12.5px; }
+  .chip { display: inline-block; padding: 0 7px; border-radius: 999px; font: 500 10.5px/18px var(--mono); border: 1px solid var(--line-strong); }
+  .chip.new { background: var(--soft); border-color: #efc6ad; color: #8a3a0c; }
+  .rel ul { margin: 8px 0 0; padding-left: 18px; color: var(--graphite); font-size: 13px; } .rel li { margin-bottom: 4px; } .rel li b { color: var(--ink); }
+  .thumbs { display: flex; gap: 10px; margin-top: 10px; } .thumbs .shot { width: 180px; height: 100px; }
+  .rel.folded { padding: 10px 18px; } .rel.folded .vh::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  pre { margin: 0; padding: 12px 14px; background: #1f1e1c; color: #e9e6df; border-radius: 8px; font: 12px/1.5 var(--mono); width: 560px; }
+  pre .c { color: #9a968e; } pre .k { color: #ffb38f; }
+  table { border-collapse: collapse; background: #fff; border: 1px solid var(--line-strong); font-size: 13px; width: 560px; }
+  th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); }
+  .notes { max-width: 1340px; font-size: 13px; color: var(--graphite); } .notes li { margin-bottom: 5px; }
+</style>
+</head>
+<body>
+<h1>W51 · AWK-84 · Versions and release notes</h1>
+<p class="intro">Every Askwerk shows its version. When the server gets a new version, open apps offer to load it. After loading, each person sees what's new once, with a few
+  screenshots, and the version number opens the whole history, grouped by version. The release notes are written per version, in German and English, and you set the version
+  numbers, matching Throughly's project versions.</p>
+
+<h2>1 · The version in the app</h2>
+<div class="row">
+  <div><div class="cap">At the foot of the sidebar</div>
+  <div class="side"><div class="logo">ask<b>werk</b></div><div class="i on">Surveys</div><div class="i">Contacts</div><div class="grow"></div>
+    <div class="me"><i>DK</i><div><b>Dražan Kosić</b>Account and security</div></div>
+    <div class="ver"><a>Version 1.5.0</a><span class="dot">● new</span></div></div></div>
+  <p class="sub" style="width:520px;margin-top:22px">A small line under your name: <b>Version 1.5.0</b>, a link to the history. "● new" shows until you have seen what's new in this version.
+    The same number appears in Administration → Installation and in the API's status. Respondents never see it.</p>
+</div>
+
+<h2>2 · A new version is ready: the open app offers to load it</h2>
+<div class="row">
+  <div><div class="cap">Shown at the top, while you keep working</div>
+  <div class="app"><div class="bar">Surveys</div><div class="content"><div class="ghost" style="width:60%"></div><div class="ghost"></div><div class="ghost" style="width:80%"></div><div class="ghost"></div></div>
+    <div class="banner"><div class="t"><b>Askwerk 1.5.0 is ready.</b><small>Load it now; your work is saved. Or carry on and it loads the next time you open Askwerk.</small></div><span class="btn p">Load 1.5.0</span><span class="btn q">Later</span></div>
+  </div></div>
+  <p class="sub" style="width:420px;margin-top:22px">The app asks the server for its version every few minutes and whenever you come back to the tab. If the version changed, this note appears.
+    <b>Load</b> reloads the page; edits are already saved by themselves. <b>Later</b> hides it until the next check. While someone is typing in the designer, the note waits until they pause.</p>
+</div>
+
+<h2>3 · After loading: what's new, once per person</h2>
+<div class="row">
+  <div><div class="cap">The first time you open the new version</div>
+  <div class="app"><div class="bar">Surveys</div><div class="scrim"></div>
+    <div class="dialog"><header><small>What's new · Version 1.5.0 · 14 Nov 2026</small><h3>Survey kits and Themes</h3></header>
+      <div class="body">
+        <div class="item"><div><b>Templates are now Survey kits</b><p>A kit picks a theme, and every survey made from it follows that theme.</p></div><div class="shot acc"><i></i><i></i><i></i><em>1 / 2</em></div></div>
+        <div class="item"><div><b>The Library in the menu</b><p>Survey kits, Themes and Messages together; Administration folds away.</p></div><div class="shot"><i></i><i></i><i></i></div></div>
+      </div>
+      <footer><a>See all versions</a><span class="btn p">Got it</span></footer></div>
+  </div></div>
+  <p class="sub" style="width:420px;margin-top:22px">A short dialog with the version's highlights: a title, two to five points, each with up to two screenshots (click to enlarge). It shows once per person
+    per version, remembered on the server, so it does not come back on another device. When several versions came at once, it shows the newest and says "and 2 earlier versions".</p>
+</div>
+
+<h2>4 · Clicking the version: the history, grouped by version</h2>
+<div class="page">
+  <div class="vers"><div class="h">Versions</div>
+    <div class="v on">1.5.0 <small>14 Nov</small></div><div class="v">1.4.0 <small>13 Nov</small></div><div class="v">1.3.2 <small>10 Nov</small></div><div class="v">1.3.0 <small>4 Nov</small></div><div class="v">1.2.0 <small>21 Oct</small></div></div>
+  <div class="main"><p class="t">What's new</p><p class="lead">Every version of this Askwerk, newest first. You run version 1.5.0.</p>
+    <div class="rel"><div class="vh"><b>1.5.0</b><span>14 Nov 2026</span><span class="chip new">your version</span></div>
+      <ul><li><b>Survey kits and Themes.</b> Templates are now Survey kits; a kit picks a theme its surveys follow.</li><li><b>The Library</b> groups Survey kits, Themes and Messages; Administration folds.</li><li><b>Fixed:</b> controls in table rows keep space above and below.</li></ul>
+      <div class="thumbs"><div class="shot acc"><i></i><i></i><i></i></div><div class="shot"><i></i><i></i><i></i></div></div></div>
+    <div class="rel"><div class="vh"><b>1.4.0</b><span>13 Nov 2026</span></div>
+      <ul><li><b>Demo surveys</b> carry a Demo mark; each person can hide them.</li><li><b>Six smaller text sizes</b> for respondents.</li></ul>
+      <div class="thumbs"><div class="shot"><i></i><i></i><i></i></div></div></div>
+    <div class="rel folded"><div class="vh"><b>1.3.2</b><span>10 Nov 2026</span><span style="color:var(--graphite)">· 2 fixes</span></div></div>
+  </div>
+</div>
+
+<h2>5 · Where release notes come from</h2>
+<div class="row">
+  <div><div class="cap">One folder per version, in the repository</div>
+<pre><span class="c"># releases/1.5.0/</span>
+<span class="k">notes.en.md</span>   <span class="c">title, date, points; "Fixed:" lines; screenshot names</span>
+<span class="k">notes.de.md</span>   <span class="c">the same in German</span>
+<span class="k">kits.png</span>      <span class="c">screenshots, at most two per point (WebP/PNG)</span>
+<span class="k">library.png</span>
+
+<span class="c"># notes.en.md</span>
+---
+version: 1.5.0
+date: 2026-11-14
+title: Survey kits and Themes
+---
+- **Templates are now Survey kits** … ![](kits.png)
+- **The Library in the menu** … ![](library.png)
+- Fixed: controls in table rows keep space above and below.</pre></div>
+  <table>
+    <tr><th>Step</th><th>Who</th></tr>
+    <tr><td>You name the version in Throughly (e.g. 1.5.0) and assign the finished work items to it.</td><td>You</td></tr>
+    <tr><td>I draft <code>releases/1.5.0</code> from those items, in DE and EN, with screenshots from the e2e run, and show it to you.</td><td>Me</td></tr>
+    <tr><td>On your OK the image is built with that number (ASKWERK_VERSION=1.5.0); the notes go into the image.</td><td>Me, on your go</td></tr>
+    <tr><td>Deploying it makes open apps offer the new version, and people see what's new.</td><td>Automatic</td></tr>
+  </table>
+</div>
+
+<div class="notes"><b>To decide</b><ul>
+  <li><b>Who sees what's new:</b> everyone who signs in (as shown), or only editors and up, with readers seeing it only via the version link?</li>
+  <li><b>Patch versions</b> (1.3.2) with fixes only: show the dialog, or only list them in the history?</li>
+  <li>Development builds without a version (0.0.0-dev) show "Development build" and no dialog.</li>
+</ul></div>
+</body>
+</html>

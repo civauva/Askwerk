@@ -627,6 +627,13 @@ public sealed class ConnectionsController(
             return ("paused", null);
         }
 
+        // Answers and people need a webhook or credentials; once those were deleted (e.g. its webhook under Webhooks),
+        // nothing is delivered or called any more, so it never says it works.
+        if (calls is null && hook is null && !connection.Goals.Contains(ConnectionGoals.SignIn) && !connection.Goals.Contains(ConnectionGoals.Embed))
+        {
+            return ("failing", "nothing-left");
+        }
+
         if (calls is { Revoked: true } || (calls?.ExpiresAt is { } ended && ended <= now))
         {
             return ("failing", "credentials-ended");
@@ -795,7 +802,7 @@ public sealed record ConnectionExport(DateTimeOffset At, long Size);
 /// <param name="Goals">What it is for.</param>
 /// <param name="MatchBy">How people are matched.</param>
 /// <param name="Health">works, waiting (nothing yet), warning, failing or paused.</param>
-/// <param name="Reason">Why warning or failing: calls-refused, credentials-ending, credentials-ended, deliveries-failed, deliveries-failing, webhook-paused.</param>
+/// <param name="Reason">Why warning or failing: calls-refused, credentials-ending, credentials-ended, deliveries-failed, deliveries-failing, webhook-paused, nothing-left.</param>
 /// <param name="LastActivityAt">The last call or delivery (UTC).</param>
 /// <param name="PausedAt">When it was paused.</param>
 /// <param name="PausedBy">Who paused it.</param>

@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 const text = {
   "desktop-en": { organisation: /^Organisation: /, menu: "Domains", add: "Add a domain", button: "Add domain", waiting: "Waiting for DNS", verify: "Verify", records: "DNS records" },
@@ -32,5 +33,6 @@ test("an owner adds a domain and sees the records to set at the DNS provider", a
   await domain.getByRole("button", { name: t.verify }).click();
   await expect(domain.getByText(t.waiting)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath(`domains-${info.project.name}.png`), fullPage: true });
 });

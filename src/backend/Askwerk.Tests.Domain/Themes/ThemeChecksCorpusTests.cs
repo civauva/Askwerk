@@ -30,7 +30,7 @@ public sealed class ThemeChecksCorpusTests
             .Select(file => JsonSerializer.Deserialize<ThemePreset>(File.ReadAllText(file), SurveyDefinitionJson.Options)!)
             .ToList();
 
-        Assert.Equal(["atelier", "blaupause", "graphit", "kiosk", "klar", "konfetti", "kontrast", "minimal", "nacht", "panorama", "papier", "pastell", "sonne", "wald", "warm", "werkstatt", "zeitung"], presets.Select(preset => preset.Id).Order());
+        Assert.Equal(["atelier", "blaupause", "graphit", "hoffnung", "kerzenlicht", "kiosk", "klar", "konfetti", "kontrast", "minimal", "nacht", "panorama", "papier", "pastell", "sonne", "spende", "wald", "warm", "werkstatt", "zeitung", "ziellinie"], presets.Select(preset => preset.Id).Order());
         Assert.All(presets, preset => Assert.Empty(ThemeChecks.Check(preset.Tokens)));
     }
 

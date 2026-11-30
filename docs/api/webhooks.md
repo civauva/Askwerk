@@ -78,6 +78,7 @@ def verify(secret: str, header: str, body: str) -> bool:
 | Type | When | `data` |
 | --- | --- | --- |
 | `response.completed` | A respondent sent a response | `surveyId`, `responseId`, `version`, `completedAt` |
+| `response.withdrawn` | A respondent withdrew their unfinished response; it and its answers are deleted | `surveyId`, `responseId`, `withdrawnAt` |
 | `export.completed` | An export is ready | `exportId`, `surveyId`, `format`, `file`: `name`, `size`, `url` (download with a key that has `responses:read`) |
 | `survey.published` | A version was published | `surveyId`, `version` |
 | `survey.closed` | A survey stopped taking responses | `surveyId` |

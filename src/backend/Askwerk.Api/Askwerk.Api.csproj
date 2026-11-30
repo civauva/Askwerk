@@ -2,6 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="..\Askwerk.Infrastructure\Askwerk.Infrastructure.csproj" />
+    <ProjectReference Include="../../bridge/Askwerk.Bridge.Recipes/Askwerk.Bridge.Recipes.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

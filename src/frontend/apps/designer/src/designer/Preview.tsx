@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { MotionEffectName } from "@askwerk/schema";
 import { Menu, MenuItem, Icon } from "@askwerk/ui";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { DeviceSwitch, deviceWidth, ZoomBox, type Device } from "./ZoomBox";
 /** The texts the preview needs; the designer's and the results' translators both have them. */
 export type PreviewKey =
@@ -8,6 +9,9 @@ export type PreviewKey =
   | "previewSidePanel"
   | "previewNewTab"
   | "previewPdf"
+  | "previewResize"
+  | "play"
+  | "playOptions"
   | "previewBanner"
   | "previewWidth"
   | "previewPhone"
@@ -29,16 +33,116 @@ export const pdfUrl = (surveyId: string, language: string, host?: string) =>
   `/api/app/surveys/${encodeURIComponent(surveyId)}/pdf?language=${encodeURIComponent(language)}${host === undefined ? "" : `&host=${encodeURIComponent(host)}`}`;
 
 /** Where the runner shows a survey's draft to the organisation's members (AWK-22, AWK-27); nothing is stored. */
-export const previewUrl = (surveyId: string) => `/s/${encodeURIComponent(surveyId)}?preview`;
+const panelWidthKey = "askwerk.previewWidth";
+const minPanelWidth = 360;
+const maxPanelWidth = () => Math.max(minPanelWidth, (typeof window === "undefined" ? 1600 : window.innerWidth) - 120);
+const clampWidth = (width: number) => Math.round(Math.min(Math.max(width, minPanelWidth), maxPanelWidth()));
 
-/** Preview ▾ in the top bar (W9 B): in a side panel, or in a new tab. */
-export function PreviewMenu({ t, onSidePanel, onNewTab, onPdf }: { t: T; onSidePanel: () => void; onNewTab: () => void; onPdf: () => void }) {
+/** The side panel's width: dragged or stepped with the arrow keys, and kept in this browser. */
+function usePanelWidth() {
+  const [width, setWidth] = useState(() => {
+    try {
+      const kept = Number(window.localStorage.getItem(panelWidthKey));
+      return Number.isFinite(kept) && kept >= minPanelWidth ? clampWidth(kept) : 620;
+    } catch {
+      return 620;
+    }
+  });
+  const [resizing, setResizing] = useState(false);
+  const resize = (next: number | "start" | "end") => {
+    if (next === "start" || next === "end") {
+      setResizing(next === "start");
+      return;
+    }
+
+    const clamped = clampWidth(next);
+    setWidth(clamped);
+
+    try {
+      window.localStorage.setItem(panelWidthKey, String(clamped));
+    } catch {
+      // Without storage the width lasts until the page is left.
+    }
+  };
+
+  return [width, resize, resizing] as const;
+}
+
+/** The panel's left edge: drag it, or focus it and use the arrow keys (Shift for bigger steps). */
+function ResizeHandle({ label, width, onResize }: { label: string; width: number; onResize: (next: number | "start" | "end") => void }) {
   return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuenow={width}
+      aria-valuemin={minPanelWidth}
+      aria-valuemax={maxPanelWidth()}
+      tabIndex={0}
+      className="designer-preview__resize"
+      onPointerDown={(event) => {
+        event.preventDefault();
+        const handle = event.currentTarget;
+        const startX = event.clientX;
+        const startWidth = width;
+        handle.setPointerCapture?.(event.pointerId);
+        onResize("start");
+        const move = (moved: PointerEvent) => onResize(startWidth + (startX - moved.clientX));
+        const stop = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", stop);
+          handle.removeEventListener("pointercancel", stop);
+          onResize("end");
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", stop);
+        handle.addEventListener("pointercancel", stop);
+      }}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? 80 : 20;
+        const next = event.key === "ArrowLeft" ? width + step : event.key === "ArrowRight" ? width - step : event.key === "Home" ? maxPanelWidth() : event.key === "End" ? minPanelWidth : null;
+
+        if (next !== null) {
+          event.preventDefault();
+          onResize(next);
+        }
+      }}
+    />
+  );
+}
+
+/** Play in a tab of its own: the app's preview page, with the same bar as the side panel. */
+export function playUrl(surveyId: string): string {
+  return `/surveys/${encodeURIComponent(surveyId)}/play`;
+}
+
+export const previewUrl = (surveyId: string, play?: MotionEffectName) => `/s/${encodeURIComponent(surveyId)}?preview${play === undefined ? "" : `&play=${play}`}`;
+
+/** A run of one motion effect in the preview (W58); a new nonce plays it again. */
+export type PlayRun = { readonly effect: MotionEffectName; readonly nonce: number };
+
+/**
+ * Play ▾ in the top bar (W9 B, W58): the survey in a side panel, a new tab or as PDF; below, each motion effect, played
+ * once in the preview where it shows.
+ */
+/** Where Play opens the preview: the person's own setting under Account → Preferences; a new tab unless they chose otherwise. */
+export const PlayOpens = createContext<"tab" | "panel">("tab");
+
+export function PreviewMenu({ t, onSidePanel, onNewTab, onPdf }: { t: T; onSidePanel: () => void; onNewTab: () => void; onPdf: () => void }) {
+  // A split button: Play opens the preview at once, where the person chose; ▾ beside it holds every way.
+  const opens = useContext(PlayOpens);
+
+  return (
+    <span className="designer-split">
+      <button type="button" className="designer-button designer-button--quiet designer-button--play" {...(opens === "panel" && { "aria-keyshortcuts": "Control+Shift+P" })} onClick={opens === "panel" ? onSidePanel : onNewTab}>
+        <Icon name="play" size={14} />
+        {t("play")}
+      </button>
     <Menu
-      label={t("preview")}
+      label={t("play")}
       trigger={(props) => (
-        <button type="button" className="designer-button designer-button--quiet" {...props}>
-          {t("preview")} <span aria-hidden="true">▾</span>
+        <button type="button" className="designer-button designer-button--quiet designer-split__more" aria-label={t("playOptions")} {...props}>
+          <span aria-hidden="true">▾</span>
         </button>
       )}
     >
@@ -52,6 +156,7 @@ export function PreviewMenu({ t, onSidePanel, onNewTab, onPdf }: { t: T; onSideP
         {t("previewPdf")}
       </MenuItem>
     </Menu>
+    </span>
   );
 }
 
@@ -92,13 +197,22 @@ export function PreviewPanel({
   onClose,
   approval,
   docked = false,
+  page = false,
+  title,
   frameRef,
   onFrameLoad,
   views,
+  play,
 }: {
   t: T;
   surveyId: string;
-  onClose: () => void;
+  /** Play (W58): the frame loads again and runs this effect once. */
+  play?: PlayRun | null;
+  /** The side panel's ×; a page of its own (Play in a new tab) has none. */
+  onClose?: () => void;
+  /** Play in a tab of its own: the same bar, filling the window, with the survey's title. */
+  page?: boolean;
+  title?: string;
   /** Approve… (AWK-28, W16 A). */
   approval?: ReactNode;
   docked?: boolean;
@@ -107,6 +221,7 @@ export function PreviewPanel({
   views?: PreviewViews;
 }) {
   const [device, setDevice] = useState<Device>("desktop");
+  const [width, resize, resizing] = usePanelWidth();
   // A new key loads the runner again: Restart starts from the welcome page with the last saved draft.
   const [run, setRun] = useState(0);
   const [view, setView] = useState<"web" | "email" | "pdf">("web");
@@ -143,12 +258,67 @@ export function PreviewPanel({
     return () => window.removeEventListener("message", received);
   }, []);
 
+  // The side panel (AWK-99): the editor's work makes room for it, Escape closes it, and the focus goes back to where
+  // the panel was opened from, or to Play.
+  const side = !docked && !page && onClose !== undefined;
+  const panel = useRef<HTMLElement>(null);
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+  const close = useRef(() => {
+    latestClose.current?.();
+    const back = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : document.querySelector<HTMLElement>(".designer-button--play");
+    back?.focus();
+  }).current;
+
+  useEffect(() => {
+    const host = side ? panel.current?.closest<HTMLElement>(".designer") : null;
+
+    if (host === null || host === undefined) {
+      return undefined;
+    }
+
+    // Where the rest is too narrow for the outline, canvas and inspector, the outline steps aside until it closes.
+    const fit = () => {
+      host.style.setProperty("--designer-preview-width", `${width}px`);
+      host.toggleAttribute("data-preview-tight", host.clientWidth - width < 900);
+    };
+
+    fit();
+    window.addEventListener("resize", fit);
+
+    return () => {
+      window.removeEventListener("resize", fit);
+      host.style.removeProperty("--designer-preview-width");
+      host.removeAttribute("data-preview-tight");
+    };
+  }, [side, width]);
+
+
+  useEffect(() => {
+    if (!side) {
+      return undefined;
+    }
+
+    // Popups stop their own Escape; an open dialog keeps it.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && document.querySelector(".aw-dialog, [role='alertdialog'], [role='dialog'][aria-modal='true']") === null
+) {
+        close();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [side, close]);
+
   const goto = (target: "welcome" | "end") => frame.current?.contentWindow?.postMessage({ type: "askwerk:goto", target }, window.location.origin);
   const zoomTexts = { zoom: t("previewZoom"), zoomIn: t("previewZoomIn"), zoomOut: t("previewZoomOut"), fit: t("previewFit") };
   const devices = <DeviceSwitch label={t("previewWidth")} texts={{ phone: t("previewPhone"), tablet: t("previewTablet"), desktop: t("previewDesktop") }} value={device} onChange={setDevice} />;
   const shown = (
     <>
-      {view === "web" && <iframe ref={setFrame} key={run} title={t("previewFrame")} src={previewUrl(surveyId)} onLoad={onFrameLoad} />}
+      {view === "web" && <iframe ref={setFrame} key={`${run}-${play?.nonce ?? 0}`} title={t("previewFrame")} src={previewUrl(surveyId, play?.effect)} onLoad={onFrameLoad} />}
       {view === "email" && views !== undefined && <iframe key={`email-${views.saves}`} title={views.labels.emailFrame} sandbox="" srcDoc={email ?? ""} />}
       {view === "pdf" && views !== undefined && <iframe key={`pdf-${views.saves}`} title={views.labels.pdfFrame} src={views.pdf} />}
     </>
@@ -200,7 +370,7 @@ export function PreviewPanel({
           </span>
         )}
         {views !== undefined && (
-          <button type="button" className="aw-stage__button" onClick={() => window.open(previewUrl(surveyId), "_blank", "noopener")}>
+          <button type="button" className="aw-stage__button" onClick={() => window.open(playUrl(surveyId), "_blank", "noopener")}>
             <span aria-hidden="true">↗</span> {views.labels.newTab}
           </button>
         )}
@@ -217,14 +387,24 @@ export function PreviewPanel({
   }
 
   return (
-    <aside className="designer-preview" aria-label={t("preview")}>
+    <aside
+      ref={panel}
+      className={`designer-preview${page ? " designer-preview--page" : ""}${resizing ? " designer-preview--resizing" : ""}`}
+      aria-label={t("preview")}
+      style={page ? undefined : { width: `min(${width}px, 100vw)` }}
+    >
+      {!page && <ResizeHandle label={t("previewResize")} width={width} onResize={resize} />}
       <div className="designer-preview__head">
+        {page && title !== undefined && title !== "" && <h1 className="designer-preview__title">{title}</h1>}
         <span className="designer-preview__tag">{t("previewBanner")}</span>
         <span className="designer-bar__grow" />
         {approval}
-        <button type="button" className="designer-preview__close" aria-label={t("previewClose")} onClick={onClose}>
-          ×
-        </button>
+        {onClose !== undefined && (
+          <button type="button" className="designer-preview__close" aria-label={t("previewClose")} onClick={close}>
+
+            ×
+          </button>
+        )}
         <span className="designer-preview__tools">
           {devices}
           <button type="button" className="designer-button designer-button--quiet" onClick={() => setRun((current) => current + 1)}>

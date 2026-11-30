@@ -89,6 +89,7 @@ public static class IdentityServices
         services.AddMemoryCache();
         services.AddSingleton<SecurityStamps>();
         services.AddSingleton<TenantStates>();
+        services.AddSingleton<TenantMemberships>();
         services.ConfigureApplicationCookie(options => options.Events.OnValidatePrincipal = async context =>
         {
             var services = context.HttpContext.RequestServices;
@@ -109,9 +110,11 @@ public static class IdentityServices
                 return;
             }
 
-            // A suspended or deleted organisation (AWK-38) is as if none were chosen: the session stays, its data is closed.
+            // A suspended or deleted organisation (AWK-38), or one the person no longer belongs to (a partner's team that
+            // lost access, W52), is as if none were chosen: the session stays, that organisation's data is closed.
             if (session.TenantId is { } tenantId
-                && !await services.GetRequiredService<TenantStates>().IsOpenAsync(tenantId, services.GetRequiredService<AskwerkDbContext>(), context.HttpContext.RequestAborted))
+                && (!await services.GetRequiredService<TenantStates>().IsOpenAsync(tenantId, services.GetRequiredService<AskwerkDbContext>(), context.HttpContext.RequestAborted)
+                    || !await services.GetRequiredService<TenantMemberships>().IsMemberAsync(userId!.Value, tenantId, services.GetRequiredService<AskwerkDbContext>(), context.HttpContext.RequestAborted)))
             {
                 session.TenantId = null;
                 var identity = new ClaimsIdentity(context.Principal!.Claims.Where(claim => claim.Type != Sessions.TenantClaim), context.Principal.Identity?.AuthenticationType);

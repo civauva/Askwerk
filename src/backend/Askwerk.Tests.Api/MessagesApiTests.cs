@@ -126,8 +126,10 @@ public sealed class MessagesApiTests(PostgresServer server)
         tokens["layout"] = "header-image";
         tokens["logo"] = new System.Text.Json.Nodes.JsonObject { ["asset"] = logo };
         tokens["headerImage"] = new System.Text.Json.Nodes.JsonObject { ["asset"] = logo, ["focalX"] = 0.5, ["focalY"] = 0.5 };
-        (await owner.PostAsJsonAsync(Url("/api/app/themes"), new { name = "Green", tokens }, Cancel)).EnsureSuccessStatusCode();
-        var surveyId = await PublishedSurveyAsync(owner);
+        var green = await (await owner.PostAsJsonAsync(Url("/api/app/themes"), new { name = "Green", tokens }, Cancel)).Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Cancel);
+        (await owner.PostAsync(Url($"/api/app/themes/{green.GetProperty("id").GetString()}/default"), null, Cancel)).EnsureSuccessStatusCode();
+        // A draft (AWK-100): its images have no public address yet, so the preview carries them.
+        var surveyId = await SurveysApiTests.CreateSurveyAsync(owner);
         var request = new
         {
             surveyId,
@@ -140,6 +142,56 @@ public sealed class MessagesApiTests(PostgresServer server)
         var preview = await owner.PostAsJsonAsync(Url("/api/app/messages/invitation/preview"), request, Cancel);
 
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
-        Assert.Contains("Start the survey", (await JsonAsync(preview)).GetProperty("html").GetString(), StringComparison.Ordinal);
+        var html = (await JsonAsync(preview)).GetProperty("html").GetString()!;
+        Assert.Contains("Start the survey", html, StringComparison.Ordinal);
+        Assert.Contains("src=\"data:image/png;base64,", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("/assets/", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task List_OffersEveryPlaceholderSaveAccepts_SoThePageAndTheServerNeverDrift()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+
+        var placeholders = (await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/messages"), Cancel)).GetProperty("placeholders").EnumerateArray().Select(item => item.GetString()!).ToList();
+        var body = string.Join(' ', placeholders.Select(name => $"{{{name}}}"));
+        var saved = await owner.PutAsJsonAsync(Url("/api/app/messages/invitation"), new { subject = new { en = "Hi" }, body = new { en = body }, answerInEmail = false }, Cancel);
+
+        Assert.Equal(Askwerk.Domain.Messages.Placeholders.Known, placeholders);
+        Assert.Contains("city", placeholders);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+    }
+
+    [Fact]
+    public async Task PreviewAndTest_FillFirstAndLastName_FromTheSignedInUser_AsTheRealMailDoes()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var surveyId = await PublishedSurveyAsync(owner);
+        var request = new { surveyId, language = "en", subject = new { en = "Hi {first_name}" }, body = new { en = "Hi {first_name} {last_name}, {name}!\n\n{link}" } };
+
+        var preview = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/messages/invitation/preview"), request, Cancel));
+
+        Assert.Equal("Hi Anna", preview.GetProperty("subject").GetString());
+        Assert.Contains("Hi Anna Berger, Anna Berger!", preview.GetProperty("text").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnswerInEmail_ForAMustAgreeSurvey_IsLeftOutOfTheEmail()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var surveyId = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{surveyId}/draft"), new { definition = PrivacyRunApiTests.Definition("required") }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{surveyId}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+
+        var turnedOn = await owner.PostAsJsonAsync(Url("/api/app/messages/invitation/preview"), new { surveyId, language = "en", answerInEmail = true }, Cancel);
+        var stored = await owner.PostAsJsonAsync(Url("/api/app/messages/invitation/preview"), new { surveyId, language = "en" }, Cancel);
+
+        Assert.Equal(HttpStatusCode.OK, turnedOn.StatusCode);
+        Assert.DoesNotContain("answer=", (await JsonAsync(turnedOn)).GetProperty("html").GetString()!, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, stored.StatusCode);
+        Assert.DoesNotContain("answer=", (await JsonAsync(stored)).GetProperty("html").GetString()!, StringComparison.Ordinal);
     }
 }

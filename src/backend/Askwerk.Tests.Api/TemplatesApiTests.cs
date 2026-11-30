@@ -132,8 +132,83 @@ public sealed class TemplatesApiTests(PostgresServer server)
         Assert.Equal("Acme check-in, edited", own.GetProperty("front").GetProperty("title").GetProperty("en").GetString());
         Assert.Equal("#1f5f8b", own.GetProperty("front").GetProperty("look").GetProperty("colours").GetProperty("accent").GetString());
         Assert.Equal("Acme check-in, edited", draft.GetProperty("definition").GetProperty("welcome").GetProperty("title").GetProperty("en").GetString());
-        Assert.True(createdLook.GetProperty("own").GetBoolean());
-        Assert.Equal("#1f5f8b", createdLook.GetProperty("tokens").GetProperty("colours").GetProperty("accent").GetString());
+        // A kit has no look of its own to hand on any more (W49c): a survey made from it follows the kit's theme.
+        Assert.False(createdLook.GetProperty("own").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Create_FromAKit_FollowsTheKitsTheme_AndRemembersTheKit()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        await ThemeAsync(owner, "Werkstatt", "#d2440f");
+        var panorama = await ThemeAsync(owner, "Panorama", "#1f5f8b");
+        var kit = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/templates/new"), new { name = "Employee pulse", language = "en" }, Cancel));
+        var kitId = kit.GetProperty("id").GetString();
+        var editing = kit.GetProperty("surveyId").GetString();
+
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{editing}/theme"), new { themeId = panorama }, Cancel)).EnsureSuccessStatusCode();
+        var created = (await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "Pulse Q4", templateId = kitId }, Cancel))).GetProperty("id").GetString();
+        var look = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{created}/look"), Cancel);
+        var kitLook = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{editing}/look"), Cancel);
+
+        Assert.Equal((false, panorama), (look.GetProperty("own").GetBoolean(), look.GetProperty("themeId").GetString()));
+        Assert.Equal((kitId, "Employee pulse"), (look.GetProperty("madeFromKit").GetProperty("id").GetString(), look.GetProperty("madeFromKit").GetProperty("name").GetString()));
+        Assert.Equal((kitId, "Employee pulse", 1), (kitLook.GetProperty("kit").GetProperty("id").GetString(), kitLook.GetProperty("kit").GetProperty("name").GetString(), kitLook.GetProperty("kit").GetProperty("surveysMade").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, kitLook.GetProperty("madeFromKit").ValueKind);
+    }
+
+    [Fact]
+    public async Task Create_FromAKitWithoutATheme_UsesTheDefault_AndAskwerksKitsAreRememberedToo()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var kit = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/templates/new"), new { name = "Customer check-in", language = "en" }, Cancel));
+        var editing = kit.GetProperty("surveyId").GetString();
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{editing}/look"), new { tokens = ThemesApiTests.Werkstatt(), lookBase = "preset:werkstatt" }, Cancel)).EnsureSuccessStatusCode();
+
+        var fromOurs = (await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "Check-in", templateId = kit.GetProperty("id").GetString() }, Cancel))).GetProperty("id").GetString();
+        var fromAskwerks = (await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "NPS", templateId = "askwerk:nps-short" }, Cancel))).GetProperty("id").GetString();
+        var ours = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{fromOurs}/look"), Cancel);
+        var askwerks = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{fromAskwerks}/look"), Cancel);
+
+        Assert.Equal((false, JsonValueKind.Null), (ours.GetProperty("own").GetBoolean(), ours.GetProperty("themeId").ValueKind));
+        Assert.Equal(("askwerk:nps-short", "NPS, short"), (askwerks.GetProperty("madeFromKit").GetProperty("id").GetString(), askwerks.GetProperty("madeFromKit").GetProperty("name").GetString()));
+        Assert.Equal("NPS, kurz", askwerks.GetProperty("madeFromKit").GetProperty("names").GetProperty("de").GetString());
+    }
+
+    [Fact]
+    public async Task List_GivesEachOfOurKitsItsTheme_AndHowManySurveysWereMadeFromIt()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var panorama = await ThemeAsync(owner, "Panorama", "#1f5f8b");
+        var kit = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/templates/new"), new { name = "Employee pulse", language = "en" }, Cancel));
+        var kitId = kit.GetProperty("id").GetString();
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{kit.GetProperty("surveyId").GetString()}/theme"), new { themeId = panorama }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "One", templateId = kitId }, Cancel)).EnsureSuccessStatusCode();
+        var deleted = (await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "Two", templateId = kitId }, Cancel))).GetProperty("id").GetString();
+        await SurveysApiTests.ScalarAsync(factory, $"UPDATE survey SET deleted_at = now() WHERE id = '{deleted}'");
+
+        var items = await TemplatesAsync(owner);
+        var own = items.Last();
+        var askwerks = items.First();
+
+        Assert.Equal(kitId, own.GetProperty("id").GetString());
+        Assert.Equal((panorama, "Panorama", "#1f5f8b"), (own.GetProperty("theme").GetProperty("id").GetString(), own.GetProperty("theme").GetProperty("name").GetString(), own.GetProperty("theme").GetProperty("accent").GetString()));
+        Assert.Equal(1, own.GetProperty("surveysMade").GetInt32());
+        Assert.Equal(JsonValueKind.String, own.GetProperty("changedAt").ValueKind);
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (askwerks.GetProperty("theme").ValueKind, askwerks.GetProperty("surveysMade").ValueKind));
+    }
+
+    private static async Task<string> ThemeAsync(HttpClient client, string name, string accent)
+    {
+        var tokens = ThemesApiTests.Werkstatt();
+        tokens["colours"]!["accent"] = accent;
+        var created = await client.PostAsJsonAsync(Url("/api/app/themes"), new { name, tokens }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        return (await JsonAsync(created)).GetProperty("id").GetString()!;
     }
 
     [Fact]
@@ -150,7 +225,7 @@ public sealed class TemplatesApiTests(PostgresServer server)
 
         Assert.Equal(HttpStatusCode.Created, copied.StatusCode);
         Assert.Equal(("organisation", copy.GetProperty("surveyId").GetString()), (own.GetProperty("scope").GetString(), own.GetProperty("surveyId").GetString()));
-        Assert.False(string.IsNullOrWhiteSpace(own.GetProperty("name").GetString()));
+        Assert.EndsWith(" (copy)", own.GetProperty("name").GetString(), StringComparison.Ordinal);
         Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NotFound], [deleted.StatusCode, summary.StatusCode]);
         Assert.Equal(4, (await TemplatesAsync(owner)).Length);
     }
@@ -168,6 +243,7 @@ public sealed class TemplatesApiTests(PostgresServer server)
 
         Assert.Equal(HttpStatusCode.Created, copied.StatusCode);
         Assert.Equal("organisation", (await TemplatesAsync(owner)).Last().GetProperty("scope").GetString());
+        Assert.EndsWith(" (copy)", (await TemplatesAsync(owner)).Last().GetProperty("name").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("{picture:", draft, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }

@@ -219,6 +219,10 @@ public sealed class PrepareExportJob(AskwerkDbContext context, ExportWriter writ
 
         await using var file = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 64 * 1024, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
         string fileName;
+        var baseAddress = (await context.InstanceSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.BaseAddress.TrimEnd('/') ?? "";
+        // Attached files (AWK-102): a person's export links to the designer's sign-in, a key's to the Public API.
+        var api = export.RequestedByUserId is not null ? "api/app" : "api/v1";
+        string FileLink(Guid fileId) => $"{baseAddress}/{api}/surveys/{survey.Id}/files/{fileId}";
 
         try
         {
@@ -226,7 +230,7 @@ public sealed class PrepareExportJob(AskwerkDbContext context, ExportWriter writ
             {
                 export.Progress(done);
                 await context.SaveChangesAsync(cancellationToken);
-            }, cancellationToken);
+            }, cancellationToken, fileLink: FileLink);
         }
         catch (ExportTooLargeException tooLarge)
         {
@@ -240,7 +244,6 @@ public sealed class PrepareExportJob(AskwerkDbContext context, ExportWriter writ
         await storage.SaveAsync(key, file, cancellationToken);
         var now = time.GetUtcNow();
         export.Ready(key, fileName, exporter.ContentType, file.Length, now);
-        var baseAddress = (await context.InstanceSettings.AsNoTracking().FirstOrDefaultAsync(cancellationToken))?.BaseAddress ?? "";
         await Askwerk.Api.Integrations.WebhookService.RaiseAsync(
             context,
             export.TenantId,

@@ -58,6 +58,16 @@ describe("Share tab (AWK-29, W17 C)", () => {
   });
 });
 
+describe("The bar's status chip (W57)", () => {
+  it("leads from every place of the survey to Settings → Status", async () => {
+    const { onTab } = await share();
+
+    fireEvent.click(bar().getByRole("link", { name: "Published · v3" }));
+
+    expect(onTab).toHaveBeenCalledWith("survey-settings");
+  });
+});
+
 describe("Participants tab (AWK-29, W17 E)", () => {
   it("lists who was invited, as its own tab", async () => {
     const onTab = vi.fn();

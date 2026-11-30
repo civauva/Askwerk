@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { ApiError } from "@askwerk/app-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Designer } from "./Designer";
-import { ShellView, type View } from "../shell/AppShell";
+import { ShellPreferences } from "../shell/AppShell";
 import { FakeDesignerApi, sampleDefinition, sampleDraft, sequentialIds } from "./testing";
 import { dropLine, grab, lift, moveTo, placeAt, release } from "./dragTesting";
 
@@ -54,7 +54,7 @@ describe("Designer main screen (M1)", () => {
     expect(bar.getByRole("button", { name: /: English$/ })).toBeTruthy();
     expect(bar.queryByRole("button", { name: /: Deutsch$/ })).toBeNull();
     expect(bar.getByText("3 missing")).toBeTruthy();
-    expect(bar.getByRole("button", { name: "Preview" })).toBeTruthy();
+    expect(bar.getByRole("button", { name: "Play" })).toBeTruthy();
     expect(bar.getByRole("button", { name: "Publish" })).toBeTruthy();
   });
 
@@ -256,7 +256,16 @@ describe("Adding and arranging questions (M1, M2)", () => {
     await loaded();
     fireEvent.click(outline().getByRole("button", { name: "Which branch? BRANCH" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    // AWK-103: the question's buttons sit under the card, outside it, each with its glyph.
+    const card = screen.getByRole("article", { name: /BRANCH/ });
+    const actions = screen.getByRole("group", { name: /^Actions for .*BRANCH$/ });
+    expect(within(card).queryByRole("button", { name: "Duplicate question" })).toBeNull();
+    expect(card.contains(actions)).toBe(false);
+    expect(within(actions).getAllByRole("button").map((button) => [button.textContent, button.querySelector("svg") !== null])).toEqual([
+      ["Duplicate question", true],
+      ["Delete question", true],
+    ]);
+    fireEvent.click(within(actions).getByRole("button", { name: "Duplicate question" }));
 
     expect(outline().getByRole("button", { name: "Which branch? Q7" }).getAttribute("aria-current")).toBe("true");
   });
@@ -265,14 +274,44 @@ describe("Adding and arranging questions (M1, M2)", () => {
     const { api } = await loaded();
     fireEvent.click(outline().getByRole("button", { name: "Which branch? BRANCH" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete question" }));
 
     expect(outline().queryByRole("button", { name: "Which branch? BRANCH" })).toBeNull();
     await waitFor(() => expect(api.saved.at(-1)?.pages[2]?.questions.map((question) => question.variable)).toEqual(["AGE"]));
   });
 
+  it("offers Undo after a delete, with Ctrl+Z too, and puts the focus on the next question (AWK-99)", async () => {
+    const { api } = await loaded();
+    fireEvent.click(outline().getByRole("button", { name: "Which branch? BRANCH" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete question" }));
+    const focused = document.activeElement;
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(focused?.getAttribute("aria-label")).toBe("Question text");
+    expect(outline().getByRole("button", { name: "Which branch? BRANCH" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    // Back as the server has it: saved, and anything sent in between is overwritten with the question back.
+    await waitFor(() => expect(within(screen.getByRole("banner")).getByText("Draft · saved")).toBeTruthy());
+    expect(api.saved.at(-1)?.pages[2]?.questions.map((question) => question.variable) ?? ["BRANCH", "AGE"]).toEqual(["BRANCH", "AGE"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete question" }));
+
+    fireEvent.keyDown(document.activeElement!, { key: "z", ctrlKey: true });
+
+    expect(outline().getByRole("button", { name: "Which branch? BRANCH" })).toBeTruthy();
+  });
+
+  it("says nothing about matches in the outline of an empty survey (AWK-99)", async () => {
+    const empty = { ...sampleDraft, title: "New survey", definition: { ...sampleDraft.definition, pages: [{ id: "p1", questions: [] }] } };
+    await loaded(new FakeDesignerApi(empty));
+
+    expect(screen.queryByText("No questions match.")).toBeNull();
+  });
+
   it.each([
     ["en", "No questions yet.", "Add the first question"],
+
     ["de", "Noch keine Fragen.", "Erste Frage hinzufügen"],
   ] as const)("shows the empty survey in %s with a way to add the first question", async (locale, heading, button) => {
     const empty = { ...sampleDraft, title: "New survey", definition: { ...sampleDraft.definition, pages: [{ id: "p1", questions: [] }] } };
@@ -378,7 +417,8 @@ describe("Publishing (M3)", () => {
 
     expect(screen.getByRole("dialog", { name: "Publish “Customer satisfaction 2026”" })).toBeTruthy();
     expect(dialog().getByText("Publish · version 3")).toBeTruthy();
-    expect(dialog().getByText("6 questions on 3 pages are complete.")).toBeTruthy();
+    // The text block is not a question (AWK-100).
+    expect(dialog().getByText("5 questions on 3 pages are complete.")).toBeTruthy();
     expect(dialog().getByText("Variable names are unique.")).toBeTruthy();
   });
 
@@ -421,6 +461,22 @@ describe("Publishing (M3)", () => {
 
     expect(dialog().getByText("Variable name “branch 1” is not valid (Q5).")).toBeTruthy();
     expect(dialog().getByRole("button", { name: "Publish with missing translations" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("gives the focus back to the button that opened it, after Cancel and after Done (AWK-100)", async () => {
+    await loaded();
+    publishButton().focus();
+    fireEvent.click(publishButton());
+
+    fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+
+    expect(document.activeElement).toBe(publishButton());
+    fireEvent.click(publishButton());
+    fireEvent.click(dialog().getByRole("button", { name: "Publish with missing translations" }));
+    await screen.findByRole("dialog", { name: "Published. Responses are being collected." });
+    fireEvent.click(dialog().getByRole("button", { name: "Done" }));
+
+    await waitFor(() => expect(document.activeElement).toBe(within(screen.getByRole("banner")).getByRole("button", { name: /^(Publish( changes)?|Share)$/ })));
   });
 
   it("publishes and shows the survey links", async () => {
@@ -876,41 +932,117 @@ describe("Back to the survey list (AWK-15 step 3)", () => {
   });
 });
 
-describe("Save as template (AWK-17 step 5, W10 C)", () => {
-  it("saves the survey as the organisation's template from the command palette", async () => {
+describe("Save as kit (AWK-17 step 5, W10 C, W49c)", () => {
+  it("saves the survey as the organisation's kit from the command palette", async () => {
     const api = new FakeDesignerApi();
     await loaded(api);
 
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     const palette = within(screen.getByRole("dialog", { name: "Commands" }));
-    fireEvent.change(palette.getByRole("combobox", { name: "Command" }), { target: { value: "template" } });
+    fireEvent.change(palette.getByRole("combobox", { name: "Command" }), { target: { value: "kit" } });
     fireEvent.keyDown(palette.getByRole("combobox", { name: "Command" }), { key: "Enter" });
-    const dialog = within(screen.getByRole("dialog", { name: "Save as template" }));
-    expect((dialog.getByRole("textbox", { name: "Template name" }) as HTMLInputElement).value).toBe("Customer satisfaction 2026");
-    fireEvent.change(dialog.getByRole("textbox", { name: "Template name" }), { target: { value: "Acme check-in" } });
+    const dialog = within(screen.getByRole("dialog", { name: "Save as kit" }));
+    expect((dialog.getByRole("textbox", { name: "Kit name" }) as HTMLInputElement).value).toBe("Customer satisfaction 2026");
+    fireEvent.change(dialog.getByRole("textbox", { name: "Kit name" }), { target: { value: "Acme check-in" } });
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(api.templates).toEqual(["Acme check-in"]));
-    expect(await screen.findByText("Saved as a template. New surveys can start from it.")).toBeTruthy();
+    expect(await screen.findByText("Saved as a kit. New surveys can start from it.")).toBeTruthy();
   });
 });
 
-describe("Simple view (W45, AWK-71)", () => {
-  it("shows a question's common settings, the rest one click away in Advanced; the palette switches too", async () => {
-    const setView = vi.fn<(view: View) => void>();
-    render(
-      <ShellView.Provider value={{ view: "simple", setView }}>
-        <Designer api={new FakeDesignerApi()} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} />
-      </ShellView.Provider>,
-    );
-    await screen.findByRole("navigation", { name: "Outline" });
+/** What a browser remembers for one person, kept in memory for a test. */
+function memoryStorage() {
+  const values = new Map<string, string>();
 
-    fireEvent.click(outline().getByRole("button", { name: "How satisfied are you with our service? SAT_1" }));
+  return { values, get: (key: string) => values.get(key) ?? null, set: (key: string, value: string) => void values.set(key, value) };
+}
 
+/** Adds a rating question at the end of page 2; it gets the next free variable, Q7. */
+function addRating() {
+  fireEvent.click(screen.getAllByRole("button", { name: "+ Add question" })[1]!);
+  fireEvent.change(screen.getByRole("combobox", { name: "Question type" }), { target: { value: "rat" } });
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Question type" }), { key: "Enter" });
+}
+
+describe("More settings (W50, AWK-83): one view for everyone, the rarer settings folded", () => {
+  it("folds the variable name, key question, order, Don't know and the rule of a new question, with a hint of what is inside", async () => {
+    await loaded();
+
+    addRating();
+
+    const more = inspector().getByRole("button", { name: "More settings" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(inspector().getByText("variable name, key question, order, “Don't know”, when to show")).toBeTruthy();
     expect(inspector().getByRole("switch", { name: "Required" })).toBeTruthy();
     expect(inspector().queryByRole("textbox", { name: "Variable name" })).toBeNull();
     expect(inspector().queryByRole("switch", { name: /Key question/ })).toBeNull();
-    fireEvent.click(inspector().getByRole("button", { name: "Switch to Advanced" }));
-    expect(setView).toHaveBeenCalledWith("advanced");
+    expect(inspector().queryByRole("group", { name: "Show this question" })).toBeNull();
+
+    fireEvent.click(more);
+
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect((inspector().getByRole("textbox", { name: "Variable name" }) as HTMLInputElement).value).toBe("Q7");
+    expect(inspector().getByRole("switch", { name: /Key question/ })).toBeTruthy();
+    expect(inspector().getByRole("group", { name: "Show this question" })).toBeTruthy();
+  });
+
+  it("opens by itself when a setting inside differs from its default, so nothing set stays hidden", async () => {
+    await loaded();
+
+    fireEvent.click(outline().getByRole("button", { name: "How satisfied are you with our service? SAT_1" }));
+
+    expect(inspector().getByRole("button", { name: "More settings" }).getAttribute("aria-expanded")).toBe("true");
+    expect((inspector().getByRole("textbox", { name: "Variable name" }) as HTMLInputElement).value).toBe("SAT_1");
+  });
+
+  it("remembers being open for this person on this device", async () => {
+    const storage = memoryStorage();
+    const designer = () => (
+      <ShellPreferences.Provider value={storage}>
+        <Designer api={new FakeDesignerApi()} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} />
+      </ShellPreferences.Provider>
+    );
+    render(designer());
+    await screen.findByRole("navigation", { name: "Outline" });
+    addRating();
+    fireEvent.click(inspector().getByRole("button", { name: "More settings" }));
+    cleanup();
+
+    render(designer());
+    await screen.findByRole("navigation", { name: "Outline" });
+    addRating();
+
+    expect(inspector().getByRole("button", { name: "More settings" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("has no Simple or Advanced commands in Ctrl K", async () => {
+    await loaded();
+
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    const palette = within(screen.getByRole("dialog", { name: "Commands" }));
+    fireEvent.change(palette.getByRole("combobox", { name: "Command" }), { target: { value: "view" } });
+
+    expect(palette.queryByRole("option", { name: /Simple view|Advanced view/ })).toBeNull();
+  });
+});
+
+describe("Status from the designer (W57)", () => {
+  it("leads from the bar's status chip to Settings → Status", async () => {
+    const onTab = vi.fn();
+    render(<Designer api={new FakeDesignerApi()} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} onTab={onTab} />);
+    await screen.findByRole("navigation", { name: "Outline" });
+    const chip = within(screen.getByRole("banner")).getByRole("link", { name: "Draft · saved" });
+
+    fireEvent.click(chip);
+
+    expect(chip.getAttribute("href")).toBe("/surveys/s1/survey-settings#status");
+    expect(onTab).toHaveBeenCalledWith("survey-settings");
+  });
+
+  it("opens with the publish checks when Status asked for them", async () => {
+    render(<Designer api={new FakeDesignerApi()} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} initialPublish />);
+
+    expect(await screen.findByRole("dialog", { name: "Publish “Customer satisfaction 2026”" })).toBeTruthy();
   });
 });

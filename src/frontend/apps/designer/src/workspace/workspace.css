@@ -111,6 +111,15 @@
   white-space: nowrap;
 }
 
+/* Buttons in the bar are as tall as the search and the language combo (32px): Play, its ▾ and Share line up. */
+.survey-bar .designer-button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding-block: 0;
+}
+
 .survey-bar > * {
   flex-shrink: 0;
 }
@@ -124,7 +133,8 @@
   flex: 0 1 auto;
 }
 
-@media (max-width: 1360px) {
+/* The hint needs the whole line; below 1,600 px it stays the chip's tooltip rather than being cut (AWK-99). */
+@media (max-width: 1600px) {
   .survey-bar > .survey-bar__hint {
     display: none;
   }
@@ -445,6 +455,246 @@
   color: var(--aw-signal-ink);
 }
 
+/* Status at the top of Settings (W57): a badge, one line in plain words, a line of facts, the four steps, the actions.
+   The badge's text mixes its tone with ink, so it keeps AA contrast on its tint in both themes. */
+.survey-status {
+  scroll-margin-top: 72px;
+}
+
+.survey-status:focus {
+  outline: none;
+}
+
+.survey-status__card {
+  padding: 16px 20px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+}
+
+.survey-status__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font: 600 13px/1 var(--aw-font);
+}
+
+.survey-status__badge .survey-status-dot {
+  background: currentColor;
+}
+
+.survey-status__badge--draft {
+  background: color-mix(in srgb, var(--aw-graphite) 10%, var(--aw-surface));
+  color: var(--aw-graphite);
+}
+
+.survey-status__badge--open {
+  background: color-mix(in srgb, var(--aw-success) 12%, var(--aw-surface));
+  color: color-mix(in srgb, var(--aw-success) 70%, var(--aw-ink));
+}
+
+.survey-status__badge--changes {
+  background: color-mix(in srgb, var(--aw-warning) 14%, var(--aw-surface));
+  color: color-mix(in srgb, var(--aw-warning) 70%, var(--aw-ink));
+}
+
+.survey-status__badge--closed {
+  background: color-mix(in srgb, var(--aw-steel) 12%, var(--aw-surface));
+  color: color-mix(in srgb, var(--aw-steel) 70%, var(--aw-ink));
+}
+
+.survey-status__badge--archived {
+  background: color-mix(in srgb, var(--aw-muted) 12%, var(--aw-surface));
+  color: color-mix(in srgb, var(--aw-muted) 70%, var(--aw-ink));
+}
+
+/* The status's colour, also on the bar's chip. */
+.survey-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.survey-status-dot--draft {
+  background: var(--aw-graphite);
+}
+
+.survey-status-dot--open {
+  background: var(--aw-success);
+}
+
+.survey-status-dot--changes {
+  background: var(--aw-warning);
+}
+
+.survey-status-dot--closed {
+  background: var(--aw-steel);
+}
+
+.survey-status-dot--archived {
+  background: var(--aw-muted);
+}
+
+.survey-status__line {
+  margin: 12px 0 2px;
+  font: 600 16px/1.35 var(--aw-font);
+}
+
+.survey-status__facts {
+  margin: 0;
+  color: var(--aw-muted);
+  font-size: 13.5px;
+}
+
+/* Draft → Published → Closed → Archived, the current step marked in signal. */
+.survey-status__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 0;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+  font: 500 12px/1 var(--aw-font-mono);
+  color: var(--aw-muted);
+}
+
+.survey-status__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.survey-status__step + .survey-status__step::before {
+  content: "";
+  width: 32px;
+  height: 2px;
+  margin: 0 6px;
+  background: var(--aw-line);
+}
+
+.survey-status__step--done + .survey-status__step::before {
+  background: var(--aw-muted);
+}
+
+.survey-status__step-dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--aw-line-strong);
+  border-radius: 50%;
+  background: var(--aw-surface);
+}
+
+.survey-status__step--done .survey-status__step-dot {
+  border-color: var(--aw-muted);
+  background: var(--aw-muted);
+}
+
+.survey-status__step--now {
+  color: var(--aw-ink);
+  font-weight: 600;
+}
+
+.survey-status__step--now .survey-status__step-dot {
+  border-color: var(--aw-signal);
+  background: var(--aw-signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw-signal) 20%, transparent);
+}
+
+.survey-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.survey-status__actions small {
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+/* Phone: smaller steps with short joins, so the four fit in one row on a 375 px screen; the bar's breadcrumb shrinks
+   with its survey name cut short instead of making the page scroll sideways. */
+@media (max-width: 480px) {
+  .survey-status__card {
+    padding: 16px;
+  }
+
+  .survey-status__steps {
+    font-size: 11px;
+  }
+
+  .survey-status__step {
+    gap: 4px;
+  }
+
+  .survey-status__step + .survey-status__step::before {
+    width: 8px;
+    margin: 0 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .survey-bar > .survey-bar__crumbs {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* "Surveys" stays whole; the survey's name gives way. */
+  .survey-bar__crumbs > .survey-bar__crumb:first-child {
+    flex-shrink: 0;
+  }
+}
+
+/* The bar's chip leads to Status (W57). */
+.survey-bar__status--link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.survey-bar__status--link:hover {
+  border-color: var(--aw-ink);
+  color: var(--aw-ink);
+}
+
+.survey-bar__status--link .survey-status-dot {
+  width: 7px;
+  height: 7px;
+}
+
+/* Narrow windows and phones (AWK-93): the chip keeps its dot and still leads to Status; the words are for screen readers
+   and the tooltip. */
+@media (max-width: 1100px) {
+  .survey-bar__status.survey-bar__status--link {
+    display: inline-flex;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .survey-bar__status--link .survey-bar__status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .survey-bar__status--link .survey-status-dot {
+    width: 9px;
+    height: 9px;
+  }
+}
+
 /* A template being edited (W32). */
 .survey-bar__template {
   padding: 3px 9px;
@@ -464,4 +714,59 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+}
+
+/* An archived survey is read-only (AWK-95): a calm note at the top, with Duplicate. */
+.survey-archived {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 12px var(--aw-page-pad) 0;
+  padding: 10px 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-paper);
+  font-family: var(--aw-font);
+  font-size: 14px;
+  color: var(--aw-graphite);
+}
+
+/* Shows what it holds, with every field and button inside disabled; it adds no box of its own. */
+.survey-locked {
+  display: contents;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Closing date (AWK-99): the app's date and time fields, the error in the error colour, room before the next line. */
+.survey-settings__date {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.survey-settings__date .survey-settings__name .aw-formfield {
+  flex: 0 0 auto;
+}
+
+.survey-settings__error {
+  margin: 0;
+}
+
+/* Languages (AWK-99): add one, choose the default. */
+.survey-settings__languages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+  margin: 8px 0;
+}
+
+/* "That did not work" at the foot of Settings reads as an error too (AWK-99). */
+.survey-settings .designer-error {
+  color: var(--aw-error);
+  font-weight: 500;
 }

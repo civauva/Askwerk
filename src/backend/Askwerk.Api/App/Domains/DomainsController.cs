@@ -288,8 +288,11 @@ public sealed partial class DomainChecks(IServiceScopeFactory scopes, DatabaseSt
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(dns);
         ArgumentNullException.ThrowIfNull(time);
-        var cname = await dns.CnameAsync(domain.Hostname, cancellationToken);
-        var texts = await dns.TxtAsync(domain.TxtName, cancellationToken);
+        // Both at once: a name without records waits for the lookup's timeout, so one after the other doubles the wait.
+        var cnameLookup = dns.CnameAsync(domain.Hostname, cancellationToken);
+        var textsLookup = dns.TxtAsync(domain.TxtName, cancellationToken);
+        var cname = await cnameLookup;
+        var texts = await textsLookup;
 
         return domain.Checked(
             string.Equals(cname?.TrimEnd('.'), system, StringComparison.OrdinalIgnoreCase),

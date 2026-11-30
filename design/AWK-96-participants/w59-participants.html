@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W59 participant details</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 22px; color: var(--muted); max-width: 1000px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+.row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.12); overflow: hidden; }
+.head { padding: 16px 22px 12px; border-bottom: 1px solid var(--line); }
+.kicker { font: 600 11.5px/1 "IBM Plex Mono"; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.head h2 { margin: 6px 0 2px; font: 600 19px/1.25 "IBM Plex Sans"; }
+.status { font-size: 13px; color: var(--muted); }
+.status i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #2f8a4c; margin-right: 6px; }
+.body { padding: 14px 22px 18px; }
+.form { display: grid; grid-template-columns: 150px 1fr; gap: 9px 14px; align-items: center; font-size: 14px; }
+.form > .l { color: #4a4540; }
+.form > .l b { color: var(--signal); font-weight: 600; margin-left: 2px; }
+.in { border: 1px solid var(--line); border-radius: 6px; height: 34px; padding: 0 10px; display: flex; align-items: center; background: #fff; }
+.in.mono { font: 500 13px/1 "IBM Plex Mono"; }
+.in.ph { color: #a39d95; }
+.two { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.sep { grid-column: 1 / -1; border-top: 1px solid #ece8e2; margin: 6px 0 2px; }
+.sec { grid-column: 1 / -1; font: 600 11.5px/1 "IBM Plex Mono"; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.link { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; background: #f7f5f1; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: 500 12.5px/1.3 "IBM Plex Mono"; }
+.link span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link em { font: 600 11px/1 "IBM Plex Mono"; font-style: normal; padding: 4px 7px; border-radius: 99px; background: #fbe6da; color: #8f360a; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 13px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 22px; border-top: 1px solid var(--line); background: #fbfaf8; }
+.note { font-size: 12.5px; color: var(--muted); }
+.err { grid-column: 2; color: #b3261e; font-size: 12.5px; margin-top: -4px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: left; font: 600 11.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 10px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 9px 10px; border-bottom: 1px solid #ece8e2; vertical-align: middle; }
+td.mono { font: 500 12.5px/1 "IBM Plex Mono"; color: #4a4540; }
+.sel { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: inline-flex; gap: 8px; min-width: 190px; justify-content: space-between; background: #fff; }
+.sel.new { border-color: var(--signal); background: #fff6f0; }
+.check { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 13.5px; }
+.ok { color: #2f8a4c; font-weight: 600; } .warn { color: #b3261e; font-weight: 600; }
+pre { margin: 0; padding: 14px 18px; font: 500 12.5px/1.55 "IBM Plex Mono"; background: #1d1b19; color: #f0ebe4; border-radius: 0 0 10px 10px; }
+pre b { color: #ffb68a; font-weight: 600; }
+.shell { display: grid; grid-template-columns: 230px 1fr; min-height: 380px; }
+.side { background: #f0ede8; border-right: 1px solid var(--line); padding: 16px 12px; font-size: 14px; }
+.side .org { font-weight: 600; margin: 0 6px 14px; }
+.side .org small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.side div.i { padding: 7px 10px; border-radius: 6px; color: #3b3632; }
+.side div.on { background: #fff; font-weight: 600; }
+.side div.gone { text-decoration: line-through; color: #b3aca3; }
+.main { padding: 20px 26px; }
+.main h3 { margin: 0 0 14px; font: 600 18px/1.2 "IBM Plex Sans"; }
+.setting { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; grid-template-columns: 22px 1fr; gap: 4px 10px; max-width: 560px; background: #fff; }
+.box { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #8a837b; margin-top: 2px; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.box.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.box.lock { background: #e9e5df; border-color: #c9c2b9; color: #8a837b; }
+.setting b { font-weight: 600; }
+.setting p { grid-column: 2; margin: 0; font-size: 13px; color: var(--muted); }
+.pill { font: 600 11px/1 "IBM Plex Mono"; padding: 4px 7px; border-radius: 99px; background: #e8e4dd; color: #4a4540; margin-left: 6px; }
+.callout { position: relative; font: 600 12px/1.35 "IBM Plex Mono"; color: #8f360a; background: #fff; border: 1px solid #f0c9b2; border-radius: 6px; padding: 6px 9px; max-width: 300px; margin-top: 12px; }
+.q { max-width: 1000px; background: #fff; border-radius: 10px; padding: 16px 22px; font-size: 14px; }
+.q li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W59 · Participant details, own tokens, contacts optional (AWK-96)</h1>
+<p class="sheet">Participants stay per survey. Each one has the fixed fields below; only <b>email, first name and last name</b> are required. A link token can come with the person (file or API); without one Askwerk makes one, as today. Contacts become a switch in Organisation settings; a partner's switch decides for its customers.</p>
+
+<div class="label"><b>A · One participant</b> — the person panel in Survey → Participants</div>
+<div class="row">
+  <div class="card" style="width:600px">
+    <div class="head">
+      <div class="kicker">Participant</div>
+      <h2>Lena Hofer</h2>
+      <div class="status"><i></i>Answered · 12 Nov 2026</div>
+    </div>
+    <div class="body">
+      <div class="form">
+        <span class="l">Email<b>*</b></span><span class="in">lena.hofer@example.at</span>
+        <span class="l">First name<b>*</b></span><span class="in">Lena</span>
+        <span class="l">Last name<b>*</b></span><span class="in">Hofer</span>
+        <span class="l">Birthdate</span><span class="in">14.03.1986</span>
+        <span class="l">Street and number</span><span class="in">Lindengasse 12/4</span>
+        <span class="l">ZIP code and city</span><span class="two"><span class="in">1070</span><span class="in">Wien</span></span>
+        <span class="l">Language</span><span class="in">Deutsch</span>
+        <span class="sep"></span>
+        <span class="sec">From your system</span>
+        <span class="l">External Person ID</span><span class="in mono">P-200417</span>
+        <span class="l">External Customer ID</span><span class="in mono">K-88120</span>
+        <span class="l">Department</span><span class="in">Sales</span>
+        <span class="sep"></span>
+        <span class="sec">Personal link</span>
+        <span class="link"><span>https://surveys.acme.at/s/kd7q?t=AX-2026-00417-LH</span><em>OWN TOKEN</em><span class="btn" style="flex:none">Copy</span></span>
+      </div>
+      <p class="note" style="margin:10px 0 0">The token came with the person and stays as it is. Tokens Askwerk makes show no tag. "Department" is one of the further fields, as today.</p>
+    </div>
+    <div class="foot"><span class="btn">Remind now</span><span class="btn">No more reminders</span><span class="btn" style="color:#b3261e">Remove</span><span class="btn primary">Save</span></div>
+  </div>
+  <div style="width:380px">
+    <div class="callout">New: First/Last name replace "Name". {name} keeps working (first + last); new placeholders {first_name}, {last_name}, {birthdate}, {street}, {zip}, {city}, {customer_id}.</div>
+    <div class="callout">Existing people: "Name" is split at the last space (Anna Maria Berger → Anna Maria · Berger). Old rows without a name stay; the required check applies when a person is added or saved.</div>
+    <div class="callout">The list shows Name (first + last), Email, Status as today; the other fields can be added as columns and are in the export.</div>
+  </div>
+</div>
+
+<div class="label"><b>B · Import</b> — "Which column is what": the new fields are fixed targets, and Token is one of them</div>
+<div class="row">
+  <div class="card" style="width:760px">
+    <div class="body">
+      <table>
+        <tr><th>In the file</th><th>Becomes</th><th>First rows</th></tr>
+        <tr><td>Vorname</td><td><span class="sel">First name <span>▾</span></span></td><td>Lena · Jakob</td></tr>
+        <tr><td>Nachname</td><td><span class="sel">Last name <span>▾</span></span></td><td>Hofer · Wimmer</td></tr>
+        <tr><td>E-Mail</td><td><span class="sel">Email <span>▾</span></span></td><td>lena.hofer@… · j.wimmer@…</td></tr>
+        <tr><td>Geburtsdatum</td><td><span class="sel">Birthdate <span>▾</span></span></td><td>14.03.1986 · 1979-11-02</td></tr>
+        <tr><td>Strasse</td><td><span class="sel">Street and number <span>▾</span></span></td><td>Lindengasse 12/4 · …</td></tr>
+        <tr><td>PLZ</td><td><span class="sel">ZIP code <span>▾</span></span></td><td>1070 · 4020</td></tr>
+        <tr><td>Ort</td><td><span class="sel">City <span>▾</span></span></td><td>Wien · Linz</td></tr>
+        <tr><td>PersNr</td><td><span class="sel">External Person ID <span>▾</span></span></td><td class="mono">P-200417 · P-200418</td></tr>
+        <tr><td>KundenNr</td><td><span class="sel">External Customer ID <span>▾</span></span></td><td class="mono">K-88120 · K-88120</td></tr>
+        <tr><td>Token</td><td><span class="sel new">Link token <span>▾</span></span></td><td class="mono">AX-2026-00417-LH · …</td></tr>
+      </table>
+      <div style="margin-top:14px">
+        <div class="check"><span class="ok">✓</span> 240 people ready</div>
+        <div class="check"><span class="warn">!</span> 3 rows without a last name — skipped (show)</div>
+        <div class="check"><span class="warn">!</span> 1 token already used by another person in this survey — skipped (show)</div>
+        <div class="check"><span class="warn">!</span> 2 birthdates not readable — imported without birthdate (show)</div>
+      </div>
+    </div>
+  </div>
+  <div style="width:300px">
+    <div class="callout">Token rules: 8 to 100 characters, letters, digits, - and _; unique within the survey. A row with an empty token gets one from Askwerk.</div>
+    <div class="callout">Birthdate reads 14.03.1986, 1986-03-14 and 14/03/1986.</div>
+  </div>
+</div>
+
+<div class="label"><b>C · API</b> — POST /api/v1/surveys/{id}/participants, same fields; token optional</div>
+<div class="card" style="max-width:760px">
+<pre>{ "participants": [ {
+    "email": "lena.hofer@example.at",
+    <b>"firstName": "Lena", "lastName": "Hofer",</b>
+    <b>"birthdate": "1986-03-14", "street": "Lindengasse 12/4", "zip": "1070", "city": "Wien",</b>
+    "externalId": "P-200417", <b>"customerId": "K-88120",</b>
+    <b>"token": "AX-2026-00417-LH"</b>,
+    "fields": { "department": "Sales" } } ] }</pre>
+</div>
+<p class="note" style="max-width:760px">"name" is still accepted for one release and split like existing names. A used token gives "token-taken" for that person; the others are invited.</p>
+
+<div class="label"><b>D · Contacts switch</b> — Organisation settings of a partner, and of one of its customers</div>
+<div class="row">
+  <div class="card" style="width:600px">
+    <div class="shell">
+      <div class="side">
+        <div class="org">Northwind Partners<small>Partner</small></div>
+        <div class="i">Surveys</div><div class="i">Templates</div><div class="i gone">Contacts</div><div class="i">Customers</div><div class="i on">Organisation</div>
+      </div>
+      <div class="main">
+        <h3>Organisation</h3>
+        <div class="setting">
+          <span class="box"></span><span><b>Contacts</b></span>
+          <p>An address book of people to invite to many surveys. Off: people are only kept per survey, and Contacts leaves the menu.</p>
+          <p style="margin-top:6px">Also applies to your 12 customers.</p>
+        </div>
+        <div class="callout">Unchecked here → hidden for the partner and every customer.</div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="width:600px">
+    <div class="shell">
+      <div class="side">
+        <div class="org">Acme Retail<small>Customer of Northwind Partners</small></div>
+        <div class="i">Surveys</div><div class="i">Templates</div><div class="i gone">Contacts</div><div class="i on">Organisation</div>
+      </div>
+      <div class="main">
+        <h3>Organisation</h3>
+        <div class="setting">
+          <span class="box lock"></span><span><b>Contacts</b><span class="pill">SET BY NORTHWIND PARTNERS</span></span>
+          <p>Your partner decides this for you.</p>
+        </div>
+        <div class="callout">A customer without a partner has the plain checkbox, like an organisation of its own.</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="label"><b>When Contacts is off</b></div>
+<div class="q"><ul>
+  <li>The Contacts menu item is gone; /contacts shows "Contacts are off for this organisation".</li>
+  <li>In a survey, "Add people → From contacts" and "Also save to contacts" in the import are gone.</li>
+  <li>The public contacts API answers 409 "contacts-off". Existing contacts are kept, not deleted; switching on again brings them back.</li>
+  <li>New organisations: Contacts on (as today).</li>
+</ul></div>
+</body>
+</html>

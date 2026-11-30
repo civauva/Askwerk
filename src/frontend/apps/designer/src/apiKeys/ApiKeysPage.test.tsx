@@ -27,9 +27,9 @@ describe("Settings → API (AWK-25, W14 C and D)", () => {
     expect(screen.getByRole("link", { name: "API documentation (OpenAPI)" }).getAttribute("href")).toBe("/api/v1/openapi.json");
     const grid = within(screen.getByRole("grid", { name: "API keys" }));
     expect(grid.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("gridcell").slice(0, 6).map((cell) => cell.textContent))).toEqual([
-      ["Reporting server", "Read results", "awk_7Hq2…", "Oct 1, 2026", "Oct 14, 2026", "Dec 30, 2026"],
-      ["HR system sync", "Full access", "awk_Lm9x…", "Sep 14, 2026", "never", "never"],
-      ["Old intranet", "Custom", "awk_c41T…", "Mar 2, 2026", "Apr 3, 2026", "expired"],
+      ["Reporting server", "Read results", "awk_7Hq2…", "1 Oct 2026", "14 Oct 2026", "30 Dec 2026"],
+      ["HR system sync", "Full access", "awk_Lm9x…", "14 Sept 2026", "never", "never"],
+      ["Old intranet", "Custom", "awk_c41T…", "2 Mar 2026", "3 Apr 2026", "expired"],
     ]);
     await expectNoAxeViolations(container);
   });

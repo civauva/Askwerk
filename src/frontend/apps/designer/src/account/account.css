@@ -753,8 +753,8 @@
 }
 
 .account__who {
-  margin: -8px 0 8px;
-  color: var(--aw-graphite);
+  margin: 0 0 8px;
+  color: var(--aw-muted);
 }
 
 .account__card {
@@ -1053,4 +1053,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+/* The main step and a way out side by side, the way out second (AWK-99). */
+.auth__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.auth__actions .auth__button--primary {
+  flex: 1;
 }

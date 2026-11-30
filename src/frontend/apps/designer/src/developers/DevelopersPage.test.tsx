@@ -33,7 +33,9 @@ function fakeClient(trialAnswer: Promise<TrialKey> = Promise.resolve(trial)): De
 async function shown({ client = fakeClient(), canManageKeys = true, fetcher = vi.fn() as unknown as typeof fetch } = {}) {
   const onOpenApiKeys = vi.fn();
   const view = render(<DevelopersPage client={client} locale="en" canManageKeys={canManageKeys} onOpenApiKeys={onOpenApiKeys} fetcher={fetcher} writeClipboard={() => Promise.resolve()} />);
-  await screen.findByRole("heading", { level: 1, name: "Askwerk for developers" });
+  await screen.findByText(/^Read responses, start exports/);
+  // AWK-90: the bar names the page; the page repeats no title.
+  screen.getByRole("heading", { level: 1, name: "Developers hub" });
 
   return { onOpenApiKeys, ...view };
 }
@@ -56,7 +58,7 @@ describe("Developers hub (AWK-34, W27)", () => {
 
     fireEvent.click(side().getByRole("link", { name: "Read responses into your system" }));
 
-    expect(screen.getByRole("heading", { level: 1, name: "Read responses into your system" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Read responses into your system" })).toBeTruthy();
     expect(document.querySelector(".dev-doc")!.textContent).toContain("https://surveys.acme.test");
     expect(document.querySelector(".dev-doc")!.textContent).not.toContain("surveys.example.org");
   });
@@ -66,7 +68,7 @@ describe("Developers hub (AWK-34, W27)", () => {
     const { container } = await shown({ fetcher: fetcher as unknown as typeof fetch });
 
     fireEvent.click(screen.getByRole("button", { name: "Create a trial key" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Surveys" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Surveys" })).toBeTruthy();
     expect((screen.getByLabelText("Bearer key") as HTMLInputElement).value).toBe("aw_trial_secret");
     fireEvent.change(screen.getByLabelText("status"), { target: { value: "published" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));

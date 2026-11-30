@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W48 round 2 (AWK-104): the bridge steered from Askwerk.
+     ?s=overview | engine | pair | builder | recipes | status | files -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W48 Bridge round 2</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #efede8;
+          --teal: #0f6e56; --teal-soft: #e1f5ee; --teal-line: #9fe1cb; --violet: #534ab7; --violet-soft: #eeedfe; --violet-line: #cecbf6;
+          --ok: #3b6d11; --ok-soft: #eaf3de; --warn: #854f0b; --warn-soft: #faeeda; --bad: #a32d2d; --bad-soft: #fcebeb;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; width: 1440px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 26px/1.2 var(--display); } p.intro { margin: 0 0 18px; color: var(--graphite); max-width: 1180px; }
+  .sheet { display: none; } .sheet.on { display: block; }
+  .note { margin-top: 14px; color: var(--graphite); font-size: 13px; max-width: 1300px; }
+  /* app frame */
+  .app { display: grid; grid-template-columns: 220px 1fr; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; min-height: 720px; }
+  .side { background: #fff; border-right: 1px solid var(--line); padding: 14px 12px; font-size: 13.5px; }
+  .side .logo { display: flex; align-items: center; gap: 8px; font: 700 18px var(--display); margin-bottom: 18px; } .side .logo i { width: 20px; height: 20px; border-radius: 5px; background: var(--signal); }
+  .side .org { border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; margin-bottom: 16px; font-weight: 600; }
+  .side .cap { font: 600 11px var(--mono); color: var(--muted); letter-spacing: .05em; margin: 14px 0 4px 8px; }
+  .side .it { padding: 6px 8px; border-radius: 7px; color: var(--graphite); } .side .it.on { background: var(--soft); color: var(--ink); font-weight: 600; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .crumbs { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--graphite); }
+  .crumbs b { color: var(--ink); } .crumbs .grow { flex: 1; }
+  .content { padding: 22px 24px; }
+  .tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin-bottom: 18px; font-weight: 600; font-size: 13.5px; color: var(--graphite); } .tabs span { padding: 0 0 9px; } .tabs .on { color: var(--ink); border-bottom: 2px solid var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 8px; border: 1px solid var(--line-strong); background: #fff; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; }
+  .btn.pri { background: var(--signal); border-color: var(--signal); color: #fff; } .btn.sm { padding: 4px 9px; font-size: 12px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { background: var(--ok-soft); color: var(--ok); } .warn { background: var(--warn-soft); color: var(--warn); } .bad { background: var(--bad-soft); color: var(--bad); } .neu { background: var(--soft); color: var(--graphite); }
+  .card { background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; }
+  .grid { width: 100%; border-collapse: collapse; font-size: 13px; } .grid th { text-align: left; font-weight: 600; color: var(--graphite); font-size: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fbfaf8; }
+  .grid td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; } .grid td small { display: block; color: var(--muted); font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .k { font: 600 11px var(--mono); color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin: 14px 0 6px; }
+  .in { border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; background: #fff; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .in.sel::after { content: "▾"; color: var(--muted); font-size: 11px; }
+  /* graphics */
+  .g { background: #fff; border: 1px solid var(--line-strong); border-radius: 14px; padding: 26px; }
+  .lanes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; }
+  .lane { padding: 0 22px; } .lane + .lane { border-left: 1px dashed var(--line-strong); }
+  .lane h2 { margin: 0 0 2px; font: 700 18px var(--display); } .lane .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
+  .box { border-radius: 10px; padding: 11px 13px; margin-bottom: 10px; border: 1px solid var(--line-strong); background: #fff; }
+  .box b { display: block; font-size: 14px; } .box small { color: var(--graphite); font-size: 12.5px; }
+  .box.v { background: var(--violet-soft); border-color: var(--violet-line); } .box.t { background: var(--teal-soft); border-color: var(--teal-line); } .box.w { background: var(--warn-soft); border-color: #fac775; }
+  .flowline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; margin-top: 8px; }
+  .step { position: relative; margin-right: 26px; border: 1px solid var(--teal-line); background: var(--teal-soft); border-radius: 12px; padding: 14px; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -22px; top: 40%; font: 600 20px var(--mono); color: var(--teal); }
+  .step .n { font: 600 11px var(--mono); color: var(--teal); } .step b { display: block; font: 700 16px var(--display); margin: 2px 0 6px; } .step small { display: block; color: var(--graphite); font-size: 12.5px; }
+  .out { margin-top: 10px; display: inline-block; font: 600 11.5px var(--mono); background: #fff; border: 1px solid var(--teal-line); border-radius: 6px; padding: 3px 7px; color: var(--teal); }
+  .vocab { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .voc { border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: var(--graphite); } .voc b { display: block; color: var(--ink); font-size: 14px; } .voc.adv { border-style: dashed; }
+  /* builder */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .bstep { border: 1px solid var(--line-strong); background: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .bstep.open { border: 2px solid var(--ink); }
+  .bstep .h { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .bstep .h b { font-size: 14px; } .bstep .h b i { font-style: normal; font: 600 12px var(--mono); color: var(--muted); margin-right: 6px; }
+  .bstep small { display: block; color: var(--graphite); font-size: 12.5px; margin-top: 3px; }
+  .maprow { display: grid; grid-template-columns: 150px 24px 1fr; gap: 6px; align-items: center; margin-top: 7px; font-size: 13px; } .maprow .arr { color: var(--muted); text-align: center; }
+  .chip { display: inline-block; font: 600 11.5px var(--mono); padding: 2px 7px; border-radius: 6px; background: var(--violet-soft); color: var(--violet); }
+  .chip.t { background: var(--teal-soft); color: var(--teal); }
+  .prev { background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; padding: 14px 16px; }
+  .mini { width: 100%; border-collapse: collapse; font-size: 12.5px; table-layout: fixed; } .mini th, .mini td { text-align: left; padding: 5px 7px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mini th { color: var(--graphite); font-weight: 600; background: #fbfaf8; }
+  .mini td.new { background: #f2fbf6; }
+  /* recipes */
+  .rgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .recipe { background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px; } .recipe.on { border: 2px solid var(--ink); }
+  .recipe h3 { margin: 0 0 4px; font: 700 17px var(--display); } .recipe p { margin: 0 0 10px; font-size: 13px; color: var(--graphite); min-height: 38px; }
+  .shape { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font: 600 11.5px var(--mono); color: var(--graphite); } .shape span { border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 7px; background: #fbfaf8; }
+  .tag { display: inline-block; font: 600 10.5px var(--mono); padding: 2px 6px; border-radius: 5px; background: var(--soft); color: var(--graphite); margin-right: 4px; }
+  /* status */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; } .kpi small { color: var(--muted); font-size: 12px; } .kpi b { display: block; font: 700 24px var(--display); }
+  .diff { font: 500 12px/1.6 var(--mono); background: #fbfaf8; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; } .diff .a { color: var(--ok); } .diff .r { color: var(--bad); text-decoration: line-through; }
+</style>
+</head>
+<body>
+
+<!-- 1 overview -->
+<section class="sheet" id="overview">
+  <h1>W48 · AWK-104 · Round 2 · Everything steered from Askwerk</h1>
+  <p class="intro">People set up and watch every connection in Askwerk. The bridge in the customer's network does the work and keeps the passwords. Lead systems that only exchange files need no bridge at all: Askwerk makes and fetches the files itself.</p>
+  <div class="g"><div class="lanes">
+    <div class="lane">
+      <h2>Askwerk: on screen</h2><div class="sub">Connections → Bridges and File deliveries</div>
+      <div class="box v"><b>Pair a bridge</b><small>enter the one-time code the bridge shows</small></div>
+      <div class="box v"><b>Start from a recipe</b><small>one table, head and rows, CRM style …</small></div>
+      <div class="box v"><b>Map with steps</b><small>pick tables and columns; live preview on a real response</small></div>
+      <div class="box v"><b>Test, watch, go back</b><small>dry run, status, unknown people, versions, replay</small></div>
+      <div class="box v"><b>File deliveries</b><small>CSV or Excel by SFTP or email, on a schedule or per answer</small></div>
+    </div>
+    <div class="lane">
+      <h2>Bridge: in the customer network</h2><div class="sub">one container or Windows service; calls out only</div>
+      <div class="box t"><b>Keeps the passwords</b><small>the database password never leaves the network; Askwerk only knows the connection's name</small></div>
+      <div class="box t"><b>Reports the tables</b><small>names, types, required fields, keys: never data</small></div>
+      <div class="box t"><b>Runs the steps</b><small>one transaction per response; each response once</small></div>
+      <div class="box t"><b>Reports back</b><small>results, unknown people, errors: shown in Askwerk</small></div>
+      <div class="box w"><b>Local switch: custom SQL</b><small>off unless someone turns it on at the bridge itself</small></div>
+    </div>
+    <div class="lane">
+      <h2>Lead systems</h2><div class="sub">stay the master; people and final answers live there</div>
+      <div class="box"><b>Database inside the network</b><small>SQL Server, PostgreSQL, MySQL, Oracle: through the bridge</small></div>
+      <div class="box"><b>File-only system</b><small>gets and drops files on SFTP or by email: no bridge</small></div>
+      <div class="box"><b>System with a real API</b><small>connects directly: API, webhooks, Connections</small></div>
+      <div class="note" style="margin-top:22px">Askwerk stores mappings as the customer's settings, like a webhook URL today. They are data, never code, so Askwerk still knows no lead system.</div>
+    </div>
+  </div></div>
+</section>
+
+<!-- 2 engine -->
+<section class="sheet" id="engine">
+  <h1>W48 · AWK-104 · The engine: a few step kinds, results that flow on</h1>
+  <p class="intro">A mapping is a short list of steps run once per response, all in one transaction. Each step's result has a name, so the next step can use it: the id of a new row flows into the rows that point to it. That is what makes three linked tables easy.</p>
+  <div class="g">
+    <div class="k" style="margin-top:0">Example: answers into a CRM with contacts and answer rows</div>
+    <div class="flowline">
+      <div class="step"><span class="n">STEP 1</span><b>Find the person</b><small>person where number = External ID</small><small>missing → skip and list</small><span class="out">person</span></div>
+      <div class="step"><span class="n">STEP 2</span><b>Find the mailing</b><small>contact of <span class="chip t">person</span> from the survey's mailing</small><small>optional</small><span class="out">mailing</span></div>
+      <div class="step"><span class="n">STEP 3</span><b>Create the contact</b><small>for <span class="chip t">person</span>, campaign from <span class="chip t">mailing</span>, type "Survey"</small><span class="out">contact</span></div>
+      <div class="step"><span class="n">STEP 4</span><b>Create the head</b><small>for <span class="chip t">contact</span>, completed on, status</small><span class="out">head</span></div>
+      <div class="step"><span class="n">STEP 5</span><b>For each answer</b><small>one row under <span class="chip t">head</span>; question by code; Ja/Nein → J/N</small><span class="out">rows</span></div>
+    </div>
+    <div class="k">The whole vocabulary</div>
+    <div class="vocab">
+      <div class="voc"><b>Find</b>a row by a key; if missing: skip, list, stop or create</div>
+      <div class="voc"><b>Create</b>a row; its new id becomes the step's result</div>
+      <div class="voc"><b>Update</b>a row found before, only the mapped columns</div>
+      <div class="voc"><b>For each answer</b>one row per answer, or per chosen option</div>
+      <div class="voc"><b>Translate</b>a value table, e.g. Ja → J; matches by label suggested</div>
+      <div class="voc"><b>Copy from</b>take columns of an earlier step's row</div>
+      <div class="voc"><b>Write a file</b>CSV or Excel into a folder or SFTP</div>
+      <div class="voc adv"><b>Custom SQL</b>for the rare rest; only if switched on at the bridge</div>
+    </div>
+    <div class="note">Values come in Askwerk's own words: <span class="chip">response.completedAt</span> <span class="chip">participant.externalId</span> <span class="chip">answer.value</span> <span class="chip">answer.label</span> <span class="chip">question.code</span> <span class="chip">survey.code</span>. The same recipe therefore fits every customer with the same lead system.</div>
+  </div>
+</section>
+
+<!-- 3 pair -->
+<section class="sheet" id="pair">
+  <h1>W48 · AWK-104 · Pairing a bridge</h1>
+  <p class="intro">The bridge is installed once (a container or a Windows service) and shows a one-time code. It is entered in Askwerk, and from then on everything happens here.</p>
+  <div class="app">
+    <aside class="side"><div class="logo"><i></i>askwerk</div><div class="org">Acme</div><div class="cap">ORGANISATION</div><div class="it">Members</div><div class="it">Looks</div><div class="it">Domains</div><div class="it on">Connections</div><div class="it">API and webhooks</div><div class="it">Sign-in</div></aside>
+    <div class="main">
+      <div class="crumbs">Organisation › <b>Connections</b><span class="grow"></span><span class="btn pri">Pair a bridge</span></div>
+      <div class="content">
+        <div class="tabs"><span>Systems</span><span class="on">Bridges</span><span>File deliveries</span></div>
+        <div class="split">
+          <div class="card">
+            <table class="grid">
+              <tr><th>Bridge</th><th>Reaches</th><th>Status</th></tr>
+              <tr><td><b>Head office</b><small>Windows service · v0.1.0 · seen 20 seconds ago</small></td><td>CRM database<small>SQL Server · 412 tables</small></td><td><span class="pill ok">Running</span></td></tr>
+              <tr><td><b>Test system</b><small>container · v0.1.0 · seen 3 days ago</small></td><td>CRM test database<small>SQL Server</small></td><td><span class="pill bad">Not seen</span></td></tr>
+            </table>
+          </div>
+          <div class="card" style="padding:18px 20px">
+            <div style="font:700 18px var(--display)">Pair a bridge</div>
+            <div style="color:var(--graphite);font-size:13px;margin:4px 0 12px">Install the bridge next to your database, start it, and type the code it shows.</div>
+            <div class="k">Code from the bridge</div>
+            <div style="display:flex;gap:8px">
+              <div class="in mono" style="width:70px;justify-content:center;font-size:18px">K7Q</div><div class="in mono" style="width:70px;justify-content:center;font-size:18px">-</div><div class="in mono" style="width:70px;justify-content:center;font-size:18px">4WX</div><div class="in mono" style="width:70px;justify-content:center;font-size:18px">9P</div>
+            </div>
+            <div class="k">Name</div><div class="in">Head office</div>
+            <div class="k">What the bridge sees (reported, no data)</div>
+            <div class="in" style="display:block;line-height:1.7"><span class="pill ok">✓</span> CRM database · SQL Server 2019 · 412 tables<br><span class="pill neu">password kept on the bridge</span> <span class="pill neu">custom SQL: off</span></div>
+            <div style="margin-top:16px;display:flex;gap:8px"><span class="btn pri">Pair</span><span class="btn">Cancel</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 builder -->
+<section class="sheet" id="builder">
+  <h1>W48 · AWK-104 · The mapping: steps on the left, the rows they write on the right</h1>
+  <p class="intro">Every change shows at once what a real response would write. Columns come from the bridge's report, so only fitting ones are offered, and a required column left empty is flagged before anything runs.</p>
+  <div class="app">
+    <aside class="side"><div class="logo"><i></i>askwerk</div><div class="org">Acme</div><div class="cap">ORGANISATION</div><div class="it">Members</div><div class="it">Looks</div><div class="it">Domains</div><div class="it on">Connections</div><div class="it">API and webhooks</div></aside>
+    <div class="main">
+      <div class="crumbs">Connections › Head office › <b>Answers into the CRM</b><span class="pill ok" style="margin-left:6px">Running</span><span class="grow"></span><span class="btn">Test the last 50</span><span class="btn pri">Save version 4</span></div>
+      <div class="content split">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:15px">Surveys: Spring donor survey, Autumn update</b><span class="btn sm">Change</span></div>
+          <div class="bstep"><div class="h"><b><i>1</i>Find the person</b><span class="pill ok">found</span></div><small>in <span class="chip t">person</span> where <span class="mono">number</span> = <span class="chip">participant.externalId</span> · missing: skip and list</small></div>
+          <div class="bstep"><div class="h"><b><i>2</i>Find the mailing</b><span class="pill ok">found</span></div><small>in <span class="chip t">contact</span> of step 1 where <span class="mono">action</span> = the survey's mailing · optional</small></div>
+          <div class="bstep open"><div class="h"><b><i>3</i>Create the contact</b><span class="pill ok">ready</span></div>
+            <small>in table <b>contact</b>: 9 required columns, all set</small>
+            <div class="maprow"><span class="mono">person_id</span><span class="arr">←</span><span><span class="chip t">step 1 · id</span></span></div>
+            <div class="maprow"><span class="mono">type</span><span class="arr">←</span><span class="in sel" style="padding:4px 8px">Fixed: 19 · Survey</span></div>
+            <div class="maprow"><span class="mono">campaign_id</span><span class="arr">←</span><span><span class="chip t">step 2 · campaign_id</span></span></div>
+            <div class="maprow"><span class="mono">contact_date</span><span class="arr">←</span><span><span class="chip">response.completedAt</span></span></div>
+            <div class="maprow"><span class="mono">memo</span><span class="arr">←</span><span><span class="chip">"Askwerk " + response.id</span></span></div>
+            <small style="margin-top:8px">+ 4 more: from the survey's settings · <u>Show</u></small>
+          </div>
+          <div class="bstep"><div class="h"><b><i>4</i>Create the head</b><span class="pill ok">ready</span></div><small>in <span class="chip t">answer_head</span> for step 3 · status 2 · completed on</small></div>
+          <div class="bstep"><div class="h"><b><i>5</i>For each answer</b><span class="pill warn">2 not mapped</span></div><small>in <span class="chip t">answer_row</span> · question by code · Ja/Nein → J/N · others: as text</small></div>
+          <span class="btn">+ Add step</span>
+        </div>
+        <div class="prev">
+          <div style="display:flex;justify-content:space-between;align-items:center"><div><b>Preview with Erika Muster</b><div style="color:var(--muted);font-size:12px">response 0199…aa · answered 19.10. 09:00 · nothing is written</div></div><div style="display:flex;gap:6px"><span class="btn sm">‹</span><span class="btn sm">›</span></div></div>
+          <div class="k">contact · 1 new row</div>
+          <table class="mini"><tr><th>id</th><th>person_id</th><th>type</th><th>campaign_id</th><th>contact_date</th></tr><tr><td class="new">new</td><td>100200</td><td>19</td><td>5</td><td>19.10. 09:00</td></tr></table>
+          <div class="k">answer_head · 1 new row</div>
+          <table class="mini"><tr><th>id</th><th>contact_id</th><th>status</th><th>completed_on</th></tr><tr><td class="new">new</td><td>→ contact</td><td>2</td><td>19.10. 09:00</td></tr></table>
+          <div class="k">answer_row · 5 new rows</div>
+          <table class="mini"><tr><th>head_id</th><th>question</th><th>value</th><th>free text</th></tr>
+            <tr><td>→ head</td><td>SAT</td><td>9</td><td></td></tr><tr><td>→ head</td><td>SOURCE</td><td>1, 2</td><td>Freunde</td></tr><tr><td>→ head</td><td>POST</td><td>J</td><td></td></tr><tr><td>→ head</td><td>NEW_1</td><td></td><td>As text: Sehr gut</td></tr><tr><td>→ head</td><td>NEW_2</td><td></td><td>As text: 3</td></tr></table>
+          <div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:13px">Version 3 of the survey added 2 questions. They are written as text until you map them. <u>Map now</u></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 recipes -->
+<section class="sheet" id="recipes">
+  <h1>W48 · AWK-104 · Starting from a recipe, never from blank</h1>
+  <p class="intro">A new mapping starts from one of Askwerk's shapes, or from a recipe saved earlier, for example the one built for this kind of lead system at the last customer. Recipes are the customer's own settings and can be exported and imported as a file.</p>
+  <div class="card" style="padding:20px">
+    <div style="font:700 18px var(--display);margin-bottom:4px">New mapping for Head office · CRM database</div>
+    <div style="color:var(--graphite);font-size:13px;margin-bottom:16px">Pick a start. Every step can be changed afterwards; the preview shows the result at once.</div>
+    <div class="rgrid">
+      <div class="recipe"><h3>One table, one row per answer</h3><p>The simplest: everything in one table. Good for reports.</p><div class="shape"><span>answers</span></div><div style="margin-top:10px"><span class="tag">2 steps</span><span class="tag">no lookups</span></div></div>
+      <div class="recipe"><h3>Head and rows</h3><p>One row per response, one per answer under it.</p><div class="shape"><span>head</span>→<span>rows</span></div><div style="margin-top:10px"><span class="tag">3 steps</span></div></div>
+      <div class="recipe on"><h3>CRM style</h3><p>Find the person, create a contact, a head and the answers.</p><div class="shape"><span>person</span>→<span>contact</span>→<span>head</span>→<span>rows</span></div><div style="margin-top:10px"><span class="tag">5 steps</span><span class="tag">lookups</span></div></div>
+      <div class="recipe"><h3>Wide table</h3><p>One row per response, one column per question.</p><div class="shape"><span>responses (SAT, SOURCE, …)</span></div><div style="margin-top:10px"><span class="tag">2 steps</span><span class="tag">new questions: new columns</span></div></div>
+      <div class="recipe"><h3>Files only</h3><p>CSV or Excel per response or per day, into a folder.</p><div class="shape"><span>answers-2026-10-19.csv</span></div><div style="margin-top:10px"><span class="tag">1 step</span></div></div>
+      <div class="recipe" style="border-style:dashed"><h3>Your recipes</h3><p>Saved from earlier mappings, or imported from a file.</p><div class="shape"><span>Donor CRM, contacts and answers</span></div><div style="margin-top:10px"><span class="btn sm">Import a file</span></div></div>
+    </div>
+    <div style="margin-top:18px;display:flex;gap:8px"><span class="btn pri">Start with CRM style</span><span class="btn">Cancel</span></div>
+  </div>
+</section>
+
+<!-- 6 status -->
+<section class="sheet" id="status">
+  <h1>W48 · AWK-104 · Watching it, fixing it, going back</h1>
+  <p class="intro">What arrived, what was skipped and why, which mapping version wrote it. After a fix, the skipped or failed responses are written again with one click.</p>
+  <div class="app">
+    <aside class="side"><div class="logo"><i></i>askwerk</div><div class="org">Acme</div><div class="cap">ORGANISATION</div><div class="it">Members</div><div class="it">Looks</div><div class="it">Domains</div><div class="it on">Connections</div><div class="it">API and webhooks</div></aside>
+    <div class="main">
+      <div class="crumbs">Connections › Head office › <b>Answers into the CRM</b><span class="grow"></span><span class="btn">Pause</span><span class="btn">Edit mapping</span></div>
+      <div class="content">
+        <div class="tabs"><span class="on">Activity</span><span>Versions</span></div>
+        <div class="kpis">
+          <div class="kpi"><small>Written today</small><b>128</b></div>
+          <div class="kpi"><small>Waiting</small><b>0</b></div>
+          <div class="kpi"><small>Skipped: unknown person</small><b style="color:var(--warn)">3</b></div>
+          <div class="kpi"><small>Last run</small><b>09:01</b></div>
+        </div>
+        <div class="split">
+          <div class="card">
+            <table class="grid">
+              <tr><th>Response</th><th>Result</th><th>Version</th></tr>
+              <tr><td>Erika Muster<small>Spring donor survey · 09:00</small></td><td><span class="pill ok">Written</span><small>contact 9931 · 5 rows</small></td><td>v3</td></tr>
+              <tr><td>External ID 999999<small>Spring donor survey · 08:52</small></td><td><span class="pill warn">Skipped</span><small>no person with number 999999</small></td><td>v3</td></tr>
+              <tr><td>Jonas Berger<small>Autumn update · 08:40</small></td><td><span class="pill bad">Failed</span><small>column memo: text too long (300 > 255)</small></td><td>v3</td></tr>
+              <tr><td colspan="3"><span class="btn sm">Write the 4 skipped and failed again</span></td></tr>
+            </table>
+          </div>
+          <div class="card" style="padding:16px 18px">
+            <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Version 4 · not saved yet</b><span class="pill neu">compared with v3</span></div>
+            <div class="diff" style="margin-top:10px">
+              step 3 · memo<br><span class="r">"Askwerk " + response.id + " " + survey.title</span><br><span class="a">"Askwerk " + response.id</span><br><br>
+              step 5 · Translate<br><span class="a">+ Ja → J, Nein → N</span>
+            </div>
+            <div class="k">Earlier versions</div>
+            <div style="font-size:13px;line-height:1.9">v3 · 12.10. by Anna Berger · <u>Go back</u><br>v2 · 02.10. by Anna Berger · <u>Go back</u><br>v1 · 28.09. · from the recipe CRM style</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 files -->
+<section class="sheet" id="files">
+  <h1>W48 · AWK-104 · File deliveries: no bridge needed</h1>
+  <p class="intro">For lead systems that only exchange files, Askwerk makes the files itself and delivers them, on a schedule or per answer, by SFTP or email. It can also fetch people from an SFTP folder. This is Askwerk's "files in and out", automated.</p>
+  <div class="app">
+    <aside class="side"><div class="logo"><i></i>askwerk</div><div class="org">Acme</div><div class="cap">ORGANISATION</div><div class="it">Members</div><div class="it">Looks</div><div class="it">Domains</div><div class="it on">Connections</div><div class="it">API and webhooks</div></aside>
+    <div class="main">
+      <div class="crumbs">Organisation › <b>Connections</b><span class="grow"></span><span class="btn pri">New file delivery</span></div>
+      <div class="content">
+        <div class="tabs"><span>Systems</span><span>Bridges</span><span class="on">File deliveries</span></div>
+        <div class="split">
+          <div class="card">
+            <table class="grid">
+              <tr><th>Delivery</th><th>When</th><th>Last</th></tr>
+              <tr><td><b>Answers to the fundraising office</b><small>Excel · SFTP sftp.acme.at/inbox</small></td><td>daily 06:00</td><td><span class="pill ok">06:00 · 128 rows</span></td></tr>
+              <tr><td><b>Links for the letter mailing</b><small>CSV with QR codes · email to print@acme.at</small></td><td>when people are added</td><td><span class="pill ok">yesterday · 2,410</span></td></tr>
+              <tr><td><b>People from the lead system</b><small>fetch CSV · SFTP sftp.acme.at/outbox</small></td><td>every hour</td><td><span class="pill warn">3 lines not read</span></td></tr>
+            </table>
+          </div>
+          <div class="card" style="padding:18px 20px">
+            <div style="font:700 18px var(--display)">New file delivery</div>
+            <div class="k">What</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+              <div class="recipe on" style="padding:10px"><b style="font-size:13.5px">Answers</b><div style="font-size:12px;color:var(--graphite)">per response or per day</div></div>
+              <div class="recipe" style="padding:10px"><b style="font-size:13.5px">Personal links</b><div style="font-size:12px;color:var(--graphite)">for letters, with QR</div></div>
+              <div class="recipe" style="padding:10px"><b style="font-size:13.5px">Fetch people</b><div style="font-size:12px;color:var(--graphite)">from a CSV or Excel</div></div>
+            </div>
+            <div class="k">Survey</div><div class="in sel">Spring donor survey</div>
+            <div class="k">Format</div><div class="in sel">Excel · one row per response · labels in German</div>
+            <div class="k">Deliver to</div><div class="in sel">SFTP · sftp.acme.at/inbox</div>
+            <div class="k">When</div><div class="in sel">Daily at 06:00</div>
+            <div style="margin-top:16px;display:flex;gap:8px"><span class="btn pri">Save</span><span class="btn">Send a test file now</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const s = new URLSearchParams(location.search).get("s") || "overview";
+  document.getElementById(s)?.classList.add("on");
+</script>
+</body>
+</html>

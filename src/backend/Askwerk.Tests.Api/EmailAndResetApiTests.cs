@@ -62,9 +62,14 @@ public sealed partial class EmailAndResetApiTests(PostgresServer server)
         var signIn = await client.PostAsJsonAsync(Url("/api/app/session"), new { email = "anna@acme.at", password = "a brand new passphrase" }, Cancel);
 
         Assert.Equal(HttpStatusCode.Accepted, request.StatusCode);
-        Assert.Equal(("smtp.acme.at", "anna@acme.at", "Askwerk: Reset your password"), (smtp.Host, message.To, message.Subject));
+        Assert.Equal(("smtp.acme.at", "anna@acme.at", "Acme Surveys: Reset your password"), (smtp.Host, message.To, message.Subject));
+        Assert.Contains("<a href=", message.Html, StringComparison.Ordinal);
         Assert.True(link.Success);
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        // AWK-100: the person hears that the password changed, under the installation's name.
+        var notice = Assert.Single(factory.Emails.Sent, sent => sent.Message.Subject == "Acme Surveys: Your password was changed").Message;
+        Assert.Equal("anna@acme.at", notice.To);
+        Assert.Contains("https://surveys.acme.at/", notice.Body, StringComparison.Ordinal);
         Assert.Equal("token-invalid", (await again.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("errors").GetProperty("token")[0].GetString());
         Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
     }
@@ -98,6 +103,14 @@ public sealed partial class EmailAndResetApiTests(PostgresServer server)
     }
 
     [Fact]
+    public void Sender_WithoutANameOfItsOwn_GoesUnderTheInstallationsName()
+    {
+        Assert.Equal(("Acme Surveys", "surveys@acme.at"), (Askwerk.Api.Identity.SmtpEmailSender.MailAddress("surveys@acme.at", "Acme Surveys").DisplayName, Askwerk.Api.Identity.SmtpEmailSender.MailAddress("surveys@acme.at", "Acme Surveys").Address));
+        Assert.Equal("Survey team", Askwerk.Api.Identity.SmtpEmailSender.MailAddress("Survey team <surveys@acme.at>", "Acme Surveys").DisplayName);
+        Assert.Equal("", Askwerk.Api.Identity.SmtpEmailSender.MailAddress("surveys@acme.at", null).DisplayName);
+    }
+
+    [Fact]
     public async Task Lockout_TellsTheAccountOwnerByEmail()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -110,7 +123,7 @@ public sealed partial class EmailAndResetApiTests(PostgresServer server)
         }
 
         var (_, message) = Assert.Single(factory.Emails.Sent);
-        Assert.Equal(("anna@acme.at", "Askwerk: Sign-in paused"), (message.To, message.Subject));
+        Assert.Equal(("anna@acme.at", "Acme Surveys: Sign-in paused"), (message.To, message.Subject));
     }
 
     [Fact]

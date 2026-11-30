@@ -1,0 +1,94 @@
+{
+  "name": "A file upload takes known kinds of files, at least one, and a count of 1, 2, 3, 5 or 10; without settings it takes pictures and PDF, one file",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de"
+    ],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "Q1",
+            "type": "file",
+            "text": {
+              "de": "Bitte den Beleg anhängen"
+            },
+            "required": true
+          },
+          {
+            "id": "q2",
+            "variable": "Q2",
+            "type": "file",
+            "text": {
+              "de": "Frage 2"
+            },
+            "required": false,
+            "upload": {
+              "kinds": [
+                "pictures",
+                "pdf",
+                "office"
+              ],
+              "count": 10
+            }
+          },
+          {
+            "id": "q3",
+            "variable": "Q3",
+            "type": "file",
+            "text": {
+              "de": "Frage 3"
+            },
+            "required": false,
+            "upload": {
+              "kinds": [],
+              "count": 4
+            }
+          },
+          {
+            "id": "q4",
+            "variable": "Q4",
+            "type": "file",
+            "text": {
+              "de": "Frage 4"
+            },
+            "required": false,
+            "upload": {
+              "kinds": [
+                "pdf",
+                "video"
+              ],
+              "count": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "code": "file-kinds-missing",
+      "severity": "error",
+      "path": "pages/0/questions/2/upload/kinds"
+    },
+    {
+      "code": "file-count-invalid",
+      "severity": "error",
+      "path": "pages/0/questions/2/upload/count"
+    },
+    {
+      "code": "file-kind-unknown",
+      "severity": "error",
+      "path": "pages/0/questions/3/upload/kinds/1"
+    },
+    {
+      "code": "file-count-invalid",
+      "severity": "error",
+      "path": "pages/0/questions/3/upload/count"
+    }
+  ]
+}

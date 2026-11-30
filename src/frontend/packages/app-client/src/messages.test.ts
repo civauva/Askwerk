@@ -9,7 +9,7 @@ describe("createMessagesClient (AWK-17 step 6)", () => {
   it("lists, saves, previews and test-sends messages", async () => {
     const requests: Request[] = [];
     const answers = [
-      Response.json({ items: [{ kind: "invitation", subject: { en: "Hi" }, body: { en: "{link}" }, answerInEmail: true, isDefault: true }] }),
+      Response.json({ items: [{ kind: "invitation", subject: { en: "Hi" }, body: { en: "{link}" }, answerInEmail: true, isDefault: true }], placeholders: ["name", "link", "city"] }),
       new Response(null, { status: 204 }),
       Response.json({ subject: "Hi", html: "<table></table>", text: "Hi" }),
       new Response(null, { status: 204 }),
@@ -27,7 +27,8 @@ describe("createMessagesClient (AWK-17 step 6)", () => {
     const preview = await client.preview("invitation", { surveyId: "s1", language: "en" });
     await client.sendTest("invitation", { surveyId: "s1", language: "en" });
 
-    expect(messages[0]?.kind).toBe("invitation");
+    expect(messages.items[0]?.kind).toBe("invitation");
+    expect(messages.placeholders).toEqual(["name", "link", "city"]);
     expect(preview.html).toBe("<table></table>");
     expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([
       "GET /api/app/messages",

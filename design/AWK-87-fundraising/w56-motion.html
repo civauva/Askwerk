@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W56 survey motion</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+/* ===== The mockup's own controls (not part of the survey) ===== */
+html, body { margin: 0; }
+body { background: #e9e6e1; font: 14px/1.5 "IBM Plex Sans", system-ui, sans-serif; color: #1d1b19; }
+.mock { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 20px; background: #1d1b19; color: #eee; position: sticky; top: 0; z-index: 50; }
+.mock b { font-weight: 600; margin-right: 4px; }
+.mock .seg { display: inline-flex; background: #34302c; border-radius: 8px; padding: 3px; }
+.mock .seg button { border: 0; background: none; color: #ccc; font: 500 13px/1 "IBM Plex Sans"; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+.mock .seg button[aria-pressed="true"] { background: #fff; color: #1d1b19; }
+.mock small { color: #aaa; margin-left: auto; }
+.stage { display: grid; place-items: center; padding: 24px 16px 48px; }
+.device { width: 1200px; max-width: 100%; height: 760px; border-radius: 12px; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,.18); transition: width .45s cubic-bezier(.2,.8,.2,1); }
+.device.phone { width: 390px; height: 800px; border-radius: 36px; border: 10px solid #1d1b19; }
+
+/* ===== Looks as tokens (what a theme preset carries) ===== */
+.sv { --acc: #a8432a; --on: #fff; --bg: #fbf3ea; --surf: #fff; --tx: #2b211c; --mut: #74655b; --ln: #ead9c6; --tint: #fdf0e8;
+  --hf: "IBM Plex Serif"; --hw: 500; --case: none; --r: 14px; --rb: 99px;
+  height: 100%; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; background: var(--bg); color: var(--tx); position: relative; }
+.sv[data-look="run"] { --acc: #e8501d; --bg: #fff7ec; --tx: #1f1a17; --mut: #7a6a5e; --ln: #f0e1d2; --tint: #fff0e6; --hf: "IBM Plex Sans Condensed"; --hw: 700; --case: uppercase; --r: 12px; --rb: 10px; }
+.sv[data-look="vol"] { --acc: #0b6b5e; --bg: #f3f6f4; --tx: #1c2a27; --mut: #5e6d69; --ln: #dbe5e0; --tint: #e2f1ec; --r: 12px; --rb: 8px; }
+.sv[data-look="ap"]  { --acc: #f0a23a; --on: #1b120a; --bg: #120d09; --surf: #1d1611; --tx: #fbf4ea; --mut: #c4b39f; --ln: #3a2e24; --tint: #2a1f15; --r: 12px; --rb: 10px; }
+
+/* ===== Header and progress ===== */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 14px 28px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.org { display: flex; align-items: center; gap: 10px; font: 600 13px/1 "IBM Plex Sans"; }
+.org i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; background: var(--acc); color: var(--on); }
+.prog { flex: 1; display: flex; align-items: center; gap: 12px; margin-left: 18px; }
+.prog .track { flex: 1; height: 6px; border-radius: 6px; background: var(--ln); overflow: hidden; }
+.prog .fill { height: 100%; width: 0; background: var(--acc); border-radius: 6px; transition: width .7s cubic-bezier(.3,1.4,.5,1); }
+.prog span { font: 500 11px/1 "IBM Plex Mono"; color: var(--mut); letter-spacing: .06em; white-space: nowrap; }
+.welcome-on .prog { visibility: hidden; }
+.lang { font: 500 12px/1 "IBM Plex Sans"; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--ln); color: var(--mut); }
+.saved { font: 500 12px/1 "IBM Plex Sans"; color: var(--mut); display: flex; gap: 6px; align-items: center; opacity: 0; transition: opacity .3s; }
+.saved.show { opacity: 1; }
+.saved svg { width: 14px; height: 14px; color: var(--acc); }
+
+/* ===== Pages and transitions ===== */
+.page { display: none; }
+.page.on { display: block; }
+.qpage { max-width: 720px; margin: 0 auto; padding: 18px 28px 140px; }
+.eyebrow { font: 500 11px/1 "IBM Plex Mono"; letter-spacing: .1em; text-transform: uppercase; color: var(--acc); }
+.ptitle { font: var(--hw) 30px/1.15 var(--hf); text-transform: var(--case); margin: 12px 0 28px; }
+
+/* View Transitions (native, no library): the old page slides out, the new one in. */
+::view-transition-old(page) { animation: out .32s cubic-bezier(.4,0,.2,1) both; }
+::view-transition-new(page) { animation: in .42s cubic-bezier(.2,.8,.2,1) both; }
+.back-dir::view-transition-old(page) { animation-name: out-back; }
+.back-dir::view-transition-new(page) { animation-name: in-back; }
+@keyframes out { to { opacity: 0; transform: translateX(-40px); } }
+@keyframes in { from { opacity: 0; transform: translateX(48px); } }
+@keyframes out-back { to { opacity: 0; transform: translateX(40px); } }
+@keyframes in-back { from { opacity: 0; transform: translateX(-48px); } }
+.pages { view-transition-name: page; }
+
+/* Questions come in one after another. */
+.page.on .q { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+
+/* ===== A question ===== */
+.q { position: relative; padding: 24px 26px 26px 26px; margin-bottom: 16px; border-radius: calc(var(--r) + 4px); background: var(--surf); border: 1px solid var(--ln);
+  transition: box-shadow .35s, border-color .35s, opacity .35s, transform .35s; }
+.q.focus { border-color: color-mix(in srgb, var(--acc) 55%, var(--ln)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 12%, transparent), 0 14px 32px rgba(0,0,0,.08); }
+.dim .q:not(.focus) { opacity: .5; }
+.qhead { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; margin-bottom: 18px; }
+.num { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 "IBM Plex Sans"; color: var(--acc); background: var(--tint); position: relative; transition: background .3s, color .3s; }
+.num svg { position: absolute; width: 16px; height: 16px; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .4s .1s ease-out; }
+.q.done .num { background: var(--acc); color: transparent; }
+.q.done .num svg { stroke-dashoffset: 0; color: var(--on); }
+.qt { font: var(--hw) 21px/1.3 var(--hf); text-transform: var(--case); margin: 2px 0 4px; }
+.qd { font-size: 13.5px; color: var(--mut); margin: 0; }
+.req { color: var(--acc); }
+
+/* Choice tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile { position: relative; display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 14px 14px 13px; border-radius: var(--r); border: 1.5px solid var(--ln); background: var(--surf); color: var(--tx); font: 500 14px/1.3 "IBM Plex Sans"; cursor: pointer;
+  transition: border-color .2s, background .2s, transform .15s, box-shadow .2s; }
+.tile:hover { border-color: color-mix(in srgb, var(--acc) 50%, var(--ln)); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,.07); }
+.tile:active { transform: scale(.97); }
+.tile svg.ic { width: 24px; height: 24px; color: var(--acc); }
+.tile small { color: var(--mut); font-size: 12px; font-weight: 400; }
+.tile .key { position: absolute; top: 10px; right: 10px; font: 500 10px/1 "IBM Plex Mono"; color: var(--mut); border: 1px solid var(--ln); border-radius: 4px; padding: 3px 5px; }
+.tile[aria-checked="true"] { border-color: var(--acc); background: var(--tint); box-shadow: inset 0 0 0 1px var(--acc); }
+.tile[aria-checked="true"] .key { background: var(--acc); color: var(--on); border-color: var(--acc); }
+.tile[aria-checked="true"] svg.ic { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop { 40% { transform: scale(1.25); } }
+
+/* Scale 1–5 with a sliding marker */
+.scale { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--tint); border-radius: var(--rb); padding: 4px; }
+.scale .mk { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5); border-radius: var(--rb); background: var(--acc); box-shadow: 0 4px 12px color-mix(in srgb, var(--acc) 40%, transparent); transform: translateX(calc(var(--v, 0) * 100%)); opacity: 0; transition: transform .45s cubic-bezier(.3,1.3,.5,1), opacity .2s; }
+.scale.set .mk { opacity: 1; }
+.scale button { position: relative; z-index: 1; border: 0; background: none; padding: 13px 0; font: 600 16px/1 "IBM Plex Sans"; color: var(--mut); cursor: pointer; border-radius: var(--rb); transition: color .3s; }
+.scale button[aria-checked="true"] { color: var(--on); }
+.ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); margin-top: 8px; }
+
+/* 0–10 recommendation, colour from red to green */
+.nps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px; }
+.nps button { border: 1.5px solid var(--ln); background: var(--surf); color: var(--tx); border-radius: 8px; padding: 11px 0; font: 600 14px/1 "IBM Plex Sans"; cursor: pointer; transition: transform .15s, background .2s, color .2s; }
+.nps button:hover { transform: translateY(-2px); }
+.nps button[aria-checked="true"] { background: hsl(calc(var(--n) * 12), 62%, 46%); border-color: transparent; color: #fff; transform: scale(1.1); }
+
+/* Chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1.5px solid var(--ln); background: var(--surf); color: var(--tx); border-radius: 99px; padding: 9px 15px; font: 500 14px/1 "IBM Plex Sans"; cursor: pointer; display: inline-flex; align-items: center; gap: 0; transition: all .25s cubic-bezier(.3,1.3,.5,1); }
+.chip::before { content: "✓"; width: 0; overflow: hidden; font-weight: 700; transition: width .25s, margin .25s; }
+.chip[aria-checked="true"] { border-color: var(--acc); background: var(--tint); color: var(--acc); font-weight: 600; }
+.chip[aria-checked="true"]::before { width: 1em; margin-right: 5px; }
+
+/* Slider */
+.slider { position: relative; padding-top: 30px; }
+.slider input { width: 100%; appearance: none; -webkit-appearance: none; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--acc) var(--p, 40%), var(--ln) var(--p, 40%)); outline: none; }
+.slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--surf); border: 3px solid var(--acc); box-shadow: 0 2px 8px rgba(0,0,0,.2); cursor: grab; transition: transform .15s; }
+.slider input:active::-webkit-slider-thumb { transform: scale(1.15); }
+.slider input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--surf); border: 3px solid var(--acc); }
+.slider .bub { position: absolute; top: 0; left: var(--p, 40%); transform: translateX(-50%); background: var(--tx); color: var(--bg); font: 600 12px/1 "IBM Plex Sans"; padding: 6px 9px; border-radius: 7px; white-space: nowrap; transition: left .05s; }
+.ticks { display: flex; justify-content: space-between; font: 500 11px/1 "IBM Plex Mono"; color: var(--mut); margin-top: 10px; }
+
+/* Ranking with smooth reorder (FLIP) */
+.rank { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rank li { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; align-items: center; padding: 11px 12px 11px 14px; border-radius: var(--r); border: 1.5px solid var(--ln); background: var(--surf); font-size: 15px; }
+.rank b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--tint); color: var(--acc); }
+.rank li:first-child b { background: var(--acc); color: var(--on); }
+.rank .mv { display: flex; gap: 4px; }
+.rank .mv button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--ln); background: none; color: var(--tx); cursor: pointer; font-size: 14px; }
+.rank .mv button:hover { background: var(--tint); }
+
+/* Text with a live count */
+.field { position: relative; }
+.field textarea { width: 100%; box-sizing: border-box; min-height: 96px; resize: vertical; border: 1.5px solid var(--ln); border-radius: var(--r); background: var(--surf); color: var(--tx); padding: 14px; font: 15px/1.5 "IBM Plex Sans"; transition: border-color .2s, box-shadow .2s; }
+.field textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 14%, transparent); }
+.field .cnt { position: absolute; right: 12px; bottom: 12px; font: 500 11px/1 "IBM Plex Mono"; color: var(--mut); }
+
+/* Consent switch */
+.consent { display: flex; gap: 14px; align-items: center; cursor: pointer; font-size: 14.5px; }
+.sw { flex: none; width: 46px; height: 26px; border-radius: 26px; background: var(--ln); position: relative; transition: background .25s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.3,1.5,.5,1); }
+.consent[aria-checked="true"] .sw { background: var(--acc); }
+.consent[aria-checked="true"] .sw::after { transform: translateX(20px); }
+
+/* Footer with the buttons, sticky */
+.foot { position: sticky; bottom: 0; z-index: 4; display: flex; justify-content: space-between; align-items: center; max-width: 720px; margin: -120px auto 0; padding: 18px 28px 22px; background: linear-gradient(transparent, var(--bg) 40%); }
+.foot[hidden] { display: none; }
+.btn { display: inline-flex; align-items: center; gap: 10px; border: 0; cursor: pointer; font: 600 15px/1 "IBM Plex Sans"; padding: 15px 24px; border-radius: var(--rb); background: var(--acc); color: var(--on); box-shadow: 0 6px 16px color-mix(in srgb, var(--acc) 30%, transparent); transition: transform .15s, box-shadow .2s; }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px color-mix(in srgb, var(--acc) 38%, transparent); }
+.btn:active { transform: scale(.97); }
+.btn .ar { transition: transform .2s; }
+.btn:hover .ar { transform: translateX(4px); }
+.btn.ghost { background: none; color: var(--mut); box-shadow: none; padding: 15px 6px; }
+.hint { font: 500 11px/1 "IBM Plex Mono"; color: var(--mut); }
+.hint kbd { border: 1px solid var(--ln); border-radius: 4px; padding: 2px 5px; font: inherit; }
+.sv[data-look="run"] .btn { background: var(--tx); color: #fff; box-shadow: none; text-transform: uppercase; letter-spacing: .04em; font-family: "IBM Plex Sans Condensed"; font-size: 16px; }
+.sv[data-look="run"] .btn.ghost { background: none; color: var(--mut); }
+
+/* ===== Welcome pages (one per look) ===== */
+.w { min-height: calc(760px - 58px); display: none; }
+.sv[data-look="hope"] .w.hope, .sv[data-look="run"] .w.run, .sv[data-look="vol"] .w.vol, .sv[data-look="ap"] .w.ap { display: grid; }
+.lead { font-size: 17px; line-height: 1.55; color: var(--mut); margin: 0 0 26px; max-width: 30em; }
+.facts { display: flex; gap: 20px; flex-wrap: wrap; list-style: none; margin: 0 0 30px; padding: 0; font-size: 13.5px; color: var(--mut); }
+.facts li { display: flex; gap: 7px; align-items: center; }
+.facts svg, .tile svg, .num svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.facts svg { width: 17px; height: 17px; color: var(--acc); }
+.w h1 { margin: 16px 0 16px; }
+.w .in > * { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+.w .in > :nth-child(2) { animation-delay: .08s; } .w .in > :nth-child(3) { animation-delay: .16s; } .w .in > :nth-child(4) { animation-delay: .24s; } .w .in > :nth-child(5) { animation-delay: .32s; } .w .in > :nth-child(6) { animation-delay: .4s; }
+
+/* Hope: photo half with a slow drift (Ken Burns), text half */
+.w.hope { grid-template-columns: 52% 48%; margin-top: -58px; min-height: 760px; }
+.w.hope .pic { position: relative; overflow: hidden; }
+.w.hope .pic div { position: absolute; inset: -4%; background: url(img/charity-61705068.webp) 40% 50%/cover; animation: drift 22s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: scale(1.08) translate(-1.5%, -1%); } }
+.w.hope .pic p { position: absolute; left: 32px; right: 32px; bottom: 28px; margin: 0; color: #fff; font: italic 400 19px/1.45 "IBM Plex Serif"; text-shadow: 0 1px 12px rgba(0,0,0,.4); }
+.w.hope .in { padding: 110px 52px 40px; align-self: center; }
+.w.hope h1 { font: 500 44px/1.1 "IBM Plex Serif"; }
+
+/* Run: race bib that drops in, figures that count up */
+.w.run { place-items: center; align-content: center; gap: 40px; margin-top: -58px; min-height: 760px; padding-top: 58px; box-sizing: border-box;
+  background: repeating-linear-gradient(-58deg, transparent 0 46px, rgba(255,255,255,.16) 46px 54px), linear-gradient(135deg, #ffb21d, #ff7a1a 55%, #e8501d); background-size: 200% 200%, 100%; animation: stripes 30s linear infinite; }
+@keyframes stripes { to { background-position: 400px 0, 0 0; } }
+.bib { position: relative; width: min(540px, 100%); box-sizing: border-box; background: #fff; border-radius: 14px; padding: 26px 36px 30px; box-shadow: 0 24px 48px rgba(120,40,0,.28); text-align: center; animation: drop .9s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-60px) rotate(-8deg); } to { transform: rotate(-1.2deg); } }
+.bib::before, .bib::after { content: ""; position: absolute; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: #d9cfc6; box-shadow: inset 0 2px 2px rgba(0,0,0,.25); }
+.bib::before { left: 16px; } .bib::after { right: 16px; }
+.bib .band { display: flex; justify-content: space-between; font: 700 12px/1 "IBM Plex Sans Condensed"; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); padding: 0 12px 14px; border-bottom: 2px dashed #f1d2c3; }
+.bib .no { font: 700 104px/.9 "IBM Plex Sans Condensed"; margin: 18px 0 8px; }
+.bib h1 { font: 700 30px/1.1 "IBM Plex Sans Condensed"; text-transform: uppercase; margin: 0 0 8px; }
+.bib p { color: #6a5d55; margin: 0 auto 20px; max-width: 25em; }
+.stats { display: flex; color: #fff; }
+.stats div { padding: 0 28px; text-align: center; border-left: 1px solid rgba(255,255,255,.4); }
+.stats div:first-child { border: 0; }
+.stats b { display: block; font: 700 30px/1 "IBM Plex Sans Condensed"; font-variant-numeric: tabular-nums; }
+.stats span { font: 500 11px/1 "IBM Plex Mono"; letter-spacing: .08em; text-transform: uppercase; }
+
+/* Giving: a letter that unfolds, a stamp that lands */
+.w.vol { place-items: center; margin-top: -58px; min-height: 760px; padding: 70px 20px 30px; box-sizing: border-box; background: radial-gradient(1200px 500px at 85% -10%, #138272 0, transparent 60%), #0b6b5e; }
+.letter { position: relative; width: min(660px, 100%); box-sizing: border-box; background: #fffdf8; color: #1c2a27; border-radius: 4px; padding: 44px 52px 40px; box-shadow: 0 30px 60px rgba(0,30,25,.35); transform-origin: top; animation: unfold .8s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes unfold { from { opacity: 0; transform: perspective(900px) rotateX(-24deg) translateY(20px); } }
+.letter::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: repeating-linear-gradient(90deg, #d9534f 0 22px, transparent 22px 30px, #2f6fa7 30px 52px, transparent 52px 60px); }
+.stamp { position: absolute; right: 40px; top: 34px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid var(--acc); color: var(--acc); display: grid; place-items: center; text-align: center; font: 700 11px/1.2 "IBM Plex Sans Condensed"; letter-spacing: .08em; text-transform: uppercase; animation: stamp .5s .7s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes stamp { from { opacity: 0; transform: scale(2.2) rotate(-20deg); } to { transform: rotate(10deg); } }
+.stamp b { display: block; font-size: 28px; letter-spacing: 0; }
+.letter h1 { font: italic 400 48px/1.05 "IBM Plex Serif"; color: var(--acc); }
+.letter p { font: 400 17px/1.6 "IBM Plex Serif"; margin: 0 0 14px; max-width: 30em; }
+.letter .sign { font-style: italic; color: #5e6d69; font-size: 15px; margin: 16px 0 24px; }
+
+/* Candlelight: photo with flicker, goal bar that fills */
+.w.ap { margin-top: -58px; min-height: 760px; position: relative; align-items: center; }
+.w.ap .pic { position: absolute; inset: 0; background: url(img/charity-62156601.webp) 50% 60%/cover; animation: flicker 5s ease-in-out infinite; }
+@keyframes flicker { 50% { filter: brightness(1.12) saturate(1.1); } 70% { filter: brightness(.96); } }
+.w.ap .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,13,9,.95), rgba(18,13,9,.8) 42%, rgba(18,13,9,.15) 80%); }
+.w.ap .in { position: relative; max-width: 470px; padding: 80px 56px 40px; }
+.w.ap h1 { font: 500 48px/1.06 "IBM Plex Serif"; }
+.goal { margin: 0 0 28px; }
+.goal .t { height: 10px; border-radius: 10px; background: rgba(255,255,255,.14); overflow: hidden; }
+.goal .t i { display: block; height: 100%; width: 0; border-radius: 10px; background: linear-gradient(90deg, #e0782a, #f7c15b); box-shadow: 0 0 18px rgba(247,193,91,.6); transition: width 1.6s cubic-bezier(.2,.8,.2,1) .4s; }
+.goal .n { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13.5px; color: var(--mut); }
+.goal .n b { color: var(--tx); font-size: 17px; font-variant-numeric: tabular-nums; }
+
+/* ===== Thank you ===== */
+.end { text-align: center; padding: 80px 28px; max-width: 560px; margin: 0 auto; position: relative; }
+.end .ring { width: 96px; height: 96px; margin: 0 auto 26px; }
+.end .ring circle { fill: none; stroke: var(--acc); stroke-width: 4; stroke-dasharray: 290; stroke-dashoffset: 290; }
+.end .ring path { fill: none; stroke: var(--acc); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 60; stroke-dashoffset: 60; }
+.page.on .ring circle { animation: draw .8s .2s ease-out forwards; }
+.page.on .ring path { animation: draw .5s .85s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.end h2 { font: var(--hw) 36px/1.15 var(--hf); text-transform: var(--case); margin: 0 0 12px; }
+.end p { color: var(--mut); font-size: 16px; margin: 0 0 22px; }
+.burst { position: absolute; left: 50%; top: 128px; width: 0; height: 0; pointer-events: none; }
+.burst i { position: absolute; width: 8px; height: 12px; border-radius: 2px; background: var(--c); opacity: 0; }
+.page.on .burst i { animation: fly 1.1s cubic-bezier(.2,.7,.3,1) forwards; animation-delay: .9s; }
+@keyframes fly { 0% { opacity: 1; transform: translate(0,0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rt)); } }
+
+/* ===== Phone ===== */
+.device.phone .w.hope { grid-template-columns: 1fr; grid-template-rows: 300px auto; }
+.device.phone .w.hope .in { padding: 26px 24px 30px; }
+.device.phone .w.hope h1, .device.phone .w.ap h1, .device.phone .letter h1 { font-size: 32px; }
+.device.phone .w.ap .in { padding: 90px 24px 30px; }
+.device.phone .letter { padding: 36px 24px 28px; }
+.device.phone .stamp { width: 70px; height: 70px; right: 16px; top: 16px; }
+.device.phone .stamp b { font-size: 20px; }
+.device.phone .bib .no { font-size: 76px; }
+.device.phone .stats div { padding: 0 12px; }
+.device.phone .stats b { font-size: 21px; }
+.device.phone .bar { padding: 12px 16px; }
+.device.phone .org span, .device.phone .saved, .device.phone .hint { display: none; }
+.device.phone .qpage { padding: 10px 14px 140px; }
+.device.phone .q { padding: 20px 18px; }
+.device.phone .nps { grid-template-columns: repeat(6, 1fr); }
+.device.phone .foot { padding: 14px 16px 18px; }
+.device.phone .btn { flex: 1; justify-content: center; }
+.device.phone .btn.ghost { flex: none; }
+
+/* Less motion when the person asks for it, or with the switch above */
+@media (prefers-reduced-motion: reduce) { .sv *, .sv *::before, .sv *::after { animation: none !important; transition: none !important; } }
+.calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+.calm .w .in > *, .calm .bib, .calm .letter, .calm .q { opacity: 1 !important; }
+</style>
+</head>
+<body>
+<div class="mock">
+  <b>Look</b>
+  <span class="seg" id="looks"><button aria-pressed="true" data-v="hope">Hope · donors</button><button aria-pressed="false" data-v="run">Finish line · run</button><button aria-pressed="false" data-v="vol">Giving · volunteers</button><button aria-pressed="false" data-v="ap">Candlelight · appeal</button></span>
+  <b>Screen</b>
+  <span class="seg" id="screen"><button aria-pressed="true" data-v="desk">Desktop</button><button aria-pressed="false" data-v="phone">Phone</button></span>
+  <b>Motion</b>
+  <span class="seg" id="motion"><button aria-pressed="true" data-v="on">On</button><button aria-pressed="false" data-v="calm">Reduced</button></span>
+  <small>W56 mockup · click through it · keys 1–9 choose, Enter goes on</small>
+</div>
+
+<div class="stage"><div class="device" id="device">
+<div class="sv welcome-on" id="sv" data-look="hope">
+  <div class="bar">
+    <span class="org"><i id="mark">HH</i><span id="orgname">Helping Hands Foundation</span></span>
+    <div class="prog"><div class="track"><div class="fill" id="fill"></div></div><span id="plabel">1 of 3</span></div>
+    <span class="saved" id="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>Saved</span>
+    <span class="lang">EN ▾</span>
+  </div>
+
+  <div class="pages" id="pages">
+  <!-- Welcome -->
+  <section class="page on" data-p="0">
+    <div class="w hope"><div class="pic"><div></div><p>“Every gift reaches a family in our town.”</p></div>
+      <div class="in"><div class="eyebrow">For our donors · 2026</div><h1>How was your giving experience?</h1>
+        <p class="lead">Thank you for standing with us. Three short pages help us make giving simple and every thank-you personal.</p>
+        <ul class="facts"><li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3 minutes</li><li><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>8 questions</li><li><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Anonymous</li></ul>
+        <div><button class="btn" data-go="1">Start the survey <span class="ar">→</span></button></div></div></div>
+    <div class="w run"><div class="bib"><div class="band"><span>Benefit run 2026</span><span>Riverside park</span></div><div class="no">0427</div><h1>How was the run?</h1><p>Thank you for running, walking, cheering and giving. Eight quick questions, so next year is even better.</p><button class="btn" data-go="1">Start · 3 min <span class="ar">→</span></button></div>
+      <div class="stats"><div><b data-count="1240">0</b><span>runners</span></div><div><b data-count="8600" data-suffix=" km">0</b><span>together</span></div><div><b data-count="48300" data-prefix="€">0</b><span>raised</span></div></div></div>
+    <div class="w vol"><div class="letter"><div class="stamp"><div><b>140</b>helpers<br>2026</div></div><div class="eyebrow">To everyone who helps</div><h1>Thank you.</h1>
+      <p>This year, 140 of you gave 6,200 hours: shopping runs, homework clubs, Sunday lunches.</p><p>Tell us what keeps you going and what is missing. It is anonymous and takes about three minutes.</p>
+      <p class="sign">— Mara and the coordination team</p><button class="btn" data-go="1">Start the survey <span class="ar">→</span></button></div></div>
+    <div class="w ap"><div class="pic"></div><div class="in"><div class="eyebrow">Winter appeal 2026</div><h1>No one should spend this winter in the cold.</h1>
+      <p class="lead">Before our appeal starts, tell us what matters most to you. Eight questions, two minutes.</p>
+      <div class="goal"><div class="t"><i id="goal"></i></div><div class="n"><span><b data-count="31200" data-prefix="€">€0</b> raised so far</span><span>Goal €50,000</span></div></div>
+      <div><button class="btn" data-go="1">Have your say <span class="ar">→</span></button></div></div></div>
+  </section>
+
+  <!-- Page 1 -->
+  <section class="page" data-p="1"><div class="qpage">
+    <div class="eyebrow">Page 1 of 3</div><h2 class="ptitle" data-t1>Your gift</h2>
+    <div class="q" style="--i:0" data-auto>
+      <div class="qhead"><span class="num">1<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt" data-q1>How did you give? <span class="req">*</span></p><p class="qd">Choose the way you used most.</p></div></div>
+      <div class="tiles" role="radiogroup" data-opts1>
+        <button class="tile" role="radio" aria-checked="false"><span class="key">1</span><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Online form<br><small>On our website</small></span></button>
+        <button class="tile" role="radio" aria-checked="false"><span class="key">2</span><svg class="ic" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg><span>Bank transfer<br><small>Once or by order</small></span></button>
+        <button class="tile" role="radio" aria-checked="false"><span class="key">3</span><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></svg><span>Direct debit<br><small>Every month</small></span></button>
+        <button class="tile" role="radio" aria-checked="false"><span class="key">4</span><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8 9.5 8z"/></svg><span>At an event<br><small>Run, fair, concert</small></span></button>
+      </div>
+    </div>
+    <div class="q" style="--i:1" data-auto>
+      <div class="qhead"><span class="num">2<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt" data-q2>How easy was it? <span class="req">*</span></p><p class="qd">1 is hard, 5 is effortless.</p></div></div>
+      <div class="scale" role="radiogroup"><span class="mk"></span><button role="radio" aria-checked="false">1</button><button role="radio" aria-checked="false">2</button><button role="radio" aria-checked="false">3</button><button role="radio" aria-checked="false">4</button><button role="radio" aria-checked="false">5</button></div>
+      <div class="ends"><span>Hard</span><span>Effortless</span></div>
+    </div>
+    <div class="q" style="--i:2" data-auto>
+      <div class="qhead"><span class="num">3<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">How likely are you to recommend us to a friend?</p><p class="qd">0 is not at all, 10 is very likely.</p></div></div>
+      <div class="nps" role="radiogroup"></div>
+      <div class="ends"><span>Not at all</span><span>Very likely</span></div>
+    </div>
+  </div></section>
+
+  <!-- Page 2 -->
+  <section class="page" data-p="2"><div class="qpage">
+    <div class="eyebrow">Page 2 of 3</div><h2 class="ptitle">You and us</h2>
+    <div class="q" style="--i:0">
+      <div class="qhead"><span class="num">4<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">What should we tell you more about?</p><p class="qd">Pick all that apply.</p></div></div>
+      <div class="chips" role="group"><button class="chip" aria-checked="false">Where the money goes</button><button class="chip" aria-checked="false">Families we helped</button><button class="chip" aria-checked="false">Events</button><button class="chip" aria-checked="false">Volunteering</button><button class="chip" aria-checked="false">Tax receipts</button><button class="chip" aria-checked="false">Our team</button></div>
+    </div>
+    <div class="q" style="--i:1">
+      <div class="qhead"><span class="num">5<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">How often would you like to hear from us?</p><p class="qd">Emails per year.</p></div></div>
+      <div class="slider"><span class="bub" id="bub">4 a year</span><input type="range" min="0" max="12" value="4" id="range" aria-label="Emails per year"></div>
+      <div class="ticks"><span>Never</span><span>3</span><span>6</span><span>9</span><span>Monthly</span></div>
+    </div>
+    <div class="q" style="--i:2">
+      <div class="qhead"><span class="num">6<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">Which help matters most to you?</p><p class="qd">Move them up or down, the most important first.</p></div></div>
+      <ol class="rank" id="rank">
+        <li><b>1</b><span>Warm meals</span><span class="mv"><button aria-label="Up">↑</button><button aria-label="Down">↓</button></span></li>
+        <li><b>2</b><span>A bed for the night</span><span class="mv"><button aria-label="Up">↑</button><button aria-label="Down">↓</button></span></li>
+        <li><b>3</b><span>Help with school</span><span class="mv"><button aria-label="Up">↑</button><button aria-label="Down">↓</button></span></li>
+        <li><b>4</b><span>Someone to talk to</span><span class="mv"><button aria-label="Up">↑</button><button aria-label="Down">↓</button></span></li>
+      </ol>
+    </div>
+  </div></section>
+
+  <!-- Page 3 -->
+  <section class="page" data-p="3"><div class="qpage">
+    <div class="eyebrow">Page 3 of 3</div><h2 class="ptitle">One more thing</h2>
+    <div class="q" style="--i:0">
+      <div class="qhead"><span class="num">7<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">What could we do better?</p><p class="qd">Optional. A sentence is plenty.</p></div></div>
+      <div class="field"><textarea id="ta" maxlength="500" placeholder="Write here…"></textarea><span class="cnt" id="cnt">0 / 500</span></div>
+    </div>
+    <div class="q" style="--i:1">
+      <div class="qhead"><span class="num">8<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span><div><p class="qt">May we show you what your answers changed?</p><p class="qd">By email, at most twice. You can say no any time.</p></div></div>
+      <div class="consent" role="switch" aria-checked="false" tabindex="0" id="consent"><span class="sw"></span><span>Yes, tell me what changed</span></div>
+    </div>
+  </div></section>
+
+  <!-- Thank you -->
+  <section class="page" data-p="4"><div class="end">
+    <div class="burst" id="burst"></div>
+    <svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><path d="M30 52l14 14 27-30"/></svg>
+    <h2 data-thanks>Thank you!</h2>
+    <p>Your answers are in. They go straight to the team and help shape next year.</p>
+    <button class="btn ghost" data-go="0">↺ Start the preview again</button>
+  </div></section>
+  </div>
+
+  <div class="foot" id="foot" hidden>
+    <button class="btn ghost" id="back">← Back</button>
+    <span class="hint"><kbd>Enter</kbd> to go on</span>
+    <button class="btn" id="next">Next <span class="ar">→</span></button>
+  </div>
+</div>
+</div></div>
+
+<script>
+const sv = document.getElementById("sv"), dev = document.getElementById("device"), foot = document.getElementById("foot");
+const LOOKS = {
+  hope: { mark: "HH", org: "Helping Hands Foundation", t1: "Your gift", q1: "How did you give?", thanks: "Thank you for giving!" },
+  run: { mark: "H2", org: "Hilfe Hoch Zwei · Benefit run", t1: "Your day", q1: "How did you take part?", thanks: "You crossed the finish line!" },
+  vol: { mark: "LN", org: "Lindenhof Neighbourhood Help", t1: "You and us", q1: "How did you start helping?", thanks: "Thank you, really." },
+  ap: { mark: "NW", org: "Northtown Warm Room", t1: "What matters to you", q1: "How did you hear about us?", thanks: "Thank you for keeping someone warm." },
+};
+let page = 0, calm = false;
+const pages = [...document.querySelectorAll(".page")];
+
+function seg(id, fn) { document.getElementById(id).addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of b.parentNode.children) x.setAttribute("aria-pressed", x === b); fn(b.dataset.v); }); }
+seg("looks", (v) => { sv.dataset.look = v; const l = LOOKS[v]; mark.textContent = l.mark; orgname.textContent = l.org;
+  document.querySelector("[data-t1]").textContent = l.t1; document.querySelector("[data-q1]").firstChild.textContent = l.q1 + " "; document.querySelector("[data-thanks]").textContent = l.thanks; reset(); go(0, true); });
+seg("screen", (v) => dev.classList.toggle("phone", v === "phone"));
+seg("motion", (v) => { calm = v === "calm"; sv.classList.toggle("calm", calm); });
+
+/* A fresh start when the look changes. */
+function reset() {
+  document.querySelectorAll(".q.done").forEach((q) => q.classList.remove("done"));
+  document.querySelectorAll("[aria-checked=true]").forEach((x) => x.setAttribute("aria-checked", "false"));
+  document.querySelectorAll(".scale").forEach((g) => g.classList.remove("set"));
+  ta.value = ""; cnt.textContent = "0 / 500";
+}
+/* Page switching: View Transitions where the browser has them, a plain switch otherwise. */
+function go(n, instant) {
+  if (n === page && !instant) return;
+  const back = n < page;
+  const swap = () => {
+    pages.forEach((p, i) => p.classList.toggle("on", i === n));
+    page = n; sv.scrollTop = 0;
+    sv.classList.toggle("welcome-on", n === 0);
+    foot.hidden = n === 0 || n === 4;
+    document.getElementById("next").innerHTML = n === 3 ? 'Send <span class="ar">→</span>' : (sv.dataset.look === "run" ? 'Next km <span class="ar">→</span>' : 'Next <span class="ar">→</span>');
+    fill.style.width = n === 0 ? "0" : Math.min(n, 3) / 3 * 100 + "%"; plabel.textContent = `${Math.min(n, 3)} of 3`;
+    if (n === 0) welcome(); if (n === 4) burst();
+    focusFirst();
+  };
+  if (document.startViewTransition && !calm && !instant) {
+    document.documentElement.classList.toggle("back-dir", back);
+    document.startViewTransition(swap);
+  } else swap();
+}
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-go]"); if (g) go(+g.dataset.go); });
+next.onclick = () => go(page + 1); back.onclick = () => go(page - 1);
+
+/* Count-up figures and the goal bar on the welcome page. */
+function welcome() {
+  const look = sv.dataset.look;
+  document.querySelectorAll(`.w.${look} [data-count]`).forEach((el) => {
+    const to = +el.dataset.count, pre = el.dataset.prefix || "", suf = el.dataset.suffix || "", t0 = performance.now(), d = calm ? 1 : 1400;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = pre + Math.round(to * e).toLocaleString("en") + suf; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  goal.style.width = "0"; requestAnimationFrame(() => requestAnimationFrame(() => (goal.style.width = "62%")));
+}
+
+/* The question in focus; answered ones get a check. */
+function setFocus(q) { document.querySelectorAll(".q.focus").forEach((x) => x.classList.remove("focus")); if (q) q.classList.add("focus"); }
+function focusFirst() { const q = pages[page].querySelector(".q:not(.done)") || pages[page].querySelector(".q"); setFocus(q); }
+let savedTimer;
+function answered(q) {
+  q.classList.add("done");
+  saved.classList.add("show"); clearTimeout(savedTimer); savedTimer = setTimeout(() => saved.classList.remove("show"), 1600);
+  if (q.hasAttribute("data-auto")) { /* A single choice moves on by itself. */
+    const nxt = q.nextElementSibling;
+    setTimeout(() => { if (nxt && nxt.classList.contains("q")) { setFocus(nxt); const r = nxt.getBoundingClientRect(), v = sv.getBoundingClientRect(); sv.scrollTo({ top: sv.scrollTop + r.top - v.top - (sv.clientHeight - r.height) / 2, behavior: calm ? "auto" : "smooth" }); } }, 380);
+  }
+}
+document.addEventListener("pointerdown", (e) => { const q = e.target.closest(".q"); if (q) setFocus(q); });
+sv.addEventListener("scroll", () => { /* The question nearest the middle is in focus while scrolling. */
+  const mid = sv.getBoundingClientRect().top + sv.clientHeight / 2; let best, bd = 1e9;
+  pages[page].querySelectorAll(".q").forEach((q) => { const r = q.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = q; } });
+  if (best && !best.classList.contains("focus")) setFocus(best);
+}, { passive: true });
+
+/* Single choices: tiles, scale, 0–10. */
+const nps = document.querySelector(".nps");
+for (let i = 0; i <= 10; i++) { const b = document.createElement("button"); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false"); b.style.setProperty("--n", i); b.textContent = i; nps.append(b); }
+document.querySelectorAll("[role=radiogroup]").forEach((g) => g.addEventListener("click", (e) => {
+  const b = e.target.closest("[role=radio]"); if (!b) return;
+  const opts = [...g.querySelectorAll("[role=radio]")];
+  opts.forEach((o) => o.setAttribute("aria-checked", o === b));
+  if (g.classList.contains("scale")) { g.classList.add("set"); g.style.setProperty("--v", opts.indexOf(b)); }
+  answered(g.closest(".q"));
+}));
+document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => { c.setAttribute("aria-checked", c.getAttribute("aria-checked") !== "true"); answered(c.closest(".q")); }));
+
+/* Keys: 1–9 choose in the focused question, Enter goes on. */
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA") return;
+  if (e.key === "Enter" && page > 0 && page < 4) { e.preventDefault(); go(page + 1); return; }
+  const q = document.querySelector(".page.on .q.focus"); if (!q || !/^[0-9]$/.test(e.key)) return;
+  const opts = q.querySelectorAll("[role=radio], .chip"); const o = opts[q.querySelector(".nps") ? +e.key : +e.key - 1]; if (o) o.click();
+});
+
+/* Slider with its bubble. */
+const range = document.getElementById("range");
+const paint = () => { const p = range.value / 12 * 100; range.parentNode.style.setProperty("--p", `calc(${p}% + ${(0.5 - p / 100) * 26}px)`); range.style.setProperty("--p", p + "%");
+  bub.textContent = +range.value === 0 ? "Never" : +range.value === 12 ? "Monthly" : `${range.value} a year`; };
+range.addEventListener("input", () => { paint(); }); range.addEventListener("change", () => answered(range.closest(".q"))); paint();
+
+/* Ranking: items glide to their new place (FLIP). */
+rank.addEventListener("click", (e) => {
+  const b = e.target.closest(".mv button"); if (!b) return;
+  const li = b.closest("li"), items = [...rank.children], first = new Map(items.map((x) => [x, x.getBoundingClientRect().top]));
+  if (b.getAttribute("aria-label") === "Up" && li.previousElementSibling) rank.insertBefore(li, li.previousElementSibling);
+  else if (b.getAttribute("aria-label") === "Down" && li.nextElementSibling) rank.insertBefore(li.nextElementSibling, li);
+  [...rank.children].forEach((x, i) => { x.querySelector("b").textContent = i + 1; const dy = first.get(x) - x.getBoundingClientRect().top;
+    if (dy && !calm) x.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+  answered(rank.closest(".q"));
+});
+
+/* Text count, consent switch. */
+ta.addEventListener("input", () => { cnt.textContent = `${ta.value.length} / 500`; if (ta.value.length === 1) answered(ta.closest(".q")); });
+consent.addEventListener("click", () => { consent.setAttribute("aria-checked", consent.getAttribute("aria-checked") !== "true"); answered(consent.closest(".q")); });
+
+/* A small burst of the look's colours on the thank-you page (24 bits of CSS, no library). */
+function burst() {
+  const b = document.getElementById("burst"); b.innerHTML = "";
+  const cs = getComputedStyle(sv), cols = [cs.getPropertyValue("--acc"), cs.getPropertyValue("--ln"), "#f7c15b", cs.getPropertyValue("--tx")];
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r = 120 + Math.random() * 90, el = document.createElement("i");
+    el.style.cssText = `--c:${cols[i % 4]};--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r + 60}px;--rt:${Math.random() * 540 - 270}deg`; b.append(el); }
+}
+welcome();
+</script>
+</body>
+</html>

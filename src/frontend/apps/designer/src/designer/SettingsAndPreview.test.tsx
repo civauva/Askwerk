@@ -20,19 +20,19 @@ const canvas = () => within(screen.getByRole("main", { name: "Canvas" }));
 const bar = () => within(screen.getByRole("banner"));
 const tabs = () => within(screen.getByRole("navigation", { name: "Survey" }));
 
-describe("Create → Look (W23, W26)", () => {
+describe("Create → Theme (W23, W26, W49c)", () => {
   it("is its own tab, opens from the command palette, and Build takes the questions back", async () => {
     await loaded();
 
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     const palette = within(screen.getByRole("dialog", { name: "Commands" }));
-    fireEvent.change(palette.getByRole("combobox", { name: "Command" }), { target: { value: "look" } });
+    fireEvent.change(palette.getByRole("combobox", { name: "Command" }), { target: { value: "theme" } });
     fireEvent.keyDown(palette.getByRole("combobox", { name: "Command" }), { key: "Enter" });
-    expect(await screen.findByRole("main", { name: "Look" })).toBeTruthy();
-    expect(tabs().getByRole("link", { name: "Look" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("main", { name: "Theme" })).toBeTruthy();
+    expect(tabs().getByRole("link", { name: "Theme" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(tabs().getByRole("link", { name: "Questions" }));
 
-    expect(screen.queryByRole("main", { name: "Look" })).toBeNull();
+    expect(screen.queryByRole("main", { name: "Theme" })).toBeNull();
     expect(outline().getByRole("button", { name: /Age group/ })).toBeTruthy();
   });
 });
@@ -78,7 +78,7 @@ describe("Preview (AWK-22, W9 B and C, M5 B)", () => {
   const frame = () => panel().getByTitle("Survey preview") as HTMLIFrameElement;
 
   function choosePreview(item: "In a side panel" | "In a new tab" | "As PDF") {
-    fireEvent.click(bar().getByRole("button", { name: "Preview" }));
+    fireEvent.click(bar().getByRole("button", { name: "More ways to play" }));
     fireEvent.click(screen.getByRole("menuitem", { name: item }));
   }
 
@@ -86,6 +86,8 @@ describe("Preview (AWK-22, W9 B and C, M5 B)", () => {
     await loaded();
 
     choosePreview("In a side panel");
+    // The panel opens once the draft is stored (AWK-101).
+    await act(async () => {});
 
     expect(panel().getByText("Preview · answers are not saved")).toBeTruthy();
     expect(frame().getAttribute("src")).toBe("/s/s1?preview");
@@ -100,13 +102,50 @@ describe("Preview (AWK-22, W9 B and C, M5 B)", () => {
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
   });
 
+  it("sends the edit just made before Play opens the draft (AWK-101)", async () => {
+    const api = new FakeDesignerApi();
+    const opened: number[] = [];
+    render(<Designer api={api} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={60_000} openWindow={() => opened.push(api.saved.length)} />);
+    await screen.findByRole("navigation", { name: "Outline" });
+    await act(async () => {});
+    fireEvent.click(outline().getByRole("button", { name: /Age group/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Question text" }), { target: { value: "Your age group" } });
+
+    choosePreview("In a new tab");
+
+    expect(opened).toEqual([1]);
+    expect(JSON.stringify(api.saved.at(-1))).toContain("Your age group");
+  });
+
+  it("publishes only once the edit just made is stored (AWK-101)", async () => {
+    const api = new FakeDesignerApi();
+    let savedAtPublish = -1;
+    const publish = api.publish.bind(api);
+    api.publish = (...args: Parameters<typeof api.publish>) => {
+      savedAtPublish = api.saved.length;
+      return publish(...args);
+    };
+    render(<Designer api={api} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={60_000} />);
+    await screen.findByRole("navigation", { name: "Outline" });
+    await act(async () => {});
+    fireEvent.click(outline().getByRole("button", { name: /Age group/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Question text" }), { target: { value: "Your age group" } });
+
+    fireEvent.click(bar().getByRole("button", { name: /^Publish/ }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Publish/ }));
+    await act(async () => {});
+
+    expect(savedAtPublish).toBe(1);
+    expect(JSON.stringify(api.saved.at(-1))).toContain("Your age group");
+  });
+
   it("opens the draft in a new tab", async () => {
     const openWindow = vi.fn();
     await loaded(new FakeDesignerApi(), openWindow);
 
     choosePreview("In a new tab");
 
-    expect(openWindow).toHaveBeenCalledWith("/s/s1?preview");
+    expect(openWindow).toHaveBeenCalledWith("/surveys/s1/play");
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
@@ -169,7 +208,7 @@ describe("Preview (AWK-22, W9 B and C, M5 B)", () => {
     expect(screen.getByRole("complementary", { name: "Preview" })).toBeTruthy();
     fireEvent.keyDown(document.body, { key: "P", ctrlKey: true, shiftKey: true });
     expect(screen.queryByRole("complementary", { name: "Preview" })).toBeNull();
-    fireEvent.click(bar().getByRole("button", { name: "Preview" }));
+    fireEvent.click(bar().getByRole("button", { name: "More ways to play" }));
     fireEvent.keyDown(document.body, { key: "Escape" });
 
     expect(screen.queryByRole("menu")).toBeNull();

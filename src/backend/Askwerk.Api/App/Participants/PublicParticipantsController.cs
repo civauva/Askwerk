@@ -84,14 +84,23 @@ public sealed class PublicParticipantsController(
                 row.Person.ExternalId,
                 PersonDetails.ReadFields(row.Person.Fields),
                 row.Answered ? "answered" : row.Started ? "started" : row.Person.BouncedAt is not null ? "bounced" : row.Person.OpenedAt is not null ? "opened" : row.Person.SentAt is not null ? "sent" : "waiting",
-                ParticipantsController.PersonalLink(links, row.Host, row.Person.Token)))],
+                ParticipantsController.PersonalLink(links, row.Host, row.Person.LinkToken),
+                row.Person.FirstName,
+                row.Person.LastName,
+                row.Person.Birthdate,
+                row.Person.Street,
+                row.Person.Zip,
+                row.Person.City,
+                row.Person.CustomerId))],
             rows.Count > size ? page[^1].Person.Id.ToString() : null));
     }
 
     /// <summary>Adds or updates people and invites the new ones.</summary>
     /// <remarks>
     /// Scope participants:write. Known people (same External ID, else same email) get the new details and keep their
-    /// link; unsubscribed addresses are skipped. send false makes personal links only, without emails.
+    /// link; unsubscribed addresses are skipped. send false makes personal links only, without emails. New people need
+    /// email, firstName and lastName; a token for their link may come with them, else Askwerk makes one. Each person
+    /// left out is in refused with its reason.
     /// </remarks>
     /// <param name="surveyId">The survey.</param>
     /// <param name="request">At most 1000 people.</param>
@@ -142,60 +151,7 @@ public sealed class PublicParticipantsController(
         var (createdBy, matchBy, actorKind, actorId) = await CallerAsync(cancellationToken);
         var byExternalId = matchBy != Connection.MatchEmail;
         var now = time.GetUtcNow();
-        var existing = await context.Participants.Where(row => row.SurveyId == surveyId).ToListAsync(cancellationToken);
-        var unsubscribed = (await context.Unsubscribes.Select(row => row.Email).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        var invitation = Invitation.Create(Guid.CreateVersion7(now), survey.TenantId, survey.Id, send, request.SendAt, request.Deadline, request.Reminder ?? true, null, createdBy, now);
-        var added = new List<Participant>();
-        var results = new List<Participant>();
-        var updated = 0;
-        var skipped = 0;
-
-        foreach (var person in people)
-        {
-            var details = new ParticipantInput(person.Email?.Trim().ToLowerInvariant(), person.Name, person.Language, string.IsNullOrWhiteSpace(person.ExternalId) ? null : person.ExternalId.Trim(), person.Fields).Details();
-
-            if (!ParticipantList.IsAddress(details.Email))
-            {
-                skipped++;
-                continue;
-            }
-
-            var known = (byExternalId && details.ExternalId is { } id ? existing.Find(row => row.ExternalId == id) : null) ?? existing.Find(row => row.Email == details.Email);
-
-            if (known is not null)
-            {
-                known.Change(new PersonDetails(details.Email, details.Name ?? known.Name, details.Language ?? known.Language, details.ExternalId ?? known.ExternalId, person.Fields ?? PersonDetails.ReadFields(known.Fields)));
-                updated += results.Contains(known) ? 0 : 1;
-                results.Add(known);
-            }
-            else if (unsubscribed.Contains(details.Email))
-            {
-                skipped++;
-            }
-            else
-            {
-                var participant = Participant.Add(Guid.CreateVersion7(now), survey.TenantId, survey.Id, invitation.Id, details, null, now);
-                context.Participants.Add(participant);
-                existing.Add(participant);
-                added.Add(participant);
-                results.Add(participant);
-            }
-        }
-
-        if (added.Count > 0)
-        {
-            context.Invitations.Add(invitation);
-
-            if (send)
-            {
-                JobRunner.Enqueue(context, survey.TenantId, ParticipantsController.SendInvitations, new SendInvitationsPayload(invitation.Id), invitation.SendAt, now);
-
-                if (invitation.RemindAt is { } remindAt)
-                {
-                    JobRunner.Enqueue(context, survey.TenantId, ParticipantsController.SendReminders, new SendRemindersPayload(survey.Id, invitation.Id), remindAt, now);
-                }
-            }
-        }
+        var (_, added, results, updated, refused) = await ParticipantInvites.InviteAsync(context, survey, people, send, request.SendAt, request.Deadline, request.Reminder ?? true, createdBy, byExternalId, now, cancellationToken);
 
         await audit.WriteAsync(
             new AuditContent(now, survey.TenantId, actorKind, actorId, "participants.invited", "Survey", survey.Id.ToString(), $"{added.Count} invited, {updated} updated", trace.CurrentTraceId),
@@ -207,8 +163,9 @@ public sealed class PublicParticipantsController(
         return StatusCode(StatusCodes.Status202Accepted, new PublicInvited(
             added.Count,
             updated,
-            skipped,
-            [.. results.Distinct().Select(row => new PublicInvitedPerson(row.Id, row.Email, row.ExternalId, added.Contains(row) ? "invited" : "updated", ParticipantsController.PersonalLink(links, hosts.GetValueOrDefault(row.InvitationId), row.Token)))]));
+            refused.Count,
+            [.. results.Distinct().Select(row => new PublicInvitedPerson(row.Id, row.Email.Length == 0 ? null : row.Email, row.ExternalId, added.Contains(row) ? "invited" : "updated", ParticipantsController.PersonalLink(links, hosts.GetValueOrDefault(row.InvitationId), row.LinkToken)))],
+            refused));
     }
 
     private Task<Survey?> SurveyAsync(Guid surveyId, CancellationToken cancellationToken) =>
@@ -239,7 +196,15 @@ public sealed class PublicParticipantsController(
 /// <param name="Language">Their language, e.g. de.</param>
 /// <param name="ExternalId">Their id in the other system; finds them again when the address changes.</param>
 /// <param name="Fields">Further fields, e.g. department; placeholders in messages.</param>
-public sealed record PublicPerson(string? Email, string? Name = null, string? Language = null, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null);
+/// <param name="FirstName">First name; a new person needs it.</param>
+/// <param name="LastName">Last name; a new person needs it.</param>
+/// <param name="Birthdate">Birthdate.</param>
+/// <param name="Street">Street and number.</param>
+/// <param name="Zip">ZIP code.</param>
+/// <param name="City">City.</param>
+/// <param name="CustomerId">The External Customer ID: the customer they belong to in the other system.</param>
+/// <param name="Token">A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs.</param>
+public sealed record PublicPerson(string? Email, string? Name = null, string? Language = null, string? ExternalId = null, IReadOnlyDictionary<string, string>? Fields = null, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, string? Token = null);
 
 /// <summary>People to add or update.</summary>
 /// <param name="Participants">At most 1000.</param>
@@ -251,18 +216,25 @@ public sealed record PublicInviteRequest(IReadOnlyList<PublicPerson>? Participan
 
 /// <summary>A person after the call.</summary>
 /// <param name="Id">The participant.</param>
-/// <param name="Email">The address.</param>
+/// <param name="Email">The address; null for someone invited by letter (AWK-77).</param>
 /// <param name="ExternalId">Their id in the other system.</param>
 /// <param name="Result">invited or updated.</param>
 /// <param name="Link">Their personal link.</param>
-public sealed record PublicInvitedPerson(Guid Id, string Email, string? ExternalId, string Result, string Link);
+public sealed record PublicInvitedPerson(Guid Id, string? Email, string? ExternalId, string Result, string Link);
 
 /// <summary>What the call did.</summary>
 /// <param name="Invited">New people.</param>
 /// <param name="Updated">Known people with new details.</param>
-/// <param name="Skipped">Not an address, or unsubscribed.</param>
+/// <param name="Skipped">People left out; refused says why.</param>
 /// <param name="Participants">The invited and updated people.</param>
-public sealed record PublicInvited(int Invited, int Updated, int Skipped, IReadOnlyList<PublicInvitedPerson> Participants);
+/// <param name="Refused">Each person left out, with why.</param>
+public sealed record PublicInvited(int Invited, int Updated, int Skipped, IReadOnlyList<PublicInvitedPerson> Participants, IReadOnlyList<PublicRefusedPerson> Refused);
+
+/// <summary>A person left out.</summary>
+/// <param name="Index">Their place in the request, from 0.</param>
+/// <param name="Email">The address as sent.</param>
+/// <param name="Code">email-invalid, unsubscribed, name-required, token-invalid or token-taken.</param>
+public sealed record PublicRefusedPerson(int Index, string? Email, string Code);
 
 /// <summary>A participant.</summary>
 /// <param name="Id">The participant.</param>
@@ -272,7 +244,14 @@ public sealed record PublicInvited(int Invited, int Updated, int Skipped, IReadO
 /// <param name="Fields">Further fields.</param>
 /// <param name="Status">waiting, sent, opened, started, answered or bounced.</param>
 /// <param name="Link">Their personal link.</param>
-public sealed record PublicParticipant(Guid Id, string Email, string? Name, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Status, string Link);
+/// <param name="FirstName">First name.</param>
+/// <param name="LastName">Last name.</param>
+/// <param name="Birthdate">Birthdate.</param>
+/// <param name="Street">Street and number.</param>
+/// <param name="Zip">ZIP code.</param>
+/// <param name="City">City.</param>
+/// <param name="CustomerId">The External Customer ID.</param>
+public sealed record PublicParticipant(Guid Id, string Email, string? Name, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Status, string Link, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null);
 
 /// <summary>One page of participants.</summary>
 /// <param name="Items">Oldest first.</param>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Survey settings → Collecting responses (AWK-29, W24): an editor sets a closing date and allows more than one response
-// per browser; the bar says when the survey closes, and a respondent can answer again from the end page.
+// per browser; the bar says when the survey closes, and a respondent can answer again from the end page. Status at the
+// top of Settings (AWK-89, W57) says what is true and closes and reopens the survey; the bar's chip leads there.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { owner, readTwoFactorKey, totp } from "./owner";
@@ -20,30 +21,48 @@ const text = {
   "desktop-en": {
     set: "Set a closing date",
     field: "Closing date",
+    date: "01/07/2099",
+    time: "Time",
     save: "Save closing date",
-    until: "Open until 1 July 2099, 18:00: the link takes responses.",
+    until: "Version 1 is live and takes responses until 1 Jul 2099, 18:00.",
     status: /closes 1 Jul, 18:00/,
     one: "One response per person",
     saved: "Saved",
     start: "Start the survey",
     send: "Send",
     rating: /How satisfied/,
-    end: "Thank you! Your answers are saved.",
+    end: "Thank you!",
     again: "Answer again",
+    section: "Status",
+    open: "Version 1 is live and takes responses.",
+    close: "Close for responses…",
+    closeConfirm: "Close for responses",
+    closed: "Closed for responses.",
+    reopen: "Reopen for responses",
+    chip: "Published · v1",
   },
   "phone-de": {
     set: "Enddatum festlegen",
     field: "Enddatum",
+    date: "01.07.2099",
+    time: "Uhrzeit",
     save: "Enddatum speichern",
-    until: "Offen bis 1. Juli 2099, 18:00: Der Link nimmt Antworten an.",
+    until: "Version 1 ist live und nimmt bis 1. Juli 2099, 18:00 Antworten an.",
     status: /endet 1\. Juli, 18:00/,
     one: "Eine Antwort pro Person",
     saved: "Gespeichert",
     start: "Umfrage starten",
     send: "Absenden",
     rating: /Wie zufrieden/,
-    end: "Danke! Ihre Antworten sind gespeichert.",
+    end: "Danke!",
     again: "Erneut antworten",
+    section: "Status",
+    open: "Version 1 ist live und nimmt Antworten an.",
+    close: "Für Antworten schließen…",
+    closeConfirm: "Für Antworten schließen",
+    closed: "Für Antworten geschlossen.",
+    reopen: "Wieder für Antworten öffnen",
+    chip: "Veröffentlicht · v1",
   },
 } as const;
 
@@ -74,7 +93,11 @@ test("an editor sets a closing date and allows more than one response; the runne
   await page.goto(`/surveys/${id}/survey-settings`);
   const main = page.getByRole("main");
   await main.getByRole("button", { name: t.set }).click();
-  await main.getByLabel(t.field, { exact: true }).fill("2099-07-01T18:00");
+  // The app's own date and time fields (AWK-99): typed as the language writes them, taken when the field is left.
+  await main.getByRole("textbox", { name: t.field, exact: true }).fill(t.date);
+  await main.getByRole("textbox", { name: t.time, exact: true }).fill("18:00");
+  await main.getByRole("textbox", { name: t.time, exact: true }).blur();
+
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath(`closing-date-entry-${info.project.name}.png`), fullPage: true });
   await main.getByRole("button", { name: t.save }).click();
@@ -102,4 +125,33 @@ test("an editor sets a closing date and allows more than one response; the runne
 
   const responses = await page.request.get(`/api/app/surveys/${id}/summary`);
   expect(((await responses.json()) as { responses: number }).responses).toBe(2);
+});
+
+test("Status closes a survey and reopens it; the bar's chip leads there", async ({ page }, info) => {
+  const t = text[info.project.name as keyof typeof text];
+  const { id } = await publishedSurvey(page, `${info.project.name} status`);
+
+  // The chip sits in the bar on wide screens; phones reach Settings through the survey's places.
+  if (info.project.name === "desktop-en") {
+    await page.goto(`/surveys/${id}/results`);
+    await page.getByRole("banner").getByRole("link", { name: t.chip }).click();
+    await expect(page).toHaveURL(new RegExp(`/surveys/${id}/survey-settings$`));
+  } else {
+    await page.goto(`/surveys/${id}/survey-settings`);
+  }
+
+  const status = page.getByRole("region", { name: t.section });
+  await expect(status.getByText(t.open)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+
+  await status.getByRole("button", { name: t.close }).click();
+  await page.getByRole("dialog", { name: t.closeConfirm }).getByRole("button", { name: t.closeConfirm }).click();
+  await expect(status.getByText(t.closed)).toBeVisible();
+  expect((await page.request.get(`/api/app/surveys/${id}/summary`).then((response) => response.json())).status).toBe("closed");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+
+  await status.getByRole("button", { name: t.reopen }).click();
+  await expect(status.getByText(t.open)).toBeVisible();
+  expect((await page.request.get(`/api/app/surveys/${id}/summary`).then((response) => response.json())).status).toBe("published");
 });

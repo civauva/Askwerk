@@ -1,0 +1,24 @@
+{
+  "en": {
+    "heading": "Information on data protection",
+    "notice": "Because your opinion matters to us, we will store your answers to this questionnaire so that we can report on our topics even better and more specifically in future. The email address and phone number you give are used for [purpose of the contact data, e.g. future donor communication]. Under Article 15 GDPR you have the right to information about the personal data stored about you, and under Articles 16 ff. GDPR you may at any time request the correction, deletion and blocking of individual personal data. Information on data protection: [Link to the privacy policy]. You may also request it in writing from [Organisation] and object to the use of your data at any time. For data protection requests please use [Link to the data protection web service] – a letter or an email is just as fine.",
+    "agree": "I agree",
+    "placeholders": [
+      "[purpose of the contact data, e.g. future donor communication]",
+      "[Link to the privacy policy]",
+      "[Organisation]",
+      "[Link to the data protection web service]"
+    ]
+  },
+  "de": {
+    "heading": "Informationen zum Datenschutz",
+    "notice": "Da uns Ihre Meinung wichtig ist, werden wir die Antworten auf dem Fragebogen speichern, um in Zukunft noch besser und gezielter über unsere Themen berichten zu können. Die Bekanntgabe der E-Mail-Adresse und der Telefonnummer dient [Zweck der Kontaktdaten, z. B. der künftigen Spendenkommunikation]. Gemäß Artikel 15 DSGVO haben Sie das Recht, Auskunft über die zu Ihrer Person gespeicherten persönlichen Daten zu erhalten und jederzeit gemäß Artikel 16 ff. DSGVO die Berichtigung, Löschung und Sperrung einzelner personenbezogener Daten zu verlangen. Informationen zum Datenschutz: [Link zur Datenschutzerklärung]. Sie können diese auch gerne schriftlich bei [Organisation] anfordern und jederzeit der Verwendung Ihrer Daten widersprechen. Für Ihre Datenschutzbegehren bitten wir Sie, [Link zum Datenschutz-Webservice] zu nützen – eine postalische oder elektronische Nachricht ist aber genauso möglich.",
+    "agree": "Ich stimme zu",
+    "placeholders": [
+      "[Zweck der Kontaktdaten, z. B. der künftigen Spendenkommunikation]",
+      "[Link zur Datenschutzerklärung]",
+      "[Organisation]",
+      "[Link zum Datenschutz-Webservice]"
+    ]
+  }
+}

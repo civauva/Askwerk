@@ -79,6 +79,18 @@ public sealed class Theme
         UpdatedAt = now;
     }
 
+    /// <summary>Gets a value indicating whether a partner offers it to its customers (W52, AWK-85): they use it read-only, kept up to date.</summary>
+    public bool Offered { get; private set; }
+
+    /// <summary>Offers the theme to the organisation's customers, or stops offering it (W52).</summary>
+    /// <param name="offered">Whether it is offered.</param>
+    /// <param name="now">The time.</param>
+    public void Offer(bool offered, DateTimeOffset now)
+    {
+        Offered = offered;
+        UpdatedAt = now;
+    }
+
     /// <summary>Makes it the default, or not.</summary>
     /// <param name="isDefault">Whether it is the default.</param>
     /// <param name="now">The time.</param>

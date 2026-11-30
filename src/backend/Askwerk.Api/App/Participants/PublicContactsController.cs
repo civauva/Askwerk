@@ -22,6 +22,7 @@ namespace Askwerk.Api.App.Participants;
 [ApiController]
 [ApiExplorerSettings(GroupName = PublicApi.Group)]
 [Route("api/v1/contacts")]
+[RefusedWhenContactsOff]
 [Produces("application/json")]
 [PublicValidation("contact-invalid")]
 public sealed class PublicContactsController(AskwerkDbContext context, IAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider time, ITraceContext trace) : ControllerBase
@@ -151,7 +152,7 @@ public sealed class PublicContactsController(AskwerkDbContext context, IAuditWri
         {
             await KeepUnsubscribedAsync(tenantId, contact.Email, details.Email, now, cancellationToken);
             var fields = request.Fields is null ? PersonDetails.ReadFields(contact.Fields) : details.Fields;
-            contact.Change(new PersonDetails(details.Email, details.Name ?? contact.Name, details.Language ?? contact.Language, details.ExternalId ?? contact.ExternalId, fields), now);
+            contact.Change(details.Or(contact.Details(), fields), now);
 
             if (request.Groups is { } groups)
             {

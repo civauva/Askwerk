@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W55 fundraising samples</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root { --page: #e9e6e1; --ink: #1d1b19; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 32px 24px 64px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 28px; color: #5d5852; max-width: 900px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 18px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: #5d5852; margin: 26px 0 10px; letter-spacing: .02em; }
+.label b { color: var(--ink); font-size: 15px; letter-spacing: 0; }
+.frame { position: relative; height: 640px; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.10); background: #fff; }
+.note { font-size: 13px; color: #5d5852; margin: 0 0 8px; max-width: 1100px; }
+.org { display: flex; align-items: center; gap: 10px; font: 600 13px/1 "IBM Plex Sans"; }
+.org i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; }
+.lang { font: 500 12px/1 "IBM Plex Sans"; padding: 6px 10px; border-radius: 99px; border: 1px solid currentColor; opacity: .7; }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- A. Donor experience: Hope, split photo ---------- */
+.hope { --acc: #a8432a; --bg: #fbf3ea; --tx: #2b211c; --mut: #74655b; --ln: #e8d9c8; background: var(--bg); color: var(--tx); display: grid; grid-template-columns: 52% 48%; }
+.hope .pic { position: relative; background: url(img/charity-61705068.webp) 40% 50%/cover; }
+.hope .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(43,33,28,0) 55%, rgba(43,33,28,.55)); }
+.hope .pic .cap { position: absolute; left: 32px; bottom: 28px; right: 32px; z-index: 1; color: #fff; font: italic 400 19px/1.45 "IBM Plex Serif"; }
+.hope .pic .cap small { display: block; margin-top: 8px; font: 500 11px/1 "IBM Plex Mono"; letter-spacing: .08em; text-transform: uppercase; opacity: .8; font-style: normal; }
+.hope .side { display: flex; flex-direction: column; padding: 28px 52px 32px; }
+.hope .top { display: flex; justify-content: space-between; align-items: center; }
+.hope .org i { background: var(--acc); color: #fff; }
+.hope .body { margin: auto 0; }
+.eyebrow { font: 500 11px/1 "IBM Plex Mono"; letter-spacing: .1em; text-transform: uppercase; }
+.hope .eyebrow { color: var(--acc); }
+.hope h2 { font: 500 44px/1.1 "IBM Plex Serif"; margin: 16px 0 18px; letter-spacing: -.01em; }
+.hope .lead { font-size: 17px; line-height: 1.55; color: var(--mut); margin: 0 0 28px; max-width: 30em; }
+.facts { display: flex; gap: 22px; flex-wrap: wrap; margin: 0 0 32px; padding: 0; list-style: none; font-size: 13.5px; }
+.facts li { display: flex; gap: 8px; align-items: center; }
+.hope .facts { color: var(--mut); }
+.hope .facts svg { color: var(--acc); }
+.btn { display: inline-flex; align-items: center; gap: 10px; border: 0; font: 600 15px/1 "IBM Plex Sans"; padding: 16px 26px; cursor: pointer; }
+.hope .btn { background: var(--acc); color: #fff; border-radius: 99px; box-shadow: 0 6px 16px rgba(168,67,42,.28); }
+.hope .fine { font-size: 12px; color: var(--mut); margin-top: auto; }
+/* question page */
+.hope.q { grid-template-columns: 30% 70%; }
+.hope.q .pic .cap { font-size: 16px; }
+.hope.q .side { padding: 26px 56px 26px; }
+.steps { display: flex; gap: 8px; margin: 26px 0 30px; }
+.steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--ln); }
+.hope .steps span.on { background: var(--acc); }
+.qh { font: 500 22px/1.3 "IBM Plex Serif"; margin: 0 0 6px; }
+.qs { font-size: 13px; color: var(--mut); margin: 0 0 16px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 30px; }
+.tile { display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; border-radius: 12px; background: #fff; border: 1.5px solid var(--ln); font-size: 14px; font-weight: 500; }
+.tile svg { width: 22px; height: 22px; color: var(--acc); }
+.tile.on { border-color: var(--acc); background: #fdf0e8; box-shadow: inset 0 0 0 1px var(--acc); }
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); border: 1.5px solid var(--ln); border-radius: 12px; overflow: hidden; background: #fff; }
+.scale span { text-align: center; padding: 13px 0; font: 600 15px/1 "IBM Plex Sans"; border-left: 1.5px solid var(--ln); color: var(--mut); }
+.scale span:first-child { border-left: 0; }
+.scale span.on { background: var(--acc); color: #fff; }
+.ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); margin-top: 8px; }
+.nav { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 20px; }
+.ghost { background: none; color: inherit; padding: 14px 6px; font-weight: 500; }
+
+/* ---------- B. Charity run: race bib ---------- */
+.run { --acc: #e8501d; --sun: #ffc531; --tx: #1f1a17; color: var(--tx); background:
+  repeating-linear-gradient(-58deg, rgba(255,255,255,.0) 0 46px, rgba(255,255,255,.16) 46px 54px),
+  linear-gradient(135deg, #ffb21d 0%, #ff7a1a 55%, #e8501d 100%); display: flex; flex-direction: column; }
+.run .top { display: flex; justify-content: space-between; align-items: center; padding: 22px 32px; color: #fff; }
+.run .org i { background: #fff; color: var(--acc); }
+.bib { position: relative; width: 560px; margin: 14px auto 0; background: #fff; border-radius: 14px; padding: 26px 40px 30px; box-shadow: 0 2px 0 rgba(0,0,0,.06), 0 24px 48px rgba(120,40,0,.28); transform: rotate(-1.2deg); }
+.bib::before, .bib::after { content: ""; position: absolute; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: #d9cfc6; box-shadow: inset 0 2px 2px rgba(0,0,0,.25); }
+.bib::before { left: 16px; } .bib::after { right: 16px; }
+.bib .band { display: flex; justify-content: space-between; font: 700 12px/1 "IBM Plex Sans Condensed"; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); padding: 0 10px 14px; border-bottom: 2px dashed #f1d2c3; }
+.bib .num { font: 700 112px/.9 "IBM Plex Sans Condensed"; letter-spacing: -.02em; text-align: center; margin: 18px 0 8px; }
+.bib h2 { font: 700 30px/1.1 "IBM Plex Sans Condensed"; text-align: center; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .01em; }
+.bib p { text-align: center; margin: 0 auto 20px; color: #6a5d55; max-width: 25em; }
+.bib .go { display: flex; justify-content: center; }
+.run .btn { background: var(--tx); color: #fff; border-radius: 10px; font-family: "IBM Plex Sans Condensed"; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; }
+.stats { display: flex; justify-content: center; gap: 0; margin: auto 0 26px; color: #fff; }
+.stats div { padding: 0 30px; text-align: center; border-left: 1px solid rgba(255,255,255,.4); }
+.stats div:first-child { border: 0; }
+.stats b { display: block; font: 700 30px/1 "IBM Plex Sans Condensed"; }
+.stats span { font: 500 11px/1 "IBM Plex Mono"; letter-spacing: .08em; text-transform: uppercase; opacity: .9; }
+/* question page */
+.run.q { background: #fff7ec; }
+.run.q .top { color: var(--tx); }
+.run.q .org i { background: var(--acc); color: #fff; }
+.track { margin: 0 56px; position: relative; height: 64px; }
+.track .line { position: absolute; left: 0; right: 0; top: 18px; height: 8px; border-radius: 8px; background: repeating-linear-gradient(90deg, #f0dcc8 0 18px, #f7e9da 18px 36px); }
+.track .done { position: absolute; left: 0; width: 36%; top: 18px; height: 8px; border-radius: 8px; background: var(--acc); }
+.track .runner { position: absolute; left: 36%; top: 6px; transform: translateX(-50%); width: 32px; height: 32px; border-radius: 50%; background: var(--acc); color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 5px #fff7ec; }
+.track .runner svg { width: 18px; height: 18px; }
+.track .km { position: absolute; top: 44px; font: 500 10.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: #9a8572; transform: translateX(-50%); }
+.run .card { margin: 10px 56px 0; background: #fff; border-radius: 16px; padding: 26px 32px 24px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 28px rgba(160,70,10,.10); flex: 1; display: flex; flex-direction: column; margin-bottom: 24px; }
+.run .qh { font: 700 26px/1.15 "IBM Plex Sans Condensed"; text-transform: uppercase; letter-spacing: .01em; }
+.run .qs { color: #7a6a5e; }
+.big { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 26px; }
+.big div { border-radius: 12px; border: 2px solid #f0e1d2; padding: 16px 10px 12px; text-align: center; font: 600 15px/1.2 "IBM Plex Sans Condensed"; }
+.big svg { width: 30px; height: 30px; color: var(--acc); display: block; margin: 0 auto 10px; stroke-width: 1.6; }
+.big div.on { border-color: var(--acc); background: var(--acc); color: #fff; }
+.big div.on svg { color: #fff; }
+.stars { display: flex; gap: 8px; }
+.stars svg { width: 38px; height: 38px; fill: #f0e1d2; stroke: none; }
+.stars svg.on { fill: var(--sun); }
+.run .nav .btn { padding: 14px 24px; }
+
+/* ---------- C. Volunteer pulse: thank-you letter ---------- */
+.vol { --acc: #0b6b5e; --bg: #0b6b5e; --paper: #fffdf8; --tx: #1c2a27; --mut: #5e6d69; --ln: #dfe7e3; background: radial-gradient(1200px 500px at 85% -10%, #138272 0, rgba(19,130,114,0) 60%), var(--bg); color: var(--tx); display: flex; flex-direction: column; }
+.vol .top { display: flex; justify-content: space-between; align-items: center; padding: 22px 32px; color: #e4f3ee; }
+.vol .org i { background: #e4f3ee; color: var(--acc); }
+.letter { position: relative; width: 680px; margin: 6px auto 0; background: var(--paper); border-radius: 4px; padding: 44px 56px 40px; box-shadow: 0 30px 60px rgba(0,30,25,.35); background-image: linear-gradient(var(--paper), var(--paper)); }
+.letter::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: repeating-linear-gradient(90deg, #d9534f 0 22px, transparent 22px 30px, #2f6fa7 30px 52px, transparent 52px 60px); opacity: .85; }
+.stamp { position: absolute; right: 44px; top: 36px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid var(--acc); color: var(--acc); display: grid; place-items: center; text-align: center; transform: rotate(10deg); font: 700 11px/1.2 "IBM Plex Sans Condensed"; letter-spacing: .08em; text-transform: uppercase; }
+.stamp b { display: block; font-size: 28px; letter-spacing: 0; }
+.letter .eyebrow { color: var(--acc); }
+.letter h2 { font: italic 400 48px/1.05 "IBM Plex Serif"; margin: 14px 0 16px; color: var(--acc); }
+.letter p { font: 400 17px/1.6 "IBM Plex Serif"; margin: 0 0 14px; max-width: 30em; }
+.letter .sign { font: italic 400 15px/1.4 "IBM Plex Serif"; color: var(--mut); margin: 18px 0 26px; }
+.vol .btn { background: var(--acc); color: #fff; border-radius: 8px; }
+.vol .facts { color: var(--mut); margin: 0 0 0 18px; display: inline-flex; }
+.vol .facts svg { color: var(--acc); }
+/* question page */
+.vol.q { background: #f3f6f4; }
+.vol.q .top { color: var(--tx); }
+.vol.q .org i { background: var(--acc); color: #fff; }
+.vol .sheetq { margin: 0 auto; width: 760px; display: grid; grid-template-columns: 220px 1fr; gap: 40px; padding: 18px 0 0; flex: 1; }
+.vol aside { padding-top: 8px; }
+.vol aside ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--ln); }
+.vol aside li { padding: 7px 0 7px 16px; margin-left: -2px; border-left: 2px solid transparent; font-size: 14px; color: var(--mut); }
+.vol aside li.on { border-color: var(--acc); color: var(--tx); font-weight: 600; }
+.vol aside .anon { margin-top: 26px; display: flex; gap: 8px; font-size: 12.5px; color: var(--mut); background: #e6efeb; padding: 12px; border-radius: 10px; }
+.vol aside .anon svg { color: var(--acc); }
+.vol .qh { font: 500 22px/1.3 "IBM Plex Serif"; }
+.vol .qs { color: var(--mut); }
+.slider { position: relative; height: 40px; margin: 6px 0 4px; }
+.slider .tr { position: absolute; left: 0; right: 0; top: 17px; height: 6px; border-radius: 6px; background: var(--ln); }
+.slider .fi { position: absolute; left: 0; width: 42%; top: 17px; height: 6px; border-radius: 6px; background: var(--acc); }
+.slider .th { position: absolute; left: 42%; top: 8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #fff; border: 3px solid var(--acc); box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+.slider .bub { position: absolute; left: 42%; top: -22px; transform: translateX(-50%); background: var(--tx); color: #fff; font: 600 12px/1 "IBM Plex Sans"; padding: 5px 8px; border-radius: 6px; }
+.ticks { display: flex; justify-content: space-between; font: 500 11px/1 "IBM Plex Mono"; color: var(--mut); margin-bottom: 30px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chips span { padding: 9px 14px; border-radius: 99px; border: 1.5px solid var(--ln); background: #fff; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.chips span.on { border-color: var(--acc); background: #e2f1ec; color: var(--acc); font-weight: 600; }
+.chips span.on::before { content: "✓"; font-weight: 700; }
+
+/* ---------- D. Winter appeal: dark, candles, goal ---------- */
+.ap { --acc: #f0a23a; --tx: #fbf4ea; --mut: #c9b9a6; background: #120d09; color: var(--tx); }
+.ap .bgpic { position: absolute; inset: 0; background: url(img/charity-62156601.webp) 50% 60%/cover; }
+.ap .bgpic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(18,13,9,.94) 0%, rgba(18,13,9,.80) 42%, rgba(18,13,9,.15) 80%); }
+.ap .in { position: relative; height: 100%; display: flex; flex-direction: column; padding: 24px 56px 32px; }
+.ap .top { display: flex; justify-content: space-between; align-items: center; }
+.ap .org i { background: var(--acc); color: #120d09; }
+.ap .body { margin: auto 0; max-width: 470px; }
+.ap .eyebrow { color: var(--acc); }
+.ap h2 { font: 500 48px/1.06 "IBM Plex Serif"; margin: 16px 0 16px; }
+.ap .lead { font-size: 17px; color: var(--mut); margin: 0 0 26px; }
+.goal { margin: 0 0 28px; }
+.goal .bar { height: 10px; border-radius: 10px; background: rgba(255,255,255,.14); overflow: hidden; }
+.goal .bar i { display: block; height: 100%; width: 62%; border-radius: 10px; background: linear-gradient(90deg, #e0782a, #f7c15b); box-shadow: 0 0 18px rgba(247,193,91,.6); }
+.goal .nums { display: flex; justify-content: space-between; margin-top: 10px; font-size: 13.5px; color: var(--mut); }
+.goal .nums b { color: var(--tx); font-size: 17px; }
+.ap .btn { background: var(--acc); color: #1b120a; border-radius: 10px; }
+.ap .facts { color: var(--mut); margin: 18px 0 0; }
+.ap .facts svg { color: var(--acc); }
+/* question page */
+.ap.q .bgpic { height: 180px; inset: 0 0 auto 0; background-position: 50% 45%; background-image: url(img/charity-62156601.webp); }
+.ap.q .bgpic::after { background: linear-gradient(180deg, rgba(18,13,9,.2), #120d09); }
+.ap .panel { position: relative; margin: 54px auto 0; width: 640px; background: #1d1611; border: 1px solid #33281f; border-radius: 16px; padding: 24px 32px 22px; box-shadow: 0 24px 48px rgba(0,0,0,.5); }
+.ap .qh { font: 500 22px/1.3 "IBM Plex Serif"; }
+.ap .qs { color: var(--mut); }
+.ap .steps span { background: #3a2e24; }
+.ap .steps span.on { background: var(--acc); }
+.ap .steps { margin: 0 0 22px; }
+.rank { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 8px; }
+.rank li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #261d16; border: 1px solid #3a2e24; font-size: 15px; }
+.rank li b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--acc); color: #1b120a; font-size: 13px; }
+.rank li:nth-child(n+2) b { background: #3a2e24; color: var(--tx); }
+.rank li em { font-style: normal; color: var(--mut); font-size: 13px; }
+.rank .grip { color: #7d6a58; letter-spacing: -2px; }
+.consent { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 10px; background: rgba(240,162,58,.10); border: 1px solid rgba(240,162,58,.35); font-size: 14px; }
+.consent .box { width: 20px; height: 20px; border-radius: 5px; background: var(--acc); color: #1b120a; display: grid; place-items: center; font-weight: 700; flex: none; margin-top: 1px; }
+.ap .nav .btn { padding: 13px 22px; }
+
+.frame .btn.ghost { background: none; box-shadow: none; color: inherit; text-transform: none; letter-spacing: 0; font-family: "IBM Plex Sans"; font-size: 15px; }
+.legend { margin-top: 36px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.legend div { background: #fff; border-radius: 10px; padding: 16px 18px; font-size: 13.5px; }
+.legend h3 { margin: 0 0 6px; font: 600 14px/1.3 "IBM Plex Sans"; }
+.legend ul { margin: 6px 0 0; padding-left: 18px; color: #4b4640; }
+@media (max-width: 1100px) { .row { grid-template-columns: 1fr; } .legend { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<h1 class="sheet">W55 · Fundraising samples, redone (mockup)</h1>
+<p class="sheet">Four samples, each with its own layout instead of the same narrow card. Welcome page on the left, a question page on the right. Made-up organisations. Fonts are the IBM Plex families the looks already use.</p>
+
+<div class="label"><b>A · Donor experience</b> — look “Hope”: photo half, text half; the photo narrows to a strip on question pages</div>
+<div class="row">
+  <div class="frame hope">
+    <div class="pic"><div class="cap">“Every gift reaches a family in our town.”<small>Helping Hands Foundation · since 1998</small></div></div>
+    <div class="side">
+      <div class="top"><span class="org"><i>HH</i>Helping Hands Foundation</span><span class="lang">EN ▾</span></div>
+      <div class="body">
+        <div class="eyebrow">For our donors · 2026</div>
+        <h2>How was your giving experience?</h2>
+        <p class="lead">Thank you for standing with us. Three short pages help us make giving simple and every thank-you personal.</p>
+        <ul class="facts">
+          <li><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3 minutes</li>
+          <li><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>10 questions</li>
+          <li><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Anonymous</li>
+        </ul>
+        <button class="btn">Start the survey <span>→</span></button>
+      </div>
+      <div class="fine">Your answers go only to the Helping Hands Foundation.</div>
+    </div>
+  </div>
+  <div class="frame hope q">
+    <div class="pic"><div class="cap">“Giving should feel as good as receiving.”</div></div>
+    <div class="side">
+      <div class="top"><span class="org"><i>HH</i>Helping Hands Foundation</span><span class="lang">EN ▾</span></div>
+      <div class="eyebrow" style="margin-top:22px">Page 1 of 3 · Your gift</div>
+      <div class="steps" style="margin:12px 0 26px"><span class="on"></span><span></span><span></span></div>
+      <p class="qh">How did you give?</p>
+      <p class="qs">Choose the way you used most this year.</p>
+      <div class="tiles">
+        <div class="tile on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Online form</div>
+        <div class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/></svg>Bank transfer</div>
+        <div class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/></svg>Direct debit</div>
+        <div class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5L12 15.6 7.1 18.2 8 12.7 4 8.8 9.5 8z"/></svg>At an event</div>
+        <div class="tile"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="12" rx="2"/><path d="M9 8V6h6v2M10 13h4"/></svg>Collection box</div>
+        <div class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>Other way</div>
+      </div>
+      <p class="qh">How easy was it to give?</p>
+      <div class="scale"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></div>
+      <div class="ends"><span>Hard</span><span>Effortless</span></div>
+      <div class="nav"><button class="btn ghost">← Back</button><button class="btn">Next <span>→</span></button></div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>B · Charity run</b> — look “Finish line”: sunny stripes, the welcome is a race bib, progress is a running track</div>
+<div class="row">
+  <div class="frame run">
+    <div class="top"><span class="org"><i>H2</i>Hilfe Hoch Zwei</span><span class="lang" style="color:#fff">EN ▾</span></div>
+    <div class="bib">
+      <div class="band"><span>Benefit run 2026</span><span>Riverside park</span></div>
+      <div class="num">0427</div>
+      <h2>How was the run?</h2>
+      <p>Thank you for running, walking, cheering and giving. Nine quick questions, so next year is even better.</p>
+      <div class="go"><button class="btn">Start · 3 min →</button></div>
+    </div>
+    <div class="stats">
+      <div><b>1,240</b><span>runners</span></div>
+      <div><b>8,600 km</b><span>together</span></div>
+      <div><b>€48,300</b><span>raised</span></div>
+    </div>
+  </div>
+  <div class="frame run q">
+    <div class="top"><span class="org"><i>H2</i>Hilfe Hoch Zwei · Benefit run 2026</span><span class="lang">EN ▾</span></div>
+    <div class="track">
+      <div class="line"></div><div class="done"></div>
+      <div class="runner"><svg class="i" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="M9 21l2.5-5.5L14 17v4M7 12l3-3.5 4 1.5 2 3 3 1M11.5 15.5L13 10"/></svg></div>
+      <span class="km" style="left:0;transform:none">Start</span><span class="km" style="left:36%">Your day</span><span class="km" style="left:70%">The route</span><span class="km" style="right:0;left:auto;transform:none">Finish</span>
+    </div>
+    <div class="card">
+      <p class="qh">How did you take part?</p>
+      <p class="qs">Pick all that apply.</p>
+      <div class="big">
+        <div class="on"><svg class="i" viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="1.8"/><path d="M9 21l2.5-5.5L14 17v4M7 12l3-3.5 4 1.5 2 3 3 1M11.5 15.5L13 10"/></svg>I ran</div>
+        <div><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.8"/><path d="M10 21l1-6-2-2 1-5h3l2 4 2 1M11 15l3 6"/></svg>I walked</div>
+        <div><svg class="i" viewBox="0 0 24 24"><path d="M5 11V7M3 9h4M12 4v4M17 7l-2 2M8 20l3-8h2l3 8"/></svg>I cheered</div>
+        <div class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>I volunteered</div>
+        <div><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg>I sponsored</div>
+      </div>
+      <p class="qh">How much did you enjoy the day?</p>
+      <div class="stars">
+        <svg class="on" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+        <svg class="on" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+        <svg class="on" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+        <svg class="on" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+      </div>
+      <div class="nav"><button class="btn ghost">← Back</button><button class="btn">Next km →</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>C · Volunteer pulse</b> — look “Giving”: a thank-you letter on deep teal; question pages show the sections at the side</div>
+<div class="row">
+  <div class="frame vol">
+    <div class="top"><span class="org"><i>LN</i>Lindenhof Neighbourhood Help</span><span class="lang">EN ▾</span></div>
+    <div class="letter">
+      <div class="stamp"><div><b>140</b>helpers<br>2026</div></div>
+      <div class="eyebrow">To everyone who helps</div>
+      <h2>Thank you.</h2>
+      <p>This year, 140 of you gave 6,200 hours: shopping runs, homework clubs, Sunday lunches.</p>
+      <p>Tell us what keeps you going and what is missing. It is anonymous and takes about three minutes.</p>
+      <div class="sign">— Mara and the coordination team</div>
+      <button class="btn">Start the survey →</button>
+      <ul class="facts"><li><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Anonymous</li><li><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>3 minutes</li></ul>
+    </div>
+  </div>
+  <div class="frame vol q">
+    <div class="top"><span class="org"><i>LN</i>Lindenhof Neighbourhood Help</span><span class="lang">EN ▾</span></div>
+    <div class="sheetq">
+      <aside>
+        <div class="eyebrow" style="color:var(--acc);margin-bottom:12px">Volunteer pulse</div>
+        <ol><li class="on">1 · You and us</li><li>2 · Your time</li><li>3 · What is missing</li></ol>
+        <div class="anon"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>No names are stored. The team sees only totals.</div>
+      </aside>
+      <div style="display:flex;flex-direction:column">
+        <p class="qh">How many hours a month do you help?</p>
+        <p class="qs">A rough guess is fine.</p>
+        <div class="slider"><div class="tr"></div><div class="fi"></div><div class="th"></div><div class="bub">8 hours</div></div>
+        <div class="ticks"><span>0</span><span>5</span><span>10</span><span>15</span><span>20+</span></div>
+        <p class="qh">Where do you help?</p>
+        <p class="qs">Pick all that apply.</p>
+        <div class="chips"><span class="on">Shopping runs</span><span>Homework club</span><span class="on">Sunday lunch</span><span>Repair café</span><span>Visits</span><span>Driving</span><span>Office work</span></div>
+        <div class="nav" style="margin-bottom:28px"><button class="btn ghost">← Back</button><button class="btn">Next →</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>D · Winter appeal</b> — look “Candlelight” (dark): text over the photo with the goal so far; question pages on a dark panel</div>
+<div class="row">
+  <div class="frame ap">
+    <div class="bgpic"></div>
+    <div class="in">
+      <div class="top"><span class="org"><i>NW</i>Northtown Warm Room</span><span class="lang">EN ▾</span></div>
+      <div class="body">
+        <div class="eyebrow">Winter appeal 2026</div>
+        <h2>No one should spend this winter in the cold.</h2>
+        <p class="lead">Before our appeal starts, tell us what matters most to you. Eight questions, two minutes.</p>
+        <div class="goal"><div class="bar"><i></i></div><div class="nums"><span><b>€31,200</b> raised so far</span><span>Goal €50,000</span></div></div>
+        <button class="btn">Have your say →</button>
+        <ul class="facts"><li><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>2 minutes</li><li><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>8 questions</li></ul>
+      </div>
+    </div>
+  </div>
+  <div class="frame ap q">
+    <div class="bgpic"></div>
+    <div class="in" style="padding-bottom:0">
+      <div class="top"><span class="org"><i>NW</i>Northtown Warm Room</span><span class="lang">EN ▾</span></div>
+      <div class="panel">
+        <div class="eyebrow" style="color:var(--acc);margin-bottom:10px">Page 1 of 3 · What matters to you</div>
+        <div class="steps"><span class="on"></span><span></span><span></span></div>
+        <p class="qh">Which help matters most to you?</p>
+        <p class="qs">Drag to sort, the most important first.</p>
+        <ol class="rank">
+          <li><b>1</b><span>Warm meals <em>· 2,300 last winter</em></span><span class="grip">⋮⋮</span></li>
+          <li><b>2</b><span>A warm bed for the night <em>· 410 nights</em></span><span class="grip">⋮⋮</span></li>
+          <li><b>3</b><span>Winter clothes</span><span class="grip">⋮⋮</span></li>
+          <li><b>4</b><span>Someone to talk to</span><span class="grip">⋮⋮</span></li>
+        </ol>
+        <div class="consent"><span class="box">✓</span><span>You may tell me how my answers shaped the appeal (by email, at most twice).</span></div>
+        <div class="nav" style="padding-bottom:4px"><button class="btn ghost">← Back</button><button class="btn">Next →</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <div><h3>A · Hope</h3>Uses the existing split-image layout. New:<ul><li>a quote on the photo</li><li>the photo narrows on question pages</li><li>choice tiles with icons</li><li>facts row (time, questions, anonymous)</li></ul></div>
+  <div><h3>B · Finish line</h3>New look. New:<ul><li>race-bib welcome</li><li>stripes pattern behind</li><li>three key figures under the welcome</li><li>progress as a track</li><li>big icon tiles, stars</li></ul></div>
+  <div><h3>C · Giving</h3>Reworked look. New:<ul><li>letter-style welcome with a stamp</li><li>sections listed at the side on wide screens</li><li>slider with a value bubble, chips</li></ul></div>
+  <div><h3>D · Candlelight</h3>New dark look. New:<ul><li>text over the photo, left</li><li>a goal bar (raised so far)</li><li>dark question panel under a photo strip</li></ul></div>
+</div>
+<p class="note" style="margin-top:18px">On phones every layout stacks: photo or figures on top, then the text and the button in full width. Email and PDF use the colours, fonts and the photo as a header.</p>
+</body>
+</html>

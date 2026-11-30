@@ -3,6 +3,8 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MembersPage } from "./MembersPage";
+import type { PartnerTeam } from "@askwerk/app-client";
+import { FakePartnerClient } from "../partners/testing";
 import { FakeMembersClient, sampleMembers } from "./testing";
 
 afterEach(cleanup);
@@ -29,7 +31,7 @@ describe("Members (AWK-30, W18 A)", () => {
     expect(row("Josef Huber").getByText("never")).toBeTruthy();
     const invitations = within(screen.getByRole("region", { name: "Invitations open" }));
     expect(invitations.getByText("eva@acme.at")).toBeTruthy();
-    expect(invitations.getByText("Anna Berger · Oct 15 · valid 7 more days")).toBeTruthy();
+    expect(invitations.getByText("Anna Berger · 15 Oct · valid 7 more days")).toBeTruthy();
     await expectNoAxeViolations(container);
   });
 
@@ -83,6 +85,11 @@ describe("Members (AWK-30, W18 A)", () => {
     await waitFor(() => expect(writeClipboard).toHaveBeenCalledWith("https://surveys.acme.at/join/abc"));
     expect(invitations.queryByRole("button", { name: /^Send again/ })).toBeNull();
     fireEvent.click(invitations.getByRole("button", { name: "Revoke invitation for eva@acme.at" }));
+    // Asks first; Cancel keeps it.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Revoke invitation" })).getByRole("button", { name: "Cancel" }));
+    expect(client.calls).not.toContainEqual(["revoke", "i1"]);
+    fireEvent.click(invitations.getByRole("button", { name: "Revoke invitation for eva@acme.at" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Revoke invitation" })).getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => expect(client.calls).toContainEqual(["revoke", "i1"]));
   });
@@ -124,5 +131,71 @@ describe("Invite members (AWK-30, W18 B)", () => {
 
     expect(await screen.findByText("1 invitation sent.")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("Members of a partner and of a customer (W52, AWK-85)", () => {
+  const team: PartnerTeam = {
+    members: [
+      { id: "u1", name: "Dražan Kosić", roleHere: "owner", mode: "all", role: "admin", exceptions: [] },
+      { id: "u2", name: "Anna Berger", roleHere: "admin", mode: "all", role: "editor", exceptions: [{ customerId: "c2", customerName: "Nordmark Bank", role: "viewer" }] },
+      { id: "u3", name: "Ben Huber", roleHere: "editor", mode: "chosen", role: null, exceptions: [{ customerId: "c1", customerName: "Acme Insurance", role: "editor" }] },
+    ],
+    customers: [
+      { id: "c1", name: "Acme Insurance", slug: "acme" },
+      { id: "c2", name: "Nordmark Bank", slug: "nordmark" },
+    ],
+  };
+
+  it("shows a partner's team with its role in customers and the exceptions, and changes them", async () => {
+    const partner = new FakePartnerClient();
+    partner.teamAnswer = team;
+    const { container } = render(<MembersPage client={new FakeMembersClient()} locale="en" organisation="Northwind Partners GmbH" timeZone="UTC" partner={partner} isPartner />);
+    await screen.findByRole("button", { name: "Roles of Anna Berger in customers" });
+
+    expect(row("Dražan Kosić").getByRole("button", { name: "Roles of Dražan Kosić in customers" }).textContent).toBe("Admin in all");
+    expect(row("Anna Berger").getByText("Nordmark Bank: Viewer")).toBeTruthy();
+    expect(row("Ben Huber").getByRole("button", { name: "Roles of Ben Huber in customers" }).textContent).toBe("Only chosen: 1");
+    expect(row("Ben Huber").getByText("Acme Insurance")).toBeTruthy();
+    await expectNoAxeViolations(container);
+    fireEvent.click(row("Anna Berger").getByRole("button", { name: "Roles of Anna Berger in customers" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Anna Berger in customers" }));
+    fireEvent.click(dialog.getByRole("radio", { name: /Only chosen customers/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(partner.calls).toContainEqual(["changeAccess", "u2", { mode: "chosen", role: null, exceptions: [{ customerId: "c2", role: "viewer" }] }]));
+  });
+
+  it("marks the partner's people in a customer, who cannot be changed there, and lets the owner end the partnership", async () => {
+    const client = new FakeMembersClient();
+    client.page = {
+      ...sampleMembers,
+      partner: { id: "p1", name: "Northwind Partners GmbH", canEnd: true },
+      members: [...sampleMembers.members, { id: "u9", name: "Paul Wagner", email: "paul@northwind.example", role: "admin", twoFactor: true, lastSignInAt: null, you: false, fromPartner: "Northwind Partners GmbH" }],
+    };
+    const partner = new FakePartnerClient();
+    const ended = vi.fn();
+    render(<MembersPage client={client} locale="en" organisation="Acme Insurance" timeZone="UTC" partner={partner} onPartnershipEnded={ended} />);
+    await screen.findByText("from Northwind Partners GmbH");
+
+    expect(row("Paul Wagner").queryByRole("button", { name: /^Role of/ })).toBeNull();
+    expect(row("Paul Wagner").queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(screen.getByText(/^Supported by Northwind Partners GmbH\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "End partnership" }));
+    const dialog = within(screen.getByRole("dialog", { name: "End the partnership with Northwind Partners GmbH?" }));
+    expect(dialog.getByText(/loses access to Acme Insurance at once/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "End partnership" }));
+
+    await waitFor(() => expect(ended).toHaveBeenCalled());
+    expect(partner.calls).toContainEqual(["endPartnership"]);
+  });
+
+  it("shows the partnership without End to the customer's admins", async () => {
+    const client = new FakeMembersClient();
+    client.page = { ...sampleMembers, partner: { id: "p1", name: "Northwind Partners GmbH", canEnd: false } };
+    render(<MembersPage client={client} locale="de" organisation="Acme Insurance" timeZone="UTC" partner={new FakePartnerClient()} />);
+
+    expect(await screen.findByText(/^Betreut von Northwind Partners GmbH\./)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Partnerschaft beenden" })).toBeNull();
   });
 });

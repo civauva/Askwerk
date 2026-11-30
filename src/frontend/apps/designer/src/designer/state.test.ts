@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Question, SurveyDefinition } from "@askwerk/schema";
+import { privacyTemplate, type Question, type SurveyDefinition } from "@askwerk/schema";
 import { describe, expect, it } from "vitest";
 import { designerReducer, initialDesignerState, type DesignerState } from "./state";
 
@@ -160,6 +160,41 @@ describe("designerReducer", () => {
     expect(next.definition.pages[1]?.questions).toEqual([]);
   });
 
+  it("selects the page it adds, so a title typed next names the new page (AWK-99)", () => {
+    const state = { ...stateOf(survey([question("q1", "Q1")]), "q1"), selectedPageId: "p1" };
+
+    const next = designerReducer(designerReducer(state, { type: "addPage", newId: "p9" }), { type: "setPageTitle", pageId: "p9", language: "en", value: "More" });
+
+    expect(next.selectedPageId).toBe("p9");
+    expect(next.selectedQuestionId).toBeNull();
+    expect(next.definition.pages[1]?.title).toEqual({ en: "More" });
+  });
+
+  it("undoes the last delete with the question back in its place and selected (AWK-99)", () => {
+    const state = stateOf(survey([question("q1", "Q1"), question("q2", "Q2")]), "q1");
+
+    const deleted = designerReducer(state, { type: "deleteQuestion", questionId: "q1" });
+    const back = designerReducer(deleted, { type: "undoDelete" });
+
+    expect(deleted.undo?.questionId).toBe("q1");
+    expect(back.definition).toBe(state.definition);
+    expect(back.selectedQuestionId).toBe("q1");
+    expect(back.undo).toBeNull();
+  });
+
+  it("drops the undo once anything else changes the survey, so no edit is lost (AWK-99)", () => {
+    const state = stateOf(survey([question("q1", "Q1"), question("q2", "Q2")]), "q1");
+    const deleted = designerReducer(state, { type: "deleteQuestion", questionId: "q1" });
+
+    const selected = designerReducer(deleted, { type: "select", questionId: "q2" });
+    const edited = designerReducer(selected, { type: "setRequired", questionId: "q2", required: true });
+
+    expect(selected.undo?.questionId).toBe("q1");
+    expect(edited.undo).toBeNull();
+    expect(designerReducer(edited, { type: "undoDelete" })).toBe(edited);
+  });
+
+
   it("switches the editing language without touching the definition", () => {
     const state = stateOf(survey([question("q1", "Q1")]));
 
@@ -213,6 +248,14 @@ describe("designerReducer, question settings", () => {
       { code: "1", label: {} },
       { code: "2", label: {} },
     ]);
+  });
+
+  it("drops a file upload's settings when it becomes another type (AWK-102)", () => {
+    const state = stateOf(survey([question("q1", "Q1", { type: "file", upload: { kinds: ["pdf"], count: 3 } })]));
+
+    const next = designerReducer(state, { type: "setType", questionId: "q1", questionType: "short-text" });
+
+    expect(first(next).upload).toBeUndefined();
   });
 
   it("turns Required off when a question becomes a text block", () => {
@@ -331,5 +374,96 @@ describe("designerReducer: pages (AWK-29, W17 A)", () => {
     expect(ids(deleted)).toEqual([["q1"], ["q4"]]);
     expect(deleted.selectedPageId).toBe("p3");
     expect(designerReducer(only, { type: "deletePage", pageId: "p1" })).toBe(only);
+  });
+});
+
+describe("The privacy notice (AWK-101)", () => {
+  const withNotice = () => designerReducer(stateOf(survey([question("q1", "Q1"), question("q2", "Q2")], [question("q3", "Q3")]), "q3"), { type: "addPrivacyNotice", newId: "pn" });
+
+  it("goes first on page 1 whatever was selected, with the template in each language, and is selected", () => {
+    const next = withNotice();
+    const notice = next.definition.pages[0]?.questions[0];
+
+    expect(ids(next)).toEqual([["pn", "q1", "q2"], ["q3"]]);
+    expect(notice?.type).toBe("privacy");
+    expect(notice?.variable).toBe("PRIVACY");
+    expect(notice?.text).toEqual({ de: privacyTemplate("de")!.heading, en: privacyTemplate("en")!.heading });
+    expect(notice?.notice?.en).toBe(privacyTemplate("en")!.notice);
+    expect(notice?.privacy).toEqual({ mode: "inform", agree: { de: "Ich stimme zu", en: "I agree" } });
+    expect(next.selectedQuestionId).toBe("pn");
+  });
+
+  it("is added through the type menu's add as well, and never twice", () => {
+    const viaAdd = designerReducer(stateOf(survey([question("q1", "Q1")])), { type: "addQuestion", questionType: "privacy", pageId: "p1", afterQuestionId: "q1", newId: "pn" });
+    const twice = withNotice();
+
+    expect(ids(viaAdd)).toEqual([["pn", "q1"]]);
+    expect(designerReducer(twice, { type: "addPrivacyNotice", newId: "pm" })).toBe(twice);
+  });
+
+  it("refuses to move the notice below another question, or another question or page above it, and says why", () => {
+    const state = withNotice();
+
+    for (const action of [
+      { type: "moveQuestion", questionId: "pn", toPageId: "p1", toIndex: 1 },
+      { type: "moveQuestion", questionId: "q3", toPageId: "p1", toIndex: 0 },
+      { type: "movePage", pageId: "p2", toIndex: 0 },
+    ] as const) {
+      const next = designerReducer(state, action);
+
+      expect(ids(next)).toEqual(ids(state));
+      expect(next.notice).toEqual({ kind: "privacy-first" });
+    }
+  });
+
+  it("puts a question added at the start of page 1 after the notice", () => {
+    const next = designerReducer(withNotice(), { type: "addQuestion", questionType: "number", pageId: "p1", afterQuestionId: null, newId: "q9" });
+
+    expect(ids(next)[0]).toEqual(["pn", "q9", "q1", "q2"]);
+  });
+
+  it("changes no type to or from the notice, and makes no copy of it", () => {
+    const state = withNotice();
+
+    expect(designerReducer(state, { type: "setType", questionId: "pn", questionType: "text-block" })).toBe(state);
+    expect(designerReducer(state, { type: "setType", questionId: "q1", questionType: "privacy" })).toBe(state);
+    expect(designerReducer(state, { type: "duplicateQuestion", questionId: "pn", newId: "x" })).toBe(state);
+    expect(ids(designerReducer(state, { type: "duplicatePage", pageId: "p1", newId: "p9", questionIds: ["a", "b", "c"] }))[1]).toEqual(["b", "c"]);
+  });
+
+  it("sets what the respondent does and the extra contact questions", () => {
+    const contact = designerReducer(withNotice(), { type: "setPrivacyMode", questionId: "pn", mode: "contact" });
+    const ticked = designerReducer(contact, { type: "setPrivacyContact", questionId: "pn", ids: ["q3"] });
+    const none = designerReducer(ticked, { type: "setPrivacyContact", questionId: "pn", ids: [] });
+
+    expect(contact.definition.pages[0]?.questions[0]?.privacy?.mode).toBe("contact");
+    expect(ticked.definition.pages[0]?.questions[0]?.privacy).toEqual({ mode: "contact", agree: { de: "Ich stimme zu", en: "I agree" }, contact: ["q3"] });
+    expect(none.definition.pages[0]?.questions[0]?.privacy).toEqual({ mode: "contact", agree: { de: "Ich stimme zu", en: "I agree" } });
+  });
+
+  it("derives required from the mode: only \"Must agree\" is required", () => {
+    const required = designerReducer(withNotice(), { type: "setPrivacyMode", questionId: "pn", mode: "required" });
+    const contact = designerReducer(required, { type: "setPrivacyMode", questionId: "pn", mode: "contact" });
+    const inform = designerReducer(required, { type: "setPrivacyMode", questionId: "pn", mode: "inform" });
+
+    expect(withNotice().definition.pages[0]?.questions[0]?.required).toBe(false);
+    expect(required.definition.pages[0]?.questions[0]?.required).toBe(true);
+    expect(contact.definition.pages[0]?.questions[0]?.required).toBe(false);
+    expect(inform.definition.pages[0]?.questions[0]?.required).toBe(false);
+  });
+
+  it("replaces a placeholder everywhere in the heading and the notice, in the given language only", () => {
+    const base = withNotice();
+    const notice = base.definition.pages[0]!.questions[0]!;
+    const twice = designerReducer(base, { type: "setText", questionId: "pn", field: "text", language: "de", value: "Datenschutz bei [Organisation]" });
+    const next = designerReducer(twice, { type: "replacePrivacyPlaceholder", questionId: "pn", language: "de", placeholder: "[Organisation]", value: "Nordbach Hilfe" });
+    const replaced = next.definition.pages[0]!.questions[0]!;
+
+    expect(replaced.text.de).toBe("Datenschutz bei Nordbach Hilfe");
+    expect(replaced.notice?.de).toBe(notice.notice!.de!.replaceAll("[Organisation]", "Nordbach Hilfe"));
+    expect(replaced.notice?.de).not.toContain("[Organisation]");
+    expect(replaced.text.en).toBe(notice.text.en);
+    expect(replaced.notice?.en).toBe(notice.notice?.en);
+    expect(replaced.notice?.en).toContain("[Organisation]");
   });
 });

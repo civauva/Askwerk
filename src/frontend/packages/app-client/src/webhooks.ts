@@ -2,7 +2,7 @@
 import { createRequest, type AppClientOptions } from "./client";
 
 /** The events a webhook can get (AWK-32, C32 A). */
-export const webhookEvents = ["response.completed", "export.completed", "survey.published", "survey.closed"] as const;
+export const webhookEvents = ["response.completed", "response.withdrawn", "export.completed", "survey.published", "survey.closed"] as const;
 
 export type WebhookEvent = (typeof webhookEvents)[number];
 

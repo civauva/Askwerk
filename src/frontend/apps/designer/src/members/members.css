@@ -18,15 +18,14 @@
   margin-bottom: 20px;
 }
 
-.members h1 {
-  font: 600 28px/1.2 var(--aw-font-display);
-  margin: 0 0 6px;
-}
-
-.members__lead,
 .members__muted {
   margin: 0;
   color: var(--aw-graphite);
+}
+
+.members__lead {
+  margin: 0;
+  color: var(--aw-muted);
 }
 
 .members__invite {
@@ -289,4 +288,23 @@
 
 .sign-in-settings__check-row input {
   flex: 1 1 10rem;
+}
+
+/* The addresses read like typed text, with room above and below (AWK-99). */
+.members__addresses {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 7.5em;
+  padding: 10px 12px;
+  font: 400 14px/1.45 var(--aw-font);
+  color: var(--aw-ink);
+  background: var(--aw-surface);
+  resize: vertical;
+}
+
+/* A role menu in a row floats above the table while it is open (AWK-99): the cell and the grid clip only while closed. */
+.members .aw-grid__scroll:has(.aw-combo__popup),
+.members .aw-grid__table td:has(.aw-combo__popup) {
+  overflow: visible;
 }

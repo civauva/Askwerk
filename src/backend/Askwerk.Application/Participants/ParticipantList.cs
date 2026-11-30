@@ -110,8 +110,8 @@ public static partial class ParticipantList
     }
 
     /// <summary>
-    /// What a column most likely holds (W35), from its header in English or German: email, name, firstName,
-    /// lastName, language, externalId, or field for anything else.
+    /// What a column most likely holds (W35, W59), from its header in English or German: email, name, firstName,
+    /// lastName, birthdate, street, zip, city, language, externalId, customerId, token, or field for anything else.
     /// </summary>
     /// <param name="header">The column's header.</param>
     /// <returns>The guess.</returns>
@@ -127,7 +127,13 @@ public static partial class ParticipantList
             : Is("last name", "lastname", "surname", "family name", "nachname", "familienname") ? "lastName"
             : Is(NameHeaders) ? "name"
             : Is(LanguageHeaders) ? "language"
-            : Is("external id", "externalid", "external", "crm id", "crmid", "externe id", "externeid", "kundennummer", "customer number", "customerno", "customer no", "personalnummer", "employee id") ? "externalId"
+            : Is("birthdate", "birth date", "date of birth", "dob", "birthday", "geburtsdatum", "geburtstag") ? "birthdate"
+            : Is("street", "street and number", "street address", "strasse", "straße", "strasse und hausnummer", "straße und hausnummer") ? "street"
+            : Is("zip", "zip code", "zipcode", "postal code", "postcode", "plz", "postleitzahl") ? "zip"
+            : Is("city", "town", "ort", "stadt", "wohnort") ? "city"
+            : Is("customer id", "customerid", "external customer id", "customer number", "customerno", "customer no", "kundennummer", "kundennr", "kunden id", "kundenid", "externe kundennummer") ? "customerId"
+            : Is("external id", "externalid", "external", "external person id", "person id", "crm id", "crmid", "externe id", "externeid", "personalnummer", "persnr", "personennummer", "employee id") ? "externalId"
+            : Is("token", "link token", "linktoken", "access token") ? "token"
             : "field";
     }
 

@@ -175,6 +175,14 @@ describe("TwoFactorSetupPage (M3)", () => {
 
     expect(await screen.findByText("Dieser Code ist nicht gültig. Codes ändern sich alle 30 Sekunden.")).toBeTruthy();
   });
+
+  it("has a way out: Sign out", async () => {
+    const onSignOut = vi.fn();
+    render(<TwoFactorSetupPage client={new FakeAuthClient()} locale="en" onDone={vi.fn()} onSignOut={onSignOut} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalled();
+  });
 });
 
 describe("ChooseOrganisationPage (M3)", () => {

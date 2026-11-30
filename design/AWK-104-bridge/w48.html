@@ -1,0 +1,217 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- W48 (AWK-104): ?s=arch (where the bridge sits) | ?s=flow (one flow, file to rows) | ?s=setup (variants A, B, C). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W48 Bridge</title>
+<style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Sans Condensed"; font-weight: 700; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-sans-condensed/files/ibm-plex-sans-condensed-latin-700-normal.woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../src/frontend/packages/ui/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2"); }
+  :root { --ink: #1a1917; --graphite: #4d4a45; --muted: #8a877f; --line: #e5e2db; --line-strong: #cfcac0; --paper: #f5f3ef; --signal: #d1440f; --soft: #efede8;
+          --teal: #0f6e56; --teal-soft: #e1f5ee; --violet: #534ab7; --violet-soft: #eeedfe; --ok: #3b6d11; --ok-soft: #eaf3de; --warn: #854f0b; --warn-soft: #faeeda;
+          --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Sans Condensed", var(--font); --mono: "IBM Plex Mono", monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; width: 1440px; background: #dedad2; color: var(--ink); font: 400 14px/1.45 var(--font); }
+  h1 { margin: 0 0 6px; font: 700 26px/1.2 var(--display); } p.intro { margin: 0 0 20px; color: var(--graphite); max-width: 1100px; }
+  .sheet { display: none; } .sheet.on { display: block; }
+  /* arch */
+  .arch { display: grid; grid-template-columns: 330px 300px 1fr; gap: 0; align-items: stretch; background: #fff; border: 1px solid var(--line-strong); border-radius: 14px; overflow: hidden; }
+  .zone { padding: 22px; } .zone + .zone { border-left: 1px dashed var(--line-strong); }
+  .zone h2 { margin: 0 0 2px; font: 700 18px var(--display); } .zone .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 16px; }
+  .zone.cust { background: #faf9f6; } .zone.bridge { background: var(--teal-soft); } .zone.ask { background: var(--violet-soft); }
+  .sys { border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; padding: 12px 14px; margin-bottom: 12px; }
+  .sys b { display: block; } .sys small { color: var(--muted); }
+  .sys.direct { border-style: dashed; }
+  .tag { display: inline-block; font: 600 11px var(--mono); padding: 2px 7px; border-radius: 5px; margin-right: 4px; }
+  .tag.sql { background: #e6f1fb; color: #0c447c; } .tag.files { background: var(--warn-soft); color: var(--warn); } .tag.http { background: var(--ok-soft); color: var(--ok); }
+  .job { display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid #9fe1cb; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .job i { font-style: normal; font: 600 18px var(--mono); color: var(--teal); width: 22px; text-align: center; }
+  .job b { display: block; font-size: 14px; } .job small { color: var(--graphite); }
+  .rule { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: #fff; border: 1px solid #9fe1cb; font-size: 12.5px; color: var(--teal); }
+  .ways { display: grid; gap: 8px; } .way { background: #fff; border: 1px solid #cecbf6; border-radius: 10px; padding: 10px 14px; }
+  .way b { display: block; } .way small { color: var(--graphite); }
+  .arrows { display: flex; justify-content: space-between; margin-top: 16px; font: 600 12px var(--mono); color: var(--graphite); }
+  /* flow */
+  .flow { display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; padding: 16px 18px; min-height: 360px; }
+  .card h3 { margin: 0 0 10px; font: 700 16px var(--display); } .card .k { font: 600 11px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+  .arrow { align-self: center; text-align: center; font: 600 28px var(--mono); color: var(--teal); }
+  table.mini { border-collapse: collapse; width: 100%; font-size: 12.5px; } table.mini td, table.mini th { border: 1px solid var(--line); padding: 4px 6px; text-align: left; } table.mini th { background: var(--soft); font-weight: 600; }
+  pre { margin: 0; padding: 12px 14px; background: #1f1e1c; color: #e8e4dc; border-radius: 10px; font: 500 12px/1.55 var(--mono); white-space: pre-wrap; }
+  pre .c { color: #9a948a; } pre .kw { color: #ffb38f; } pre .s { color: #9fe1cb; } pre .p { color: #c8c3f6; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.warn { background: var(--warn-soft); color: var(--warn); } .pill.stuck { background: #fcebeb; color: #a32d2d; }
+  /* setup */
+  .vars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .var h2 { margin: 0 0 2px; font: 700 18px var(--display); } .var p { margin: 0 0 10px; color: var(--graphite); font-size: 13px; min-height: 56px; }
+  .var.rec h2::after { content: "Recommended"; margin-left: 8px; font: 600 11px var(--font); color: #fff; background: var(--signal); padding: 2px 8px; border-radius: 999px; vertical-align: 3px; }
+  .screen { background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; height: 520px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .bar .logo { width: 18px; height: 18px; border-radius: 4px; background: var(--signal); }
+  .bar .grow { flex: 1; } .bar small { color: var(--muted); font-weight: 400; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .row b { font-size: 13.5px; } .row small { display: block; color: var(--muted); font-size: 12px; }
+  .btn { display: inline-block; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line-strong); font-weight: 600; font-size: 12.5px; background: #fff; }
+  .btn.pri { background: var(--signal); border-color: var(--signal); color: #fff; }
+  .term { background: #1f1e1c; color: #e8e4dc; font: 500 12px/1.6 var(--mono); padding: 14px; height: 100%; }
+  .term .g { color: #97c459; } .term .y { color: #fac775; } .term .d { color: #9a948a; }
+  .side { display: flex; height: calc(100% - 41px); } .side nav { width: 120px; border-right: 1px solid var(--line); padding: 10px; font-size: 12.5px; color: var(--graphite); } .side nav div { padding: 5px 8px; border-radius: 6px; } .side nav .on { background: var(--soft); color: var(--ink); font-weight: 600; } .side main { flex: 1; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px; } .preset { border: 1px solid var(--line-strong); border-radius: 9px; padding: 10px; font-size: 12.5px; } .preset b { display: block; font-size: 13px; } .preset.on { border: 2px solid var(--ink); }
+  .field { padding: 6px 14px; font-size: 12.5px; color: var(--graphite); } .field .in { margin-top: 4px; border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px 9px; color: var(--ink); background: #fff; }
+  .note { margin-top: 18px; color: var(--graphite); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<section class="sheet" id="arch">
+  <h1>W48 · AWK-104 · Where the bridge sits</h1>
+  <p class="intro">Askwerk does every survey task and knows no lead system. A lead system with an API connects directly. One without (an old database, file exchange only) connects through the bridge: a small program in the customer's network, steered by a mapping file, talking to Askwerk only through the public API.</p>
+  <div class="arch">
+    <div class="zone cust">
+      <h2>Customer's network</h2><div class="sub">The lead systems stay the master: people and final answers live here.</div>
+      <div class="sys"><span class="tag sql">sql</span><b>Old database</b><small>SQL Server, PostgreSQL, MySQL, Oracle</small></div>
+      <div class="sys"><span class="tag files">files</span><b>File exchange</b><small>CSV or Excel in a folder or on SFTP</small></div>
+      <div class="sys"><span class="tag http">http</span><b>Simple web service</b><small>a REST endpoint without OAuth or paging</small></div>
+      <div class="sys direct"><b>CRM with a real API</b><small>HubSpot, Dynamics, … connect to Askwerk directly, no bridge</small></div>
+    </div>
+    <div class="zone bridge">
+      <h2>Bridge</h2><div class="sub">One container or one Windows service, next to the lead system</div>
+      <div class="job"><i>→</i><div><b>People in</b><small>a selection becomes participants; links and QR codes go back for letters</small></div></div>
+      <div class="job"><i>←</i><div><b>Answers out</b><small>each finished response within a minute, one transaction</small></div></div>
+      <div class="job"><i>←</i><div><b>Questions out</b><small>on publish: questions and choices, for reports</small></div></div>
+      <div class="rule">Only calls out: it polls Askwerk every minute. The customer's network opens no port.<br>Steered by a mapping file; recipes are reused per kind of lead system.</div>
+    </div>
+    <div class="zone ask">
+      <h2>Askwerk</h2><div class="sub">All survey tasks; the same for every customer</div>
+      <div class="ways">
+        <div class="way"><b>Files in and out</b><small>import LimeSurvey, Qualtrics, CSV, Excel; export CSV, Excel, SPSS, Stata</small></div>
+        <div class="way"><b>Public API, SDKs, MCP</b><small>people with External IDs, responses since a position, the codebook</small></div>
+        <div class="way"><b>Webhooks</b><small>signed, retried; optional for the bridge</small></div>
+        <div class="way"><b>Connections and sign-in</b><small>OAuth clients, hand-over, SSO, directory</small></div>
+        <div class="way"><b>Embed and drop-ins</b><small>survey, designer, results inside the customer's app</small></div>
+      </div>
+      <div class="arrows"><span>← no new mechanism in Askwerk</span><span>the bridge is just an API client</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="flow">
+  <h1>W48 · AWK-104 · One flow: a CSV of donors in, answers into the database</h1>
+  <p class="intro">A mapping file names the connections and the flows. Placeholders use Askwerk's own words (response, participant, answer, question), so a recipe for one kind of lead system works for every customer who has it.</p>
+  <div class="flow">
+    <div class="card">
+      <h3>1 · People in</h3>
+      <div class="k">spring-donors.csv lands in the folder</div>
+      <table class="mini"><tr><th>Nummer</th><th>Name</th><th>Email</th></tr><tr><td>100200</td><td>Erika Muster</td><td></td></tr><tr><td>100201</td><td>Jonas Berger</td><td>jonas@…</td></tr></table>
+      <div class="k">the bridge invites them</div>
+      <table class="mini"><tr><th>External ID</th><th>Gets</th></tr><tr><td>100200</td><td>a link only (letter)</td></tr><tr><td>100201</td><td>an email</td></tr></table>
+      <div class="k">spring-donors-links.csv comes back</div>
+      <table class="mini"><tr><th>Nummer</th><th>Link</th></tr><tr><td>100200</td><td>…/s/kz26b7mq?t=…</td></tr></table>
+      <p class="note">The letter merge prints the link as a QR code.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <h3>2 · The mapping file</h3>
+<pre><span class="kw">flows:</span>
+  - <span class="kw">name:</span> <span class="s">Donors for the spring survey</span>
+    <span class="kw">job:</span> people-in
+    <span class="kw">trigger:</span> file
+    <span class="kw">from:</span> drop
+    <span class="kw">survey:</span> kz26b7mq
+    <span class="kw">fields:</span> { externalId: Nummer,
+              name: Name, email: Email }
+    <span class="kw">links-back:</span> { to: drop }
+
+  - <span class="kw">name:</span> <span class="s">Answers into the CRM</span>
+    <span class="kw">job:</span> answers-out
+    <span class="kw">trigger:</span> every minute
+    <span class="kw">to:</span> crm
+    <span class="kw">each-response:</span> |
+      insert into answer_head (response_id,
+        person_id, completed_on)
+      values (<span class="p">@response.id</span>,
+        <span class="p">@participant.externalId</span>,
+        <span class="p">@response.completedAt</span>);
+    <span class="kw">each-answer:</span> |
+      insert into answer_row (response_id,
+        question, value, label)
+      values (<span class="p">@response.id</span>, <span class="p">@answer.question</span>,
+        <span class="p">@answer.value</span>, <span class="p">@answer.label</span>);</pre>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <h3>3 · Answers out</h3>
+      <div class="k">Erika answers on her phone, 09:00</div>
+      <div class="k">answer_head, 09:01</div>
+      <table class="mini"><tr><th>response_id</th><th>person_id</th><th>completed_on</th></tr><tr><td>0199…aa</td><td>100200</td><td>09:00</td></tr></table>
+      <div class="k">answer_row</div>
+      <table class="mini"><tr><th>question</th><th>value</th><th>label</th></tr><tr><td>SAT</td><td>9</td><td>9</td></tr><tr><td>SOURCE</td><td>1, 2</td><td>Suche, Werbung</td></tr><tr><td>POST</td><td>1</td><td>Ja</td></tr></table>
+      <div class="k">safe by design</div>
+      <p class="note">One transaction per response · each response once · <code>bridge test</code> rolls back and shows what it would write · secrets only in the environment</p>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="setup">
+  <h1>W48 · AWK-104 · Setting it up: three variants</h1>
+  <p class="intro">The same bridge, the same mapping. The difference is where people set up flows and see whether they run.</p>
+  <div class="vars">
+    <div class="var">
+      <h2>A · File only</h2>
+      <p>The mapping file and one command. Nothing new anywhere; an IT person edits YAML and checks the log.</p>
+      <div class="screen"><div class="term">
+<span class="d">C:\bridge&gt;</span> bridge test<br>
+<span class="d">reading bridge.yaml … 2 flows</span><br><br>
+<span class="g">✓</span> Donors for the spring survey<br>
+&nbsp;&nbsp;spring-donors.csv: 2 people, 1 link only<br>
+&nbsp;&nbsp;<span class="d">would invite 2, write 1 link back</span><br><br>
+<span class="g">✓</span> Answers into the CRM<br>
+&nbsp;&nbsp;kz26b7mq: 3 new responses<br>
+&nbsp;&nbsp;<span class="d">would write 3 heads, 14 rows</span><br>
+&nbsp;&nbsp;<span class="y">! 1 unknown person: 999999 (skipped)</span><br><br>
+<span class="d">rolled back, nothing written</span><br><br>
+<span class="d">C:\bridge&gt;</span> bridge run<br>
+<span class="d">running … Ctrl+C to stop</span>
+      </div></div>
+    </div>
+    <div class="var rec">
+      <h2>B · File + status page</h2>
+      <p>The file stays the truth. A small page on the bridge answers "is it running?": flows, last run, problems, Test.</p>
+      <div class="screen">
+        <div class="bar"><span class="logo"></span>Askwerk Bridge<span class="grow"></span><small>bridge.yaml · read 08:58</small></div>
+        <div class="row"><div><b>Donors for the spring survey</b><small>People in · from the folder · last file 07:12, 2 people</small></div><span class="pill ok">Running</span></div>
+        <div class="row"><div><b>Answers into the CRM</b><small>Answers out · every minute · last run 09:01, 3 written</small></div><span class="pill ok">Running</span></div>
+        <div class="row"><div><b>Questions into the CRM</b><small>Questions out · on publish · last 2 days ago</small></div><span class="pill warn">1 warning</span></div>
+        <div class="row"><div><b>Unknown people</b><small>999999 answered kz26b7mq; not in the CRM, skipped</small></div><span class="btn">Show</span></div>
+        <div style="padding:14px;display:flex;gap:8px"><span class="btn pri">Test all flows</span><span class="btn">Open log</span><span class="btn">Reload file</span></div>
+        <div class="field">Reached at http://localhost:8095, inside the network only; Windows sign-in.</div>
+      </div>
+    </div>
+    <div class="var">
+      <h2>C · Set up in Askwerk</h2>
+      <p>Connections → "Connect through a bridge": presets per kind of lead system; the bridge fetches its flows from Askwerk. One place, but Askwerk then stores system-specific mappings.</p>
+      <div class="screen">
+        <div class="bar"><span class="logo"></span>Connections<span class="grow"></span><small>Acme</small></div>
+        <div class="side"><nav><div>Systems</div><div class="on">Bridges</div><div>Webhooks</div><div>API keys</div></nav><main>
+          <div class="field" style="padding-top:12px"><b style="color:var(--ink)">Connect through a bridge</b></div>
+          <div class="presets"><div class="preset on"><b>SQL database</b>answers into tables</div><div class="preset"><b>Files</b>CSV or Excel folder</div><div class="preset"><b>SFTP</b>files on a server</div><div class="preset"><b>Web service</b>POST per answer</div></div>
+          <div class="field">Answers into<div class="in">answer_head + answer_row</div></div>
+          <div class="field">Find the person by<div class="in">External ID = person_id</div></div>
+          <div class="field">Surveys<div class="in">Spring donor survey</div></div>
+          <div style="padding:12px 14px"><span class="btn pri">Create bridge key</span></div>
+        </main></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">A needs nothing new but is for IT people only. C is the simplest for users but puts lead-system knowledge into Askwerk, against "Askwerk knows no lead system". <b>B</b> keeps Askwerk clean and still shows at a glance that answers arrive.</p>
+</section>
+
+<script>
+  const s = new URLSearchParams(location.search).get("s") || "arch";
+  document.getElementById(s)?.classList.add("on");
+</script>
+</body>
+</html>

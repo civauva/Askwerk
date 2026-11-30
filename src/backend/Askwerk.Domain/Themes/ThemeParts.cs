@@ -81,7 +81,7 @@ public sealed record MessagesLook(string? Error = null, MessageStyle? Style = nu
 /// <param name="Questions">Pages with questions.</param>
 /// <param name="End">Thank-you, closed and other messages.</param>
 /// <param name="Title">Where the survey's title and the page show on question pages (W28).</param>
-public sealed record ThemePages(HeaderLook? Header = null, PageLook? Welcome = null, QuestionPagesLook? Questions = null, PageLook? End = null, TitlePlace? Title = null);
+public sealed record ThemePages(HeaderLook? Header = null, WelcomeLook? Welcome = null, QuestionPagesLook? Questions = null, PageLook? End = null, TitlePlace? Title = null);
 
 /// <summary>The bar with logo and language.</summary>
 /// <param name="Show">Show the bar.</param>
@@ -92,6 +92,30 @@ public sealed record HeaderLook(bool? Show = null, bool? Organisation = null, Th
 /// <summary>A page with a title and text.</summary>
 /// <param name="Layout">Left, centred, or on an accent band.</param>
 public sealed record PageLook(PageLayout? Layout = null);
+
+/// <summary>The welcome page (W26, W55).</summary>
+/// <param name="Layout">Left, centred, or on an accent band.</param>
+/// <param name="Style">How the page is built; card when not given.</param>
+public sealed record WelcomeLook(PageLayout? Layout = null, WelcomeStyle? Style = null);
+
+/// <summary>How the welcome page is built (W55, AWK-87); email and PDF show each as the header picture with title and text.</summary>
+public enum WelcomeStyle
+{
+    /// <summary>Title and text on the page, as before.</summary>
+    Card,
+
+    /// <summary>The header picture on one half, the text on the other; question pages keep a strip of it.</summary>
+    Split,
+
+    /// <summary>The text over the header picture on a dark gradient; question pages sit under a strip of it.</summary>
+    Cover,
+
+    /// <summary>A ticket card on stripes of the accent colour, the key figures below.</summary>
+    Ticket,
+
+    /// <summary>A letter on the accent colour, its first key figure as a stamp.</summary>
+    Letter,
+}
 
 /// <summary>Pages with questions.</summary>
 /// <param name="Width">Narrow, normal or wide column.</param>

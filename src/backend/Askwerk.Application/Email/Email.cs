@@ -7,14 +7,23 @@ namespace Askwerk.Application.Email;
 /// <param name="UserName">Login, if the server needs one.</param>
 /// <param name="Password">Password, if the server needs one; encrypted at rest.</param>
 /// <param name="Sender">From address, e.g. <c>Acme Surveys &lt;surveys@acme.at&gt;</c>.</param>
-public sealed record SmtpSettings(string Host, int Port, string? UserName, string? Password, string Sender);
+/// <param name="SenderName">The installation's name (AWK-100): the From name when the address has none, and the name system emails go under.</param>
+/// <param name="Plain">Send without STARTTLS (AWK-102); otherwise a server that does not offer it is refused.</param>
+public sealed record SmtpSettings(string Host, int Port, string? UserName, string? Password, string Sender, string? SenderName = null, bool Plain = false);
 
 /// <summary>One email: plain text, and optionally an HTML part that mail clients show instead (AWK-17).</summary>
 /// <param name="To">Recipient address.</param>
 /// <param name="Subject">Subject.</param>
 /// <param name="Body">Plain-text body.</param>
 /// <param name="Html">HTML body, if any.</param>
-public sealed record EmailMessage(string To, string Subject, string Body, string? Html = null);
+/// <param name="Attachments">Files attached, e.g. a file delivery's (W49, AWK-105).</param>
+public sealed record EmailMessage(string To, string Subject, string Body, string? Html = null, IReadOnlyList<EmailAttachment>? Attachments = null);
+
+/// <summary>A file attached to an email (W49, AWK-105).</summary>
+/// <param name="FileName">The file's name.</param>
+/// <param name="ContentType">Its media type.</param>
+/// <param name="Content">Its bytes.</param>
+public sealed record EmailAttachment(string FileName, string ContentType, byte[] Content);
 
 /// <summary>Sends email through an SMTP server; the edge that tests replace with a recording fake.</summary>
 public interface IEmailSender

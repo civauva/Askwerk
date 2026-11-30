@@ -14,6 +14,7 @@ namespace Askwerk.Domain.Instances;
 /// <param name="SmtpUserName">SMTP login, if any.</param>
 /// <param name="SmtpPassword">SMTP password, encrypted with the instance's data-protection keys.</param>
 /// <param name="SmtpSender">From address.</param>
+/// <param name="SmtpPlain">Whether mail may go without STARTTLS (AWK-102): only when an administrator allows it, for a relay inside the network.</param>
 public sealed record InstanceSettings(
     Guid InstanceId,
     string Name,
@@ -26,4 +27,5 @@ public sealed record InstanceSettings(
     int? SmtpPort = null,
     string? SmtpUserName = null,
     string? SmtpPassword = null,
-    string? SmtpSender = null);
+    string? SmtpSender = null,
+    bool SmtpPlain = false);

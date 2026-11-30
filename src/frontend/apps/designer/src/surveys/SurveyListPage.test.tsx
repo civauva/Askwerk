@@ -83,6 +83,7 @@ class FakeSurveys implements SurveysClient {
   editTemplate = () => Promise.reject(new Error("not used"));
   copyTemplate = () => Promise.reject(new Error("not used"));
   newTemplate = () => Promise.reject(new Error("not used"));
+  offerTemplate = () => Promise.reject(new Error("not used"));
   approvals = () => Promise.reject(new Error("not used"));
   approve = () => Promise.reject(new Error("not used"));
   withdrawApproval = () => Promise.reject(new Error("not used"));
@@ -92,6 +93,7 @@ class FakeSurveys implements SurveysClient {
   close = () => Promise.reject(new Error("not used"));
   reopen = () => Promise.reject(new Error("not used"));
   archive = () => Promise.reject(new Error("not used"));
+  restore = () => Promise.reject(new Error("not used"));
   setClosingDate = () => Promise.reject(new Error("not used"));
   setOneResponse = () => Promise.reject(new Error("not used"));
   links = () => Promise.reject(new Error("not used"));
@@ -170,7 +172,7 @@ class MemoryStorage {
   set = (key: string, value: string) => void this.values.set(key, value);
 }
 
-function renderList({ client = new FakeSurveys(), me = anna, locale = "en" as "en" | "de", address = "", storage = new MemoryStorage() } = {}) {
+function renderList({ client = new FakeSurveys(), me = anna, locale = "en" as "en" | "de", address = "", storage = new MemoryStorage(), saveDemos = vi.fn((_show: boolean) => Promise.resolve()) } = {}) {
   const onOpen = vi.fn();
   const onOpenResults = vi.fn();
   const onAddress = vi.fn();
@@ -187,6 +189,7 @@ function renderList({ client = new FakeSurveys(), me = anna, locale = "en" as "e
       now={now}
       timeZone="UTC"
       searchDelayMs={0}
+      saveDemos={saveDemos}
     />,
   );
 
@@ -196,11 +199,60 @@ function renderList({ client = new FakeSurveys(), me = anna, locale = "en" as "e
 const firstPage = { search: "", sort: "-changed", offset: 0, limit: 50 };
 
 describe("SurveyListPage (W6)", () => {
-  it("names the organisation whose surveys it shows", async () => {
+  it("marks the demos, and hides them for this person with the switch beside the filters (W48, AWK-78)", async () => {
+    const client = new FakeSurveys();
+    const demo = { id: "d1", title: "Digital banking", status: "published" as const, publishedVersion: 1, hasChanges: false, languages: ["de", "en"], createdBy: "Askwerk", updatedAt: "2026-10-14T08:00:00Z", responses: 120, isDemo: true };
+    client.pages = [
+      { items: [...fourSurveys.items, demo], counts: { all: 5, draft: 1, published: 3, closed: 1 }, total: 5, demos: 1 },
+      { ...fourSurveys, demos: 1 },
+    ];
+    const saveDemos = vi.fn((_show: boolean) => Promise.resolve());
+    renderList({ client, saveDemos });
+
+    const row = (await screen.findByRole("link", { name: "Digital banking" })).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Demo")).toBeTruthy();
+    expect(within(row).getByText("by Askwerk")).toBeTruthy();
+    const toggle = screen.getByRole("switch", { name: "Demo surveys" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(client.queries.at(-1)?.demos).toBe(false));
+    expect(saveDemos).toHaveBeenCalledWith(false);
+    expect(await screen.findByText(/1–4 of 4 · 1 demo survey hidden/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Digital banking" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Demo surveys" }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("offers no demo switch while the organisation has no demo, and starts hidden for a person who hid them (W48)", async () => {
+    renderList();
+    await screen.findByText("Employee pulse Q4");
+    expect(screen.queryByRole("switch", { name: "Demo surveys" })).toBeNull();
+    cleanup();
+
+    const client = new FakeSurveys();
+    client.pages = [{ ...fourSurveys, demos: 7 }];
+    renderList({ client, me: { ...anna, showDemos: false } });
+
+    await screen.findByText("Employee pulse Q4");
+    expect(client.queries[0]?.demos).toBe(false);
+    expect(screen.getByRole("switch", { name: "Demo surveys" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(/· 7 demo surveys hidden/)).toBeTruthy();
+  });
+
+  it("keeps the list and its switch when every survey there is a hidden demo (W48)", async () => {
+    const client = new FakeSurveys();
+    client.pages = [{ items: [], counts: { all: 0, draft: 0, published: 0, closed: 0 }, total: 0, demos: 7 }];
+    renderList({ client, me: { ...anna, showDemos: false } });
+
+    expect(await screen.findByRole("switch", { name: "Demo surveys" })).toBeTruthy();
+    expect(screen.getByText("7 demo surveys hidden")).toBeTruthy();
+  });
+
+  it("heads the page with Surveys alone; the organisation menu above says whose they are (W50)", async () => {
     renderList();
 
     expect(screen.getByRole("heading", { level: 1, name: "Surveys" })).toBeTruthy();
-    expect(screen.getByText("of Acme GmbH")).toBeTruthy();
+    expect(screen.queryByText("of Acme GmbH")).toBeNull();
     await screen.findByText("Employee pulse Q4");
   });
 
@@ -244,6 +296,39 @@ describe("SurveyListPage (W6)", () => {
     await waitFor(() => expect(client.queries.at(-1)).toEqual({ ...firstPage, status: "published" }));
     expect(screen.getByRole("button", { name: "Published 2" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("button", { name: "All 4" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("finds archived surveys under Archived, also by search, and leaves the chip out while there are none (AWK-100)", async () => {
+    const client = new FakeSurveys();
+    const archived = { id: "s5", title: "Harbour visitors 2031", status: "archived" as const, publishedVersion: 1, hasChanges: false, languages: ["en"], createdBy: "Anna Berger", updatedAt: "2026-10-01T10:00:00Z", responses: 12 };
+    client.pages = [{ ...fourSurveys, counts: { ...fourSurveys.counts, archived: 1 } }];
+    renderList({ client });
+    await screen.findByText("Employee pulse Q4");
+
+    // Searching All for an archived title points to Archived.
+    client.pages = [{ ...fourSurveys, items: [], total: 0, counts: { ...fourSurveys.counts, archived: 1 } }];
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search surveys" }), { target: { value: "harbour" } });
+    const look = await screen.findByRole("button", { name: "Look in Archived" });
+    client.pages = [{ items: [archived], counts: { ...fourSurveys.counts, archived: 1 }, total: 1 }];
+    fireEvent.click(look);
+
+    await waitFor(() => expect(client.queries.at(-1)).toEqual({ ...firstPage, search: "harbour", status: "archived" }));
+    expect(await screen.findByText("Harbour visitors 2031")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Archived 1" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows no Archived chip while nothing is archived, and the list when all surveys are archived", async () => {
+    renderList();
+    await screen.findByText("Employee pulse Q4");
+    expect(screen.queryByRole("button", { name: /^Archived/ })).toBeNull();
+    cleanup();
+
+    const client = new FakeSurveys();
+    client.pages = [{ ...empty, counts: { ...empty.counts, archived: 2 } }];
+    renderList({ client });
+
+    expect(await screen.findByRole("button", { name: "Archived 2" })).toBeTruthy();
+    expect(screen.queryByText("No surveys yet")).toBeNull();
   });
 
   it("searches the titles", async () => {
@@ -372,7 +457,23 @@ describe("SurveyListPage (W6)", () => {
     expect(client.created).toEqual([{ title: "Kundenzufriedenheit 2026", languages: ["de", "en"], defaultLanguage: "en" }]);
   });
 
+  it("takes back 'Choose at least one language.' as soon as a language is ticked again (AWK-99)", async () => {
+    renderList();
+    await screen.findByText("Employee pulse Q4");
+
+    fireEvent.click(screen.getByRole("button", { name: "New survey" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New survey" }));
+    fireEvent.click(dialog.getByRole("checkbox", { name: "English" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+    const shown = dialog.queryByText("Choose at least one language.");
+    fireEvent.click(dialog.getByRole("checkbox", { name: "German" }));
+
+    expect(shown).toBeTruthy();
+    expect(dialog.queryByText("Choose at least one language.")).toBeNull();
+  });
+
   it("asks for a title", async () => {
+
     const client = new FakeSurveys();
     client.createAnswer = new ApiError(400, "t", "failed", { errors: { title: ["title-required"] } });
     renderList({ client });
@@ -390,8 +491,8 @@ describe("SurveyListPage (W6)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New survey" }));
     const dialog = within(screen.getByRole("dialog", { name: "New survey" }));
-    fireEvent.click(dialog.getByRole("radio", { name: "From a template" }));
-    const templates = within(await dialog.findByRole("radiogroup", { name: "Template" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "Start from a kit" }));
+    const templates = within(await dialog.findByRole("radiogroup", { name: "Kit" }));
     expect(templates.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
       "Customer satisfaction20 questions · DE EN",
       "NPS, short3 questions · DE EN",
@@ -410,8 +511,8 @@ describe("SurveyListPage (W6)", () => {
     const { container } = renderList();
     await screen.findByText("Employee pulse Q4");
     fireEvent.click(screen.getByRole("button", { name: "New survey" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "New survey" })).getByRole("radio", { name: "From a template" }));
-    await screen.findByRole("radiogroup", { name: "Template" });
+    fireEvent.click(within(screen.getByRole("dialog", { name: "New survey" })).getByRole("radio", { name: "Start from a kit" }));
+    await screen.findByRole("radiogroup", { name: "Kit" });
 
     await expectNoAxeViolations(container);
   });

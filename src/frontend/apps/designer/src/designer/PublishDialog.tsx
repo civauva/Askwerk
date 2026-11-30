@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError } from "@askwerk/app-client";
-import { checkDefinition, variableRenames, type DefinitionIssue, type LanguageCode, type SurveyDefinition, type Translate } from "@askwerk/schema";
+import { checkDefinition, privacyNoticeOf, surveyQuestions, variableRenames, type DefinitionIssue, type LanguageCode, type SurveyDefinition, type Translate } from "@askwerk/schema";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import type { DesignerApi, PublishedSurvey, SurveyDraft } from "./api";
 import type { DesignerMessageKey } from "./messages";
-import { allQuestions } from "./state";
+import { questionReference } from "./state";
 import { languageName } from "./text";
 import { Published } from "./Published";
 import { missingTexts } from "./translations";
+import { noticePlaceholders } from "./privacy";
 
 type PublishDialogProps = {
   t: Translate<DesignerMessageKey>;
@@ -24,6 +25,10 @@ type PublishDialogProps = {
   /** Whether the draft is approved (AWK-28, W16 D); publishing never waits for it. */
   approval?: string | undefined;
   onFixTranslations: (language: LanguageCode) => void;
+  /** Stores the edit just made first (AWK-101): what is published is the saved draft. Resolves with whether it is stored. */
+  beforePublish?: () => Promise<boolean>;
+  /** Closes the dialog and selects a question, e.g. the privacy notice with placeholders left (AWK-101). */
+  onGoToQuestion?: (questionId: string) => void;
   onClose: () => void;
 };
 
@@ -34,27 +39,43 @@ type Step =
   | { kind: "failed"; traceId: string | undefined };
 
 /** Publish check with the large missing-translation warning, the published links, and failure (M3 in AWK-5). */
-export function PublishDialog({ t, api, draft, definition, writeClipboard, saveFile, language, participants, previewInvitation, locale, approval, onFixTranslations, onClose }: PublishDialogProps) {
+export function PublishDialog({ beforePublish, t, api, draft, definition, writeClipboard, saveFile, language, participants, previewInvitation, locale, approval, onFixTranslations, onGoToQuestion, onClose }: PublishDialogProps) {
   const [step, setStep] = useState<Step>({ kind: "check" });
   const [copied, setCopied] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  // What opened the dialog (Publish, or Publish changes), remembered while rendering: closing gives it the focus back.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
   const previous = draft.published ?? undefined;
   const issues = checkDefinition(definition, previous);
   const errors = issues.filter((issue) => issue.severity === "error");
   const missing = missingTexts(definition);
   const renames = previous === undefined ? [] : variableRenames(previous, definition);
-  const questions = allQuestions(definition);
+  // One count everywhere (AWK-100): text blocks and pictures are not questions.
+  const questions = surveyQuestions(definition);
   const previousVersion = draft.published === null ? undefined : draft.versionNumber - 1;
 
   useEffect(() => {
     dialog.current?.focus();
   }, [step.kind]);
 
+  // Closed, the focus goes back to the opener; opened from the command palette, to the bar's primary action (AWK-100).
+  useEffect(
+    () => () => {
+      const back = opener?.isConnected === true ? opener : document.querySelector<HTMLElement>(".survey-bar__primary");
+      back?.focus();
+    },
+    [opener],
+  );
+
   function publish() {
     setStep({ kind: "publishing" });
-    api.publish(draft.surveyId).then(
-      (result) => setStep({ kind: "published", result }),
-      (error: unknown) => setStep({ kind: "failed", traceId: error instanceof ApiError ? error.traceId : undefined }),
+    void (beforePublish?.() ?? Promise.resolve(true)).then((stored) =>
+      stored
+        ? api.publish(draft.surveyId).then(
+            (result) => setStep({ kind: "published", result }),
+            (error: unknown) => setStep({ kind: "failed", traceId: error instanceof ApiError ? error.traceId : undefined }),
+          )
+        : setStep({ kind: "failed", traceId: undefined }),
     );
   }
 
@@ -148,9 +169,12 @@ export function PublishDialog({ t, api, draft, definition, writeClipboard, saveF
           <div className="designer-errors" role="group" aria-labelledby="publish-errors">
             <h3 id="publish-errors">{t("fixBeforePublishing")}</h3>
             <ul>
-              {errors.map((issue) => (
-                <li key={`${issue.code}-${issue.path}`}>{describeError(t, issue, definition)}</li>
-              ))}
+              {errors
+                .filter((issue) => issue.code !== "privacy-placeholder")
+                .map((issue) => (
+                  <li key={`${issue.code}-${issue.path}`}>{describeError(t, issue, definition)}</li>
+                ))}
+              {errors.some((issue) => issue.code === "privacy-placeholder") && <PlaceholdersLeft t={t} definition={definition} language={language} onGoToQuestion={onGoToQuestion} />}
             </ul>
           </div>
         )}
@@ -227,11 +251,51 @@ function Modal({ ref, role, titleId, className, onKeyDown, children }: ModalProp
   );
 }
 
-function describeError(t: Translate<DesignerMessageKey>, issue: DefinitionIssue, definition: SurveyDefinition): string {
+/** The privacy notice's placeholders left, in one line for all languages, with a jump to the notice (AWK-101). */
+function PlaceholdersLeft({ t, definition, language, onGoToQuestion }: { t: Translate<DesignerMessageKey>; definition: SurveyDefinition; language: string; onGoToQuestion: ((questionId: string) => void) | undefined }) {
+  const notice = privacyNoticeOf(definition);
+
+  if (notice === undefined) {
+    return null;
+  }
+
+  // The language being edited first.
+  const languages = [...definition.languages].sort((a, b) => Number(b === language) - Number(a === language));
+  const left = languages.map((each) => ({ language: each, placeholders: noticePlaceholders(notice, each) })).filter((each) => each.placeholders.length > 0);
+  const count = Math.max(0, ...left.map((each) => each.placeholders.length));
+  const named = [...new Set(left.flatMap((each) => each.placeholders))];
+
+  return (
+    <li>
+      <b>{t(count === 1 ? "errorPrivacyPlaceholdersOne" : "errorPrivacyPlaceholders", { count, languages: left.map((each) => languageName(t, each.language)).join(", ") })}</b>
+      <br />
+      <span className="designer-note">
+        {named.slice(0, 2).join(", ")}
+        {named.length > 2 && " …"}
+        {onGoToQuestion !== undefined && (
+          <>
+            {" "}
+            {/* The separator stays with its link: a line never ends on " ·". */}
+            <span className="designer-privacy__goto">
+              {"· "}
+              <button type="button" className="designer-link-button" onClick={() => onGoToQuestion(notice.id)}>
+                {t("goToNotice")}
+              </button>
+            </span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** A publish check's finding in words; the inspector (AWK-99) names the question itself with reference. */
+export function describeError(t: Translate<DesignerMessageKey>, issue: DefinitionIssue, definition: SurveyDefinition, named?: string): string {
   const [first, pageIndex, second, questionIndex] = issue.path.split("/");
   const page = first === "pages" ? definition.pages[Number(pageIndex)] : undefined;
   const question = second === "questions" ? page?.questions[Number(questionIndex)] : undefined;
-  const reference = question !== undefined ? `Q${allQuestions(definition).indexOf(question) + 1}` : page !== undefined ? `P${Number(pageIndex) + 1}` : "";
+  const reference = named ?? (question !== undefined ? questionReference(definition, question) : page !== undefined ? `P${Number(pageIndex) + 1}` : "");
+
   const variable = question?.variable ?? "";
 
   switch (issue.code) {
@@ -271,8 +335,18 @@ function describeError(t: Translate<DesignerMessageKey>, issue: DefinitionIssue,
       return t("errorDateValue", { reference });
     case "date-range-invalid":
       return t("errorDateRange", { reference });
+    case "file-kinds-missing":
+      return t("errorFileKinds", { reference });
+    case "file-kind-unknown":
+      return t("errorFileKindUnknown", { reference });
+    case "file-count-invalid":
+      return t("errorFileCount", { reference });
     case "minute-step-invalid":
       return t("errorMinuteStep", { reference });
+    case "privacy-not-first":
+      return t("errorPrivacyNotFirst", { reference });
+    case "privacy-twice":
+      return t("errorPrivacyTwice", { reference });
     default:
       return t("errorCodeDuplicate", { reference });
   }

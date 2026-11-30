@@ -16,6 +16,7 @@ using Askwerk.Domain.Identity;
 using Askwerk.Domain.Surveys;
 using Askwerk.Domain.Themes;
 using Askwerk.Infrastructure.Persistence;
+using Askwerk.Infrastructure.Templates;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -44,10 +45,11 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     /// <param name="limit">Rows per page, at most 100; 50 when empty.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <param name="cards">Also each survey's front page and look, for the Cards view (W32).</param>
+    /// <param name="demos">false leaves the demo surveys out of the page and the counts (W48, AWK-78).</param>
     /// <returns>One page of surveys and the number of all that match.</returns>
     [HttpGet]
     [ProducesResponseType<SurveyListResponse>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<SurveyListResponse>> List(string? status, string? search, string? sort, int offset, int? limit, CancellationToken cancellationToken, bool cards = false)
+    public async Task<ActionResult<SurveyListResponse>> List(string? status, string? search, string? sort, int offset, int? limit, CancellationToken cancellationToken, bool cards = false, bool demos = true)
     {
         if (User.TenantId() is null)
         {
@@ -56,6 +58,14 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
         // A template's editing survey (W32) is not one of the organisation's surveys.
         var surveys = context.Surveys.Where(survey => survey.DeletedAt == null && !context.SurveyTemplates.Any(template => template.SurveyId == survey.Id));
+        // The demos (W48, AWK-78): counted always, so the list knows to offer its switch; left out when the person hides them.
+        var demoCount = await surveys.CountAsync(survey => survey.IsDemo && survey.Status != SurveyStatus.Archived, cancellationToken);
+
+        if (!demos)
+        {
+            surveys = surveys.Where(survey => !survey.IsDemo);
+        }
+
         var counts = await surveys.GroupBy(survey => survey.Status).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
 
         // Archived surveys leave the list (AWK-29); asking for them by status still finds them.
@@ -118,15 +128,18 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
                 row.Responses,
                 fronts?.Of(row.Draft is null ? null : JsonSerializer.Deserialize<SurveyDefinition>(row.Draft, SurveyDefinitionJson.Options), row.survey.Look, row.survey.ThemeId, row.survey.LookBase) is { } front
                     ? front with { Answers = answers?.GetValueOrDefault(row.survey.Id), Code = row.survey.Code, PublishedAt = published?.GetValueOrDefault(row.survey.Id), Keys = keys?.GetValueOrDefault(row.survey.Id) }
-                    : null))],
+                    : null,
+                row.survey.IsDemo))],
             new Dictionary<string, int>
             {
                 ["all"] = counts.Where(count => count.Key != SurveyStatus.Archived).Sum(count => count.Count),
                 ["draft"] = Count(SurveyStatus.Draft),
                 ["published"] = Count(SurveyStatus.Published),
                 ["closed"] = Count(SurveyStatus.Closed),
+                ["archived"] = Count(SurveyStatus.Archived),
             },
-            total);
+            total,
+            demoCount);
     }
 
     /// <summary>The list's order; ties go by id, so pages never overlap.</summary>
@@ -204,11 +217,11 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
         // From a template: its definition is copied, and its languages win (AWK-17, W10 C).
         SurveyDefinition? template = null;
-        TemplateLook? templateLook = null;
+        Guid? templateTheme = null;
 
         if (request.TemplateId is { Length: > 0 } templateId)
         {
-            (template, templateLook) = await TemplatesController.SourceOfAsync(context, templateId, cancellationToken);
+            (template, templateTheme) = await TemplatesController.SourceOfAsync(context, templateId, cancellationToken);
 
             if (template is null)
             {
@@ -232,15 +245,10 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             draft.ReplaceDefinition(template, now);
             survey.DraftSaved(template, now);
 
-            // A template edited in the designer brings its look (W32).
-            if (templateLook?.Tokens is { } tokens)
-            {
-                survey.UseLook(tokens, templateLook.LookBase, now);
-            }
-            else if (templateLook?.ThemeId is { } themeId)
-            {
-                survey.UseTheme(themeId, now);
-            }
+            // A survey made from a kit follows the kit's theme (W49c, AWK-82), never a copy of a look: a change to the
+            // theme in Themes reaches it. A kit without a theme gives the organisation's default.
+            survey.UseTheme(templateTheme, now);
+            survey.MadeFrom(request.TemplateId!);
         }
 
         context.Surveys.Add(survey);
@@ -269,6 +277,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
                 Responses = context.Responses.Count(response => response.SurveyId == survey.Id),
                 Participants = context.Participants.Count(participant => participant.SurveyId == survey.Id),
                 TemplateId = context.SurveyTemplates.Where(template => template.SurveyId == survey.Id).Select(template => (Guid?)template.Id).FirstOrDefault(),
+                PublishedAt = context.SurveyVersions.Where(version => version.SurveyId == survey.Id && version.Number == survey.PublishedVersion).Select(version => version.PublishedAt).FirstOrDefault(),
                 HasChanges = survey.PublishedVersion != null && context.SurveyVersions.Any(draft =>
                     draft.SurveyId == survey.Id && draft.State == SurveyVersionState.Draft
                     && context.SurveyVersions.Any(published => published.SurveyId == survey.Id && published.Number == survey.PublishedVersion && published.Definition != draft.Definition)),
@@ -281,6 +290,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         }
 
         var survey = row.survey;
+        var happened = await LastChangesAsync(survey, cancellationToken);
 
         return Ok(new SurveySummaryResponse(
             survey.Id,
@@ -294,7 +304,28 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             survey.ClosesAt,
             (await settings.FindAsync(cancellationToken))?.TimeZone ?? "UTC",
             survey.OneResponsePerPerson,
-            row.TemplateId?.ToString()));
+            row.TemplateId?.ToString(),
+            survey.PublishedVersion == null ? null : row.PublishedAt,
+            happened.GetValueOrDefault("survey.published")?.By,
+            happened.GetValueOrDefault("survey.closed"),
+            happened.GetValueOrDefault("survey.archived")));
+    }
+
+    /// <summary>The last publish, close and archive from the audit log (AWK-93): when, and the name of who did it.</summary>
+    private async Task<Dictionary<string, SurveyChange>> LastChangesAsync(Survey survey, CancellationToken cancellationToken)
+    {
+        string[] actions = ["survey.published", "survey.closed", "survey.archived"];
+        var entity = survey.Id.ToString();
+        var rows = await context.AuditLog
+            .Where(entry => entry.TenantId == survey.TenantId && entry.EntityType == "Survey" && entry.EntityId == entity && actions.Contains(entry.Action))
+            .OrderByDescending(entry => entry.Sequence)
+            .Select(entry => new { entry.Action, entry.OccurredAt, entry.ActorKind, entry.ActorId })
+            .ToListAsync(cancellationToken);
+        rows = rows.DistinctBy(entry => entry.Action).ToList();
+        var people = rows.Where(entry => entry.ActorKind == nameof(AuditActorKind.User)).Select(entry => Guid.TryParse(entry.ActorId, out var id) ? id : Guid.Empty).Distinct().ToList();
+        var names = await context.Users.Where(user => people.Contains(user.Id)).ToDictionaryAsync(user => user.Id.ToString(), user => user.DisplayName, cancellationToken);
+
+        return rows.ToDictionary(entry => entry.Action, entry => new SurveyChange(entry.OccurredAt, entry.ActorId is null ? null : names.GetValueOrDefault(entry.ActorId)));
     }
 
     /// <summary>Gives the survey a new internal title (W17 D).</summary>
@@ -307,6 +338,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Rename(Guid id, RenameSurveyRequest request, CancellationToken cancellationToken)
     {
         // A template's editing survey (W32) renames its template too.
@@ -370,6 +403,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public Task<IActionResult> Close(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, "survey.closed", survey => survey.Close(time.GetUtcNow()), cancellationToken, survey => survey.StatusAt(time.GetUtcNow()) == SurveyStatus.Published ? null : "not-published");
 
@@ -382,6 +416,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public Task<IActionResult> Reopen(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, "survey.reopened", survey => survey.Reopen(time.GetUtcNow()), cancellationToken, survey => survey.StatusAt(time.GetUtcNow()) == SurveyStatus.Closed ? null : "not-closed");
 
@@ -400,6 +435,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
+    [RefusedWhenArchived]
     public async Task<IActionResult> SetClosingDate(Guid id, SetClosingDateRequest request, [FromServices] IInstanceSettingsRepository settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -448,6 +484,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public Task<IActionResult> SetOneResponse(Guid id, SetOneResponseRequest request, CancellationToken cancellationToken) =>
         ChangeAsync(
             id,
@@ -468,8 +506,22 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public Task<IActionResult> Archive(Guid id, CancellationToken cancellationToken) =>
         ChangeAsync(id, "survey.archived", survey => survey.Archive(time.GetUtcNow()), cancellationToken);
+
+    /// <summary>Brings an archived survey back into the list (AWK-100): closed when it was ever published, else a draft.</summary>
+    /// <param name="id">The survey.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403; 404; 409 not-archived.</returns>
+    [HttpPost("{id:guid}/restore")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
+    public Task<IActionResult> Restore(Guid id, CancellationToken cancellationToken) =>
+        ChangeAsync(id, "survey.restored", survey => survey.Restore(time.GetUtcNow()), cancellationToken, survey => survey.Status == SurveyStatus.Archived ? null : "not-archived");
 
     /// <summary>The draft the designer edits, with the last published definition for the rename checks.</summary>
     /// <param name="id">The survey.</param>
@@ -509,6 +561,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SaveDraft(Guid id, SaveDraftRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -564,7 +618,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         var draft = await DraftOfAsync(id, cancellationToken);
         var organisation = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.Name).SingleAsync(cancellationToken);
 
-        var theme = SurveyThemes.ToJson(await SurveyThemes.EffectiveAsync(context, survey, cancellationToken));
+        var theme = SurveyThemes.ToJson(await SurveyThemes.ShownAsync(context, survey, cancellationToken));
 
         return new RunSurveyResponse(new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(draft.Definition).RootElement, theme), null);
     }
@@ -655,7 +709,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
         var definition = (await DraftOfAsync(id, cancellationToken)).ReadDefinition();
         var chosen = definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage;
-        var theme = await SurveyThemes.EffectiveAsync(context, survey, cancellationToken);
+        var theme = await SurveyThemes.ShownAsync(context, survey, cancellationToken);
         var organisation = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.Name).SingleAsync(cancellationToken);
         var baseAddress = (await settings.FindAsync(cancellationToken))?.BaseAddress.TrimEnd('/') ?? $"{Request.Scheme}://{Request.Host}";
         var wanted = new[] { definition.HeaderImage?.Asset, theme.HeaderImage?.Asset, theme.Logo?.Asset }
@@ -687,10 +741,11 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
                 : images.Resize(buffer.ToArray(), width, asset.ContentType == "image/jpeg" ? "image/jpeg" : "image/png");
         }
 
-        var title = definition.Welcome?.Title is { } welcomeTitle && welcomeTitle.TryGetValue(chosen, out var translated) && !string.IsNullOrWhiteSpace(translated) ? translated : survey.Title;
+        // The title respondents see (AWK-100), else the survey's (AWK-102); the file is named after it.
+        var title = SurveyTitles.Shown(definition, chosen, survey.Title);
         var pdf = SurveyPdf.Render(definition, theme, new SurveyPdfContent(title, organisation, await SurveyLinks.PrimaryAsync(context, settings, Request, survey, cancellationToken, host), chosen, pictures));
 
-        return File(pdf, "application/pdf", $"{survey.Title}.pdf");
+        return File(pdf, "application/pdf", $"{title}.pdf");
     }
 
     /// <summary>The survey's look (W26): the tokens it is shown with, whether they are its own, and where they started.</summary>
@@ -710,8 +765,33 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         }
 
         var tokens = SurveyThemes.ToJson(await SurveyThemes.EffectiveAsync(context, survey, cancellationToken));
+        var kit = await context.SurveyTemplates
+            .Where(template => template.SurveyId == survey.Id)
+            .Select(template => new KitResponse(
+                template.Id.ToString(),
+                template.Name,
+                context.Surveys.Count(made => made.MadeFromTemplate == template.Id.ToString() && made.DeletedAt == null)))
+            .FirstOrDefaultAsync(cancellationToken);
 
-        return new SurveyLookResponse(tokens, survey.Look is not null, survey.LookBase, survey.ThemeId);
+        return new SurveyLookResponse(tokens, survey.Look is not null, survey.LookBase, survey.ThemeId, kit, await MadeFromKitAsync(survey, cancellationToken));
+    }
+
+    /// <summary>The kit a survey was made from (W49c), while it still exists: Askwerk's by "askwerk:…", ours by id.</summary>
+    private async Task<KitLink?> MadeFromKitAsync(Survey survey, CancellationToken cancellationToken)
+    {
+        if (survey.MadeFromTemplate is not { } templateId)
+        {
+            return null;
+        }
+
+        if (SystemTemplates.Find(templateId) is { } system)
+        {
+            return new KitLink(system.Id, system.Names.TryGetValue("en", out var english) ? english : system.Names.Values.First(), system.Names);
+        }
+
+        return Guid.TryParse(templateId, out var id)
+            ? await context.SurveyTemplates.Where(template => template.Id == id).Select(template => new KitLink(template.Id.ToString(), template.Name, null)).FirstOrDefaultAsync(cancellationToken)
+            : null;
     }
 
     /// <summary>
@@ -727,6 +807,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<ThemeProblem>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SetLook(Guid id, SetSurveyLookRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -773,6 +855,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DropLook(Guid id, CancellationToken cancellationToken)
     {
         if (await RefusedAsync(cancellationToken) is { } refused)
@@ -804,6 +888,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SetTheme(Guid id, SetSurveyThemeRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -820,7 +906,9 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             return NotFound();
         }
 
-        if (request.ThemeId is { } themeId && !await context.Themes.AnyAsync(theme => theme.Id == themeId, cancellationToken))
+        // The organisation's themes, or its partner's offered ones (W52).
+        if (request.ThemeId is { } themeId && !await context.Themes.AnyAsync(theme => theme.Id == themeId, cancellationToken)
+            && !(await PartnerLibrary.ThemesAsync(context, cancellationToken)).Any(theme => theme.Id == themeId))
         {
             ModelState.AddModelError("themeId", "theme-not-found");
             return ValidationProblem(ModelState);
@@ -843,6 +931,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
     public async Task<IActionResult> Publish(Guid id, [FromServices] IInstanceSettingsRepository settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -1036,7 +1125,16 @@ public sealed record RenameSurveyRequest(string? Title);
 /// <param name="TimeZone">The instance's time zone the closing date is entered and shown in.</param>
 /// <param name="OneResponsePerPerson">Whether a browser that finished may not answer again.</param>
 /// <param name="TemplateId">Set when this survey is where a template is edited (W32): no publishing, no results.</param>
-public sealed record SurveySummaryResponse(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, int Responses, int Participants, DateTimeOffset? ClosesAt, string TimeZone, bool OneResponsePerPerson, string? TemplateId = null);
+/// <param name="PublishedAt">When the version now published was published (UTC); null for a draft (W57).</param>
+/// <param name="PublishedBy">Who published it last, by name; null when not known (AWK-93).</param>
+/// <param name="Closed">The last time it was closed by hand, and by whom (AWK-93).</param>
+/// <param name="Archived">The last time it was archived, and by whom (AWK-93).</param>
+public sealed record SurveySummaryResponse(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, int Responses, int Participants, DateTimeOffset? ClosesAt, string TimeZone, bool OneResponsePerPerson, string? TemplateId = null, DateTimeOffset? PublishedAt = null, string? PublishedBy = null, SurveyChange? Closed = null, SurveyChange? Archived = null);
+
+/// <summary>A change of a survey's state from its audit log (AWK-93).</summary>
+/// <param name="At">When (UTC).</param>
+/// <param name="By">Who, by name; null for an automatic change or a person since removed.</param>
+public sealed record SurveyChange(DateTimeOffset At, string? By);
 
 /// <summary>A survey's closing date (W24).</summary>
 /// <param name="ClosesAt">Local date and time in the instance's time zone, e.g. 2026-10-31T18:00; null for none.</param>
@@ -1050,7 +1148,8 @@ public sealed record SetOneResponseRequest(bool On);
 /// <param name="Items">Surveys, last changed first.</param>
 /// <param name="Counts">Surveys per status filter: all, draft, published, closed.</param>
 /// <param name="Total">How many surveys match the status and search.</param>
-public sealed record SurveyListResponse(IReadOnlyList<SurveyListItem> Items, IReadOnlyDictionary<string, int> Counts, int Total);
+/// <param name="Demos">How many demo surveys the organisation has (W48, AWK-78), shown or not: the list offers its switch while there is one.</param>
+public sealed record SurveyListResponse(IReadOnlyList<SurveyListItem> Items, IReadOnlyDictionary<string, int> Counts, int Total, int Demos = 0);
 
 /// <summary>One row of the survey list (W6).</summary>
 /// <param name="Id">The survey.</param>
@@ -1063,7 +1162,8 @@ public sealed record SurveyListResponse(IReadOnlyList<SurveyListItem> Items, IRe
 /// <param name="UpdatedAt">Last change (UTC).</param>
 /// <param name="Responses">Responses so far, complete and partial (AWK-24).</param>
 /// <param name="Front">With cards=true: the front page a card draws (W32).</param>
-public sealed record SurveyListItem(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, string CreatedBy, DateTimeOffset UpdatedAt, int Responses, SurveyFront? Front = null);
+/// <param name="IsDemo">One of Askwerk's demo surveys (W48, AWK-78).</param>
+public sealed record SurveyListItem(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, string CreatedBy, DateTimeOffset UpdatedAt, int Responses, SurveyFront? Front = null, bool IsDemo = false);
 
 /// <summary>The draft the designer edits.</summary>
 /// <param name="SurveyId">The survey.</param>
@@ -1096,7 +1196,7 @@ public sealed record SurveyLinkResponse(string Kind, string Hostname, bool IsPri
 public sealed record SurveyLinksResponse(string Code, IReadOnlyList<SurveyLinkResponse> Links);
 
 /// <summary>Why a survey change was refused.</summary>
-/// <param name="Code">publish-checks-failed, role-not-allowed or organisation-not-chosen.</param>
+/// <param name="Code">publish-checks-failed, role-not-allowed, organisation-not-chosen or archived (AWK-95).</param>
 /// <param name="Issues">The findings of the publish checks.</param>
 /// <param name="TraceId">Reference for support.</param>
 public sealed record PublishProblem(string Code, IReadOnlyList<PublishIssue> Issues, string? TraceId);
@@ -1117,7 +1217,21 @@ public sealed record SetSurveyThemeRequest(Guid? ThemeId);
 /// <param name="Own">Whether they are the survey's own look; otherwise its theme's or the organisation's default.</param>
 /// <param name="LookBase">The look its own look started from: "preset:konfetti" or "theme:{id}".</param>
 /// <param name="ThemeId">The survey's theme, if it picked one.</param>
-public sealed record SurveyLookResponse(JsonElement Tokens, bool Own, string? LookBase, Guid? ThemeId);
+/// <param name="Kit">Set when the survey is where a kit is edited (W49c): the kit picks a theme instead of a look.</param>
+/// <param name="MadeFromKit">The kit the survey was made from, while it exists (W49c).</param>
+public sealed record SurveyLookResponse(JsonElement Tokens, bool Own, string? LookBase, Guid? ThemeId, KitResponse? Kit = null, KitLink? MadeFromKit = null);
+
+/// <summary>A kit being edited (W49c).</summary>
+/// <param name="Id">The template id.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="SurveysMade">How many surveys, not deleted, were made from it.</param>
+public sealed record KitResponse(string Id, string Name, int SurveysMade);
+
+/// <summary>The kit a survey was made from (W49c).</summary>
+/// <param name="Id">"askwerk:…" or the organisation's template id.</param>
+/// <param name="Name">Its name; Askwerk's in English.</param>
+/// <param name="Names">Askwerk's kits: the name per language.</param>
+public sealed record KitLink(string Id, string Name, IReadOnlyDictionary<string, string>? Names);
 
 /// <summary>The survey's own look (W26).</summary>
 /// <param name="Tokens">Theme tokens (packages/schema/src/theme.ts).</param>

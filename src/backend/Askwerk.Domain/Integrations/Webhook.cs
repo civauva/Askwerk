@@ -8,7 +8,7 @@ namespace Askwerk.Domain.Integrations;
 public sealed class Webhook
 {
     /// <summary>The events that can be subscribed now (owner decision, C32).</summary>
-    public static readonly IReadOnlyList<string> Events = ["export.completed", "response.completed", "survey.published", "survey.closed"];
+    public static readonly IReadOnlyList<string> Events = ["export.completed", "response.completed", "response.withdrawn", "survey.published", "survey.closed"];
 
     /// <summary>How long a webhook may fail before it is paused.</summary>
     public static readonly TimeSpan PauseAfter = TimeSpan.FromDays(3);

@@ -1,0 +1,34 @@
+{
+  "name": "A multiple may have one option (a yes box such as consent, W56); a single still needs two",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": ["de"],
+    "defaultLanguage": "de",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "CONSENT",
+            "type": "multiple",
+            "text": { "de": "Dürfen wir Ihnen zeigen, was Ihre Antworten bewirkt haben?" },
+            "required": false,
+            "options": [{ "code": "1", "label": { "de": "Ja, zeigen Sie es mir" } }]
+          },
+          {
+            "id": "q2",
+            "variable": "Q2",
+            "type": "single",
+            "text": { "de": "Frage 2" },
+            "required": false,
+            "options": [{ "code": "1", "label": { "de": "Ja" } }]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    { "code": "options-missing", "severity": "error", "path": "pages/0/questions/1/options" }
+  ]
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Page, Question } from "@askwerk/schema";
-import { ConfirmDialog } from "@askwerk/ui";
+import { ConfirmDialog, LineIcon } from "@askwerk/ui";
 import { useEffect, useRef, useState } from "react";
 import { DropLine, Lift, useMoves } from "./drag";
 import { displayText, textIn, type RegionProps } from "./text";
@@ -24,13 +24,17 @@ export function DeletePageDialog({ t, title, questions, onDelete, onCancel }: { 
   );
 }
 
-type OutlineProps = RegionProps & { newId: () => string };
+type OutlineProps = RegionProps & {
+  newId: () => string;
+  /** An archived survey (AWK-95): its pages and questions are found and chosen, never added or moved. */
+  readOnly?: boolean;
+};
 
 /**
  * Left region: search (/), the welcome page, the pages and their questions with variable names, the thank-you page,
  * and all rules (W23). Drag or Alt+↑↓ to move questions and pages (M1, W23).
  */
-export function Outline({ t, state, dispatch, newId }: OutlineProps) {
+export function Outline({ t, state, dispatch, newId, readOnly = false }: OutlineProps) {
   const { definition, language, selectedQuestionId } = state;
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -71,7 +75,8 @@ export function Outline({ t, state, dispatch, newId }: OutlineProps) {
           /
         </kbd>
       </div>
-      {!anyMatch && <p className="designer-note">{t("noMatches")}</p>}
+      {needle !== "" && !anyMatch && <p className="designer-note">{t("noMatches")}</p>}
+
       <button type="button" className="designer-outline__edge" aria-current={state.edge === "welcome" ? "true" : undefined} onClick={() => dispatch({ type: "selectEdge", edge: "welcome" })}>
         <span>{t("welcomePage")}</span>
         <span className="designer-outline__edge-state">{welcomeOn ? t("outlineOn") : t("outlineOff")}</span>
@@ -98,8 +103,8 @@ export function Outline({ t, state, dispatch, newId }: OutlineProps) {
                 aria-current={state.selectedPageId === page.id ? "true" : undefined}
                 aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 onClick={() => dispatch({ type: "selectPage", pageId: page.id })}
-                onKeyDown={(event) => moves.onKeyDown(event, "page", page.id)}
-                onPointerDown={(event) => moves.start(event, "page", page.id, `${number} · ${name}`)}
+                onKeyDown={readOnly ? undefined : (event) => moves.onKeyDown(event, "page", page.id)}
+                onPointerDown={readOnly ? undefined : (event) => moves.start(event, "page", page.id, `${number} · ${name}`)}
               >
                 <span className="designer-grip" data-grip aria-hidden="true" />
                 {number} · {name}
@@ -120,12 +125,20 @@ export function Outline({ t, state, dispatch, newId }: OutlineProps) {
                     aria-current={question.id === selectedQuestionId ? "true" : undefined}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                     onClick={() => dispatch({ type: "select", questionId: question.id })}
-                    onKeyDown={(event) => moves.onKeyDown(event, "question", question.id)}
-                    onPointerDown={(event) => moves.start(event, "question", question.id, displayText(question.text, language, definition) ?? t("untitled"))}
+                    onKeyDown={readOnly ? undefined : (event) => moves.onKeyDown(event, "question", question.id)}
+                    onPointerDown={readOnly ? undefined : (event) => moves.start(event, "question", question.id, displayText(question.text, language, definition) ?? t("untitled"))}
                   >
                     <span className="designer-grip" data-grip aria-hidden="true" />
                     <span className="designer-outline__label">
-                      {displayText(question.text, language, definition) ?? t("untitled")}
+                      {/* The privacy notice goes by its kind, with a lock, as it always stands first (AWK-101). */}
+                      {question.type === "privacy" ? (
+                        <>
+                          <LineIcon name="lock" className="designer-outline__lock" />
+                          {t("privacyLabel")}
+                        </>
+                      ) : (
+                        (displayText(question.text, language, definition) ?? t("untitled"))
+                      )}
                       {textIn(question.text, language) === undefined && textIn(question.text, definition.defaultLanguage) !== undefined && (
                         <>
                           {" "}
@@ -153,9 +166,11 @@ export function Outline({ t, state, dispatch, newId }: OutlineProps) {
           </section>
         );
       })}
-      <button type="button" className="designer-outline__add" onClick={() => dispatch({ type: "addPage", newId: newId() })}>
-        {t("addPage")}
-      </button>
+      {!readOnly && (
+        <button type="button" className="designer-outline__add" onClick={() => dispatch({ type: "addPage", newId: newId() })}>
+          {t("addPage")}
+        </button>
+      )}
       <button type="button" className="designer-outline__edge" aria-current={state.edge === "end" ? "true" : undefined} onClick={() => dispatch({ type: "selectEdge", edge: "end" })}>
         <span>{t("thankYouPage")}</span>
       </button>

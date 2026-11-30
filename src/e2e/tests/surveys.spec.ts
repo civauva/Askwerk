@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { goTo, openAccountMenu } from "./nav";
 import { owner, readTwoFactorKey, totp } from "./owner";
+import { expectRoomInRows } from "./rows";
 
 const text = {
   "desktop-en": {
@@ -18,6 +19,8 @@ const text = {
     title: "Title (internal, not shown to respondents)",
     createButton: "Create",
     outline: "Outline",
+    addFirst: "Add the first question",
+    single: /^Single choice/,
     saved: "Saved",
     back: "All surveys",
     search: "Search surveys",
@@ -34,6 +37,8 @@ const text = {
     title: "Titel (intern, nicht für Teilnehmende)",
     createButton: "Anlegen",
     outline: "Gliederung",
+    addFirst: "Erste Frage hinzufügen",
+    single: /^Einfachauswahl/,
     saved: "Gespeichert",
     back: "Alle Umfragen",
     search: "Umfragen suchen",
@@ -59,6 +64,13 @@ test("the owner creates a survey, opens it in the designer and finds it in the l
   await expect(page.getByRole("navigation", { name: t.outline })).toBeVisible();
   await expect(page).toHaveURL(/\/surveys\/[0-9a-f-]{36}$/);
   await expect(page.getByText(title)).toBeVisible();
+  // The first question from the type menu: a click on a type adds it and it is saved. The editor is a desktop tool.
+  if (info.project.name === "desktop-en") {
+    await page.getByRole("button", { name: t.addFirst }).click();
+    await page.getByRole("option", { name: t.single }).click();
+    await expect(page.getByRole("navigation", { name: t.outline }).getByText("Q1")).toBeVisible();
+    await expect(page.getByText(t.saved).first()).toBeVisible();
+  }
   // Back from a survey: the first row of the sidebar (AWK-38, W29 drill-in).
   await goTo(page, t.back);
 
@@ -66,5 +78,6 @@ test("the owner creates a survey, opens it in the designer and finds it in the l
   await page.getByRole("searchbox", { name: t.search }).fill(info.project.name);
   await expect(page.getByRole("link", { name: title })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath(`surveys-${info.project.name}.png`), fullPage: true });
 });

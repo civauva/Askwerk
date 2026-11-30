@@ -50,6 +50,17 @@ async function shown(webhooks = new FakeWebhooks()) {
 const row = (url: string) => within(screen.getByRole("row", { name: new RegExp(url.replaceAll(".", "\\.")) }));
 
 describe("Webhooks on the API page (AWK-32, C32)", () => {
+  it("keeps the chosen tab, and shows the keys' intro only on Keys", async () => {
+    const onTab = vi.fn();
+    render(<ApiKeysPage client={new FakeApiKeysClient()} webhooks={new FakeWebhooks()} locale="en" initialTab="webhooks" onTab={onTab} />);
+
+    expect(await screen.findByRole("tab", { name: "Webhooks", selected: true })).toBeTruthy();
+    expect(screen.queryByText(/^Keys let other systems/)).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Keys" }));
+    expect(onTab).toHaveBeenCalledWith("keys");
+    expect(screen.getByText(/^Keys let other systems/)).toBeTruthy();
+  });
+
   it("lists the webhooks with their events and last delivery, and resumes a paused one", async () => {
     const { webhooks, container } = await shown();
 
@@ -73,7 +84,7 @@ describe("Webhooks on the API page (AWK-32, C32)", () => {
     fireEvent.click(add.getByRole("button", { name: "Add" }));
 
     expect(await add.findByText("whsec_secret")).toBeTruthy();
-    expect(webhooks.calls).toContainEqual(["create", { url: "https://crm.acme.at/hooks", events: ["response.completed", "export.completed", "survey.published"], description: "" }]);
+    expect(webhooks.calls).toContainEqual(["create", { url: "https://crm.acme.at/hooks", events: ["response.completed", "response.withdrawn", "export.completed", "survey.published"], description: "" }]);
     fireEvent.click(add.getByRole("button", { name: "Copy" }));
     await waitFor(() => expect(writeClipboard).toHaveBeenCalledWith("whsec_secret"));
   });
@@ -86,6 +97,8 @@ describe("Webhooks on the API page (AWK-32, C32)", () => {
     expect(log.getByText("08:40 · 200 · 3 attempts")).toBeTruthy();
     fireEvent.click(log.getAllByRole("button", { name: /^Replay/ })[1]!);
     await waitFor(() => expect(webhooks.calls).toContainEqual(["replay", "w1", "d1"]));
+    fireEvent.click(log.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Deliveries · https://hr.acme.at/askwerk" })).toBeNull();
     fireEvent.click(row("https://hr.acme.at/askwerk").getByRole("button", { name: "Send a test event to https://hr.acme.at/askwerk" }));
     await waitFor(() => expect(webhooks.calls).toContainEqual(["ping", "w1"]));
     fireEvent.click(row("https://hr.acme.at/askwerk").getByRole("button", { name: "Delete https://hr.acme.at/askwerk" }));

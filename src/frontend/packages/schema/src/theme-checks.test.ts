@@ -18,9 +18,9 @@ describe("checkTheme (shared golden corpus)", () => {
 });
 
 describe("themePresets", () => {
-  it("offers seventeen looks, Werkstatt first, each with a description and tags and passing its own checks (W26)", () => {
+  it("offers twenty-one looks, Werkstatt first, each with a description and tags and passing its own checks (W26)", () => {
     expect(themePresets.map((preset) => preset.id)).toEqual([
-      "werkstatt", "klar", "warm", "kontrast", "atelier", "konfetti", "graphit", "papier", "nacht", "pastell", "kiosk", "zeitung", "blaupause", "wald", "sonne", "minimal", "panorama",
+      "werkstatt", "klar", "warm", "kontrast", "atelier", "konfetti", "graphit", "papier", "nacht", "pastell", "kiosk", "zeitung", "blaupause", "wald", "sonne", "minimal", "panorama", "hoffnung", "ziellinie", "spende", "kerzenlicht",
     ]);
 
     for (const preset of themePresets) {

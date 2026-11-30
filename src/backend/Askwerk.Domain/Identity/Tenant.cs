@@ -65,6 +65,105 @@ public sealed partial class Tenant
     /// <summary>Gets when the data of a deleted organisation is removed; null while it is not deleted.</summary>
     public DateTimeOffset? RemovesAt => Status == TenantStatus.Deleted && PurgedAt is null ? DeletedAt + GracePeriod : null;
 
+    /// <summary>Gets whether the organisation is a partner (W52, AWK-85): it supports customer organisations, set by an installation administrator.</summary>
+    public bool IsPartner { get; private set; }
+
+    /// <summary>Gets the partner that supports this organisation (W52); null for none. One partner per organisation.</summary>
+    public Guid? PartnerId { get; private set; }
+
+    /// <summary>Gets whether the partner's offered survey kits reach this organisation (W52 "Start with: our survey kits").</summary>
+    public bool PartnerKits { get; private set; } = true;
+
+    /// <summary>Gets whether the partner's offered themes reach this organisation (W52 "Start with: our themes").</summary>
+    public bool PartnerThemes { get; private set; } = true;
+
+    /// <summary>Gets the partner's theme this organisation uses as its default until it makes one of its own (W52); null for none.</summary>
+    public Guid? PartnerDefaultThemeId { get; private set; }
+
+    /// <summary>
+    /// Gets whether the organisation keeps Contacts, an address book (W59). For a customer of a partner the partner's
+    /// choice counts instead; the database's contacts_on() says which counts for the organisation.
+    /// </summary>
+    public bool ContactsOn { get; private set; } = true;
+
+    /// <summary>Switches Contacts on or off (W59); the contacts are kept either way.</summary>
+    /// <param name="on">On or off.</param>
+    public void SetContacts(bool on) => ContactsOn = on;
+
+    /// <summary>
+    /// Gets the contact groups the organisation made or emptied (AWK-102): they stay listed with nobody in them. Groups
+    /// are names on contacts (W35); this keeps the empty ones.
+    /// </summary>
+    public string[] ContactGroups { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the organisation's logo (AWK-102), an uploaded image: shown beside its name in the sidebar, and the logo of
+    /// its surveys, emails and PDFs whose theme has none. Null for none.
+    /// </summary>
+    public Guid? LogoAssetId { get; private set; }
+
+    /// <summary>Sets or removes the logo (AWK-102); the caller has checked that it is one of the organisation's images.</summary>
+    /// <param name="assetId">The image, or null for none.</param>
+    public void SetLogo(Guid? assetId) => LogoAssetId = assetId;
+
+    /// <summary>Keeps a contact group listed while nobody is in it (AWK-102).</summary>
+    /// <param name="group">The group.</param>
+    public void KeepContactGroup(string group)
+    {
+        var name = group.Trim();
+
+        if (name.Length > 0 && !ContactGroups.Contains(name, StringComparer.Ordinal))
+        {
+            ContactGroups = [.. ContactGroups, name];
+        }
+    }
+
+    /// <summary>Stops listing an empty contact group (AWK-102).</summary>
+    /// <param name="group">The group.</param>
+    public void ForgetContactGroup(string group) => ContactGroups = [.. ContactGroups.Where(name => name != group.Trim())];
+
+    /// <summary>Marks the organisation as a partner, or not (W52); a customer of a partner cannot be one.</summary>
+    /// <param name="isPartner">Whether it is a partner.</param>
+    public void MarkPartner(bool isPartner)
+    {
+        if (isPartner && PartnerId is not null)
+        {
+            throw new DomainValidationException("isPartner", "customer-cannot-be-partner");
+        }
+
+        IsPartner = isPartner;
+    }
+
+    /// <summary>Makes a partner support this organisation (W52); the caller has checked that the partner is one.</summary>
+    /// <param name="partnerId">The partner.</param>
+    /// <param name="defaultThemeId">The partner's theme to use as the default, if any.</param>
+    /// <param name="kits">Whether the partner's offered kits reach this organisation.</param>
+    /// <param name="themes">Whether the partner's offered themes reach it.</param>
+    public void LinkTo(Guid partnerId, Guid? defaultThemeId = null, bool kits = true, bool themes = true)
+    {
+        if (IsPartner)
+        {
+            throw new DomainValidationException("partnerId", "partner-cannot-be-customer");
+        }
+
+        if (partnerId == Id || partnerId == Guid.Empty)
+        {
+            throw new DomainValidationException("partnerId", "partner-invalid");
+        }
+
+        PartnerId = partnerId;
+        PartnerKits = kits;
+        PartnerThemes = themes;
+        PartnerDefaultThemeId = themes ? defaultThemeId : null;
+    }
+
+    /// <summary>Ends the partnership (W52): the organisation stays as it is, without its partner.</summary>
+    public void Unlink()
+    {
+        PartnerId = null;
+        PartnerDefaultThemeId = null;
+    }
+
     /// <summary>Renames the organisation (AWK-38).</summary>
     /// <param name="name">The new name.</param>
     public void Rename(string name)

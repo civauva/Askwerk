@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
+using Askwerk.Api.App.Surveys;
 using Askwerk.Api.Identity;
 using Askwerk.Application.Auditing;
 using Askwerk.Application.Persistence;
@@ -54,6 +55,8 @@ public sealed class SurveyEmbeddingController(AskwerkDbContext context, IAuditWr
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Put(Guid surveyId, SurveyEmbeddingRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

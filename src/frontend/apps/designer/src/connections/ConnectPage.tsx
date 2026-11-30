@@ -96,7 +96,6 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
   return (
     <main className="admin admin--wide connect" lang={locale}>
       <PageBar path={[{ place: "administration" }, { place: "connections", to: "/connections" }]} title={t("wizardTitle")} />
-      <h1 className="connections__title">{t("wizardTitle")}</h1>
       <ol className="connect-steps" aria-label={t("steps")}>
         {steps.map((key, index) => (
           <li key={key} aria-current={index === step ? "step" : undefined} data-done={index < step ? "" : undefined}>

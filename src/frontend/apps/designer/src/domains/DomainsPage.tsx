@@ -49,7 +49,6 @@ export function DomainsPage({ client, locale, writeClipboard = (text) => navigat
   return (
     <main className="domains" lang={locale}>
       <PageBar path={[{ place: "administration" }]} title={t("title")} />
-      <h1>{t("title")}</h1>
       <p className="domains-lead">{t("lead")}</p>
       {list === null && (
         <div role="status" aria-busy="true" className="domains-loading">
@@ -113,18 +112,23 @@ function DomainRow({
   onAct: (work: Promise<unknown>) => void;
 }) {
   const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const status = domain.status === "verified" ? t("verified") : domain.status === "pending" ? t("pending") : t("failed");
 
   const verify = () => {
     setChecking(true);
+    setCheckFailed(false);
     client.verify(domain.id).then(
       () => {
         setChecking(false);
         onChanged();
       },
-      () => setChecking(false),
+      () => {
+        setChecking(false);
+        setCheckFailed(true);
+      },
     );
   };
 
@@ -196,10 +200,15 @@ function DomainRow({
               ))}
             </tbody>
           </table>
-          <p className="domains-check">
-            {domain.checkedAt === null
-              ? t("notChecked")
-              : t("lastCheck", { when: ago(t, domain.checkedAt, now()), cname: domain.cnameFound ? t("found") : t("notFound"), txt: domain.txtFound ? t("found") : t("notFound") })}
+          {/* Says what the check is doing and what it found; a DNS check can take a few seconds (AWK-99). */}
+          <p className="domains-check" role="status">
+            {checking
+              ? t("checkingDns")
+              : checkFailed
+                ? t("checkFailed")
+                : domain.checkedAt === null
+                  ? t("notChecked")
+                  : t("lastCheck", { when: ago(t, domain.checkedAt, now()), cname: domain.cnameFound ? t("found") : t("notFound"), txt: domain.txtFound ? t("found") : t("notFound") })}
           </p>
           <button type="button" className="designer-button domains-primary" disabled={checking} onClick={verify}>
             {checking ? t("checking") : domain.status === "failed" ? t("verifyAgain") : t("verify")}

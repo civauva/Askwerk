@@ -11,8 +11,14 @@ const question = (part: Partial<QuestionResult> & Pick<QuestionResult, "id" | "v
   rows: null,
   latest: null,
   dates: null,
+  privacy: null,
   ...part,
 });
+
+/** A privacy notice's card (AWK-101): it comes first and takes no number. */
+export function privacyQuestion(mode: "inform" | "required" | "contact", agreed = 0, notAgreed: number | null = null): QuestionResult {
+  return question({ id: "n", variable: "PRIVACY", type: "privacy", text: "Information on data protection", answered: agreed, privacy: { mode, agreed, notAgreed } });
+}
 
 export const results: Results = {
   title: "Customer satisfaction 2026",
@@ -65,6 +71,7 @@ const row = (id: string, status: ResponseRow["status"], startedAt: string, answe
   completedAt: status === "complete" ? startedAt.replace(":00Z", ":30Z") : null,
   durationSeconds: status === "complete" ? 190 : null,
   answers,
+  agreed: null,
 });
 
 export const rows: ResponseRow[] = [
@@ -103,8 +110,9 @@ export class FakeResultsClient implements ResultsClient {
   response = (surveyId: string, responseId: string) => {
     this.calls.push(["response", surveyId, responseId]);
     const found = rows.find((each) => each.id === responseId)!;
+    const { agreed: _agreed, ...rest } = found;
     const detail: ResponseDetail = {
-      ...found,
+      ...rest,
       answers: columns.map((column) => ({ id: column.id, variable: column.variable, text: column.text, value: found.answers[column.variable] ?? null })),
     };
 
@@ -130,6 +138,10 @@ export class FakeResultsClient implements ResultsClient {
   };
 
   exportFileUrl = (exportId: string) => `/api/app/exports/${exportId}/file`;
+
+  fileUrl = (surveyId: string, fileId: string) => `/api/app/surveys/${surveyId}/files/${fileId}`;
+
+  filesZipUrl = (surveyId: string, questionId: string) => `/api/app/surveys/${surveyId}/questions/${questionId}/files`;
 }
 
 /** An export as the server describes it; queued unless a test says otherwise. */

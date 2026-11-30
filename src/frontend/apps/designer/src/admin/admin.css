@@ -18,11 +18,6 @@
   max-width: none;
 }
 
-.admin h1 {
-  margin: 4px 0 0;
-  font: 700 28px/1.2 var(--aw-font-display);
-}
-
 .admin__kicker {
   margin: 0;
   font: 500 10.5px/1 var(--aw-font-mono);
@@ -32,16 +27,9 @@
 }
 
 .admin__lead {
-  margin: 4px 0 0;
-  color: var(--aw-graphite);
+  margin: 0;
+  color: var(--aw-muted);
   font-size: 13.5px;
-}
-
-.admin__head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
 }
 
 .admin__section {
@@ -83,6 +71,21 @@
   background: var(--aw-surface);
   color: var(--aw-ink);
   font: inherit;
+}
+
+/* Partners (W52): read by screen readers only, e.g. the name of a row's Partner switch. */
+.admin__hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.admin__choice {
+  display: inline-block;
+  min-width: 160px;
 }
 
 .admin__mono {
@@ -225,6 +228,14 @@
   gap: 10px;
 }
 
+.admin__org-name {
+  display: grid;
+}
+
+.admin__org-name > .admin__mono {
+  font-size: 12px;
+}
+
 .admin__mark {
   display: grid;
   place-items: center;
@@ -365,9 +376,16 @@
   text-transform: uppercase;
 }
 
+/* Set in configuration (AWK-100): no box to type into, a dashed outline and the muted text say it cannot change here. */
 .admin__input[readonly] {
-  background: var(--aw-paper);
+  background: transparent;
+  border-style: dashed;
   color: var(--aw-graphite);
+  cursor: default;
+}
+
+.admin__input[readonly]:focus {
+  outline-offset: 0;
 }
 
 .admin__ok {
@@ -442,4 +460,160 @@
   background: var(--aw-ink);
   border-color: var(--aw-ink);
   color: var(--aw-paper);
+}
+
+/* Survey kits (W49c): the kit and who made it, its theme as a chip, and "Use kit" beside the row's tools. */
+.kits__name {
+  display: grid;
+  gap: 2px;
+}
+
+.kits__by {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.kits__actions {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.theme-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 9px 3px 5px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 999px;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font-size: 12.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.theme-chip__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--aw-line-strong);
+  /* A ring, so a black half stays visible on a dark page (AWK-99). */
+  box-shadow: 0 0 0 1px var(--aw-line-strong);
+}
+
+/* W59: Contacts on or off; a customer of a partner sees the partner's choice. */
+.admin__checkbox {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  max-width: 560px;
+  padding: 14px 16px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card, 8px);
+  background: var(--aw-surface);
+  cursor: pointer;
+}
+
+.admin__checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--aw-ink);
+}
+
+.admin__checkbox > span {
+  display: grid;
+  gap: 4px;
+}
+
+.admin__checkbox small {
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.admin__pill {
+  justify-self: start;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+  font: 600 11px/1 var(--aw-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The organisation's logo (AWK-102): the picture in a well, with Upload or Replace and Remove beside it. */
+.admin__logo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin__logo-well {
+  display: grid;
+  place-items: center;
+  width: 180px;
+  height: 72px;
+  padding: 8px;
+  border: 1px dashed var(--aw-line-strong, #cfcac0);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.admin__logo-well img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.admin__logo-well--empty {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.admin__logo .admin__row {
+  margin: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.admin__file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.admin__plain-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: 600 13.5px/1.5 var(--aw-font);
+  color: var(--aw-signal-ink, var(--aw-ink));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.admin__file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.admin__file:focus-within {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 2px;
+}
+
+.admin__hint {
+  margin: 8px 0 0;
+  color: var(--aw-muted);
+  font-size: 12.5px;
 }

@@ -22,7 +22,9 @@ export type QuestionType =
   | "matrix"
   | "ranking"
   | "text-block"
-  | "image";
+  | "image"
+  | "privacy"
+  | "file";
 
 /** An uploaded image in a survey (AWK-17, W10 F1): the alt text says what it shows, per language. */
 export interface QuestionImage {
@@ -34,12 +36,117 @@ export interface QuestionImage {
   readonly align?: "left" | "centre" | "right";
 }
 
+/** The small line icons an option may show (W56, AWK-87); drawn by packages/ui (choiceIcons). */
+export const optionIcons = [
+  "screen",
+  "bank",
+  "repeat",
+  "star",
+  "box",
+  "heart",
+  "run",
+  "walk",
+  "cheer",
+  "coin",
+  "home",
+  "people",
+  "chat",
+  "mail",
+  "phone",
+  "news",
+  "meal",
+  "bed",
+  "book",
+  "gift",
+  "clock",
+  "calendar",
+  "car",
+  "leaf",
+] as const;
+
+export type OptionIcon = (typeof optionIcons)[number];
+
 export interface AnswerOption {
   readonly code: string;
   readonly label: TranslatedText;
   /** Single and multiple choice: the option as a picture; its label is the alt text (AWK-17, W10 F1). */
   readonly image?: { readonly asset: string };
+  /** Choices and ranking (W56): a small line icon beside the label. */
+  readonly icon?: OptionIcon;
+  /** Choices and ranking (W56): a short note under the label, e.g. "On our website". */
+  readonly note?: TranslatedText;
 }
+
+/** A key figure on the welcome page (W55): a number that counts up, with its label; a currency or a unit after it. */
+export interface WelcomeFigure {
+  readonly value: number;
+  readonly label: TranslatedText;
+  /** A currency code such as "EUR"; the number is then written as money. */
+  readonly currency?: string;
+  /** A short unit after the number, such as "km". */
+  readonly unit?: string;
+}
+
+/** What has been raised so far towards a goal (W55): shown as a bar on the welcome page. */
+export interface WelcomeGoal {
+  readonly raised: number;
+  readonly target: number;
+  /** A currency code such as "EUR". */
+  readonly currency: string;
+}
+
+/** The welcome page (W8 rev. 2, W55): title and text, and what the look's welcome style may show besides. */
+export interface WelcomePage {
+  readonly title?: TranslatedText;
+  readonly text?: TranslatedText;
+  /** false switches it off and keeps the texts (W9). */
+  readonly enabled?: boolean;
+  /** A short line above the title, e.g. "For our donors · 2026"; a ticket spreads its parts around " · ". */
+  readonly eyebrow?: TranslatedText;
+  /** A quote on the picture of a split or cover welcome, and beside the question pages of a split one. */
+  readonly quote?: TranslatedText;
+  /** A line under the text, e.g. "— Mara and the team". */
+  readonly signature?: TranslatedText;
+  /** The row of facts (time, number of questions, anonymous) is shown unless this is false. */
+  readonly facts?: boolean;
+  /** Up to three key figures. */
+  readonly figures?: readonly WelcomeFigure[];
+  readonly goal?: WelcomeGoal;
+}
+
+/** What the respondent does with a privacy notice (AWK-101): reads it, must agree to go on, or may agree to be contacted. */
+export type PrivacyMode = "inform" | "required" | "contact";
+
+export interface PrivacySettings {
+  readonly mode: PrivacyMode;
+  /** The label of the "I agree" switch (modes required and contact). */
+  readonly agree?: TranslatedText;
+  /** Contact mode: ids of questions asked only of those who agree, besides the email and phone questions. */
+  readonly contact?: readonly string[];
+}
+
+/** The kinds of files a file upload may take (AWK-102): pictures (JPEG, PNG, WebP, HEIC), PDF, office documents (DOCX, XLSX, PPTX). */
+export const fileKinds = ["pictures", "pdf", "office"] as const;
+
+export type FileKind = (typeof fileKinds)[number];
+
+/** How many files a file upload may take (AWK-102). */
+export const fileCounts = [1, 2, 3, 5, 10] as const;
+
+/** The largest file a respondent may upload, in bytes (AWK-102); the server enforces it. */
+export const fileMaxBytes = 10 * 1024 * 1024;
+
+/** A file upload's settings (AWK-102); pictures and PDF, one file, when not given. */
+export interface UploadSettings {
+  readonly kinds?: readonly FileKind[];
+  readonly count?: number;
+}
+
+/** The kinds a file upload takes: its own, or pictures and PDF. */
+export const uploadKinds = (question: Pick<Question, "upload">): readonly FileKind[] => question.upload?.kinds ?? ["pictures", "pdf"];
+
+/** How many files a file upload takes: its own count, or one. */
+export const uploadCount = (question: Pick<Question, "upload">): number => question.upload?.count ?? 1;
 
 export interface Question {
   readonly id: string;
@@ -47,6 +154,12 @@ export interface Question {
   readonly type: QuestionType;
   readonly text: TranslatedText;
   readonly help?: TranslatedText;
+  /** Privacy notices: the notice text; the question's text is its heading (AWK-101). */
+  readonly notice?: TranslatedText;
+  /** Privacy notices: what the respondent does (AWK-101). */
+  readonly privacy?: PrivacySettings;
+  /** File uploads: which kinds of files and how many (AWK-102). */
+  readonly upload?: UploadSettings;
   readonly required: boolean;
   /** A key question (W38): its result shows on the survey's card. Questions with a result only: choices, yes/no, rating, NPS, slider. */
   readonly key?: boolean;
@@ -146,7 +259,7 @@ export interface SurveyDefinition {
   /** How the runner shows the questions (W8); classic when not given. */
   readonly layout?: "classic" | "one-at-a-time";
   /** The welcome page before the first question (W8 rev. 2); skipped when a respondent comes back. enabled false switches it off and keeps the texts (W9). */
-  readonly welcome?: { readonly title?: TranslatedText; readonly text?: TranslatedText; readonly enabled?: boolean };
+  readonly welcome?: WelcomePage;
   /** The survey's own header image (AWK-17, W10 B); it replaces the theme's. The alt text is required, per language. */
   readonly headerImage?: { readonly asset: string; readonly alt?: TranslatedText };
 }

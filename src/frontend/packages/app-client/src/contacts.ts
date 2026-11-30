@@ -44,7 +44,10 @@ export interface ContactsClient {
   create(contact: ContactInput): Promise<string>;
   change(id: string, contact: ContactInput): Promise<void>;
   remove(ids: readonly string[]): Promise<{ removed: number }>;
+  /** With no contacts: makes the group, kept while nobody is in it (AWK-102). */
   group(ids: readonly string[], group: string, leave?: boolean): Promise<{ changed: number }>;
+  /** Deletes an empty group (AWK-102); 409 group-not-empty. */
+  deleteGroup(group: string): Promise<void>;
   /** By External ID, then email: known ones get the new details. */
   import(people: readonly ParticipantInput[], group: string | null): Promise<{ added: number; updated: number; invalid: readonly { line: number; text: string }[] }>;
   exportUrl(group?: string): string;
@@ -74,6 +77,7 @@ export function createContactsClient(options: AppClientOptions): ContactsClient 
     change: (id, contact) => request("PUT", `/api/app/contacts/${encodeURIComponent(id)}`, contact),
     remove: (ids) => request<{ removed: number }>("POST", "/api/app/contacts/remove", { contactIds: ids }),
     group: (ids, group, leave) => request<{ changed: number }>("POST", "/api/app/contacts/groups", { contactIds: ids, group, leave }),
+    deleteGroup: (group) => request("POST", "/api/app/contacts/groups/delete", { group }),
     import: (people, group) => request("POST", "/api/app/contacts/import", { people, group }),
     table: (source) => {
       if (typeof source === "string") {

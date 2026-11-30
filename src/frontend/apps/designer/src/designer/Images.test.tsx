@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Images in a survey (AWK-17 step 4b, W10 F1): image blocks, an image with a question, picture choices.
 import type { Question, SurveyDefinition } from "@askwerk/schema";
+import { ApiError } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -109,5 +110,52 @@ describe("Picture choices (W10 F1)", () => {
     );
 
     await expectNoAxeViolations(container);
+  });
+});
+
+describe("Uploads that are not used (AWK-100)", () => {
+  const refused = (code: string) => new ApiError(400, undefined, "POST /api/app/assets failed with 400.", { errors: { file: [code] } });
+
+  it("says why, on the canvas, in the inspector and by an option, and never throws", async () => {
+    const api = draftWith(single, { id: "i1", variable: "IMG", type: "image", text: {}, required: false });
+    await open(api, "STORE");
+
+    // Not a picture the server takes: refused before it is sent; the chooser offers no SVG.
+    fireEvent.change(canvas().getByLabelText("Image file"), { target: { files: [new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" })] } });
+    expect((await canvas().findByRole("alert")).textContent).toBe("Not used: please choose a JPG, PNG or WebP picture.");
+    expect(canvas().getByLabelText("Image file").getAttribute("accept")).toBe("image/png,image/jpeg,image/webp");
+    expect(api.uploads).toEqual([]);
+
+    api.uploadRefusal = refused("file-too-large");
+    fireEvent.change(inspector().getByLabelText("Question image file"), { target: { files: [png("huge.png")] } });
+    expect((await inspector().findByRole("alert")).textContent).toBe("Not used: the picture is larger than 5 MB.");
+
+    api.uploadRefusal = new ApiError(0, undefined, "Network failed.");
+    fireEvent.change(inspector().getByLabelText("Picture for option 1"), { target: { files: [png("vienna.png")] } });
+    await waitFor(() => expect(inspector().getAllByRole("alert").map((alert) => alert.textContent)).toContain("The picture was not stored. Please try again."));
+  });
+
+  it("replaces an option's picture by clicking it, and shows option pictures on the canvas", async () => {
+    const api = draftWith({ ...single, options: [{ code: "1", label: { en: "Vienna" }, image: { asset: "a7" } }, { code: "2", label: { en: "Graz" } }] });
+    await open(api, "STORE");
+
+    expect(document.querySelector(".designer-options__picture")?.getAttribute("src")).toBe("/api/app/assets/a7?w=160");
+    expect(inspector().getByRole("button", { name: "Replace picture for option 1" })).toBeTruthy();
+    fireEvent.change(inspector().getByLabelText("Picture for option 1"), { target: { files: [png("graz.png")] } });
+
+    await waitFor(() => expect(saved(api)?.[0]?.options?.[0]).toEqual({ code: "1", label: { en: "Vienna" }, image: { asset: "a1" } }));
+  });
+});
+
+describe("The selected card (AWK-100)", () => {
+  it("edits a long question text in a field that wraps, and names a question once when its variable is its number", async () => {
+    const api = draftWith({ ...single, variable: "Q1" });
+    await open(api, "Q1");
+
+    const title = canvas().getByRole("textbox", { name: "Question text" });
+    expect(title.tagName).toBe("TEXTAREA");
+    fireEvent.change(title, { target: { value: "A very long question\nthat goes on" } });
+    await waitFor(() => expect(saved(api)?.[0]?.text).toEqual({ en: "A very long question that goes on" }));
+    expect(canvas().getByRole("article", { name: "Q1" })).toBeTruthy();
   });
 });

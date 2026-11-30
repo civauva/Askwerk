@@ -1,0 +1,391 @@
+{
+  "order": 11,
+  "look": "ziellinie",
+  "responses": 236,
+  "names": {
+    "de": "Benefizlauf",
+    "en": "Benefit run"
+  },
+  "kind": {
+    "de": "Fundraising",
+    "en": "Fundraising"
+  },
+  "features": {
+    "de": [
+      "Startnummer",
+      "Kennzahlen, die hochzählen",
+      "Sterne",
+      "Rangfolge"
+    ],
+    "en": [
+      "race bib",
+      "figures that count up",
+      "stars",
+      "ranking"
+    ]
+  },
+  "texts": {
+    "wish": {
+      "de": [
+        "Mehr Wasserstellen auf der zweiten Hälfte",
+        "Die Musik am Ufer war großartig",
+        "Früher starten, es wurde heiß",
+        "Eine Kinderrunde wäre schön",
+        "Bessere Schilder an der Brücke",
+        "Alles super, bis nächstes Jahr"
+      ],
+      "en": [
+        "More water on the second half",
+        "The music by the river was brilliant",
+        "Start earlier, it got hot",
+        "A children's loop would be lovely",
+        "Better signs at the bridge",
+        "All great, see you next year"
+      ]
+    }
+  },
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "de",
+      "en"
+    ],
+    "defaultLanguage": "de",
+    "layout": "classic",
+    "welcome": {
+      "eyebrow": {
+        "de": "Benefizlauf 2026 · Uferpark",
+        "en": "Benefit run 2026 · Riverside park"
+      },
+      "title": {
+        "de": "Wie war der Lauf?",
+        "en": "How was the run?"
+      },
+      "text": {
+        "de": "Danke fürs Laufen, Gehen, Anfeuern und Spenden. Acht kurze Fragen, damit das nächste Jahr noch besser wird.",
+        "en": "Thank you for running, walking, cheering and giving. Eight quick questions, so next year is even better."
+      },
+      "figures": [
+        {
+          "value": 1240,
+          "label": {
+            "de": "Läufer",
+            "en": "runners"
+          }
+        },
+        {
+          "value": 8600,
+          "unit": "km",
+          "label": {
+            "de": "gemeinsam",
+            "en": "together"
+          }
+        },
+        {
+          "value": 48300,
+          "currency": "EUR",
+          "label": {
+            "de": "gesammelt",
+            "en": "raised"
+          }
+        }
+      ]
+    },
+    "endPage": {
+      "text": {
+        "de": "Sie haben die Ziellinie überquert! Danke, Ihre Antworten sind angekommen.",
+        "en": "You crossed the finish line! Thank you, your answers are in."
+      }
+    },
+    "pages": [
+      {
+        "id": "day",
+        "title": {
+          "de": "Ihr Tag",
+          "en": "Your day"
+        },
+        "questions": [
+          {
+            "id": "part",
+            "variable": "PART",
+            "type": "multiple",
+            "text": {
+              "de": "Wie waren Sie dabei?",
+              "en": "How did you take part?"
+            },
+            "required": true,
+            "help": {
+              "de": "Alles Zutreffende auswählen.",
+              "en": "Pick all that apply."
+            },
+            "key": true,
+            "options": [
+              {
+                "code": "ran",
+                "icon": "run",
+                "label": {
+                  "de": "Ich bin gelaufen",
+                  "en": "I ran"
+                }
+              },
+              {
+                "code": "walked",
+                "icon": "walk",
+                "label": {
+                  "de": "Ich bin gegangen",
+                  "en": "I walked"
+                }
+              },
+              {
+                "code": "cheered",
+                "icon": "cheer",
+                "label": {
+                  "de": "Ich habe angefeuert",
+                  "en": "I cheered"
+                }
+              },
+              {
+                "code": "helped",
+                "icon": "heart",
+                "label": {
+                  "de": "Ich habe mitgeholfen",
+                  "en": "I volunteered"
+                }
+              },
+              {
+                "code": "sponsored",
+                "icon": "coin",
+                "label": {
+                  "de": "Ich habe gesponsert",
+                  "en": "I sponsored"
+                }
+              }
+            ]
+          },
+          {
+            "id": "enjoy",
+            "variable": "ENJOY",
+            "type": "rating",
+            "text": {
+              "de": "Wie hat Ihnen der Tag gefallen?",
+              "en": "How much did you enjoy the day?"
+            },
+            "required": true,
+            "key": true,
+            "display": "stars",
+            "scale": {
+              "min": 1,
+              "max": 5
+            }
+          },
+          {
+            "id": "recommend",
+            "variable": "RECOMMEND",
+            "type": "nps",
+            "text": {
+              "de": "Wie wahrscheinlich ist es, dass Sie nächstes Jahr jemanden mitbringen?",
+              "en": "How likely are you to bring someone along next year?"
+            },
+            "required": false,
+            "help": {
+              "de": "0 heißt gar nicht, 10 sehr wahrscheinlich.",
+              "en": "0 is not at all, 10 is very likely."
+            },
+            "key": true,
+            "scale": {
+              "min": 0,
+              "max": 10,
+              "minLabel": {
+                "de": "Gar nicht",
+                "en": "Not at all"
+              },
+              "maxLabel": {
+                "de": "Sehr wahrscheinlich",
+                "en": "Very likely"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "route",
+        "title": {
+          "de": "Die Strecke",
+          "en": "The route"
+        },
+        "questions": [
+          {
+            "id": "distance",
+            "variable": "DISTANCE",
+            "type": "single",
+            "text": {
+              "de": "Welche Strecke sind Sie gelaufen?",
+              "en": "Which distance did you do?"
+            },
+            "required": false,
+            "options": [
+              {
+                "code": "2",
+                "icon": "people",
+                "label": {
+                  "de": "2,5 km Familienrunde",
+                  "en": "2.5 km family loop"
+                }
+              },
+              {
+                "code": "5",
+                "icon": "walk",
+                "label": {
+                  "de": "5 km",
+                  "en": "5 km"
+                }
+              },
+              {
+                "code": "10",
+                "icon": "run",
+                "label": {
+                  "de": "10 km",
+                  "en": "10 km"
+                }
+              },
+              {
+                "code": "0",
+                "icon": "cheer",
+                "label": {
+                  "de": "Ich bin nicht gelaufen",
+                  "en": "I didn't run"
+                }
+              }
+            ]
+          },
+          {
+            "id": "fee",
+            "variable": "FEE",
+            "type": "slider",
+            "text": {
+              "de": "Welche Startgebühr fänden Sie fair?",
+              "en": "What entry fee would feel fair?"
+            },
+            "required": false,
+            "help": {
+              "de": "In Euro; alles geht an die Spende.",
+              "en": "In euros; all of it goes to the cause."
+            },
+            "scale": {
+              "min": 0,
+              "max": 40,
+              "minLabel": {
+                "de": "Kostenlos",
+                "en": "Free"
+              },
+              "maxLabel": {
+                "de": "40 €",
+                "en": "€40"
+              },
+              "step": 5,
+              "showValue": true
+            }
+          },
+          {
+            "id": "route-best",
+            "variable": "ROUTE_BEST",
+            "type": "ranking",
+            "text": {
+              "de": "Was war Ihnen an der Strecke am wichtigsten?",
+              "en": "What mattered most to you on the route?"
+            },
+            "required": false,
+            "help": {
+              "de": "Verschieben Sie die Einträge, das Wichtigste zuerst.",
+              "en": "Move them up or down, the most important first."
+            },
+            "options": [
+              {
+                "code": "water",
+                "icon": "leaf",
+                "label": {
+                  "de": "Wasserstellen",
+                  "en": "Water stations"
+                },
+                "note": {
+                  "de": "Alle 2,5 km",
+                  "en": "Every 2.5 km"
+                }
+              },
+              {
+                "code": "music",
+                "icon": "star",
+                "label": {
+                  "de": "Musik am Rand",
+                  "en": "Music along the way"
+                }
+              },
+              {
+                "code": "signs",
+                "icon": "home",
+                "label": {
+                  "de": "Gute Schilder",
+                  "en": "Clear signs"
+                }
+              },
+              {
+                "code": "crowd",
+                "icon": "cheer",
+                "label": {
+                  "de": "Menschen, die anfeuern",
+                  "en": "People cheering"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "finish",
+        "title": {
+          "de": "Im Ziel",
+          "en": "At the finish"
+        },
+        "questions": [
+          {
+            "id": "wish",
+            "variable": "WISH",
+            "type": "long-text",
+            "text": {
+              "de": "Was sollen wir nächstes Jahr anders machen?",
+              "en": "What should we do differently next year?"
+            },
+            "required": false,
+            "help": {
+              "de": "Freiwillig. Ein Satz genügt.",
+              "en": "Optional. A sentence is plenty."
+            }
+          },
+          {
+            "id": "invite",
+            "variable": "INVITE",
+            "type": "multiple",
+            "text": {
+              "de": "Dürfen wir Sie zum nächsten Lauf einladen?",
+              "en": "May we invite you to next year's run?"
+            },
+            "required": false,
+            "help": {
+              "de": "Per E-Mail, einmal im Frühjahr.",
+              "en": "By email, once in spring."
+            },
+            "options": [
+              {
+                "code": "1",
+                "label": {
+                  "de": "Ja, laden Sie mich ein",
+                  "en": "Yes, invite me"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

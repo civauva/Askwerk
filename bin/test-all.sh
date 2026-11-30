@@ -14,7 +14,7 @@ status=0
 
 # The full run also tests the SQL Server sync example against SQL Server in a container (AWK-14),
 # the three SDKs against a running Askwerk (AWK-26) and the directory sign-in against OpenLDAP (AWK-12).
-[ "${1:-}" = "--full" ] && export ASKWERK_TEST_SQLSERVER=1 ASKWERK_TEST_SDKS=1 ASKWERK_TEST_LDAP=1
+[ "${1:-}" = "--full" ] && export ASKWERK_TEST_SQLSERVER=1 ASKWERK_TEST_MYSQL=1 ASKWERK_TEST_SDKS=1 ASKWERK_TEST_LDAP=1
 
 run_layers backend frontend || status=1
 

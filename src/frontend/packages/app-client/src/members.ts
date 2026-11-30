@@ -16,6 +16,8 @@ export interface Member {
   readonly you: boolean;
   /** The host system that manages this member (W22); locked here when set. */
   readonly managedBy?: string | null;
+  /** The partner this member comes from (W52); only the partner changes or removes them. */
+  readonly fromPartner?: string | null;
 }
 
 /** An invitation into the organisation; its link works once, for 7 days. */
@@ -38,6 +40,8 @@ export interface MembersPage {
   readonly canManageOwners: boolean;
   /** Invitations go out by email; otherwise the links are copied. */
   readonly emailReady: boolean;
+  /** The partner that supports the organisation (W52); canEnd: the signed-in owner may end the partnership. */
+  readonly partner?: { readonly id: string; readonly name: string; readonly canEnd: boolean } | null;
 }
 
 export interface Invited {

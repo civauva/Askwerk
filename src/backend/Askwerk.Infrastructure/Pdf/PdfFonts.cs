@@ -9,6 +9,9 @@ namespace Askwerk.Infrastructure.Pdf;
 /// <summary>
 /// Fonts for survey PDFs (AWK-17 step 7): the self-hosted IBM Plex faces (OFL, Pdf/Fonts/OFL.txt), embedded as WOFF
 /// and unpacked to TrueType, which PDFsharp embeds into each PDF. Families a PDF cannot embed fall back to Plex Sans.
+/// Each face comes as two files, as in the Plex packages the web uses: Latin and Latin Extended (AWK-100: ć, ž, Ł,
+/// ő, ş …). Text is split into runs by <see cref="Runs"/>, and a run the Latin file lacks uses the family's
+/// "Extended" face.
 /// </summary>
 public sealed class PdfFonts : IFontResolver
 {
@@ -22,6 +25,14 @@ public sealed class PdfFonts : IFontResolver
         [("IBM Plex Serif", true)] = "ibm-plex-serif-latin-700-normal",
         [("IBM Plex Mono", false)] = "ibm-plex-mono-latin-400-normal",
         [("IBM Plex Mono", true)] = "ibm-plex-mono-latin-400-normal",
+        [("IBM Plex Sans Extended", false)] = "ibm-plex-sans-latin-ext-400-normal",
+        [("IBM Plex Sans Extended", true)] = "ibm-plex-sans-latin-ext-600-normal",
+        [("IBM Plex Sans Condensed Extended", false)] = "ibm-plex-sans-condensed-latin-ext-600-normal",
+        [("IBM Plex Sans Condensed Extended", true)] = "ibm-plex-sans-condensed-latin-ext-700-normal",
+        [("IBM Plex Serif Extended", false)] = "ibm-plex-serif-latin-ext-400-normal",
+        [("IBM Plex Serif Extended", true)] = "ibm-plex-serif-latin-ext-700-normal",
+        [("IBM Plex Mono Extended", false)] = "ibm-plex-mono-latin-ext-400-normal",
+        [("IBM Plex Mono Extended", true)] = "ibm-plex-mono-latin-ext-400-normal",
     };
 
     private static readonly ConcurrentDictionary<string, byte[]> Unpacked = new();
@@ -30,7 +41,42 @@ public sealed class PdfFonts : IFontResolver
     /// <summary>The family a PDF uses for a theme's font: the same when Askwerk has it, else IBM Plex Sans.</summary>
     /// <param name="family">The theme's family.</param>
     /// <returns>A family the PDF can embed.</returns>
-    public static string Usable(string? family) => family is not null && Faces.ContainsKey((family, false)) ? family : "IBM Plex Sans";
+    public static string Usable(string? family) => family is not null && !family.EndsWith(" Extended", StringComparison.Ordinal) && Faces.ContainsKey((family, false)) ? family : "IBM Plex Sans";
+
+    /// <summary>The face with the Latin Extended letters of a family.</summary>
+    /// <param name="family">The theme's family.</param>
+    /// <returns>A family name the resolver knows.</returns>
+    public static string Extended(string? family) => $"{Usable(family)} Extended";
+
+    /// <summary>
+    /// The text in runs: those the Latin file has (Extended false) and those only the Latin Extended file has. The
+    /// Latin range is the one of the subset files (U+0000–00FF, general punctuation, € and a few more).
+    /// </summary>
+    /// <param name="text">Any text.</param>
+    /// <returns>The runs in order; nothing for an empty text.</returns>
+    public static IEnumerable<(string Text, bool Extended)> Runs(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var start = 0;
+
+        for (var index = 1; index <= text.Length; index++)
+        {
+            if (index == text.Length || InLatin(text[index]) != InLatin(text[start]))
+            {
+                yield return (text[start..index], !InLatin(text[start]));
+                start = index;
+            }
+        }
+    }
+
+    private static bool InLatin(char letter) => letter switch
+    {
+        <= '\u00ff' => true,
+        '\u0131' or '\u0152' or '\u0153' or '\u02bb' or '\u02bc' or '\u02c6' or '\u02da' or '\u02dc' => true,
+        >= '\u2000' and <= '\u206f' => true,
+        '\u20ac' or '\u2122' or '\u2191' or '\u2193' or '\u2212' or '\u2215' or '\ufeff' or '\ufffd' => true,
+        _ => false,
+    };
 
     /// <summary>The TrueType bytes of a face.</summary>
     /// <param name="family">One of the IBM Plex families.</param>
@@ -52,7 +98,7 @@ public sealed class PdfFonts : IFontResolver
 
     /// <inheritdoc />
     public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic) =>
-        new(Faces[(Usable(familyName), bold)]);
+        new(Faces[(familyName is not null && familyName.EndsWith(" Extended", StringComparison.Ordinal) ? Extended(familyName[..^" Extended".Length]) : Usable(familyName), bold)]);
 
     /// <inheritdoc />
     public byte[]? GetFont(string faceName) => Load(faceName);
@@ -64,8 +110,68 @@ public sealed class PdfFonts : IFontResolver
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
 
-        return Woff.ToTrueType(buffer.ToArray());
+        // Both files of a family carry the same font name, and PDFsharp keeps one face per name: the Latin
+        // Extended file gets a name of its own (AWK-100).
+        return Woff.ToTrueType(buffer.ToArray(), name.Contains("-latin-ext-", StringComparison.Ordinal) ? Renamed : null);
     });
+
+    /// <summary>The name table with " Extended" after the family, full and PostScript names.</summary>
+    /// <param name="tag">The table.</param>
+    /// <param name="table">Its bytes.</param>
+    /// <returns>The table, changed when it is the name table.</returns>
+    internal static byte[] Renamed(uint tag, byte[] table)
+    {
+        if (tag != 0x6E616D65 || table.Length < 6 || BinaryPrimitives.ReadUInt16BigEndian(table) != 0)
+        {
+            return table;
+        }
+
+        var count = BinaryPrimitives.ReadUInt16BigEndian(table.AsSpan(2));
+        var storage = BinaryPrimitives.ReadUInt16BigEndian(table.AsSpan(4));
+        var records = new List<(ushort Platform, ushort Encoding, ushort Language, ushort Name, byte[] Text)>();
+
+        for (var index = 0; index < count; index++)
+        {
+            var at = table.AsSpan(6 + (index * 12), 12);
+            var (platform, encoding, language, name) = (BinaryPrimitives.ReadUInt16BigEndian(at), BinaryPrimitives.ReadUInt16BigEndian(at[2..]), BinaryPrimitives.ReadUInt16BigEndian(at[4..]), BinaryPrimitives.ReadUInt16BigEndian(at[6..]));
+            var text = table.AsSpan(storage + BinaryPrimitives.ReadUInt16BigEndian(at[10..]), BinaryPrimitives.ReadUInt16BigEndian(at[8..])).ToArray();
+
+            if (name is 1 or 3 or 4 or 6 or 16 or 18)
+            {
+                var suffix = name == 6 ? "-Extended" : " Extended";
+                text = [.. text, .. platform == 1 ? System.Text.Encoding.ASCII.GetBytes(suffix) : System.Text.Encoding.BigEndianUnicode.GetBytes(suffix)];
+            }
+
+            records.Add((platform, encoding, language, name, text));
+        }
+
+        using var output = new MemoryStream();
+        Span<byte> head = stackalloc byte[12];
+        BinaryPrimitives.WriteUInt16BigEndian(head, 0);
+        BinaryPrimitives.WriteUInt16BigEndian(head[2..], count);
+        BinaryPrimitives.WriteUInt16BigEndian(head[4..], (ushort)(6 + (count * 12)));
+        output.Write(head[..6]);
+        var offset = 0;
+
+        foreach (var (platform, encoding, language, name, text) in records)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(head, platform);
+            BinaryPrimitives.WriteUInt16BigEndian(head[2..], encoding);
+            BinaryPrimitives.WriteUInt16BigEndian(head[4..], language);
+            BinaryPrimitives.WriteUInt16BigEndian(head[6..], name);
+            BinaryPrimitives.WriteUInt16BigEndian(head[8..], (ushort)text.Length);
+            BinaryPrimitives.WriteUInt16BigEndian(head[10..], (ushort)offset);
+            output.Write(head);
+            offset += text.Length;
+        }
+
+        foreach (var record in records)
+        {
+            output.Write(record.Text);
+        }
+
+        return output.ToArray();
+    }
 }
 
 /// <summary>Unpacks WOFF 1.0 (zlib-compressed tables) into the plain TrueType/OpenType file it wraps.</summary>
@@ -73,8 +179,9 @@ public static class Woff
 {
     /// <summary>The font file inside a WOFF file.</summary>
     /// <param name="woff">The WOFF bytes.</param>
+    /// <param name="change">Changes a table by its tag on the way, or null.</param>
     /// <returns>TrueType or OpenType bytes.</returns>
-    public static byte[] ToTrueType(byte[] woff)
+    public static byte[] ToTrueType(byte[] woff, Func<uint, byte[], byte[]>? change = null)
     {
         ArgumentNullException.ThrowIfNull(woff);
         ReadOnlySpan<byte> data = woff;
@@ -106,7 +213,7 @@ public static class Woff
                 bytes = unpacked.ToArray();
             }
 
-            tables.Add((tag, checksum, bytes));
+            tables.Add((tag, checksum, change is null ? bytes : change(tag, bytes)));
         }
 
         var power = 1;

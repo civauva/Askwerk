@@ -9,6 +9,14 @@ Askwerk does the work; other systems only feed it and read it. Integration means
 4. Embed. Publish screen → copy a snippet (script or iframe), URL prefill, postMessage events for the host page (`public-api.md`, Embed).
 5. Automation platforms (n8n, Zapier, Make) are built on 2 and 3 only.
 
+## Connecting a lead system: three ways (owner, 2026-11-27, AWK-104)
+Each customer keeps their own lead system (CRM, HR system, own database); Askwerk does every survey task. A lead system connects in one of three ways, chosen by what it can do:
+- **API**: it has an API or a developer calls Askwerk's (2 and 3 above, set up under Connections → Systems).
+- **Files**: it imports and exports files. File deliveries (W49, AWK-105) are "files in and out" made automatic: Askwerk makes the files and delivers them by SFTP or email, or fetches lists of people from SFTP, on a schedule (Connections → File deliveries).
+- **Bridge**: it is only a database inside the customer's network (W50, AWK-106). A separate program there (`src/bridge`, Apache-2.0) only calls out: it pairs with a one-time code, gets an ordinary API key (surveys:read, responses:read), reports its tables, reads answers through the public API and writes them by a recipe set up in Askwerk (Connections → Bridges). Askwerk stores the mapping as the customer's settings and plans its rows with the same library the bridge uses (`Askwerk.Bridge.Recipes`), for the live preview. Database passwords stay on the bridge; no SQL comes from the browser. Step 3 (W51, AWK-107) made the mapping a list of steps (Find, Create, Update, For each answer, Translate, Copy from, Write a file, Custom SQL) with named results, versions and per-response activity with replay; Custom SQL runs only when switched on at the bridge, and file targets (folders, SFTP) are configured on the bridge like databases.
+- Askwerk stays agnostic: nothing in Askwerk is built for one lead system. A customer's connection is their settings (data), never code in Askwerk's repository.
+- Every way is documented in `docs/user/lead-systems/` in English and German, with examples taken from the tests; documentation is part of done.
+
 ## Import and export formats
 - Import (survey definition → draft): Askwerk JSON (`askwerk.schema.json`), LimeSurvey (`.lss`, `.lsa`), Qualtrics (`.qsf`), CSV and Excel question lists. Anything that cannot be mapped is listed in the import report, never silently dropped.
 - Export (results): CSV, Excel, SPSS and Stata (CSV plus a generated `.sps` / `.do` syntax file with variable labels, value labels and types), Askwerk JSON. Every export follows the codebook of the survey version (`data-model.md`, rule 3).

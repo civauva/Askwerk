@@ -41,35 +41,36 @@ public sealed record MessageFor(
 /// placeholders filled, drawn by <see cref="EmailRenderer"/> in the survey's theme. The preview, the test send and
 /// the invitations all use it, so what the preview shows is what people get.
 /// </summary>
-public static class MessageComposer
+public static partial class MessageComposer
 {
     /// <summary>Subject, HTML and text of one message, in the recipient's language and the survey's theme.</summary>
     /// <param name="context">The database, in the survey's organisation.</param>
     /// <param name="baseAddress">The instance's address, for images.</param>
     /// <param name="message">What to compose.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
+    /// <param name="picture">
+    /// For previews: the image itself by asset id and width (a data address), since a draft's images are not public
+    /// yet (AWK-100); null for its public address.
+    /// </param>
     /// <returns>The email.</returns>
-    public static async Task<EmailPreviewResponse> ComposeAsync(AskwerkDbContext context, string baseAddress, MessageFor message, CancellationToken cancellationToken)
+    public static async Task<EmailPreviewResponse> ComposeAsync(AskwerkDbContext context, string baseAddress, MessageFor message, CancellationToken cancellationToken, Func<string, int, Task<string?>>? picture = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(message);
         var (kind, survey) = (message.Kind, message.Survey);
-        var version = await context.SurveyVersions
-            .Where(row => row.SurveyId == survey.Id && (row.Number == survey.PublishedVersion || row.State == SurveyVersionState.Draft))
-            .OrderBy(row => row.State == SurveyVersionState.Draft)
-            .FirstAsync(cancellationToken);
+        var version = await VersionAsync(context, survey, cancellationToken);
         var definition = version.ReadDefinition();
         var language = definition.Languages.Contains(message.Language ?? "") ? message.Language! : definition.DefaultLanguage;
         var german = language == "de";
         var stored = await context.MessageTemplates.FirstOrDefaultAsync(row => row.Kind == kind, cancellationToken);
         var (defaultSubject, defaultBody) = DefaultMessages.For(kind);
-        var subject = In(message.Subject ?? stored?.Subject ?? defaultSubject, language, "");
-        var body = In(message.Body ?? stored?.Body ?? defaultBody, language, "");
+        var subject = Greeting(In(message.Subject ?? stored?.Subject ?? defaultSubject, language, ""), message.Name);
+        var body = Greeting(In(message.Body ?? stored?.Body ?? defaultBody, language, ""), message.Name);
         var answerInEmail = message.AnswerInEmail ?? stored?.AnswerInEmail ?? kind == MessageKind.Invitation;
         var organisation = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.Name).SingleAsync(cancellationToken);
         var link = message.Link;
-        var answerable = definition.Pages.SelectMany(page => page.Questions).Where(question => question.Type is not (QuestionType.TextBlock or QuestionType.Image)).ToList();
-        var minutes = Math.Max(1, (int)Math.Round(answerable.Count * 0.3));
+        var answerable = Askwerk.Api.App.Surveys.SurveyFronts.QuestionsOf(definition);
+        var minutes = Askwerk.Api.App.Surveys.SurveyFronts.MinutesFor(answerable.Count);
         // The person's fields first (W35), so the built-in placeholders win over a field of the same name.
         var values = new Dictionary<string, string>(message.Fields ?? new Dictionary<string, string>(), StringComparer.Ordinal);
 
@@ -85,31 +86,78 @@ public static class MessageComposer
             ["deadline"] = LongDate(message.Deadline, german),
             ["duration"] = german ? (minutes == 1 ? "1 Minute" : $"{minutes} Minuten") : (minutes == 1 ? "1 minute" : $"{minutes} minutes"),
             ["organisation"] = organisation,
-            ["survey"] = In(definition.Welcome?.Title, language, survey.Title),
+            ["survey"] = SurveyTitles.Shown(definition, language, survey.Title),
         })
         {
             values[key] = value;
         }
 
-        var theme = await SurveyThemes.EffectiveAsync(context, survey, cancellationToken);
-        var asset = (string id, int width) => $"{baseAddress}/api/app/run/{survey.Id}/assets/{id}?w={width}";
-        var header = definition.HeaderImage is { } own ? own.Asset : theme.Layout is ThemeLayout.HeaderImage or ThemeLayout.SplitImage ? theme.HeaderImage?.Asset : null;
+        var theme = await SurveyThemes.ShownAsync(context, survey, cancellationToken);
+        async Task<string> Asset(string id, int width) => (picture is null ? null : await picture(id, width)) ?? $"{baseAddress}/api/app/run/{survey.Id}/assets/{id}?w={width}";
+        var header = definition.HeaderImage is { } own ? own.Asset : ThemeHeader.ImageOf(theme);
         var content = new EmailContent(
             Placeholders.Fill(subject, values, blankOthers: true),
             Placeholders.Fill(body, values, blankOthers: true),
             link,
             german ? "Umfrage starten" : "Start the survey",
             organisation,
-            theme.Logo?.Asset is { } logo ? asset(logo, 480) : null,
-            header is null ? null : asset(header, 1600),
+            theme.Logo?.Asset is { } logo ? await Asset(logo, 480) : null,
+            header is null ? null : await Asset(header, 1600),
             definition.HeaderImage?.Alt is { } alt ? In(alt, language, "") : "",
-            answerInEmail ? FirstQuestion(answerable.FirstOrDefault(), link, language, definition) : null,
+            answerInEmail && answerable.Count > 0 && MayAnswerInEmail(definition, answerable[0]) ? FirstQuestion(answerable[0], link, language, definition) : null,
             message.Unsubscribe is null ? null : german ? "Keine Einladungen mehr erhalten" : "Unsubscribe",
             message.Unsubscribe);
         var (html, text) = EmailRenderer.Render(theme, content, language);
 
         return new EmailPreviewResponse(content.Subject, html, text);
     }
+
+    /// <summary>
+    /// Leaves out the space before {name} when the person has none (AWK-102): "Hello {name}," reads "Hello," for
+    /// someone invited by address only.
+    /// </summary>
+    /// <param name="text">The text with its placeholders.</param>
+    /// <param name="name">The person's name.</param>
+    /// <returns>The text.</returns>
+    internal static string Greeting(string text, string? name) =>
+        string.IsNullOrWhiteSpace(name) ? NamePlaceholder().Replace(text, "") : text;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[ \t]+\{name\}(?=[,.!?:;]|$)", System.Text.RegularExpressions.RegexOptions.Multiline)]
+    private static partial System.Text.RegularExpressions.Regex NamePlaceholder();
+
+    /// <summary>
+    /// Whether a survey's first question may be answered in the email (AWK-101): never a file upload (AWK-102), never when its privacy notice must be
+    /// agreed to (the answer would come before the agreement), nor when that question is asked only of those who agree
+    /// to be contacted.
+    /// </summary>
+    /// <param name="definition">The survey.</param>
+    /// <param name="first">Its first question.</param>
+    /// <returns>True when the email may carry its answers.</returns>
+    public static bool MayAnswerInEmail(SurveyDefinition definition, Question first)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(first);
+
+        // A file cannot be attached from an email (AWK-102).
+        if (first.Type == QuestionType.File)
+        {
+            return false;
+        }
+
+        return PrivacyNotice.Of(definition) switch
+        {
+            { Privacy.Mode: PrivacyMode.Required } => false,
+            { Privacy.Mode: PrivacyMode.Contact } notice => !PrivacyNotice.ContactQuestionIds(definition, notice).Contains(first.Id),
+            _ => true,
+        };
+    }
+
+    /// <summary>The version the messages are about: the published one, else the draft.</summary>
+    private static Task<SurveyVersion> VersionAsync(AskwerkDbContext context, Survey survey, CancellationToken cancellationToken) =>
+        context.SurveyVersions
+            .Where(row => row.SurveyId == survey.Id && (row.Number == survey.PublishedVersion || row.State == SurveyVersionState.Draft))
+            .OrderBy(row => row.State == SurveyVersionState.Draft)
+            .FirstAsync(cancellationToken);
 
     /// <summary>The first question as answer links, for rating, NPS, yes/no and single choice; null for other types.</summary>
     private static EmailQuestion? FirstQuestion(Question? question, string link, string language, SurveyDefinition definition)

@@ -10,13 +10,8 @@
   font-family: var(--aw-font);
 }
 
-.domains h1 {
-  font: 600 28px/1.2 var(--aw-font-display);
-  margin: 0 0 6px;
-}
-
 .domains-lead {
-  color: var(--aw-graphite);
+  color: var(--aw-muted);
   margin: 0 0 var(--aw-space-4);
 }
 
@@ -100,7 +95,9 @@
 }
 
 .domains-records td {
-  padding: 6px 8px;
+  /* The copy button keeps at least 6 px to the row lines (AWK-80). */
+  padding: 8px;
+  vertical-align: middle;
   border-top: 1px solid var(--aw-line);
   background: var(--aw-paper);
   font-family: var(--aw-font-mono);
@@ -216,6 +213,15 @@
   border-radius: var(--aw-radius-control);
   background: var(--aw-surface);
   color: var(--aw-ink);
+}
+
+/* Room between the lead, the two choices and Save (AWK-99). */
+.domains-embed .domains-hint {
+  margin: 6px 0 12px;
+}
+
+.domains-embed > .domains-add__line {
+  margin-top: 14px;
 }
 
 .domains-embed textarea[aria-invalid="true"] {

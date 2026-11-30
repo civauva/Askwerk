@@ -102,6 +102,8 @@ export class FakeDesignerApi implements DesignerApi {
   readonly lookCalls: { tokens: ThemeTokens; lookBase: string | null }[] = [];
   readonly savedThemes: string[] = [];
   saveThemeOutcome: "ok" | ApiError = "ok";
+  /** The summary's status when a test sets one, e.g. archived (AWK-95); otherwise from the draft. */
+  status: SurveySummary["status"] | null = null;
 
   constructor(
     private draft: Outcome<SurveyDraft> = sampleDraft,
@@ -119,7 +121,7 @@ export class FakeDesignerApi implements DesignerApi {
     return Promise.resolve({
       id: surveyId,
       title: this.renamed.at(-1) ?? title,
-      status: published === null ? "draft" : "published",
+      status: this.status ?? (published === null ? "draft" : "published"),
       publishedVersion: published === null ? null : versionNumber,
       hasChanges: published !== null && published !== definition,
       languages: [...definition.languages],
@@ -177,6 +179,12 @@ export class FakeDesignerApi implements DesignerApi {
     return Promise.resolve();
   }
 
+  restore(): Promise<void> {
+    this.menuCalls.push("restore");
+    this.status = "closed";
+    return Promise.resolve();
+  }
+
   loadDraft(): Promise<SurveyDraft> {
     return settle(this.draft);
   }
@@ -201,7 +209,7 @@ export class FakeDesignerApi implements DesignerApi {
 
   setTheme(_surveyId: string, themeId: string | null): Promise<void> {
     this.themeCalls.push(themeId);
-    this.storedLook = { tokens: themePresets[0]!.tokens, own: false, lookBase: null, themeId };
+    this.storedLook = { ...this.storedLook, tokens: themePresets[0]!.tokens, own: false, lookBase: null, themeId };
     return Promise.resolve();
   }
 
@@ -211,7 +219,7 @@ export class FakeDesignerApi implements DesignerApi {
 
   setLook(_surveyId: string, tokens: ThemeTokens, lookBase: string | null): Promise<void> {
     this.lookCalls.push({ tokens, lookBase });
-    this.storedLook = { tokens, own: true, lookBase, themeId: this.storedLook.themeId };
+    this.storedLook = { ...this.storedLook, tokens, own: true, lookBase };
     return Promise.resolve();
   }
 
@@ -224,7 +232,14 @@ export class FakeDesignerApi implements DesignerApi {
     return Promise.resolve(`t${this.savedThemes.length + 2}`);
   }
 
+  /** A refusal the next uploads get, as the server gives it (AWK-100). */
+  uploadRefusal: ApiError | null = null;
+
   uploadImage(file: File): Promise<string> {
+    if (this.uploadRefusal !== null) {
+      return Promise.reject(this.uploadRefusal);
+    }
+
     this.uploads.push(file.name);
     return Promise.resolve(`a${this.uploads.length}`);
   }

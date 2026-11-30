@@ -8,6 +8,47 @@ import { expectNoAxeViolations } from "./testing";
 afterEach(cleanup);
 
 describe("Dialog (W20 1)", () => {
+  it("gives the focus back to the button that opened it, also when Cancel has the focus first", () => {
+    function Opener() {
+      const [open, setOpen] = useState(false);
+
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Revoke</button>
+          {open && <ConfirmDialog title="Revoke" text="Sure?" confirm="Revoke" cancel="Cancel" onConfirm={() => setOpen(false)} onCancel={() => setOpen(false)} />}
+        </>
+      );
+    }
+
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "Revoke" });
+    opener.focus();
+    fireEvent.click(opener);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("closes with its ✕, and with Escape after a click beside it", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Pick" onClose={onClose} closeLabel="Close">
+        <button type="button">Inside</button>
+      </Dialog>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    fireEvent.mouseDown(backdrop);
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it("is named by its title, takes the focus, keeps it inside, closes with Escape and gives the focus back", async () => {
     const onClose = vi.fn();
     render(
@@ -67,6 +108,8 @@ describe("Menu (W20 2)", () => {
 
     expect(onRename).toHaveBeenCalled();
     expect(screen.queryByRole("menu")).toBeNull();
+    // Back on the button, so a dialog the item opens gives the focus back there (AWK-99).
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Customer satisfaction" }));
   });
 });
 

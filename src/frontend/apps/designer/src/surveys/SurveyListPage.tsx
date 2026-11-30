@@ -4,7 +4,7 @@ import { ApiError, type Me, type SampleSurvey, type SurveyList, type SurveyListI
 import { createTranslator, themePresets, type Locale, type ThemeTokens, type Translate } from "@askwerk/schema";
 import { ContentCard } from "./ContentCard";
 import { LookThumb } from "../designer/look/LookThumb";
-import { ComboBox, DataGrid, dataGridTexts, pageSizes, sortFromParam, sortToParam, type DataGridColumn, type DataGridSort, Dialog } from "@askwerk/ui";
+import { ComboBox, DataGrid, dataGridTexts, pageSizes, sortFromParam, sortToParam, Switch, type DataGridColumn, type DataGridSort, Dialog } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { browserStorage, type PreferenceStorage } from "../account/AccountApp";
 import { surveysMessages, type SurveysMessageKey } from "./messages";
@@ -25,6 +25,10 @@ type SurveyListPageProps = {
   now?: () => Date;
   timeZone?: string;
   searchDelayMs?: number;
+  /** Whether the list shows the demo surveys; the person's own setting (W48, AWK-78), me.showDemos when not given. */
+  showDemos?: boolean;
+  /** Stores the person's demo switch. */
+  saveDemos?: (show: boolean) => Promise<void>;
 };
 
 const defaultSort = "-changed";
@@ -54,13 +58,15 @@ function writePlace(page: number, sort: DataGridSort, size: number): string {
   return text ? `?${text}` : "";
 }
 
-type Filter = "all" | Exclude<SurveyStatus, "archived">;
+type Filter = "all" | SurveyStatus;
 
 const filters: [Filter, SurveysMessageKey][] = [
   ["all", "filterAll"],
   ["draft", "filterDraft"],
   ["published", "filterPublished"],
   ["closed", "filterClosed"],
+  // Archived surveys (AWK-100): out of All, found and restored here; the chip shows once there is one.
+  ["archived", "filterArchived"],
 ];
 
 const editorRoles = ["owner", "admin", "editor"];
@@ -78,6 +84,8 @@ export function SurveyListPage({
   now = () => new Date(),
   timeZone,
   searchDelayMs = 250,
+  showDemos: shownAtStart,
+  saveDemos,
 }: SurveyListPageProps) {
   const t = createTranslator(surveysMessages, locale);
   const count = new Intl.NumberFormat(locale);
@@ -92,6 +100,13 @@ export function SurveyListPage({
   const [list, setList] = useState<SurveyList | null>(null);
   const [failed, setFailed] = useState(false);
   const [creating, setCreating] = useState(false);
+  // The demos (W48, AWK-78): each person shows or hides them in their own lists.
+  const [showDemos, setShowDemos] = useState(shownAtStart ?? me.showDemos !== false);
+  const changeDemos = (next: boolean) => {
+    setShowDemos(next);
+    setPage(1);
+    void saveDemos?.(next).catch(() => undefined);
+  };
   const [view, setView] = useState<ListView>(() => (storage.get(viewKey(me.id, "surveys")) === "cards" ? "cards" : "list"));
   const changeView = (next: ListView) => {
     setView(next);
@@ -108,8 +123,8 @@ export function SurveyListPage({
   // and pointing at Cards fetches the cards before the click.
   const fetched = useRef(new Map<string, Promise<SurveyList>>());
   const query = useCallback(
-    (cards: boolean) => ({ ...(filter !== "all" && { status: filter }), search, sort: sortToParam(sort), offset: (page - 1) * size, limit: size, ...(cards && { cards: true }) }),
-    [filter, search, sort, page, size],
+    (cards: boolean) => ({ ...(filter !== "all" && { status: filter }), search, sort: sortToParam(sort), offset: (page - 1) * size, limit: size, ...(cards && { cards: true }), ...(!showDemos && { demos: false }) }),
+    [filter, search, sort, page, size, showDemos],
   );
   const fetchList = useCallback(
     (cards: boolean) => {
@@ -172,7 +187,11 @@ export function SurveyListPage({
   latestOnAddress.current = onAddress;
   useEffect(() => latestOnAddress.current?.(writePlace(page, sort, size)), [page, sort, size]);
 
-  const empty = list !== null && list.counts.all === 0;
+  // Hidden demos do not make the organisation empty: the list stays, with its switch to show them again.
+  const archivedCount = list?.counts.archived ?? 0;
+  const empty = list !== null && list.counts.all === 0 && archivedCount === 0 && (showDemos || (list.demos ?? 0) === 0);
+  const hiddenDemos = !showDemos && (list?.demos ?? 0) > 0 ? list!.demos! : 0;
+  const hiddenNote = hiddenDemos === 0 ? null : hiddenDemos === 1 ? t("demosHiddenOne") : t("demosHidden", { count: hiddenDemos });
   const columns: DataGridColumn<SurveyListItem>[] = [
     {
       key: "title",
@@ -191,7 +210,8 @@ export function SurveyListPage({
           >
             {survey.title}
           </a>
-          <span className="surveys__muted">{t("by", { name: survey.createdBy })}</span>
+          {survey.isDemo === true && <span className="surveys__demo">{t("demo")}</span>}
+          <span className="surveys__muted">{t("by", { name: survey.isDemo === true ? "Askwerk" : survey.createdBy })}</span>
         </span>
       ),
     },
@@ -245,6 +265,7 @@ export function SurveyListPage({
         page,
         pageSize: size,
         total: list?.total ?? 0,
+        ...(hiddenNote !== null && { note: hiddenNote }),
         onPage: setPage,
         onPageSize: (next) => {
           setSize(next);
@@ -254,9 +275,15 @@ export function SurveyListPage({
       empty={
         <>
           <p>{search.trim() === "" ? t("nothingFound") : t("noMatch", { search: search.trim() })}</p>
+          {hiddenNote !== null && <p className="surveys__muted">{hiddenNote}</p>}
           {search.trim() !== "" && (
             <button type="button" className="surveys__button" onClick={() => changeSearch("")}>
               {t("clearSearch")}
+            </button>
+          )}
+          {search.trim() !== "" && filter !== "archived" && archivedCount > 0 && (
+            <button type="button" className="surveys__button" onClick={() => (setFilter("archived"), setPage(1))}>
+              {t("searchArchived")}
             </button>
           )}
         </>
@@ -284,12 +311,6 @@ export function SurveyListPage({
           ) : undefined
         }
       />
-      <div className="surveys__head">
-        <div>
-          <h1>{t("surveys")}</h1>
-          <p className="surveys__of">{t("ofOrganisation", { organisation: organisation?.name ?? "" })}</p>
-        </div>
-      </div>
 
       {list === null && grid}
 
@@ -322,7 +343,7 @@ export function SurveyListPage({
               onChange={(event) => changeSearch(event.target.value)}
             />
             <span className="surveys__chips" role="group" aria-label={t("filters")}>
-              {filters.map(([key, label]) => (
+              {filters.filter(([key]) => key !== "archived" || archivedCount > 0 || filter === "archived").map(([key, label]) => (
                 <button
                   key={key}
                   type="button"
@@ -332,12 +353,17 @@ export function SurveyListPage({
                     setPage(1);
                   }}
                 >
-                  {t(label, { count: list.counts[key] })}
+                  {t(label, { count: list.counts[key] ?? 0 })}
                 </button>
               ))}
             </span>
-            {/* At the right end, also when the row wraps (W38): what the cards show, then List or Cards. */}
+            {/* At the right end, also when the row wraps (W38): the demo switch (W48 A), what the cards show, then List or Cards. */}
             <span className="view-end">
+              {(list.demos ?? 0) > 0 && (
+                <span className="surveys__demos">
+                  <Switch label={t("demoSurveys")} checked={showDemos} onChange={changeDemos} />
+                </span>
+              )}
               {view === "cards" && (
                 <span className="view-show">
                   <span id="surveys-cards-show">{t("cardsShow")}</span>
@@ -427,6 +453,7 @@ function SurveyCards({
                   <span className="front-card__chip" data-draft={survey.status === "draft" || survey.hasChanges ? "" : undefined}>
                     {statusText(t, survey)}
                   </span>
+                  {survey.isDemo === true && <span className="surveys__demo">{t("demo")}</span>}
                   <span className="content-card__when">
                     {survey.front.publishedAt != null ? t("publishedOn", { date: shortDate(locale, survey.front.publishedAt) }) : t("changedOn", { date: shortDate(locale, survey.updatedAt) })}
                   </span>
@@ -532,12 +559,28 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
     const next = chosen.includes(language) ? chosen.filter((item) => item !== language) : languages.map(([code]) => code).filter((code) => code === language || chosen.includes(code));
     setChosen(next);
 
+    // The message goes as soon as its problem is solved (AWK-99).
+    if (next.length > 0 && error === "languageRequired") {
+      setError(null);
+    }
+
     if (!next.includes(defaultLanguage) && next[0] !== undefined) {
       setDefaultLanguage(next[0]);
     }
   }
 
+  function pickTemplate(chosenId: string) {
+    setTemplateId(chosenId);
+    setError((current) => (current === "chooseTemplate" ? null : current));
+  }
+
+  function pickSample(chosenId: string) {
+    setSampleId(chosenId);
+    setError((current) => (current === "chooseSample" ? null : current));
+  }
+
   async function submit(event: FormEvent) {
+
     event.preventDefault();
 
     if (start === "sample") {
@@ -614,7 +657,7 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
 
                   return (
                     <label key={template.id} className={`surveys__template${template.id === templateId ? " surveys__template--on" : ""}`}>
-                      <input type="radio" name={`${id}-template`} checked={template.id === templateId} onChange={() => setTemplateId(template.id)} />
+                      <input type="radio" name={`${id}-template`} checked={template.id === templateId} onChange={() => pickTemplate(template.id)} />
                       <b>{shown}</b>
                       <span className="surveys__muted">
                         {template.questions === 1 ? t("templateMetaOne", { languages: languagesText }) : t("templateMeta", { count: template.questions, languages: languagesText })}
@@ -639,13 +682,15 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
 
                     return (
                       <label key={sample.id} className={`surveys__sample${sample.id === sampleId ? " surveys__sample--on" : ""}`}>
-                        <input type="radio" className="surveys__sample-radio" name={`${id}-sample`} checked={sample.id === sampleId} onChange={() => setSampleId(sample.id)} />
+                        <input type="radio" className="surveys__sample-radio" name={`${id}-sample`} checked={sample.id === sampleId} onChange={() => pickSample(sample.id)} />
+
                         <span className="surveys__sample-thumb">
                           <LookThumb tokens={sample.tokens} question={shown(sample.preview.question)} choices={sample.preview.choices.map(shown)} />
                         </span>
                         <span className="surveys__sample-body">
                           <b>{shown(sample.names)}</b>
-                          <span className="surveys__muted"> · {shown(sample.kind)} · {t("sampleLook", { look: preset?.name[locale] ?? sample.look })}</span>
+                          <span className="surveys__muted">{shown(sample.kind)} · {t("sampleLook",
+ { look: preset?.name[locale] ?? sample.look })}</span>
                           <span className="surveys__muted">{t("sampleMeta", { questions: sample.questions, responses: sample.responses })}</span>
                           <span className="surveys__features">
                             {(sample.features[locale] ?? sample.features.en ?? []).map((feature) => (

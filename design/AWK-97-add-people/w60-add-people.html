@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W60 adding people</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 22px; color: var(--muted); max-width: 1060px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.12); overflow: hidden; }
+.row { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+.top { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.top h2 { margin: 0; font: 600 18px/1.2 "IBM Plex Sans"; }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); font: 600 13px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+.muted { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding: 8px 8px; border-bottom: 1px solid var(--line); background: #faf9f6; white-space: nowrap; }
+th b { color: var(--signal); }
+td { border-bottom: 1px solid #ece8e2; border-right: 1px solid #f0ece6; padding: 0; height: 34px; }
+td span { display: block; padding: 8px 8px; white-space: nowrap; }
+td.num { width: 34px; text-align: center; color: var(--muted); font: 500 11px/1 "IBM Plex Mono"; }
+td.bad { box-shadow: inset 0 0 0 2px #c62828; background: #fff3f3; }
+td.focus { box-shadow: inset 0 0 0 2px var(--signal); }
+td.ph span { color: #b3ada5; }
+tr.new td span { color: #b3ada5; }
+.mono { font: 500 12px/1 "IBM Plex Mono"; }
+.foot { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--line); background: #fbfaf8; }
+.chk { font-size: 13px; }
+.chk b { color: #2f8a4c; }
+.chk i { font-style: normal; color: #c62828; font-weight: 600; }
+.help { width: 330px; padding: 18px 20px; font-size: 13.5px; }
+.help h3 { margin: 0 0 8px; font: 600 15px/1.3 "IBM Plex Sans"; }
+.help h4 { margin: 14px 0 4px; font: 600 12px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.help ol, .help ul { margin: 4px 0 0; padding-left: 18px; }
+.help li { margin: 4px 0; }
+.help code { font: 500 12px "IBM Plex Mono"; background: #f2efe9; padding: 1px 4px; border-radius: 3px; }
+.menu { width: 330px; padding: 6px; }
+.mi { padding: 9px 12px; border-radius: 6px; }
+.mi b { display: block; font-size: 14px; }
+.mi small { color: var(--muted); font-size: 12.5px; }
+.mi.on { background: #fbe6da; }
+.callout { font: 600 12px/1.4 "IBM Plex Mono"; color: #8f360a; background: #fff; border: 1px solid #f0c9b2; border-radius: 6px; padding: 7px 10px; max-width: 330px; margin-top: 10px; }
+.empty { padding: 34px 28px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.way { border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+.way b { display: block; margin-bottom: 4px; }
+.way small { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1 class="sheet">W60 · Adding people to a survey (AWK-97)</h1>
+<p class="sheet">Without Contacts, a survey's participants are entered in the survey itself. "Type or paste" becomes a <b>table to fill in</b>, like a spreadsheet: one row per person, every field, rows pasted from Excel land in the right columns, mistakes are marked in the cell. A short <b>How to add people</b> help sits beside it and on the empty page.</p>
+
+<div class="label"><b>A · Add people</b> — the table (replaces "Type or paste"); the help on the right, closable</div>
+<div class="row">
+  <div class="card" style="width:980px">
+    <div class="top"><h2>Add people</h2><span class="muted">· Winter appeal 2026</span><span class="grow"></span><span class="btn">Import a file…</span><span class="btn">?  How to add people</span><span class="btn" style="border:0">×</span></div>
+    <div style="overflow:auto">
+    <table>
+      <tr><th></th><th>First name <b>*</b></th><th>Last name <b>*</b></th><th>Email <b>*</b></th><th>Birthdate</th><th>Street and number</th><th>ZIP</th><th>City</th><th>Language</th><th>Ext. person ID</th><th>Ext. customer ID</th><th>Link token</th></tr>
+      <tr><td class="num">1</td><td><span>Lena</span></td><td><span>Hofer</span></td><td><span>lena.hofer@example.at</span></td><td><span>14.03.1986</span></td><td><span>Lindengasse 12/4</span></td><td><span>1070</span></td><td><span>Wien</span></td><td><span>Deutsch ▾</span></td><td><span class="mono">P-200417</span></td><td><span class="mono">K-88120</span></td><td><span class="mono">AX-2026-00417</span></td></tr>
+      <tr><td class="num">2</td><td><span>Jakob</span></td><td><span>Wimmer</span></td><td><span>jakob.wimmer@example.at</span></td><td><span></span></td><td><span></span></td><td><span>4020</span></td><td><span>Linz</span></td><td><span>Deutsch ▾</span></td><td><span class="mono">P-200418</span></td><td><span class="mono">K-88120</span></td><td class="ph"><span>Askwerk makes one</span></td></tr>
+      <tr><td class="num">3</td><td><span>Sarah</span></td><td class="bad"><span>&nbsp;</span></td><td class="bad"><span>sarah.koch@example</span></td><td class="bad"><span>31.02.1990</span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span>English ▾</span></td><td><span></span></td><td><span></span></td><td class="ph"><span>Askwerk makes one</span></td></tr>
+      <tr><td class="num">4</td><td class="focus"><span>Peter|</span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+      <tr class="new"><td class="num">+</td><td><span>First name</span></td><td><span>Last name</span></td><td><span>Email</span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td><td><span></span></td></tr>
+    </table>
+    </div>
+    <div class="foot">
+      <span class="chk"><b>2 ready</b> · <i>row 3: last name missing; email not complete; 31.02.1990 is not a date</i> · row 4 being typed</span>
+      <span class="grow"></span>
+      <label class="muted"><input type="radio" checked> Send invitations now</label>
+      <label class="muted"><input type="radio"> Add them, send later</label>
+      <span class="btn primary">Add 2 people</span>
+    </div>
+  </div>
+  <div>
+    <div class="card help">
+      <h3>How to add people</h3>
+      <ol>
+        <li><b>Type</b> in the table, one person per row. Tab moves to the next cell, Enter to the next row.</li>
+        <li><b>Paste</b> rows from Excel into any cell; the columns are filled from there to the right. A header row is recognised and skipped.</li>
+        <li><b>Import a file</b> (CSV or Excel) when the columns are in another order; you choose which column is what.</li>
+        <li><b>From your system</b>: send people with the API, <code>POST /api/v1/surveys/{id}/participants</code>; see Developers &amp; API.</li>
+      </ol>
+      <h4>Needed</h4>
+      <p style="margin:0">First name, last name and email. Everything else is optional.</p>
+      <h4>Link token</h4>
+      <p style="margin:0">Leave it empty and Askwerk makes the personal link. Fill it when your system already has a code for the person (8–100 letters, digits, - and _), unique in this survey.</p>
+      <h4>Later</h4>
+      <p style="margin:0">Click a person in the list to change their details; the link stays the same. Use {first_name}, {city} and the other fields in Messages.</p>
+    </div>
+    <div class="callout">The help is the same text in German; it opens by itself the first time and remembers when closed.</div>
+  </div>
+</div>
+
+<div class="label"><b>B · The Add people menu</b> — Contacts only when they are on</div>
+<div class="row">
+  <div class="card menu">
+    <div class="mi on"><b>Add people</b><small>A table to fill in, or paste rows from Excel</small></div>
+    <div class="mi"><b>Import a file</b><small>CSV or Excel, with any columns</small></div>
+    <div class="mi" style="opacity:.45"><b>From contacts</b><small>Only when Contacts are on</small></div>
+  </div>
+  <div class="callout" style="margin-top:0">"Type or paste" (lines like Anna Berger &lt;anna@…&gt;) is replaced by the table, which takes the same pasted lines too.</div>
+</div>
+
+<div class="label"><b>C · No participants yet</b> — the empty page explains the ways</div>
+<div class="card" style="max-width:980px">
+  <div class="top"><h2>Participants</h2><span class="grow"></span><span class="btn primary">+ Add people ▾</span></div>
+  <div class="empty">
+    <div class="way"><b>Fill in a table</b><small>Type the people, or paste rows from Excel. First name, last name and email are needed.</small><div style="margin-top:10px"><span class="btn dark">Add people</span></div></div>
+    <div class="way"><b>Import a file</b><small>A CSV or Excel file with a header row; you choose which column is what.</small><div style="margin-top:10px"><span class="btn">Import a file…</span></div></div>
+    <div class="way"><b>From your system</b><small>Send people with the API, with your own link tokens if you have them.</small><div style="margin-top:10px"><span class="btn">Developers &amp; API</span></div></div>
+  </div>
+</div>
+</body>
+</html>

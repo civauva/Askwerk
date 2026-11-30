@@ -3,11 +3,12 @@ import "./participants.css";
 import { ApiError, type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, DataGrid, dataGridTexts, Menu, MenuItem, MenuLink, MenuSeparator, type DataGridColumn } from "@askwerk/ui";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContactsPicker } from "./ContactsPicker";
 import { ImportDialog } from "./ImportDialog";
-import { InviteDialog } from "./InviteDialog";
-import { dayText, fieldLabel, relativeDay, whenText } from "./peopleFormat";
+import { AddPeopleSheet } from "./AddPeopleSheet";
+import { dayText, fieldLabel, relativeDay, sendingText, whenText } from "./peopleFormat";
+import { Locked } from "../workspace/Locked";
 import { PersonPanel } from "./PersonPanel";
 import { peopleMessages, type PeopleMessageKey } from "./peopleMessages";
 
@@ -26,6 +27,8 @@ type ParticipantsPanelProps = {
   saveFile?: (name: string, file: Blob) => void;
   /** Today, for "today" and "yesterday". */
   now?: () => Date;
+  /** An archived survey (AWK-95): the people are shown, exported and saved to contacts, but nobody is added, invited or changed. */
+  readOnly?: boolean;
 };
 
 /** A page of 50, with ‹ › (W35). */
@@ -49,13 +52,17 @@ const chips: [string | null, PeopleMessageKey, PeopleMessageKey][] = [
  * the chosen get a reminder, the invitation again, an export or a contacts group; people come by typing, a file or
  * Contacts; one person opens with their fields and history; reminders go out by themselves.
  */
-export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, contacts, saveFile = download, now = () => new Date() }: ParticipantsPanelProps) {
+/** How a person is named in labels: people invited by letter (AWK-77) have no address, only an External ID. */
+function who(item: ParticipantItem): string {
+  return item.email || item.name || item.externalId || "";
+}
+
+export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false }: ParticipantsPanelProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [list, setList] = useState<ParticipantList | null>(null);
   const [failed, setFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
   const [adding, setAdding] = useState<"typed" | "file" | "contacts" | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -67,6 +74,9 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
   const [confirming, setConfirming] = useState(false);
   const [grouping, setGrouping] = useState<string | null>(null);
   const [opened, setOpened] = useState<ParticipantItem | null>(null);
+  // After the filter editor closes, the focus goes back to "+ Filter", not to the page (AWK-99).
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const [refocusFilter, setRefocusFilter] = useState(false);
   const query = { ...(search.trim() === "" ? {} : { search }), ...(status === null ? {} : { status }), ...(field === null ? {} : { field: `${field.key}:${field.value}` }) };
   const reload = useCallback(() => {
     setFailed(false);
@@ -84,6 +94,18 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
     return () => clearTimeout(timer);
   }, [reload]);
 
+  useEffect(() => {
+    if (refocusFilter && filtering === null) {
+      filterButton.current?.focus();
+      setRefocusFilter(false);
+    }
+  }, [refocusFilter, filtering]);
+
+  const stopFiltering = () => {
+    setFiltering(null);
+    setRefocusFilter(true);
+  };
+
   const day = (at: string) => dayText(locale, at, timeZone);
   const matching = list?.matching ?? list?.total ?? 0;
   const chosenCount = all ? matching : selected.size;
@@ -95,10 +117,10 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
     setGrouping(null);
   };
   const failure = (error: unknown) => setNotice(error instanceof ApiError && error.problem.code === "email-not-set-up" ? t("noEmail") : t("failed"));
-  const act = (action: Promise<unknown>, done: string, refresh = true) => {
+  const act = <T,>(action: Promise<T>, done: string | ((result: T) => string), refresh = true) => {
     setNotice(null);
-    action.then(() => {
-      setNotice(done);
+    action.then((result) => {
+      setNotice(typeof done === "string" ? done : done(result));
       clearChoice();
       refresh && void reload();
     }, failure);
@@ -140,7 +162,11 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
         <span className="participants__status" data-status={item.status}>
           <span className="participants__state">
             <i className="participants__dot" aria-hidden="true" />
-            {item.status === "started" && item.page != null && item.pages != null ? t("startedPage", { page: item.page, pages: item.pages }) : t(item.status)}
+            {item.status === "started" && item.page != null && item.pages != null
+              ? t("startedPage", { page: item.page, pages: item.pages })
+              : item.status === "waiting" && item.sendAt != null
+                ? t("waitingAt", { when: whenText(locale, item.sendAt, timeZone) })
+                : t(item.status)}
           </span>
           {item.status !== "unsubscribed" && (
             <span className="participants__trail" aria-hidden="true">
@@ -169,7 +195,8 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
       header: t("link"),
       hideHeader: true,
       cell: (item) =>
-        item.status === "unsubscribed" ? null : item.status === "bounced" ? (
+        // Personal links are shown only in the person panel, behind Show (AWK-102).
+        item.status === "bounced" ? (
           <button
             type="button"
             className="participants__button participants__button--small"
@@ -180,19 +207,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           >
             {t("fixEmail")}
           </button>
-        ) : (
-          <button
-            type="button"
-            className="participants__button participants__button--small"
-            aria-label={t("copyLinkOf", { email: item.email })}
-            onClick={(event) => {
-              event.stopPropagation();
-              void writeClipboard(item.link).then(() => setCopied(item.id), () => undefined);
-            }}
-          >
-            {copied === item.id ? t("copied") : t("copyLink")}
-          </button>
-        ),
+        ) : null,
     },
   ];
 
@@ -200,13 +215,23 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
   const count = (statuses: ParticipantStatus[]) => statuses.reduce((sum, each) => sum + (counts[each] ?? 0), 0);
   const total = list?.total ?? 0;
   const share = (part: number) => (total === 0 ? 0 : Math.round((part / total) * 100));
+  // Sent counts everyone the invitation went to, also those who unsubscribed since (AWK-100).
+  const sent = list?.sent ?? count(["sent", "opened", "started", "answered"]);
   const funnel = [
     { label: t("funnelInvited"), value: total, width: 100 },
-    { label: t("funnelSent", { share: share(count(["sent", "opened", "started", "answered"])) }), value: count(["sent", "opened", "started", "answered"]) },
+    { label: t("funnelSent", { share: share(sent) }), value: sent },
     { label: t("funnelOpened", { share: share(count(["opened", "started", "answered"])) }), value: count(["opened", "started", "answered"]) },
     { label: t("funnelStarted", { share: share(count(["started", "answered"])) }), value: count(["started", "answered"]) },
     { label: t("funnelAnswered", { share: share(count(["answered"])) }), value: count(["answered"]), last: true },
   ];
+  const applyFilter = () => {
+    if (filtering !== null) {
+      setField({ key: filtering.key, value: filtering.value.trim() });
+      stopFiltering();
+      setPage(1);
+    }
+  };
+  const side = count(["bounced", "unsubscribed", "waiting"]) > 0;
   const chipCount = (key: string | null) => (key === null ? total : key === "not-answered" ? total - count(["answered", "bounced", "unsubscribed"]) : (counts[key as ParticipantStatus] ?? 0));
   // What the chosen are of (W35): the status shown; with all shown, "not answered" when none of the chosen has answered.
   const chosenRows = (list?.items ?? []).filter((item) => selected.has(item.id));
@@ -217,7 +242,6 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
     <div className="participants">
       <div className="participants__head">
         <div>
-          <h2 className="participants__title">{t("title")}</h2>
           <p className="participants__lead">{t("lead")}</p>
         </div>
         <span className="participants__grow" />
@@ -234,6 +258,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           <MenuSeparator />
           <MenuLink href={client.linksUrl(surveyId)}>{t("exportLinks")}</MenuLink>
         </Menu>
+        {!readOnly && (
         <Menu
           label={t("addPeople")}
           trigger={(props) => (
@@ -254,10 +279,11 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
             </MenuItem>
           )}
         </Menu>
+        )}
       </div>
 
       {list !== null && total > 0 && (
-        <div className="participants__funnel">
+        <div className={side ? "participants__funnel participants__funnel--side" : "participants__funnel"}>
           {funnel.map((step, index) => (
             <div key={index} className="participants__step" data-last={step.last ? "" : undefined}>
               <b>{step.value}</b>
@@ -267,6 +293,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
               </i>
             </div>
           ))}
+          {side && (
           <div className="participants__side">
             {count(["bounced"]) > 0 && (
               <span>
@@ -280,6 +307,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
             )}
             {count(["waiting"]) > 0 && <span>{t("waitingCount", { count: count(["waiting"]) })}</span>}
           </div>
+          )}
         </div>
       )}
 
@@ -318,28 +346,35 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
             </button>
           )}
           {(list.fieldKeys?.length ?? 0) > 0 && filtering === null && (
-            <button type="button" className="participants__filter" onClick={() => setFiltering({ key: list.fieldKeys![0]!, value: "" })}>
+            <button ref={filterButton} type="button" className="participants__filter" onClick={() => setFiltering({ key: list.fieldKeys![0]!, value: "" })}>
               {t("addFilter")}
             </button>
           )}
           {filtering !== null && (
-            <span className="participants__filtering">
+            <span className="participants__filtering" onKeyDown={(event) => event.key === "Escape" && !event.defaultPrevented && (event.preventDefault(), stopFiltering())}>
               <span id={`${id}-field`} className="look-visually-hidden">
                 {t("filterField")}
               </span>
               <ComboBox labelledBy={`${id}-field`} options={(list.fieldKeys ?? []).map((key) => ({ value: key, label: fieldLabel(key) }))} value={filtering.key} onChange={(key) => setFiltering({ ...filtering, key })} texts={{ choose: t("filterField") }} />
-              <input className="designer-input" aria-label={t("filterValue")} placeholder={t("filterValue")} value={filtering.value} onChange={(event) => setFiltering({ ...filtering, value: event.target.value })} />
-              <button
-                type="button"
-                className="participants__button"
-                disabled={filtering.value.trim() === ""}
-                onClick={() => {
-                  setField({ key: filtering.key, value: filtering.value.trim() });
-                  setFiltering(null);
-                  setPage(1);
+              <input
+                className="designer-input"
+                aria-label={t("filterValue")}
+                placeholder={t("filterValue")}
+                value={filtering.value}
+                autoFocus
+                onChange={(event) => setFiltering({ ...filtering, value: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && filtering.value.trim() !== "") {
+                    event.preventDefault();
+                    applyFilter();
+                  }
                 }}
-              >
+              />
+              <button type="button" className="participants__button" disabled={filtering.value.trim() === ""} onClick={applyFilter}>
                 {t("apply")}
+              </button>
+              <button type="button" className="participants__button" onClick={stopFiltering}>
+                {t("cancel")}
               </button>
             </span>
           )}
@@ -351,7 +386,34 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           {notice}
         </p>
       )}
-      {list !== null && total === 0 && <p className="participants__muted">{t("none")}</p>}
+      {list !== null && total === 0 && (readOnly ? (
+        <p className="participants__muted">{t("none")}</p>
+      ) : (
+        // W60: nobody yet, so the ways to add people.
+        <div className="participants__ways">
+          <section>
+            <h2>{t("waysTable")}</h2>
+            <p>{t("waysTableText")}</p>
+            <button type="button" className="participants__button participants__button--dark" onClick={() => setAdding("typed")}>
+              {t("sheetTitle")}
+            </button>
+          </section>
+          <section>
+            <h2>{t("waysFile")}</h2>
+            <p>{t("waysFileText")}</p>
+            <button type="button" className="participants__button" onClick={() => setAdding("file")}>
+              {t("sheetImport")}
+            </button>
+          </section>
+          <section>
+            <h2>{t("waysApi")}</h2>
+            <p>{t("waysApiText")}</p>
+            <a className="participants__button" href="/developers">
+              {t("waysApiLink")}
+            </a>
+          </section>
+        </div>
+      ))}
       {(list === null || total > 0) && (
         <DataGrid
           label={t("title")}
@@ -374,7 +436,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
             boxed: true,
             count: (chosenOnes) => t("chosen", { count: chosenOnes }),
             context: t(ofKey, { count: chipCount(ofStatus) }),
-            rowLabel: (item) => item.email,
+            rowLabel: who,
             onChange: (next, nextAll) => {
               setSelected(next);
               setAll(nextAll);
@@ -403,21 +465,30 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
               </>
             ) : (
               <>
-                <button type="button" onClick={() => act(client.remind(surveyId, all ? undefined : chosen()), t("reminded", { count: chosenCount }), false)}>
-                  {t("remindChosen")}
-                </button>
-                <button type="button" onClick={() => act(client.resend(surveyId, chosen()), t("resent", { count: chosenCount }))}>
-                  {t("resendChosen")}
-                </button>
+                {!readOnly && (
+                  <>
+                    <button type="button" onClick={() => act(client.remind(surveyId, all ? undefined : chosen()), (sending) => sendingText(t, "reminder", sending), false)}>
+                      {t("remindChosen")}
+                    </button>
+                    <button type="button" onClick={() => act(client.resend(surveyId, chosen()), (sending) => sendingText(t, "invitation", sending))}>
+                      {/* "again" only when one of the chosen was sent it before (AWK-100). */}
+                      {!all && chosenRows.length > 0 && chosenRows.every((item) => item.sentAt == null) ? t("sendChosen") : t("resendChosen")}
+                    </button>
+                  </>
+                )}
                 <button type="button" onClick={() => void client.exportChosen(surveyId, chosen()).then(({ blob, fileName }) => saveFile(fileName, blob), failure)}>
                   {t("exportChosen")}
                 </button>
-                <button type="button" onClick={() => setGrouping("")}>
-                  {t("toContacts")}
-                </button>
-                <button type="button" onClick={() => setConfirming(true)}>
-                  {t("remove")}
-                </button>
+                {contacts !== undefined && (
+                  <button type="button" onClick={() => setGrouping("")}>
+                    {t("toContacts")}
+                  </button>
+                )}
+                {!readOnly && (
+                  <button type="button" onClick={() => setConfirming(true)}>
+                    {t("remove")}
+                  </button>
+                )}
               </>
             ),
           }}
@@ -428,17 +499,20 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
       )}
 
       {list?.autoReminders != null && (
-        <ReminderBar t={t} id={id} settings={list.autoReminders} when={(at) => whenText(locale, at, timeZone)} onChange={(on, days, max) => client.setAutoReminders(surveyId, on, days, max).then(() => reload(), failure)} />
+        <Locked locked={readOnly}>
+          <ReminderBar t={t} id={id} settings={list.autoReminders} when={(at) => whenText(locale, at, timeZone)} onChange={(on, days, max) => client.setAutoReminders(surveyId, on, days, max).then(() => reload(), failure)} />
+        </Locked>
       )}
 
       {adding === "typed" && (
-        <InviteDialog
-          client={client}
-          surveyId={surveyId}
+        <AddPeopleSheet
           locale={locale}
-          {...(preview === undefined ? {} : { preview })}
-          onClose={() => {
+          check={(people) => client.checkPeople(surveyId, people)}
+          onAdd={(people, sendNow) => client.invite(surveyId, { participants: people, send: sendNow }).then(({ invited }) => t("imported", { count: invited }))}
+          onImportFile={() => setAdding("file")}
+          onClose={(done) => {
             setAdding(null);
+            done !== undefined && setNotice(done);
             void reload();
           }}
         />
@@ -447,6 +521,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
         <ImportDialog
           locale={locale}
           mode="participants"
+          contacts={contacts !== undefined}
           knownFields={list?.fieldKeys ?? []}
           read={(source) => client.table(surveyId, source)}
           check={(people) => client.checkPeople(surveyId, people)}
@@ -484,6 +559,8 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           status={opened.status}
           statusText={opened.status === "started" && opened.page != null && opened.pages != null ? t("startedPage", { page: opened.page, pages: opened.pages }) : t(opened.status)}
           writeClipboard={writeClipboard}
+          readOnly={readOnly}
+          onChanged={() => void reload()}
           onClose={(changed) => {
             setOpened(null);
             changed && void reload();

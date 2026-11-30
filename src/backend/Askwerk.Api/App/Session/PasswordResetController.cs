@@ -39,7 +39,7 @@ public sealed class PasswordResetController(UserManager<User> users, EmailSettin
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
             var link = $"{found.BaseAddress}/reset-password?email={Uri.EscapeDataString(user.Email)}&token={Uri.EscapeDataString(token)}";
-            await sender.SendAsync(found.Smtp, EmailTexts.PasswordReset(user.Email, link, found.Language), cancellationToken);
+            await sender.SendAsync(found.Smtp, EmailTexts.PasswordReset(user.Email, link, found.Language, EmailTexts.Product(found.Smtp)), cancellationToken);
             await audit.WriteAsync(user, "user.password-reset-requested", cancellationToken);
         }
 
@@ -69,8 +69,32 @@ public sealed class PasswordResetController(UserManager<User> users, EmailSettin
         await users.ResetAccessFailedCountAsync(user!);
         await users.SetLockoutEndDateAsync(user!, null);
         await audit.WriteAsync(user!, "user.password-reset", cancellationToken);
+        await PasswordChangedAsync(email, sender, user!.Email, cancellationToken);
 
         return NoContent();
+    }
+
+    /// <summary>Tells the person their password changed (AWK-100); a failed send does not undo the change.</summary>
+    /// <param name="email">The instance's email settings.</param>
+    /// <param name="sender">Sends email.</param>
+    /// <param name="to">The account's address.</param>
+    /// <param name="cancellationToken">Cancels sending.</param>
+    /// <returns>A task.</returns>
+    internal static async Task PasswordChangedAsync(EmailSettingsProvider email, IEmailSender sender, string? to, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(to) || await email.FindAsync(cancellationToken) is not { } found)
+        {
+            return;
+        }
+
+        try
+        {
+            await sender.SendAsync(found.Smtp, EmailTexts.PasswordChanged(to, $"{found.BaseAddress.TrimEnd('/')}/", found.Language, EmailTexts.Product(found.Smtp)), cancellationToken);
+        }
+        catch (Exception error) when (error is System.Net.Mail.SmtpException or EmailRejectedException or InvalidOperationException or FormatException)
+        {
+            // The password is changed either way; the notice is a courtesy.
+        }
     }
 }
 

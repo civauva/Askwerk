@@ -12,7 +12,7 @@ namespace Askwerk.Tests.Api;
 public sealed class ThemesApiTests(PostgresServer server)
 {
     /// <summary>The smallest valid PNG: one transparent pixel.</summary>
-    private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+    internal static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
@@ -52,7 +52,7 @@ public sealed class ThemesApiTests(PostgresServer server)
     private static async Task<JsonElement[]> ThemesAsync(HttpClient client) =>
         [.. (await client.GetFromJsonAsync<JsonElement>(Url("/api/app/themes"), Cancel)).GetProperty("items").EnumerateArray()];
 
-    private static Task<HttpResponseMessage> UploadAsync(HttpClient client, byte[] bytes, string fileName, string contentType, string kind = "image")
+    internal static Task<HttpResponseMessage> UploadAsync(HttpClient client, byte[] bytes, string fileName, string contentType, string kind = "image")
     {
         var content = new MultipartFormDataContent();
         var file = new ByteArrayContent(bytes);
@@ -64,7 +64,7 @@ public sealed class ThemesApiTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task Create_ChecksTheTheme_AndTheFirstBecomesTheDefault()
+    public async Task Create_ChecksTheTheme_AndNoneBecomesTheDefaultByItself()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
         using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
@@ -79,8 +79,33 @@ public sealed class ThemesApiTests(PostgresServer server)
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         var issue = (await JsonAsync(refused)).GetProperty("issues")[0];
         Assert.Equal(("contrast-too-low", "colours/text", 3.0), (issue.GetProperty("code").GetString(), issue.GetProperty("path").GetString(), issue.GetProperty("ratio").GetDouble()));
-        Assert.Equal([(first, "Acme Standard", true), (second, "Acme Event", false)], themes.Select(theme => (theme.GetProperty("id").GetString(), theme.GetProperty("name").GetString(), theme.GetProperty("isDefault").GetBoolean())));
+        // The first theme is not made the default (AWK-102): surveys keep their look until someone chooses one.
+        Assert.Equal([(first, "Acme Standard", false), (second, "Acme Event", false)], themes.Select(theme => (theme.GetProperty("id").GetString(), theme.GetProperty("name").GetString(), theme.GetProperty("isDefault").GetBoolean())));
         Assert.Equal("#d2440f", themes[0].GetProperty("tokens").GetProperty("colours").GetProperty("accent").GetString());
+    }
+
+    [Fact]
+    public async Task List_SaysHowManyKitsAndSurveysUseEachTheme()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var standard = await CreatedIdAsync(owner, "Acme Standard", Werkstatt());
+        var panorama = await CreatedIdAsync(owner, "Panorama", Werkstatt());
+        (await owner.PostAsync(Url($"/api/app/themes/{standard}/default"), null, Cancel)).EnsureSuccessStatusCode();
+        var kit = await JsonAsync(await owner.PostAsJsonAsync(Url("/api/app/templates/new"), new { name = "Employee pulse", language = "en" }, Cancel));
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{kit.GetProperty("surveyId").GetString()}/theme"), new { themeId = panorama }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsJsonAsync(Url("/api/app/surveys"), new { title = "One", templateId = kit.GetProperty("id").GetString() }, Cancel)).EnsureSuccessStatusCode();
+        var chosen = await SurveysApiTests.CreateSurveyAsync(owner, "Chosen");
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{chosen}/theme"), new { themeId = panorama }, Cancel)).EnsureSuccessStatusCode();
+        var ownLook = await SurveysApiTests.CreateSurveyAsync(owner, "Own look");
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{ownLook}/theme"), new { themeId = panorama }, Cancel)).EnsureSuccessStatusCode();
+        await SurveysApiTests.ScalarAsync(factory, $"UPDATE survey SET look = '{{}}'::jsonb WHERE id = '{ownLook}'");
+        // A survey that picked no theme follows the default, so it counts for the default (AWK-99).
+        await SurveysApiTests.CreateSurveyAsync(owner, "Follows the default");
+
+        var themes = await ThemesAsync(owner);
+
+        Assert.Equal([(standard, 0, 1), (panorama, 1, 2)], themes.Select(theme => (theme.GetProperty("id").GetString(), theme.GetProperty("usedBy").GetProperty("kits").GetInt32(), theme.GetProperty("usedBy").GetProperty("surveys").GetInt32())));
     }
 
     [Fact]
@@ -95,14 +120,33 @@ public sealed class ThemesApiTests(PostgresServer server)
 
         var updated = await owner.PutAsJsonAsync(Url($"/api/app/themes/{second}"), new { name = "Event", tokens = changed }, Cancel);
         var madeDefault = await owner.PostAsync(Url($"/api/app/themes/{second}/default"), null, Cancel);
-        var deleteDefault = await owner.DeleteAsync(Url($"/api/app/themes/{second}"), Cancel);
         var deleteOther = await owner.DeleteAsync(Url($"/api/app/themes/{first}"), Cancel);
         var themes = await ThemesAsync(owner);
 
-        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.Conflict, HttpStatusCode.NoContent], [updated.StatusCode, madeDefault.StatusCode, deleteDefault.StatusCode, deleteOther.StatusCode]);
-        Assert.Equal("theme-is-default", (await JsonAsync(deleteDefault)).GetProperty("code").GetString());
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent, HttpStatusCode.NoContent], [updated.StatusCode, madeDefault.StatusCode, deleteOther.StatusCode]);
         var only = Assert.Single(themes);
         Assert.Equal(("Event", true, "rounded"), (only.GetProperty("name").GetString(), only.GetProperty("isDefault").GetBoolean(), only.GetProperty("tokens").GetProperty("corners").GetString()));
+    }
+
+    [Fact]
+    public async Task TheDefault_CanBeUnset_AndDeleted_ThenSurveysUseAskwerks()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var first = await CreatedIdAsync(owner, "Acme Standard", Werkstatt());
+        var second = await CreatedIdAsync(owner, "Acme Event", Werkstatt());
+        (await owner.PostAsync(Url($"/api/app/themes/{first}/default"), null, Cancel)).EnsureSuccessStatusCode();
+
+        var unset = await owner.DeleteAsync(Url($"/api/app/themes/{first}/default"), Cancel);
+        var none = await ThemesAsync(owner);
+        (await owner.PostAsync(Url($"/api/app/themes/{second}/default"), null, Cancel)).EnsureSuccessStatusCode();
+        var deleteDefault = await owner.DeleteAsync(Url($"/api/app/themes/{second}"), Cancel);
+        var left = await ThemesAsync(owner);
+
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.NoContent], [unset.StatusCode, deleteDefault.StatusCode]);
+        Assert.All(none, theme => Assert.False(theme.GetProperty("isDefault").GetBoolean()));
+        var only = Assert.Single(left);
+        Assert.Equal((first, false), (only.GetProperty("id").GetString(), only.GetProperty("isDefault").GetBoolean()));
     }
 
     [Fact]
@@ -124,12 +168,15 @@ public sealed class ThemesApiTests(PostgresServer server)
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
         using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
-        byte[] woff2 = [.. "wOF2"u8.ToArray(), .. new byte[60]];
+        // A WOFF2 header that tells its own length (60), one table and 8 compressed bytes; and a signature on junk.
+        byte[] woff2 = [.. "wOF2"u8.ToArray(), 0, 1, 0, 0, 0, 0, 0, 60, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, .. new byte[36]];
+        byte[] fakeFont = [.. "wOF2"u8.ToArray(), .. new byte[60]];
 
         var image = await UploadAsync(owner, Png, "logo.png", "image/png");
         var font = await UploadAsync(owner, woff2, "Brand.woff2", "font/woff2", "font");
         var disguised = await UploadAsync(owner, "MZ not an image"u8.ToArray(), "logo.png", "image/png");
         var fontAsImage = await UploadAsync(owner, woff2, "Brand.png", "image/png");
+        var notAFont = await UploadAsync(owner, fakeFont, "Fake.woff2", "font/woff2", "font");
         var tooLarge = await UploadAsync(owner, [.. Png, .. new byte[(5 * 1024 * 1024) + 1]], "huge.png", "image/png");
 
         Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (image.StatusCode, font.StatusCode));
@@ -138,6 +185,7 @@ public sealed class ThemesApiTests(PostgresServer server)
         Assert.Equal("font/woff2", (await JsonAsync(font)).GetProperty("contentType").GetString());
         Assert.Equal("file-type-not-allowed", (await JsonAsync(disguised)).GetProperty("errors").GetProperty("file")[0].GetString());
         Assert.Equal("file-type-not-allowed", (await JsonAsync(fontAsImage)).GetProperty("errors").GetProperty("file")[0].GetString());
+        Assert.Equal("file-type-not-allowed", (await JsonAsync(notAFont)).GetProperty("errors").GetProperty("file")[0].GetString());
         Assert.Equal("file-too-large", (await JsonAsync(tooLarge)).GetProperty("errors").GetProperty("file")[0].GetString());
 
         var back = await owner.GetAsync(Url($"/api/app/assets/{stored.GetProperty("id").GetString()}"), Cancel);
@@ -161,7 +209,8 @@ public sealed class ThemesApiTests(PostgresServer server)
         var other = (await JsonAsync(await UploadAsync(owner, Png, "other.png", "image/png"))).GetProperty("id").GetString()!;
         var standard = Werkstatt();
         standard["logo"] = new JsonObject { ["asset"] = logo };
-        await CreatedIdAsync(owner, "Acme Standard", standard);
+        var standardId = await CreatedIdAsync(owner, "Acme Standard", standard);
+        (await owner.PostAsync(Url($"/api/app/themes/{standardId}/default"), null, Cancel)).EnsureSuccessStatusCode();
         var withDefault = await ThemeSeenAsync();
         var klar = Werkstatt();
         klar["layout"] = "minimal";
