@@ -80,7 +80,7 @@ export function CustomersPage({ client, locale, partner, onOpen, onCreated, libr
       header: t("colCustomer"),
       phone: "title",
       cell: (row) => (
-        <span className="customers__who">
+        <span className="customers__who" data-help="customer-row">
           <span className="customers__mark" aria-hidden="true">
             {initialsOf(row.name)}
           </span>
@@ -105,7 +105,7 @@ export function CustomersPage({ client, locale, partner, onOpen, onCreated, libr
         title={t("allCustomers")}
         actions={
           overview?.canCreate === true && (
-            <button type="button" className="admin__button admin__button--primary" onClick={() => setCreating(true)}>
+            <button type="button" className="admin__button admin__button--primary" data-help="new-customer" onClick={() => setCreating(true)}>
               {t("newCustomer")}
             </button>
           )
@@ -119,7 +119,7 @@ export function CustomersPage({ client, locale, partner, onOpen, onCreated, libr
         </p>
       )}
       {overview !== null && (
-        <dl className="customers__tiles">
+        <dl className="customers__tiles" data-help="customer-tiles">
           {(
             [
               ["tileCustomers", Number(overview.totals.customers)],
@@ -146,7 +146,7 @@ export function CustomersPage({ client, locale, partner, onOpen, onCreated, libr
         onRetry={load}
         texts={dataGridTexts(locale === "de" ? "de" : "en")}
       />
-      <p className="customers__note">{t("footnote")}</p>
+      <p className="customers__note" data-help="customers-note">{t("footnote")}</p>
       {creating && (
         <NewCustomerDialog
           t={t}

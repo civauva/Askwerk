@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Dialog } from "@askwerk/ui";
+import { useFailure } from "../shell/failure";
 import "./participants.css";
 import { ApiError, type InviteRequest, type ParticipantCheck, type ParticipantsClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
@@ -25,7 +26,7 @@ type InviteDialogProps = {
 
 type Step =
   | { kind: "who" }
-  | { kind: "message"; failed?: "no-email" | "other" }
+  | { kind: "message"; failed?: "no-email" }
   | { kind: "sending" }
   | { kind: "done"; text: string };
 
@@ -50,6 +51,7 @@ export function checkSummary(t: ParticipantsT, check: ParticipantCheck) {
  * (now or later, the deadline, one reminder by default). While email is not set up it makes personal links instead.
  */
 export function InviteDialog({ client, surveyId, locale, preview, host, today = () => new Date(), checkDelayMs = 300, onClose }: InviteDialogProps) {
+  const { fail } = useFailure();
   const t: ParticipantsT = useMemo(() => createTranslator(participantsMessages, locale), [locale]);
   const fileId = useId();
   const [text, setText] = useState("");
@@ -133,7 +135,12 @@ export function InviteDialog({ client, surveyId, locale, preview, host, today = 
                 ? t("sentOne")
                 : t("sent", { count: answer.invited }),
         }),
-      (error: unknown) => setStep({ kind: "message", failed: error instanceof ApiError && error.problem.code === "email-not-set-up" ? "no-email" : "other" }),
+      (error: unknown) => {
+        // Without email the dialog offers links instead; anything else says why in a toast.
+        const noEmail = error instanceof ApiError && error.problem.code === "email-not-set-up";
+        setStep({ kind: "message", ...(noEmail ? { failed: "no-email" as const } : {}) });
+        noEmail || fail(t("notSent"), error);
+      },
     );
   };
 
@@ -210,7 +217,6 @@ export function InviteDialog({ client, surveyId, locale, preview, host, today = 
               {t("reminder")}
             </label>
             {step.kind === "message" && step.failed === "no-email" && <p role="alert">{t("noEmail")}</p>}
-            {step.kind === "message" && step.failed === "other" && <p role="alert">{t("failed")}</p>}
             <div className="invite-buttons">
               <button type="button" className="designer-button designer-button--quiet" disabled={step.kind === "sending"} onClick={() => setStep({ kind: "who" })}>
                 {t("back")}

@@ -82,7 +82,7 @@ test("an owner takes lists of people by upload only and uploads one on the deliv
   const bytes = Buffer.from([...list].map((char) => ({ ö: 0xf6, ü: 0xfc, Ö: 0xd6, ß: 0xdf })[char] ?? char.charCodeAt(0)));
   const delivery = page.getByRole("region", { name: "Lists from the CRM" });
   await delivery.getByLabel("Upload a list…").setInputFiles({ name: "people-2027-01.csv", mimeType: "text/csv", buffer: bytes });
-  await expect(delivery.getByRole("status")).toHaveText("people-2027-01.csv: 2 people from 1 list.");
+  await expect(page.getByRole("status").filter({ hasText: "people-2027-01.csv: 2 people from 1 list." })).toBeVisible();
   await expect(delivery.getByRole("list", { name: "Activity" }).getByText("2 people from 1 list.")).toBeVisible();
   await expect(delivery.getByText(/^POST http.*\/api\/v1\/file-deliveries\/.+\/lists$/)).toBeVisible();
   await page.screenshot({ path: info.outputPath("files-upload.png") });

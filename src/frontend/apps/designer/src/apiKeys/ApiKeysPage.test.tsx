@@ -2,14 +2,20 @@
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@askwerk/app-client";
 import { ApiKeysPage } from "./ApiKeysPage";
+import { FailureProvider } from "../shell/failure";
 import { FakeApiKeysClient } from "./testing";
 
 afterEach(cleanup);
 
 async function shown(client = new FakeApiKeysClient(), locale: "de" | "en" = "en") {
   const writeClipboard = vi.fn(() => Promise.resolve());
-  const view = render(<ApiKeysPage client={client} locale={locale} writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />);
+  const view = render(
+    <FailureProvider locale={locale}>
+      <ApiKeysPage client={client} locale={locale} writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { level: 1 });
   await act(async () => {});
 
@@ -106,6 +112,31 @@ describe("Settings → API (AWK-25, W14 C and D)", () => {
 
     await waitFor(() => expect(screen.queryByText("Reporting server")).toBeNull());
     expect(client.calls).toContainEqual(["revoke", "k1"]);
+  });
+
+  it("says why a key was not revoked, with the reference (W71)", async () => {
+    const { client } = await shown();
+    client.revoke = () => Promise.reject(new ApiError(404, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "not-found" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Revoke Reporting server" }));
+    fireEvent.click(dialog("Revoke key").getByRole("button", { name: "Revoke" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The key was not revoked");
+    expect(toast.textContent).toContain("This no longer exists. Reload the page.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+    expect(screen.getByText("Reporting server")).toBeTruthy();
+  });
+
+  it("says why the keys did not load", async () => {
+    const client = new FakeApiKeysClient();
+    client.list = () => Promise.reject(new ApiError(0, undefined, "offline"));
+    render(<ApiKeysPage client={client} locale="en" />);
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("Askwerk cannot be reached");
+    expect(failed.textContent).toContain("Check your connection; nothing was saved.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("speaks German", async () => {

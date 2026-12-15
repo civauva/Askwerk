@@ -12,6 +12,7 @@ import { deliveryMessages } from "./deliveryMessages";
 import { FileDeliveriesTab } from "./FileDeliveries";
 import { connectionsMessages } from "./messages";
 import { Flow, goalKeys, Health, tileOf } from "./parts";
+import { LoadFailed } from "../shell/failure";
 import { PageBar } from "../shell/PageBar";
 
 type ConnectionsPageProps = {
@@ -46,10 +47,10 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
   const [tab, setTab] = useState<"systems" | "bridges" | "files">(fileDeliveries === undefined && bridges === undefined ? "systems" : initialTab);
   const [pairRequests, setPairRequests] = useState(0);
   const [items, setItems] = useState<ConnectionItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [opened, setOpened] = useState<ConnectionItem | null>(null);
 
-  const reload = useCallback(() => client.list().then(setItems, () => setFailed(true)), [client]);
+  const reload = useCallback(() => client.list().then(setItems, (caught: unknown) => setFailed(caught ?? new Error())), [client]);
 
   useEffect(() => {
     void reload();
@@ -67,7 +68,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
         title={t("title")}
         actions={
           tab === "systems" ? (
-            <button type="button" className="designer-button designer-button--primary" onClick={() => onNavigate("/connections/new")}>
+            <button type="button" className="designer-button designer-button--primary" data-help="connections-connect" onClick={() => onNavigate("/connections/new")}>
               {t("connect")}
             </button>
           ) : tab === "bridges" ? (
@@ -96,19 +97,15 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
       )}
       {tab === "bridges" && bridges !== undefined && surveys !== undefined && <BridgesTab client={bridges} surveys={surveys} locale={locale} pairRequests={pairRequests} now={now} {...(saveFile === undefined ? {} : { saveFile })} />}
       {tab === "files" && fileDeliveries !== undefined && surveys !== undefined && <FileDeliveriesTab client={fileDeliveries} surveys={surveys} locale={locale} writeClipboard={writeClipboard} baseUrl={baseUrl} {...(participants === undefined ? {} : { participants })} />}
-      {tab === "systems" && failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
-      {tab === "systems" && items === null && !failed && (
+      {tab === "systems" && failed !== null && <LoadFailed title={t("notLoaded")} caught={failed} locale={locale} />}
+      {tab === "systems" && items === null && failed === null && (
         <p role="status" aria-busy="true" className="connection-muted">
           …
         </p>
       )}
-      {tab === "systems" && items !== null && items.length === 0 && <p className="connections__empty">{t("empty")}</p>}
+      {tab === "systems" && items !== null && items.length === 0 && <p className="connections__empty" data-help="connections-list">{t("empty")}</p>}
       {tab === "systems" && items !== null && items.length > 0 && (
-        <ul className="connections__list" aria-label={t("list")}>
+        <ul className="connections__list" aria-label={t("list")} data-help="connections-list">
           {items.map((connection) => {
             const tile = tileOf(connection);
 
@@ -129,7 +126,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
                 </div>
                 <Flow t={t} connection={connection} />
                 <Health t={t} locale={locale} connection={connection} now={now()} bars />
-                <button type="button" className="designer-button connection-row__open" aria-label={`${t("open")}: ${connection.name}`} onClick={() => setOpened(connection)}>
+                <button type="button" className="designer-button connection-row__open" data-help="connections-open" aria-label={`${t("open")}: ${connection.name}`} onClick={() => setOpened(connection)}>
                   {t("open")}
                 </button>
               </li>
@@ -138,7 +135,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
         </ul>
       )}
       {tab === "systems" && (
-      <p className="connections__note">
+      <p className="connections__note" data-help="connections-keys">
         {t("noteBefore")}{" "}
         <a
           href="/api-keys"

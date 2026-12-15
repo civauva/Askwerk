@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { OAuthClientItem, OAuthClientsClient } from "@askwerk/app-client";
+import { ApiError, type OAuthClientItem, type OAuthClientsClient } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiKeysPage } from "./ApiKeysPage";
+import { FailureProvider } from "../shell/failure";
 import { FakeApiKeysClient } from "./testing";
 
 afterEach(cleanup);
@@ -20,7 +21,11 @@ class FakeClients implements OAuthClientsClient {
 
 async function shown(clients = new FakeClients()) {
   const writeClipboard = vi.fn(() => Promise.resolve());
-  const view = render(<ApiKeysPage client={new FakeApiKeysClient()} oauthClients={clients} locale="en" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <ApiKeysPage client={new FakeApiKeysClient()} oauthClients={clients} locale="en" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { level: 1 });
   fireEvent.click(screen.getByRole("tab", { name: "OAuth clients" }));
   await screen.findByText("cl_Abc123");
@@ -62,5 +67,20 @@ describe("OAuth clients on the API page (AWK-32, C32 B)", () => {
     fireEvent.click(within(screen.getByRole("dialog", { name: "Revoke OAuth client" })).getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => expect(clients.calls).toContainEqual(["revoke", "c1"]));
+  });
+
+  it("says why a client was not created, with the reference (W71)", async () => {
+    const clients = new FakeClients();
+    clients.create = () => Promise.reject(new ApiError(403, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "role-not-allowed" }));
+    await shown(clients);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "CRM" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The OAuth client was not created");
+    expect(toast.textContent).toContain("Your role does not allow this.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
   });
 });

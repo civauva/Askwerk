@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { WebhookDeliveryItem, WebhookItem, WebhooksClient } from "@askwerk/app-client";
+import { ApiError, type WebhookDeliveryItem, type WebhookItem, type WebhooksClient } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiKeysPage } from "./ApiKeysPage";
+import { FailureProvider } from "../shell/failure";
 import { FakeApiKeysClient } from "./testing";
 
 afterEach(cleanup);
@@ -38,7 +39,11 @@ class FakeWebhooks implements WebhooksClient {
 
 async function shown(webhooks = new FakeWebhooks()) {
   const writeClipboard = vi.fn(() => Promise.resolve());
-  const view = render(<ApiKeysPage client={new FakeApiKeysClient()} webhooks={webhooks} locale="en" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <ApiKeysPage client={new FakeApiKeysClient()} webhooks={webhooks} locale="en" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T10:00:00Z")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { level: 1 });
   fireEvent.click(screen.getByRole("tab", { name: "Webhooks" }));
   await screen.findByText("https://hr.acme.at/askwerk");
@@ -101,9 +106,26 @@ describe("Webhooks on the API page (AWK-32, C32)", () => {
     expect(screen.queryByRole("region", { name: "Deliveries · https://hr.acme.at/askwerk" })).toBeNull();
     fireEvent.click(row("https://hr.acme.at/askwerk").getByRole("button", { name: "Send a test event to https://hr.acme.at/askwerk" }));
     await waitFor(() => expect(webhooks.calls).toContainEqual(["ping", "w1"]));
+    expect((await screen.findByText("Test event on its way.")).closest('[role="status"]')).not.toBeNull();
     fireEvent.click(row("https://hr.acme.at/askwerk").getByRole("button", { name: "Delete https://hr.acme.at/askwerk" }));
     fireEvent.click(within(screen.getByRole("dialog", { name: "Delete webhook" })).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(webhooks.calls).toContainEqual(["remove", "w1"]));
+  });
+
+  it("says why a webhook was not added, with the page's own sentence and the reference (W71)", async () => {
+    const webhooks = new FakeWebhooks();
+    webhooks.create = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "webhooks-too-many" }));
+    await shown(webhooks);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add webhook…" }));
+    const add = within(screen.getByRole("dialog", { name: "Add webhook" }));
+    fireEvent.change(add.getByRole("textbox", { name: "URL" }), { target: { value: "https://crm.acme.at/hook" } });
+    fireEvent.click(add.getByRole("button", { name: "Add" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The webhook was not added");
+    expect(toast.textContent).toContain("Twenty webhooks already exist; delete one first.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
   });
 });

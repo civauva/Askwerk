@@ -68,7 +68,7 @@ export function Outline({ t, state, dispatch, newId, readOnly = false }: Outline
   const rules = definition.pages.reduce((count, page) => count + (page.showWhen === undefined ? 0 : 1) + (page.after === undefined ? 0 : 1) + page.questions.filter((question) => question.showWhen !== undefined).length, 0);
 
   return (
-    <nav ref={list} className="designer-outline" aria-label={t("outline")}>
+    <nav ref={list} className="designer-outline" aria-label={t("outline")} data-help="outline">
       <div className="designer-outline__search">
         <input ref={search} type="search" aria-label={t("searchQuestions")} placeholder={t("searchQuestions")} value={query} onChange={(event) => setQuery(event.target.value)} />
         <kbd className="designer-kbd" aria-hidden="true">

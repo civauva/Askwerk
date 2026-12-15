@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type ExportFormat, type ExportItem, type ExportRequest, type ResultsClient, type ResultsFilter } from "@askwerk/app-client";
+import { type ExportFormat, type ExportItem, type ExportRequest, type ResultsClient, type ResultsFilter } from "@askwerk/app-client";
 import { DataGrid, dataGridTexts, type DataGridColumn, Dialog } from "@askwerk/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ResultsMessageKey } from "./messages";
 import { dateLocale } from "../participants/peopleFormat";
+import { useFailure } from "../shell/failure";
 
 type T = (key: ResultsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -24,7 +25,7 @@ type ExportDialogProps = {
   onClose: (waiting: ExportItem | null) => void;
 };
 
-type State = { kind: "choosing" } | { kind: "starting" } | { kind: "export"; item: ExportItem } | { kind: "refused"; message: string };
+type State = { kind: "choosing" } | { kind: "starting" } | { kind: "export"; item: ExportItem };
 
 const formats: readonly (readonly [ExportFormat, ResultsMessageKey, ResultsMessageKey])[] = [
   ["excel", "formatExcel", "formatExcelHint"],
@@ -56,6 +57,7 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
   const [more, setMore] = useState(false);
   const [state, setState] = useState<State>({ kind: "choosing" });
   const [recent, setRecent] = useState<ExportItem[] | null>(null);
+  const { fail } = useFailure();
   const first = useRef<HTMLInputElement>(null);
   const table = format === "excel" || format === "csv";
   const zone = timeZone === undefined ? {} : { timeZone };
@@ -97,11 +99,9 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
     client.startExport(surveyId, request).then(
       (item) => setState({ kind: "export", item }),
       (error: unknown) => {
-        const code = error instanceof ApiError ? error.problem.code : undefined;
-        setState({
-          kind: "refused",
-          message: code === "role-not-allowed" ? t("exportNotAllowed") : code === "too-many-exports" ? t("tooManyExports") : t("exportFailed"),
-        });
+        // The choices stay as they were; the toast says why (W71).
+        setState({ kind: "choosing" });
+        fail(t("exportNotStarted"), error, { reasons: { "role-not-allowed": t("exportNotAllowed"), "too-many-exports": t("tooManyExports") } });
       },
     );
   };
@@ -218,10 +218,10 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
             </div>
           </div>
         )}
-        {(state.kind === "refused" || (state.kind === "export" && (state.item.status === "failed" || state.item.status === "expired"))) && (
+        {state.kind === "export" && (state.item.status === "failed" || state.item.status === "expired") && (
           <div className="results-job">
             <p role="alert">
-              {state.kind === "refused" ? state.message : state.kind === "export" && state.item.error === "too-many-rows-for-excel" ? t("exportTooManyRows") : t("exportFailed")}
+              {state.item.error === "too-many-rows-for-excel" ? t("exportTooManyRows") : t("exportFailed")}
             </p>
             <div className="results-dialog__buttons">
               <button type="button" className="designer-button designer-button--quiet" onClick={close}>

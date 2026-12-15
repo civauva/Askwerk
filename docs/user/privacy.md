@@ -8,6 +8,7 @@ erase one person's data when they ask, and run a survey anonymously when that is
 people already look.
 
 ## Keep responses
+<!-- go: organisation -->
 
 Owners open **Administration → Organisation → Privacy** and choose how long responses are kept: **as long as the
 survey exists** (the default), **6 months**, **1 year**, **2 years** or **3 years**, counted from when a response was

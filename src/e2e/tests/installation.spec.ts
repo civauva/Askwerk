@@ -53,5 +53,5 @@ test("an installation administrator restores a deleted organisation, removes its
   await expectRoomInRows(page);
   await page.screenshot({ path: info.outputPath("installation-desktop-en.png"), fullPage: true });
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "The installation was saved" })).toBeVisible();
 });

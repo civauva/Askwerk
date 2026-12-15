@@ -6,6 +6,7 @@ import { createTranslator, type Locale } from "@askwerk/schema";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { connectionsMessages, type ConnectionsMessageKey } from "./messages";
 import { ago, CodeTabs, Credentials, eventOptions, goalKeys, guideOf, permissionKeys, setupOf, shortUrl, type T } from "./parts";
+import { useFailure } from "../shell/failure";
 import { PageBar } from "../shell/PageBar";
 
 type ConnectPageProps = {
@@ -20,7 +21,7 @@ type ConnectPageProps = {
   now?: () => Date;
 };
 
-type Errors = Partial<Record<"name" | "webhookUrl" | "permissions" | "form", ConnectionsMessageKey>>;
+type Errors = Partial<Record<"name" | "webhookUrl" | "permissions", ConnectionsMessageKey>>;
 
 /** The permissions a set of goals needs. */
 function presetOf(goals: readonly ConnectionGoal[], webhookUrl: string): ConnectionPermission[] {
@@ -33,6 +34,7 @@ function presetOf(goals: readonly ConnectionGoal[], webhookUrl: string): Connect
  */
 export function ConnectPage({ client, surveys, locale, baseUrl = location.origin, writeClipboard, onNavigate, pollMs = 3000, now = () => new Date() }: ConnectPageProps) {
   const t = useMemo(() => createTranslator(connectionsMessages, locale), [locale]);
+  const { fail } = useFailure();
   const id = useId();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [goals, setGoals] = useState<ConnectionGoal[]>([]);
@@ -87,7 +89,12 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
         },
         (caught: unknown) => {
           const problem = caught instanceof ApiError ? caught.problem.errors : undefined;
-          setErrors(problem?.webhookUrl !== undefined ? { webhookUrl: "urlInvalid" } : problem?.name !== undefined ? { name: "nameRequired" } : { form: "failed" });
+          // An address or a name the server refuses is said at its field; anything else in a toast (W71).
+          if (problem?.webhookUrl !== undefined || problem?.name !== undefined) {
+            setErrors(problem?.webhookUrl !== undefined ? { webhookUrl: "urlInvalid" } : { name: "nameRequired" });
+          } else {
+            fail(t("notCreated"), caught);
+          }
         },
       )
       .finally(() => setBusy(false));
@@ -96,7 +103,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
   return (
     <main className="admin admin--wide connect" lang={locale}>
       <PageBar path={[{ place: "administration" }, { place: "connections", to: "/connections" }]} title={t("wizardTitle")} />
-      <ol className="connect-steps" aria-label={t("steps")}>
+      <ol className="connect-steps" aria-label={t("steps")} data-help="connect-steps">
         {steps.map((key, index) => (
           <li key={key} aria-current={index === step ? "step" : undefined} data-done={index < step ? "" : undefined}>
             {index < step ? "✓" : index + 1} {t(key)}
@@ -107,7 +114,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
       {step === 0 && (
         <>
           <p className="connections__lead">{t("chooseGoals")}</p>
-          <fieldset className="connect-goals">
+          <fieldset className="connect-goals" data-help="connect-goals">
             <legend className="aw-visually-hidden">{t("goals")}</legend>
             {connectionGoals.map((goal) => (
               <label key={goal} className="connect-goal" data-chosen={goals.includes(goal) ? "" : undefined}>
@@ -160,7 +167,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
               <small>{t("nameHint")}</small>
             </label>
             <span>
-              <input id={`${id}-name`} className="designer-input" value={name} aria-invalid={errors.name !== undefined} onChange={(event) => setName(event.target.value)} />
+              <input id={`${id}-name`} className="designer-input" data-help="connect-name" value={name} aria-invalid={errors.name !== undefined} onChange={(event) => setName(event.target.value)} />
               {errors.name !== undefined && <span className="designer-error">{t(errors.name)}</span>}
             </span>
 
@@ -171,7 +178,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
                   <small>{t("answersToHint")}</small>
                 </label>
                 <span className="connect-form__stack">
-                  <input id={`${id}-url`} className="designer-input connection-mono" type="url" placeholder={t("answersToPlaceholder")} value={webhookUrl} aria-invalid={errors.webhookUrl !== undefined} onChange={(event) => setWebhookUrl(event.target.value)} />
+                  <input id={`${id}-url`} className="designer-input connection-mono" data-help="connect-answers-to" type="url" placeholder={t("answersToPlaceholder")} value={webhookUrl} aria-invalid={errors.webhookUrl !== undefined} onChange={(event) => setWebhookUrl(event.target.value)} />
                   {errors.webhookUrl !== undefined && <span className="designer-error">{t(errors.webhookUrl)}</span>}
                   {webhookUrl.trim() !== "" && (
                     <span role="group" aria-label={t("when")} className="connect-options">
@@ -278,7 +285,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
                   {t("itMay")}
                 </span>
                 <span className="connect-form__stack">
-                  <span role="group" aria-labelledby={`${id}-may`} className="connect-options">
+                  <span role="group" aria-labelledby={`${id}-may`} className="connect-options" data-help="connect-permissions">
                     {connectionPermissions.map((permission) => (
                       <label key={permission} className="connect-option">
                         <input
@@ -340,17 +347,12 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
               </p>
             )}
           </div>
-          {errors.form !== undefined && (
-            <p role="alert" className="designer-error connect-card__error">
-              {t(errors.form)}
-            </p>
-          )}
           <div className="connect-foot">
             <button type="button" className="designer-button" onClick={() => setStep(0)}>
               {t("back")}
             </button>
             <span className="connection-grow" />
-            <button type="button" className="designer-button designer-button--primary" disabled={busy} onClick={create}>
+            <button type="button" className="designer-button designer-button--primary" disabled={busy} onClick={create} data-help="connect-create">
               {t("create")}
             </button>
           </div>
@@ -364,6 +366,7 @@ export function ConnectPage({ client, surveys, locale, baseUrl = location.origin
 
 /** Step 3: both directions tested live, the secrets once, and the code. */
 function TestStep({ t, client, created, baseUrl, writeClipboard, pollMs, now, onDone }: { t: T; client: ConnectionsClient; created: { connection: ConnectionItem; credentials: ConnectionCredentials }; baseUrl: string; writeClipboard: (text: string) => Promise<void>; pollMs: number; now: () => Date; onDone: () => void }) {
+  const { fail } = useFailure();
   const [connection, setConnection] = useState(created.connection);
   const [sentAt, setSentAt] = useState<number | null>(null);
   const sentRef = useRef(sentAt);
@@ -380,7 +383,7 @@ function TestStep({ t, client, created, baseUrl, writeClipboard, pollMs, now, on
     return () => clearInterval(timer);
   }, [client, connection.id, pollMs]);
 
-  const sendTest = () => client.test(connection.id).then(() => setSentAt(Date.now()), () => undefined);
+  const sendTest = () => client.test(connection.id).then(() => setSentAt(Date.now()), (caught: unknown) => fail(t("testFailed"), caught));
   const status = webhook?.lastStatus === 200 ? "200 OK" : String(webhook?.lastStatus ?? "");
 
   return (

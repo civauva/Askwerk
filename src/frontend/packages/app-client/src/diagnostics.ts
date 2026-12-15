@@ -64,13 +64,39 @@ export interface Diagnostics {
   readonly errors: readonly DiagnosticsError[];
 }
 
+/** A request Askwerk refused or failed in the last 30 days (W71, AWK-129). */
+export interface RequestError {
+  readonly at: string;
+  readonly actorKind: "user" | "api-key" | "oauth-client" | "anonymous";
+  /** The person's name, or the key's or client's; null when anonymous or since removed. */
+  readonly actor: string | null;
+  readonly organisation: string | null;
+  readonly method: string;
+  readonly route: string;
+  /** The controller and action, e.g. Participants.Invite. */
+  readonly action: string;
+  /** The survey's title when the call was about one. */
+  readonly subject: string | null;
+  readonly status: number;
+  /** The refusal's code, e.g. not-published; null for a server error. */
+  readonly code: string | null;
+  readonly traceId: string;
+  /** For a server error: the exception line from the log, if still there. */
+  readonly detail: string | null;
+}
+
 /** Diagnostics for installation administrators; 403 for anyone else. */
 export interface DiagnosticsClient {
   get(): Promise<Diagnostics>;
+  /** Recent errors (W71): newest first, at most 200; the search finds a reference, a code, a person, a key or what was done. */
+  errors(search?: string): Promise<{ readonly items: readonly RequestError[] }>;
 }
 
 export function createDiagnosticsClient(options: AppClientOptions): DiagnosticsClient {
   const request = createRequest(options);
 
-  return { get: () => request<Diagnostics>("GET", "/api/app/installation/diagnostics") };
+  return {
+    get: () => request<Diagnostics>("GET", "/api/app/installation/diagnostics"),
+    errors: (search) => request<{ readonly items: readonly RequestError[] }>("GET", `/api/app/installation/diagnostics/errors${search === undefined || search.trim() === "" ? "" : `?search=${encodeURIComponent(search.trim())}`}`),
+  };
 }

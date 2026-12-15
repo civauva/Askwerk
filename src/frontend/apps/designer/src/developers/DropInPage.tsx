@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../admin/admin.css";
 import "./dropin.css";
-import type { DomainsClient, HostLookSettings } from "@askwerk/app-client";
+import { ApiError, type DomainsClient, type HostLookSettings } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useEffect, useId, useMemo, useState } from "react";
 import { dropInMessages, type DropInMessageKey } from "./dropInMessages";
 import { PageBar } from "../shell/PageBar";
+import { useFailure } from "../shell/failure";
 
 type Component = "survey" | "surveys" | "designer" | "results" | "person";
 type LookMode = "host" | "askwerk" | "survey";
@@ -62,7 +63,9 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
   const [sites, setSites] = useState<string[] | null>(null);
   const [mode, setMode] = useState<LookMode>("host");
   const [look, setLook] = useState<HostLookSettings>({ accent: null, background: null, font: null, radius: null });
-  const [notice, setNotice] = useState<string | null>(null);
+  const { fail, done } = useFailure();
+  // A look the server cannot use says how to write it, next to the fields; anything else is a toast (W71).
+  const [invalid, setInvalid] = useState(false);
 
   useEffect(() => {
     void Promise.all([domains.embedding(), domains.designerEmbedding()]).then(([survey, designer]) => setSites([...new Set([...survey, ...designer].map((origin) => origin.replace(/^https?:\/\//, "")))]), () => setSites([]));
@@ -73,9 +76,10 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
     domains.setHostLook(look).then(
       (kept) => {
         setLook(kept);
-        setNotice(t("saved"));
+        setInvalid(false);
+        done(t("saved"));
       },
-      () => setNotice(t("invalid")),
+      (caught: unknown) => (caught instanceof ApiError && caught.status === 400 ? setInvalid(true) : (setInvalid(false), fail(t("notSaved"), caught))),
     );
   const code = dropInCode(baseUrl, chosen, mode, look);
 
@@ -86,7 +90,7 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
 
       <section className="dropin-card" aria-labelledby={`${id}-which`}>
         <h2 id={`${id}-which`}>{t("which")}</h2>
-        <div className="dropin-components">
+        <div className="dropin-components" data-help="drop-in-components">
           {components.map((component) => (
             <button
               key={component.id}
@@ -101,7 +105,7 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
         </div>
       </section>
 
-      <section className="dropin-card" aria-labelledby={`${id}-where`}>
+      <section className="dropin-card" aria-labelledby={`${id}-where`} data-help="drop-in-where">
         <h2 id={`${id}-where`}>{t("where")}</h2>
         <div className="dropin-rows">
           <b>{t("sites")}</b>
@@ -112,7 +116,7 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
             </button>
           </span>
           <b id={`${id}-look`}>{t("look")}</b>
-          <span role="radiogroup" aria-labelledby={`${id}-look`} className="dropin-segment">
+          <span role="radiogroup" aria-labelledby={`${id}-look`} className="dropin-segment" data-help="drop-in-look">
             {(
               [
                 ["host", "lookHost"],
@@ -162,19 +166,19 @@ export function DropInPage({ domains, locale, baseUrl = location.origin, onNavig
             </button>
           </span>
         </div>
-        {notice !== null && (
-          <p role="status" className="dropin-muted">
-            {notice}
+        {invalid && (
+          <p role="alert" className="dropin-muted">
+            {t("invalid")}
           </p>
         )}
       </section>
 
-      <section className="dropin-card" aria-labelledby={`${id}-code`}>
+      <section className="dropin-card" aria-labelledby={`${id}-code`} data-help="drop-in-code">
         <h2 id={`${id}-code`}>{t("code")}</h2>
         <pre tabIndex={0} className="dropin-code">
           {code}
         </pre>
-        <button type="button" className="designer-button" onClick={() => void writeClipboard(code).then(() => setNotice(t("copied")), () => undefined)}>
+        <button type="button" className="designer-button" data-help="drop-in-copy" onClick={() => void writeClipboard(code).then(() => done(t("copied")), () => undefined)}>
           {t("copy")}
         </button>
       </section>

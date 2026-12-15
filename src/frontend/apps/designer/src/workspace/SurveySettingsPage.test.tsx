@@ -4,6 +4,7 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SurveySettingsPage, type WorkspaceSurveys } from "./index";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -32,7 +33,11 @@ function fakeSurveys(summary: SurveySummary, closingDateAnswer: Promise<void> = 
 async function shown(summary = published, canEdit = true, closingDateAnswer?: Promise<void>) {
   const { calls, surveys } = fakeSurveys(summary, closingDateAnswer);
   const handlers = { onTab: vi.fn(), onBack: vi.fn(), onOpenSurvey: vi.fn() };
-  const view = render(<SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit={canEdit} {...handlers} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit={canEdit} {...handlers} />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { name: "Survey settings" });
 
   return { calls, ...handlers, ...view };
@@ -87,6 +92,26 @@ describe("Survey settings (W23)", () => {
 
     await waitFor(() => expect(onOpenSurvey).toHaveBeenCalledWith("s2"));
     expect(calls).toContainEqual(["duplicate", "s1", "Copy of Customer satisfaction 2026"]);
+  });
+
+  it("says why the survey was not duplicated, with the reference, and keeps the dialog open (W71)", async () => {
+    const { surveys } = fakeSurveys(published);
+    surveys.duplicate = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "not-published" }));
+    render(
+      <FailureProvider locale="en">
+        <SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit onTab={vi.fn()} onBack={vi.fn()} onOpenSurvey={vi.fn()} />
+      </FailureProvider>,
+    );
+    await screen.findByRole("heading", { name: "Survey settings" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Duplicate" })).getByRole("button", { name: "Duplicate" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The survey was not duplicated");
+    expect(toast.textContent).toContain("This survey is still a draft. Publish it first (Settings → Status), then try again.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+    expect(screen.getByRole("dialog", { name: "Duplicate" })).toBeTruthy();
   });
 
   it("closes a published survey after asking, and archives it after asking, from Status (W57)", async () => {
@@ -162,6 +187,22 @@ describe("Collecting responses: closing date and one response per person (W24)",
     const alert = await main.findByRole("alert");
     expect(alert.textContent).toBe("Pick a moment in the future.");
     expect(alert.className).toContain("aw-field-error");
+  });
+
+  it("says why another refusal of the closing date happened in a toast (W71)", async () => {
+    const refused = Promise.reject(new ApiError(409, "4bf92f3577b34da6a3ce929d0e0e4736", "msg", { code: "archived" }));
+    refused.catch(() => undefined);
+    await shown(vienna, true, refused);
+    const main = within(screen.getByRole("main"));
+
+    fireEvent.click(main.getByRole("button", { name: "Set a closing date" }));
+    enter(main, "01/07/2099", "16:00");
+    fireEvent.click(main.getByRole("button", { name: "Save closing date" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The closing date was not saved");
+    expect(toast.textContent).toContain("The survey is archived and can only be read. Restore it first.");
+    expect(toast.textContent).toContain("4BF92F35");
   });
 
   it("asks for both a date and a time before saving (AWK-99)", async () => {

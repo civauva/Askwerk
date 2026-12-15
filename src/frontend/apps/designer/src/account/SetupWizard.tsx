@@ -7,6 +7,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Logo } from "../designer/Logo";
 import { accountMessages, type AccountMessageKey } from "./messages";
 import { RestoreWizard } from "./RestoreWizard";
+import { LoadFailed } from "../shell/failure";
 
 type SetupWizardProps = {
   client: AuthClient;
@@ -43,7 +44,9 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
   const [instance, setInstance] = useState({ name: "", baseAddress, defaultLanguage: locale as string, timeZone });
   const [organisation, setOrganisation] = useState({ name: "", slug: "" });
   const [smtp, setSmtp] = useState({ host: "", port: "587", userName: "", password: "", sender: "" });
-  const [test, setTest] = useState<"idle" | "sent" | "failed">("idle");
+  const [test, setTest] = useState<"idle" | "sent" | { caught: unknown }>("idle");
+  // A step that failed on the server, outside any field: what failed, why and the reference (W71).
+  const [failure, setFailure] = useState<{ title: AccountMessageKey; caught: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const smtpSettings = (): SetupEmail => ({
@@ -80,8 +83,17 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
       return;
     }
 
+    setFailure(null);
+
     if (step === 2) {
-      const check = await client.checkSlug(organisation.name, organisation.slug);
+      let check: Awaited<ReturnType<AuthClient["checkSlug"]>>;
+
+      try {
+        check = await client.checkSlug(organisation.name, organisation.slug);
+      } catch (caught) {
+        setFailure({ title: "slugNotChecked", caught });
+        return;
+      }
 
       if (!check.available) {
         setErrors({ slug: "slugTaken" });
@@ -98,13 +110,14 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
     try {
       await client.sendTestEmail(smtpSettings(), owner.email, locale);
       setTest("sent");
-    } catch {
-      setTest("failed");
+    } catch (caught) {
+      setTest({ caught });
     }
   }
 
   async function finish(withEmail: boolean) {
     setBusy(true);
+    setFailure(null);
 
     try {
       const session = await client.completeSetup({
@@ -125,7 +138,7 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
         setErrors({ password: "passwordHint" });
       } else {
         setErrors({});
-        setTest("failed");
+        setFailure({ title: "setupNotDone", caught: error });
       }
     } finally {
       setBusy(false);
@@ -340,14 +353,11 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
                     {t("testSent", { email: owner.email })}
                   </span>
                 )}
-                {test === "failed" && (
-                  <span className="auth__error" role="alert">
-                    {t("testFailed")}
-                  </span>
-                )}
+                {typeof test === "object" && <LoadFailed className="auth__error" title={t("testNotSent")} caught={test.caught} locale={locale} reasons={{ "smtp-failed": t("testFailed") }} />}
               </div>
             </>
           )}
+          {started && failure !== null && <LoadFailed className="auth__error" title={t(failure.title)} caught={failure.caught} locale={locale} reasons={{ "smtp-failed": t("testFailed") }} />}
           {started && (
           <div className="wizard__actions">
             {step > 0 || offersRestore ? (

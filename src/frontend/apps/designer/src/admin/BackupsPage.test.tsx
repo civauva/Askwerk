@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError, type BackupItem, type BackupsClient, type BackupsPage as BackupsData } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BackupsPage, formatSize } from "./BackupsPage";
+import { FailureProvider } from "../shell/failure";
+
+// The page runs in the shell, which shows toasts (W71).
+const render = (ui: ReactElement<{ locale?: "de" | "en" }>) => renderPlain(<FailureProvider locale={ui.props.locale ?? "en"}>{ui}</FailureProvider>);
 
 afterEach(cleanup);
 
@@ -96,7 +101,7 @@ describe("Backups page (W61, AWK-108)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(calls).toContainEqual(["save", { frequency: "weekly", at: "03:00", weekday: 0, keep: 14, target: "sftp", sftpHost: "backup.example.org", sftpPort: 22, sftpUser: "askwerk", sftpFolder: "/askwerk", sftpSecret: null, password: "long enough secret" }]));
-    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect((await screen.findByText("The backup settings were saved")).closest('[role="status"]')).not.toBeNull();
   });
 
   it("shows a field error from the server", async () => {
@@ -119,7 +124,23 @@ describe("Backups page (W61, AWK-108)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ersetzen…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Passwort oder Schlüssel" }), { target: { value: "nope" } });
     fireEvent.click(screen.getByRole("button", { name: "Verbindung testen" }));
-    expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Der SFTP-Server hat das Passwort oder den Schlüssel abgelehnt.");
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("Die Verbindung hat nicht funktioniert");
+    expect(toast.textContent).toContain("Der SFTP-Server hat das Passwort oder den Schlüssel abgelehnt.");
+    expect(toast.textContent).toContain("Referenz 4BF92F35");
+  });
+
+  it("says why a backup was not started, with the reference (W71)", async () => {
+    const { client } = backupsClient(configured);
+    client.now = () => rejected(new ApiError(409, trace, "running", { code: "already-running" }));
+    render(<BackupsPage client={client} locale="en" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Back up now" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The backup was not started");
+    expect(toast.textContent).toContain("A backup is already being made.");
+    expect(toast.textContent).toContain("Reference 4BF92F35");
   });
 
   it("formats sizes", () => {

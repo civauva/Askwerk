@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { KeyRowTools, type MakeConnection } from "./MakeConnection";
 import type { ApiKeysMessageKey } from "./messages";
 import { formatTag } from "../shell/dates";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 type Dialog = (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
@@ -13,8 +14,9 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 
 /** Organisation → API → OAuth clients (AWK-32, C32 B): the clients, creating one with its secret shown once, revoking. */
 export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone, dialog: Dialog, makeConnection }: { t: T; client: OAuthClientsClient; locale: string; writeClipboard: (text: string) => Promise<void>; timeZone: string | undefined; dialog: Dialog; makeConnection?: MakeConnection | undefined }) {
+  const { fail } = useFailure();
   const [items, setItems] = useState<OAuthClientItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<OAuthClientItem | null>(null);
   const day = new Intl.DateTimeFormat(formatTag(locale), { dateStyle: "medium", ...(timeZone === undefined ? {} : { timeZone }) });
@@ -23,9 +25,9 @@ export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone,
     client.list().then(
       (list) => {
         setItems(list);
-        setFailed(false);
+        setFailed(null);
       },
-      () => setFailed(true),
+      (caught: unknown) => setFailed({ caught }),
     );
 
   // Loads once per client.
@@ -58,16 +60,16 @@ export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone,
           {t("createClient")}
         </button>
       </div>
-      <DataGrid
-        label={t("oauthClients")}
-        columns={columns}
-        rows={items}
-        rowKey={(item) => item.id}
-        empty={<p>{t("oauthEmpty")}</p>}
-        error={failed}
-        onRetry={() => void reload()}
-        texts={dataGridTexts(locale === "de" ? "de" : "en")}
-      />
+      {failed !== null && items === null ? (
+        <div className="api-keys__failed">
+          <LoadFailed title={t("clientsNotLoaded")} caught={failed.caught} locale={locale === "de" ? "de" : "en"} />
+          <button type="button" className="designer-button designer-button--quiet" onClick={() => void reload()}>
+            {dataGridTexts(locale === "de" ? "de" : "en").retry}
+          </button>
+        </div>
+      ) : (
+        <DataGrid label={t("oauthClients")} columns={columns} rows={items} rowKey={(item) => item.id} empty={<p>{t("oauthEmpty")}</p>} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      )}
       {creating && (
         <CreateClient
           t={t}
@@ -93,7 +95,7 @@ export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone,
               onClick={() => {
                 const item = revoking;
                 setRevoking(null);
-                void client.revoke(item.id).then(reload, () => setFailed(true));
+                void client.revoke(item.id).then(reload, (caught: unknown) => fail(t("clientNotRevoked"), caught));
               }}
             >
               {t("revoke")}
@@ -106,11 +108,12 @@ export function OAuthClientsPanel({ t, client, locale, writeClipboard, timeZone,
 }
 
 function CreateClient({ t, client, writeClipboard, dialog: Dialog, onDone }: { t: T; client: OAuthClientsClient; writeClipboard: (text: string) => Promise<void>; dialog: Dialog; onDone: () => void }) {
+  const { fail } = useFailure();
   const id = useId();
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<"readResults" | "fullAccess">("readResults");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiKeysMessageKey | null>(null);
+  const [error, setError] = useState<"nameRequired" | null>(null);
   const [created, setCreated] = useState<{ clientId: string; secret: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -130,9 +133,9 @@ function CreateClient({ t, client, writeClipboard, dialog: Dialog, onDone }: { t
             setBusy(true);
             client.create({ name: name.trim(), scopes: apiKeyPresets[preset], expiresInDays: 365 }).then(
               (answer) => setCreated({ clientId: answer.client.clientId, secret: answer.clientSecret }),
-              () => {
+              (caught: unknown) => {
                 setBusy(false);
-                setError("failed");
+                fail(t("clientNotCreated"), caught);
               },
             );
           }}

@@ -177,6 +177,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
     /// <summary>The last integrity check of each audit chain (W64, AWK-112).</summary>
     public DbSet<AuditCheckRow> AuditChecks => Set<AuditCheckRow>();
 
+    /// <summary>Requests refused or failed in the last 30 days (W71, AWK-129); owner role only.</summary>
+    public DbSet<Askwerk.Infrastructure.Diagnostics.RequestErrorRow> RequestErrors => Set<Askwerk.Infrastructure.Diagnostics.RequestErrorRow>();
+
     /// <summary>Results overviews kept ready (AWK-122).</summary>
     public DbSet<Askwerk.Infrastructure.Results.ResultsSummaryRow> ResultsSummaries => Set<Askwerk.Infrastructure.Results.ResultsSummaryRow>();
 
@@ -623,6 +626,26 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             check.Property(row => row.BrokenAt).HasColumnName("broken_at");
             check.Property(row => row.ToldAbout).HasColumnName("told_about");
             check.HasIndex(row => row.TenantId).IsUnique().AreNullsDistinct(false);
+        });
+
+        modelBuilder.Entity<Askwerk.Infrastructure.Diagnostics.RequestErrorRow>(error =>
+        {
+            error.ToTable("request_error");
+            error.HasKey(row => row.Id);
+            error.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            error.Property(row => row.At).HasColumnName("at");
+            error.Property(row => row.TenantId).HasColumnName("tenant_id");
+            error.Property(row => row.ActorKind).HasColumnName("actor_kind").HasMaxLength(16);
+            error.Property(row => row.ActorId).HasColumnName("actor_id");
+            error.Property(row => row.Method).HasColumnName("method").HasMaxLength(8);
+            error.Property(row => row.Route).HasColumnName("route").HasMaxLength(300);
+            error.Property(row => row.Action).HasColumnName("action").HasMaxLength(120);
+            error.Property(row => row.SubjectId).HasColumnName("subject_id");
+            error.Property(row => row.Status).HasColumnName("status");
+            error.Property(row => row.Code).HasColumnName("code").HasMaxLength(80);
+            error.Property(row => row.TraceId).HasColumnName("trace_id").HasMaxLength(32);
+            error.HasIndex(row => row.At);
+            error.HasIndex(row => row.TraceId);
         });
 
         modelBuilder.Entity<Askwerk.Infrastructure.Results.ResultsSummaryRow>(summary =>

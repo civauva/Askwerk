@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { PersonResponse, PersonResponses } from "@askwerk/app-client";
+import { ApiError, type PersonResponse, type PersonResponses } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -70,5 +70,14 @@ describe("One person's answers (W48, <askwerk-person>)", () => {
     render(<EmbeddedPerson list={() => Promise.resolve({ person: "7", items: [] })} open={vi.fn()} locale="en" />);
 
     expect(await screen.findByText("No questionnaires for this person yet.")).toBeTruthy();
+  });
+
+  it("says why the questionnaires could not be loaded, with the reference (W71)", async () => {
+    render(<EmbeddedPerson list={() => Promise.reject(new ApiError(404, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "not-found" }))} open={vi.fn()} locale="de" />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Die Fragebögen konnten nicht geladen werden");
+    expect(alert.textContent).toContain("Das gibt es nicht mehr. Laden Sie die Seite neu.");
+    expect(alert.textContent).toContain("0AF76519");
   });
 });

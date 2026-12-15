@@ -2,14 +2,20 @@
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@askwerk/app-client";
 import { DomainsPage } from "./DomainsPage";
+import { FailureProvider } from "../shell/failure";
 import { FakeDomainsClient } from "./testing";
 
 afterEach(cleanup);
 
 async function shown(client = new FakeDomainsClient(), locale: "de" | "en" = "en") {
   const writeClipboard = vi.fn(() => Promise.resolve());
-  const view = render(<DomainsPage client={client} locale={locale} writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-14T10:00:00Z")} />);
+  const view = render(
+    <FailureProvider locale={locale}>
+      <DomainsPage client={client} locale={locale} writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-14T10:00:00Z")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { level: 1 });
   await act(async () => {});
 
@@ -62,9 +68,40 @@ describe("Domains (AWK-7, W12 A): one screen", () => {
 
     fireEvent.click(row("umfragen.acme.at").getByRole("button", { name: "Verify" }));
     expect(row("umfragen.acme.at").getByText("Looking up the DNS records… this can take a few seconds.")).toBeTruthy();
-    fail(new Error("timeout"));
+    fail(new ApiError(500, "0af7651916cd43dd8448eb211c80319c", "timeout"));
 
-    expect(await row("umfragen.acme.at").findByText("The check did not finish. Try again in a moment.")).toBeTruthy();
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The domain was not checked");
+    expect(toast.textContent).toContain("Askwerk had a problem and saved nothing.");
+    expect(toast.textContent).toContain("0AF76519");
+  });
+
+  it("says why a domain was not removed, with the reference (W71)", async () => {
+    const { client } = await shown();
+    client.remove = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "not-found" }));
+
+    fireEvent.click(row("survey.acme.com").getByRole("button", { name: "Remove" }));
+    fireEvent.click(row("survey.acme.com").getByRole("button", { name: "Remove domain" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The domain was not removed");
+    expect(toast.textContent).toContain("This no longer exists. Reload the page.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+  });
+
+  it("says why the domains did not load, in place of the list", async () => {
+    const client = new FakeDomainsClient();
+    client.list = () => Promise.reject(new ApiError(503, "0af7651916cd43dd8448eb211c80319c", "msg"));
+    render(
+      <FailureProvider locale="en">
+        <DomainsPage client={client} locale="en" />
+      </FailureProvider>,
+    );
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("The domains did not load");
+    expect(failed.textContent).toContain("Askwerk is starting. Try again in a minute.");
+    expect(failed.textContent).toContain("0AF76519");
   });
 
   it("adds a domain, and says why one cannot be added", async () => {
@@ -115,7 +152,7 @@ describe("Domains (AWK-7, W12 A): one screen", () => {
     fireEvent.change(field, { target: { value: "https://www.acme.at\n\nhttps://intranet.acme.at" } });
     fireEvent.click(screen.getByRole("button", { name: "Save websites" }));
 
-    expect(await screen.findByText("Saved")).toBeTruthy();
+    expect((await screen.findByText("The websites were saved")).closest('[role="status"]')).not.toBeNull();
     expect(client.calls).toContainEqual(["setEmbedding", ["https://www.acme.at", "https://intranet.acme.at"]]);
   });
 

@@ -15492,6 +15492,66 @@
         }
       }
     },
+    "/api/app/installation/diagnostics/errors": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Recent errors (W71, AWK-129): requests refused or failed in the last 30 days, newest first, at most 200. The\r\nsearch finds a reference (the start of the trace id), a code, what was done, a person, a key or an organisation.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "What to look for; empty for all.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorsView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorsView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestErrorsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/developers": {
       "get": {
         "tags": [
@@ -31521,6 +31581,111 @@
           }
         },
         "description": "A survey\u0027s new title."
+      },
+      "RequestErrorItem": {
+        "required": [
+          "at",
+          "actorKind",
+          "actor",
+          "organisation",
+          "method",
+          "route",
+          "action",
+          "subject",
+          "status",
+          "code",
+          "traceId",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When (UTC).",
+            "format": "date-time"
+          },
+          "actorKind": {
+            "type": "string",
+            "description": "user, api-key, oauth-client or anonymous."
+          },
+          "actor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s name, or the key\u0027s or client\u0027s; null when anonymous or since removed."
+          },
+          "organisation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The organisation the caller worked in, if any."
+          },
+          "method": {
+            "type": "string",
+            "description": "The HTTP method."
+          },
+          "route": {
+            "type": "string",
+            "description": "The route template, e.g. api/app/surveys/{surveyId}/invitations."
+          },
+          "action": {
+            "type": "string",
+            "description": "The controller and action, e.g. Participants.Invite; empty outside a controller."
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The survey\u0027s title when the call was about one."
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The HTTP status.",
+            "format": "int32"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The refusal\u0027s stable code, e.g. not-published; null for server errors."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The trace id; its first 8 characters are the reference people see."
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a server error: the exception line from the log of this instance, if still there."
+          }
+        },
+        "description": "One refused or failed request (W71)."
+      },
+      "RequestErrorsView": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequestErrorItem"
+            },
+            "description": "Newest first, at most 200."
+          }
+        },
+        "description": "Recent errors (W71): requests refused or failed in the last 30 days."
       },
       "ResponseColumn": {
         "required": [

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderAlone, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dateAnswer, ResultsPage } from "./ResultsPage";
 import { FakeContactsClient, FakeParticipantsClient } from "../participants/testing";
@@ -8,6 +9,10 @@ import { ParticipantsPage } from "../workspace";
 import { FakeWorkspaceSurveys } from "../workspace/testing";
 import { ApiError, type ResponseRow } from "@askwerk/app-client";
 import { exportItem, exportNotAllowed, FakeResultsClient, privacyQuestion, readyExport, results } from "./testing";
+import { FailureProvider } from "../shell/failure";
+
+/** Pages show failures and successes as toasts (W71). */
+const render = (ui: ReactElement) => renderAlone(<FailureProvider locale="en">{ui}</FailureProvider>);
 
 afterEach(cleanup);
 URL.createObjectURL = () => "blob:askwerk-test";
@@ -332,7 +337,9 @@ describe("Results (AWK-24, W11): states", () => {
     client.failOverview = true;
     render(<ResultsPage client={client} surveys={new FakeWorkspaceSurveys()} surveyId="s1" surveyLink="" locale="en" onTab={() => undefined} onBack={() => undefined} searchDelayMs={0} timeZone="UTC" />);
 
-    await screen.findByText("Could not load the results");
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("The results could not be loaded");
+    expect(failed.textContent).toContain("Askwerk had a problem and saved nothing.");
     client.failOverview = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
@@ -447,7 +454,11 @@ describe("Results (AWK-24, W11 C): export", () => {
 
     fireEvent.click(dialog().getByRole("button", { name: "Export" }));
 
-    expect((await dialog().findByRole("alert")).textContent).toBe("Three exports are already being prepared. Start another one when one is ready.");
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The export was not started");
+    expect(toast.textContent).toContain("Three exports are already being prepared. Start another one when one is ready.");
+    // The choices stay, to try again.
+    expect(dialog().getByRole("button", { name: "Export" })).toBeTruthy();
   });
 
   it("offers layout and values under More for CSV and Excel only", async () => {
@@ -483,7 +494,10 @@ describe("Results (AWK-24, W11 C): export", () => {
 
     fireEvent.click(dialog().getByRole("button", { name: "Export" }));
 
-    expect((await dialog().findByRole("alert")).textContent).toBe("Your role can read results, but not export them. An owner or admin can change it.");
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The export was not started");
+    expect(toast.textContent).toContain("Your role can read results, but not export them. An owner or admin can change it.");
+    expect(toast.textContent).toContain("Reference 4BF92F35");
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });

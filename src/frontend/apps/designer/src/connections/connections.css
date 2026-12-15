@@ -211,12 +211,6 @@
   flex: 1;
 }
 
-.connection-notice {
-  margin: 12px 0 0;
-  font-size: 14px;
-  color: var(--aw-graphite);
-}
-
 .connection-remove {
   color: var(--aw-error);
 }
@@ -459,10 +453,6 @@
   background: color-mix(in srgb, var(--aw-ink) 4%, var(--aw-surface));
   font-size: 13px;
   color: var(--aw-graphite);
-}
-
-.connect-card__error {
-  margin: 0 20px 12px;
 }
 
 .connect-foot {
@@ -1851,10 +1841,6 @@ a.designer-button {
 .fd-upload > p {
   flex-basis: 100%;
   margin: 0;
-}
-
-.fd-upload__ok {
-  color: var(--aw-success);
 }
 
 .fd-api {

@@ -3,6 +3,7 @@ import type { PersonAnswer, PersonResponse, PersonResponses } from "@askwerk/app
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useEffect, useMemo, useState } from "react";
 import { embedMessages } from "./messages";
+import { LoadFailed } from "../shell/failure";
 
 type EmbeddedPersonProps = {
   list: () => Promise<PersonResponses>;
@@ -21,7 +22,7 @@ export function EmbeddedPerson({ list, open, locale }: EmbeddedPersonProps) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [response, setResponse] = useState<PersonResponse | null>(null);
   const [reading, setReading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ title: "questionnairesNotLoaded" | "questionnaireNotLoaded"; error: unknown } | null>(null);
   const day = useMemo(() => new Intl.DateTimeFormat(locale === "de" ? "de-AT" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }), [locale]);
   const moment = useMemo(() => new Intl.DateTimeFormat(locale === "de" ? "de-AT" : "en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), [locale]);
 
@@ -31,7 +32,7 @@ export function EmbeddedPerson({ list, open, locale }: EmbeddedPersonProps) {
         setItems(loaded);
         setChosen(loaded.items[0]?.id ?? null);
       },
-      () => setFailed(true),
+      (error: unknown) => setFailed({ title: "questionnairesNotLoaded", error }),
     );
   }, [list]);
 
@@ -41,11 +42,11 @@ export function EmbeddedPerson({ list, open, locale }: EmbeddedPersonProps) {
     }
 
     setResponse(null);
-    open(chosen).then(setResponse, () => setFailed(true));
+    open(chosen).then(setResponse, (error: unknown) => setFailed({ title: "questionnaireNotLoaded", error }));
   }, [chosen, open]);
 
-  if (failed) {
-    return <p role="alert">{t("failed")}</p>;
+  if (failed !== null) {
+    return <LoadFailed title={t(failed.title)} caught={failed.error} locale={locale} />;
   }
 
   if (items === null) {

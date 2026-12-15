@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./admin.css";
 import "./diagnostics.css";
-import type { Diagnostics, DiagnosticsClient, PartState } from "@askwerk/app-client";
+import { ApiError, type Diagnostics, type DiagnosticsClient, type PartState, type RequestError } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { LoadFailed, reasonOf, referenceOf } from "../shell/failure";
 import { PageBar } from "../shell/PageBar";
 import { diagnosticsMessages, type DiagnosticsMessageKey } from "./diagnosticsMessages";
 
@@ -82,15 +83,15 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
   const t: T = useMemo(() => createTranslator(diagnosticsMessages, locale), [locale]);
   const id = useId();
   const [data, setData] = useState<Diagnostics | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   const clock = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }), [locale]);
 
   const load = useCallback(() => {
     client.get().then(
-      (loaded) => (setData(loaded), setFailed(false)),
-      () => setFailed(true),
+      (loaded) => (setData(loaded), setFailed(null)),
+      (caught: unknown) => setFailed(caught ?? new Error()),
     );
   }, [client]);
 
@@ -103,8 +104,8 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
 
   if (data === null) {
     return (
-      <main className="admin" aria-busy={!failed}>
-        {failed && <p role="alert">{t("failed")}</p>}
+      <main className="admin" aria-busy={failed === null}>
+        {failed !== null && <LoadFailed title={t("notLoaded")} caught={failed} locale={locale} />}
       </main>
     );
   }
@@ -125,15 +126,15 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         actions={
           <>
             <span className="diag__updated">{t("updated", { time: clock.format(new Date(data.now)) })}</span>
-            <button type="button" className="admin__button" onClick={load}>
+            <button type="button" className="admin__button" onClick={load} data-help="diagnostics-refresh">
               {t("refresh")}
             </button>
           </>
         }
       />
-      {failed && <p role="alert">{t("failed")}</p>}
+      {failed !== null && <LoadFailed title={t("notLoaded")} caught={failed} locale={locale} />}
 
-      <div className="diag__head">
+      <div className="diag__head" data-help="diagnostics-state">
         <p className={data.issues === 0 ? "diag__state" : "diag__state diag__state--warn"} role="status">
           <i aria-hidden="true" />
           {data.issues === 0 ? t("allWorking") : data.issues === 1 ? t("issuesOne") : t("issues", { count: data.issues })}
@@ -141,7 +142,7 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         <span className="diag__meta">{t("meta", { version: data.version.split("+")[0] ?? data.version, uptime: span(t, (now - new Date(data.startedAt).getTime()) / 1000) })}</span>
       </div>
 
-      <section className="diag__card" aria-labelledby={`${id}-parts`}>
+      <section className="diag__card" aria-labelledby={`${id}-parts`} data-help="diagnostics-parts">
         <h2 id={`${id}-parts`}>{t("parts")}</h2>
         <ul className="diag__parts">
           <Part state={parts.database.state} name={t("database")}>
@@ -162,7 +163,7 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         </ul>
       </section>
 
-      <section className="diag__card" aria-labelledby={`${id}-hour`}>
+      <section className="diag__card" aria-labelledby={`${id}-hour`} data-help="diagnostics-hour">
         <h2 id={`${id}-hour`}>{t("lastHour")}</h2>
         <p className="diag__note">{t("lastHourNote", { minutes: hour.stepMinutes })}</p>
         <ul className="diag__tiles">
@@ -174,7 +175,7 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         </ul>
       </section>
 
-      <section className="diag__card" aria-labelledby={`${id}-work`}>
+      <section className="diag__card" aria-labelledby={`${id}-work`} data-help="diagnostics-work">
         <h2 id={`${id}-work`}>{t("work")}</h2>
         <p className="diag__note">{t("workNote")}</p>
         <table className="diag__table" aria-labelledby={`${id}-work`}>
@@ -203,7 +204,9 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         </table>
       </section>
 
-      <section className="diag__card" aria-labelledby={`${id}-errors`}>
+      <RecentErrors client={client} locale={locale} t={t} copy={copy} reload={data.now} />
+
+      <section className="diag__card" aria-labelledby={`${id}-errors`} data-help="diagnostics-errors">
         <h2 id={`${id}-errors`}>{t("errors")}</h2>
         <p className="diag__note">{t("errorsNote")}</p>
         {data.errors.length === 0 ? (
@@ -246,5 +249,110 @@ export function DiagnosticsPage({ client, locale, copy = (text) => navigator.cli
         )}
       </section>
     </main>
+  );
+}
+
+// "Participants.Invite" as people read it: Participants · Invite.
+function actionText(action: string, method: string, route: string): string {
+  if (action === "") {
+    return `${method} /${route}`;
+  }
+
+  const words = (part: string) => part.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^(.)(.*)$/, (_, first: string, rest: string) => first + rest.toLowerCase());
+
+  return action.split(".").map(words).join(" · ");
+}
+
+/**
+ * Recent errors (W71, AWK-129): everything Askwerk refused or failed in the last 30 days, found by the reference
+ * people see in an error toast, a person, a key, an organisation or what was done.
+ */
+function RecentErrors({ client, locale, t, copy, reload }: { client: DiagnosticsClient; locale: Locale; t: T; copy: (text: string) => Promise<void>; reload: string }) {
+  const id = useId();
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<readonly RequestError[] | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const when = useMemo(() => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }), [locale]);
+
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(
+      () =>
+        client.errors(search).then(
+          (found) => current && (setItems(found.items), setFailed(null)),
+          (caught: unknown) => current && setFailed(caught ?? new Error()),
+        ),
+      search === "" ? 0 : 300,
+    );
+
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [client, search, reload]);
+
+  const who = (item: RequestError) =>
+    item.actorKind === "anonymous"
+      ? t("anonymous")
+      : item.actorKind === "api-key"
+        ? t("apiKey", { name: item.actor ?? t("removed") })
+        : item.actorKind === "oauth-client"
+          ? t("oauthClient", { name: item.actor ?? t("removed") })
+          : (item.actor ?? t("removed"));
+
+  return (
+    <section className="diag__card" aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`}>{t("requestErrors")}</h2>
+      <p className="diag__note">{t("requestErrorsNote")}</p>
+      <p className="diag__search">
+        <input type="search" aria-label={t("search")} className="admin__input" placeholder={t("searchHint")} value={search} onChange={(event) => setSearch(event.target.value)} />
+      </p>
+      {failed !== null && <LoadFailed title={t("errorsNotLoaded")} caught={failed} locale={locale} />}
+      {items !== null && items.length === 0 && <p>{search.trim() === "" ? t("noRequestErrors") : t("noMatch", { search: search.trim() })}</p>}
+      {items !== null && items.length > 0 && (
+        <table className="diag__table" aria-labelledby={`${id}-title`}>
+          <thead>
+            <tr>
+              <th scope="col">{t("when")}</th>
+              <th scope="col">{t("who")}</th>
+              <th scope="col">{t("what")}</th>
+              <th scope="col">{t("why")}</th>
+              <th scope="col">{t("reference")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => {
+              const reference = referenceOf(item.traceId) ?? item.traceId;
+              const why = item.status >= 500 ? t("serverError") : `${reasonOf(new ApiError(item.status, item.traceId, "", item.code === null ? {} : { code: item.code }), locale).text}${item.code === null ? "" : ` (${item.code})`}`;
+
+              return (
+                <tr key={`${item.traceId}-${item.at}`}>
+                  <td className="diag__nowrap">{when.format(new Date(item.at))}</td>
+                  <td>
+                    <span className="diag__nowrap">{who(item)}</span>
+                    {item.organisation !== null && <small className="diag__detail">{item.organisation}</small>}
+                  </td>
+                  <td>
+                    {actionText(item.action, item.method, item.route)}
+                    {item.subject !== null && ` · ${item.subject}`}
+                  </td>
+                  <td>
+                    {why}
+                    {item.detail !== null && <small className="diag__detail">{item.detail}</small>}
+                  </td>
+                  <td className="diag__nowrap">
+                    <span className="admin__mono">{reference}</span>{" "}
+                    <button type="button" className="diag__copy" aria-label={t("copyReference", { reference })} onClick={() => void copy(reference).then(() => setCopied(reference))}>
+                      {copied === reference ? t("copied") : t("copy")}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }

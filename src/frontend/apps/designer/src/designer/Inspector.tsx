@@ -78,8 +78,8 @@ export function Inspector({ t, typeNames, state, dispatch, locale }: InspectorPr
   ];
 
   return (
-    <aside className="designer-inspector" aria-label={t("questionSettings")}>
-      <div className="designer-tabs">
+    <aside className="designer-inspector" aria-label={t("questionSettings")} data-help="question-settings">
+      <div className="designer-tabs" data-help="translations">
         <Tabs label={t("questionSettings")} tabs={tabs} value={tab} onChange={setTab} idPrefix={id} />
       </div>
       <div role="tabpanel" id={`${id}-panel-${tab}`} aria-labelledby={`${id}-tab-${tab}`} className="designer-inspector__panel">
@@ -247,6 +247,7 @@ function MoreSettings({ t, id, question, children }: Pick<RegionProps, "t"> & { 
           type="button"
           id={`${id}-more`}
           className="designer-more__toggle"
+          data-help="more-settings"
           aria-expanded={open}
           aria-controls={`${id}-more-panel`}
           {...(!open && { "aria-describedby": `${id}-more-hint` })}

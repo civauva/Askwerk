@@ -6,6 +6,8 @@ import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, DataGrid, dataGridTexts, Menu, MenuLink, type DataGridColumn } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { PageBar } from "../shell/PageBar";
+import { useFailure } from "../shell/failure";
+import { ListFailed } from "./AdminPages";
 import { auditMessages, type AuditMessageKey } from "./auditMessages";
 
 type T = (key: AuditMessageKey, values?: Record<string, string | number>) => string;
@@ -94,12 +96,12 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
   const [period, setPeriod] = useState<Period>("30");
   const [page, setPage] = useState<AuditPage | null>(null);
   const [rows, setRows] = useState<readonly AuditItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { fail } = useFailure();
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [open, setOpen] = useState<AuditItem | null>(null);
   const [check, setCheck] = useState<AuditCheck | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const [verifyFailed, setVerifyFailed] = useState(false);
   const language = locale === "de" ? "de" : "en";
   const latest = useRef(0);
 
@@ -141,7 +143,7 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
 
   const load = useCallback(() => {
     const call = ++latest.current;
-    setFailed(false);
+    setFailed(null);
     setRows(null);
     client.page(filter, language).then(
       (result) => {
@@ -151,7 +153,7 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
           setCheck(result.check);
         }
       },
-      () => call === latest.current && setFailed(true),
+      (caught: unknown) => call === latest.current && setFailed({ caught }),
     );
   }, [client, filter, language]);
 
@@ -173,16 +175,15 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
 
         setLoadingMore(false);
       },
-      () => {
+      (caught: unknown) => {
         setLoadingMore(false);
-        setFailed(true);
+        fail(t("moreNotLoaded"), caught);
       },
     );
   };
 
   const verify = () => {
     setVerifying(true);
-    setVerifyFailed(false);
     client.verify().then(
       (result) => {
         setCheck(result);
@@ -193,9 +194,9 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
           load();
         }
       },
-      () => {
+      (caught: unknown) => {
         setVerifying(false);
-        setVerifyFailed(true);
+        fail(t("verifyFailed"), caught);
       },
     );
   };
@@ -245,7 +246,7 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
   const totalText = period === "all" ? (total === 1 ? t("oneEntry") : t("entriesAll", { count: formats.count(total) })) : t("entriesIn", { count: formats.count(total), period: periodWords });
 
   const status = (
-    <span className="audit__check" role="status">
+    <span className="audit__check" role="status" data-help="audit-check">
       {check === null ? (
         <span className="audit__muted">{t("notChecked")}</span>
       ) : (
@@ -260,14 +261,14 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
   const actions = (
     <>
       {status}
-      <button type="button" className="admin__button" disabled={verifying} onClick={verify}>
+      <button type="button" className="admin__button" disabled={verifying} onClick={verify} data-help="audit-verify">
         {verifying ? t("verifying") : t("verifyNow")}
       </button>
       <Menu
         label={t("export")}
         className="audit__export"
         trigger={(props) => (
-          <button type="button" className="admin__button" {...props}>
+          <button type="button" className="admin__button" data-help="audit-export" {...props}>
             {t("export")} ▾
           </button>
         )}
@@ -301,23 +302,19 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
     <main className={compact ? "admin admin--wide audit audit--split" : "admin admin--wide audit"} lang={locale}>
       {bar}
       <div className="audit__body">
-        <div className="audit__list">
+        <div className="audit__list" data-help="audit-list">
           <p className="audit__intro">{scope === "organisation" ? t("introOrganisation") : t("introInstallation")}</p>
-          {verifyFailed && (
-            <p className="admin__problem" role="alert">
-              {t("verifyFailed")}
-            </p>
-          )}
           {brokenAt !== null && (
             <div className="audit__banner" role="alert">
               <strong>{t("brokenTitle", { n: brokenAt })}</strong>
               <span>{t("brokenText", { n: brokenAt })}</span>
             </div>
           )}
-          <div className="audit__filters">
+          <div className="audit__filters" data-help="audit-filters">
             <input
               type="search"
               className="admin__input audit__search"
+              data-help="audit-search"
               aria-label={t("search")}
               placeholder={scope === "organisation" ? t("searchPlaceholder") : t("searchPlaceholderInstallation")}
               value={search}
@@ -353,6 +350,9 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
               />
             </span>
           </div>
+          {failed !== null && rows === null ? (
+            <ListFailed title={t("loadFailed")} caught={failed.caught} locale={locale} onRetry={load} />
+          ) : (
           <DataGrid
             label={t("auditLog")}
             columns={columns}
@@ -361,10 +361,9 @@ export function AuditLogPage({ client, locale, scope, onNavigate, now = () => ne
             onOpen={(row) => setOpen(row)}
             active={open === null ? null : String(open.sequence)}
             empty={<p className="audit__empty">{t("empty")}</p>}
-            error={failed}
-            onRetry={load}
             texts={dataGridTexts(locale === "de" ? "de" : "en")}
           />
+          )}
           {rows !== null && rows.length > 0 && (
             <div className="audit__more">
               <span>{totalText}</span>

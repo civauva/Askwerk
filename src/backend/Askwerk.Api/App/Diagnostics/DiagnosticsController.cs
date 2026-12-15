@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Askwerk.Api.Configuration;
 using Askwerk.Api.Identity;
 using Askwerk.Api.Startup;
+using Askwerk.Infrastructure.Diagnostics;
 using Askwerk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -126,7 +127,101 @@ public sealed class DiagnosticsController(
 
         return Ok(new DiagnosticsView(askwerk.Version, metrics.StartedAt, now, issues, parts, hour, work, errors.Newest));
     }
+
+    /// <summary>
+    /// Recent errors (W71, AWK-129): requests refused or failed in the last 30 days, newest first, at most 200. The
+    /// search finds a reference (the start of the trace id), a code, what was done, a person, a key or an organisation.
+    /// </summary>
+    /// <param name="search">What to look for; empty for all.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The errors; 403 for anyone but an installation administrator.</returns>
+    [HttpGet("errors")]
+    [ProducesResponseType<RequestErrorsView>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Errors(string? search, CancellationToken cancellationToken)
+    {
+        var userId = User.UserId();
+
+        if (userId is null || !await context.Users.AnyAsync(user => user.Id == userId && user.IsInstallationAdmin && user.DeactivatedAt == null, cancellationToken))
+        {
+            return Forbid();
+        }
+
+        await using var owner = AskwerkDbContext.Create(askwerk.OwnerConnectionString);
+        var since = time.GetUtcNow() - RequestErrorLog.Kept;
+        var rows = owner.RequestErrors.AsNoTracking().Where(row => row.At >= since);
+
+        if (search?.Trim() is { Length: > 0 } text)
+        {
+            var pattern = $"%{text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
+            var reference = text.ToLowerInvariant();
+            var users = owner.Users.Where(user => EF.Functions.ILike(user.DisplayName, pattern) || EF.Functions.ILike(user.Email, pattern)).Select(user => (Guid?)user.Id);
+            var keys = owner.ApiKeys.Where(key => EF.Functions.ILike(key.Name, pattern)).Select(key => (Guid?)key.Id);
+            var clients = owner.OAuthClients.Where(client => EF.Functions.ILike(client.Name, pattern)).Select(client => (Guid?)client.Id);
+            var tenants = owner.Tenants.Where(tenant => EF.Functions.ILike(tenant.Name, pattern)).Select(tenant => (Guid?)tenant.Id);
+            var surveys = owner.Surveys.Where(survey => EF.Functions.ILike(survey.Title, pattern)).Select(survey => (Guid?)survey.Id);
+            rows = rows.Where(row => row.TraceId.StartsWith(reference)
+                || EF.Functions.ILike(row.Code ?? string.Empty, pattern)
+                || EF.Functions.ILike(row.Action, pattern)
+                || EF.Functions.ILike(row.Route, pattern)
+                || users.Contains(row.ActorId) || keys.Contains(row.ActorId) || clients.Contains(row.ActorId)
+                || tenants.Contains(row.TenantId) || surveys.Contains(row.SubjectId));
+        }
+
+        var found = await rows.OrderByDescending(row => row.At).Take(200).ToListAsync(cancellationToken);
+        var actorIds = found.Select(row => row.ActorId).OfType<Guid>().Distinct().ToList();
+        var tenantIds = found.Select(row => row.TenantId).OfType<Guid>().Distinct().ToList();
+        var subjectIds = found.Select(row => row.SubjectId).OfType<Guid>().Distinct().ToList();
+        var people = await owner.Users.AsNoTracking().Where(user => actorIds.Contains(user.Id)).ToDictionaryAsync(user => user.Id, user => user.DisplayName, cancellationToken);
+        var keyNames = await owner.ApiKeys.AsNoTracking().Where(key => actorIds.Contains(key.Id)).ToDictionaryAsync(key => key.Id, key => key.Name, cancellationToken);
+        var clientNames = await owner.OAuthClients.AsNoTracking().Where(client => actorIds.Contains(client.Id)).ToDictionaryAsync(client => client.Id, client => client.Name, cancellationToken);
+        var tenantNames = await owner.Tenants.AsNoTracking().Where(tenant => tenantIds.Contains(tenant.Id)).ToDictionaryAsync(tenant => tenant.Id, tenant => tenant.Name, cancellationToken);
+        var surveyTitles = await owner.Surveys.AsNoTracking().Where(survey => subjectIds.Contains(survey.Id)).ToDictionaryAsync(survey => survey.Id, survey => survey.Title, cancellationToken);
+        var log = errors.Newest;
+
+        string? Name(RequestErrorRow row) => row.ActorId is not { } id ? null
+            : row.ActorKind switch
+            {
+                "user" => people.GetValueOrDefault(id),
+                "api-key" => keyNames.GetValueOrDefault(id),
+                "oauth-client" => clientNames.GetValueOrDefault(id),
+                _ => null,
+            };
+
+        return Ok(new RequestErrorsView(found.Select(row => new RequestErrorItem(
+            row.At,
+            row.ActorKind,
+            Name(row),
+            row.TenantId is { } tenant ? tenantNames.GetValueOrDefault(tenant) : null,
+            row.Method,
+            row.Route,
+            row.Action,
+            row.SubjectId is { } subject ? surveyTitles.GetValueOrDefault(subject) : null,
+            row.Status,
+            row.Code,
+            row.TraceId,
+            row.Status >= 500 ? log.FirstOrDefault(entry => entry.TraceId == row.TraceId)?.Detail : null)).ToList()));
+    }
 }
+
+/// <summary>Recent errors (W71): requests refused or failed in the last 30 days.</summary>
+/// <param name="Items">Newest first, at most 200.</param>
+public sealed record RequestErrorsView(IReadOnlyList<RequestErrorItem> Items);
+
+/// <summary>One refused or failed request (W71).</summary>
+/// <param name="At">When (UTC).</param>
+/// <param name="ActorKind">user, api-key, oauth-client or anonymous.</param>
+/// <param name="Actor">The person's name, or the key's or client's; null when anonymous or since removed.</param>
+/// <param name="Organisation">The organisation the caller worked in, if any.</param>
+/// <param name="Method">The HTTP method.</param>
+/// <param name="Route">The route template, e.g. api/app/surveys/{surveyId}/invitations.</param>
+/// <param name="Action">The controller and action, e.g. Participants.Invite; empty outside a controller.</param>
+/// <param name="Subject">The survey's title when the call was about one.</param>
+/// <param name="Status">The HTTP status.</param>
+/// <param name="Code">The refusal's stable code, e.g. not-published; null for server errors.</param>
+/// <param name="TraceId">The trace id; its first 8 characters are the reference people see.</param>
+/// <param name="Detail">For a server error: the exception line from the log of this instance, if still there.</param>
+public sealed record RequestErrorItem(DateTimeOffset At, string ActorKind, string? Actor, string? Organisation, string Method, string Route, string Action, string? Subject, int Status, string? Code, string TraceId, string? Detail);
 
 /// <summary>The Diagnostics screen (W66).</summary>
 /// <param name="Version">Askwerk's version.</param>

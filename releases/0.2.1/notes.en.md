@@ -3,6 +3,8 @@ version: 0.2.1
 date: 2026-12-15
 title: Backups, privacy, an audit log and lists from your lead system
 ---
+- **Help on every page.** **Help** at the top right (or F1) says where you are and what to do next, shows each control with **Show me**, and answers your questions from the user guide. ![](help.webp)
+- **Errors say why.** When something fails, a message says what failed, why and what to do, with a reference. This Askwerk → Diagnostics → Recent errors finds it by that reference for 30 days. ![](errors.webp)
 - **Lists of people, the way your system writes them.** Fetch people reads LimeSurvey's participant format as it is, keeps umlauts in files from Excel on Windows, and lets you choose what a column is from a sample file. A person is their number within their customer number. Upload a list on the delivery's page, or let your system send it by API; a delivery can take lists by upload only, with no server. ![](list-upload.webp)
 - **Backups from the app.** Under This Askwerk → Backups, Askwerk makes a backup now or daily or weekly, on this server or by SFTP, encrypted if you like. A fresh install restores one in the first step of the setup.
 - **An audit log.** Administration → Audit log shows everything people, API keys and Askwerk did, in plain sentences, with filters and an export. Askwerk checks every night that no entry was changed or removed. ![](audit-log.webp)

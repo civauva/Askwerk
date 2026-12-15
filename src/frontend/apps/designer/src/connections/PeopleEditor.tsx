@@ -4,6 +4,7 @@ import type { Translate } from "@askwerk/schema";
 import { ConfirmDialog } from "@askwerk/ui";
 import { useState } from "react";
 import type { BridgeMessageKey } from "./bridgeMessages";
+import { useFailure } from "../shell/failure";
 
 type T = Translate<BridgeMessageKey>;
 type SurveyOption = { id: string; title: string };
@@ -103,6 +104,7 @@ export function PeopleEditor({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(bridge, mapping));
   const [error, setError] = useState<BridgeMessageKey | null>(null);
+  const { fail } = useFailure();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<"save" | "test" | "run" | null>(null);
   const reachable = bridge.connections.filter((connection) => connection.reachable);
@@ -138,7 +140,12 @@ export function PeopleEditor({
       onSaved(saved);
     } catch (failure) {
       const fields = failure instanceof ApiError ? Object.keys(failure.problem.errors ?? {}) : [];
-      setError(fields.includes("surveyIds") ? "errPeopleSurvey" : fields.length > 0 ? "errPeopleColumns" : failure instanceof ApiError && failure.status === 409 ? "tooManyMappings" : "failed");
+      // What the server finds wrong with the form is said here; anything else in a toast (W71).
+      if (fields.length > 0) {
+        setError(fields.includes("surveyIds") ? "errPeopleSurvey" : "errPeopleColumns");
+      } else {
+        fail(t("mappingNotSaved"), failure, { reasons: { "mappings-too-many": t("tooManyMappings") } });
+      }
     } finally {
       setBusy(false);
     }

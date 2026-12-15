@@ -8,6 +8,7 @@ nötig, die Daten einer Person auf Wunsch zu löschen und eine Umfrage anonym du
 Askwerk erledigt alles dort, wo man ohnehin nachsieht.
 
 ## Antworten aufbewahren
+<!-- go: organisation -->
 
 Eigentümer öffnen **Verwaltung → Organisation → Datenschutz** und wählen, wie lange Antworten aufbewahrt werden:
 **solange es die Umfrage gibt** (Standard), **6 Monate**, **1 Jahr**, **2 Jahre** oder **3 Jahre**, gerechnet ab dem

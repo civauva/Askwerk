@@ -4,6 +4,7 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { curlOf, DevelopersPage, operationsOf } from "./DevelopersPage";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -32,7 +33,11 @@ function fakeClient(trialAnswer: Promise<TrialKey> = Promise.resolve(trial)): De
 
 async function shown({ client = fakeClient(), canManageKeys = true, fetcher = vi.fn() as unknown as typeof fetch } = {}) {
   const onOpenApiKeys = vi.fn();
-  const view = render(<DevelopersPage client={client} locale="en" canManageKeys={canManageKeys} onOpenApiKeys={onOpenApiKeys} fetcher={fetcher} writeClipboard={() => Promise.resolve()} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <DevelopersPage client={client} locale="en" canManageKeys={canManageKeys} onOpenApiKeys={onOpenApiKeys} fetcher={fetcher} writeClipboard={() => Promise.resolve()} />
+    </FailureProvider>,
+  );
   await screen.findByText(/^Read responses, start exports/);
   // AWK-90: the bar names the page; the page repeats no title.
   screen.getByRole("heading", { level: 1, name: "Developers hub" });
@@ -102,11 +107,24 @@ describe("Developers hub (AWK-34, W27)", () => {
     expect(screen.getByText("Owners and admins create keys; ask one of them.")).toBeTruthy();
     cleanup();
 
-    const refused = Promise.reject(new ApiError(403, "4bf92f35", "role-not-allowed"));
+    const refused = Promise.reject(new ApiError(403, "0af7651916cd43dd8448eb211c80319c", "role-not-allowed", { code: "role-not-allowed" }));
     refused.catch(() => undefined);
     await shown({ client: fakeClient(refused) });
     fireEvent.click(screen.getByRole("button", { name: "Create a trial key" }));
-    expect(await screen.findByText("Only owners and admins create keys.")).toBeTruthy();
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The trial key was not created");
+    expect(toast.textContent).toContain("Only owners and admins create keys.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+  });
+
+  it("says why the hub did not load", async () => {
+    const client = { ...fakeClient(), openApi: () => Promise.reject(new ApiError(503, "0af7651916cd43dd8448eb211c80319c", "starting")) };
+    render(<DevelopersPage client={client} locale="en" canManageKeys onOpenApiKeys={() => undefined} />);
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("The developer pages did not load");
+    expect(failed.textContent).toContain("Askwerk is starting. Try again in a minute.");
+    expect(failed.textContent).toContain("0AF76519");
   });
 
   it("offers the downloads and SDKs", async () => {

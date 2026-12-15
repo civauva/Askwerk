@@ -2,6 +2,7 @@
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { createContext, Fragment, useContext, useMemo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { HelpButton, useHelpFacts } from "../help/HelpContext";
 import { shellMessages, type ShellMessageKey } from "./messages";
 
 /** Where the page's bar goes: the top of the shell's main area (W39); null outside the shell, e.g. in tests. */
@@ -38,6 +39,8 @@ export function PageBar({ path = [], title, extra, actions, label }: PageBarProp
   const locale = useContext(BarLocale);
   const t = useMemo(() => createTranslator(shellMessages, locale), [locale]);
   const text = (crumb: Crumb) => ("place" in crumb ? t(crumb.place) : crumb.label);
+  // Help says where you are with the same path (W72 B).
+  useHelpFacts("bar", { where: [...path.map(text), title] });
   const bar = (
     <div className="page-bar">
       <nav className="survey-bar__crumbs" aria-label={label ?? t("whereYouAre")}>
@@ -71,6 +74,7 @@ export function PageBar({ path = [], title, extra, actions, label }: PageBarProp
       {extra}
       <span className="page-bar__grow" />
       {actions !== undefined && <div className="page-bar__actions">{actions}</div>}
+      <HelpButton />
     </div>
   );
 

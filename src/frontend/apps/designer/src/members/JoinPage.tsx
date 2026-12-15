@@ -4,6 +4,8 @@ import { createTranslator, type Locale } from "@askwerk/schema";
 import { Skeleton } from "@askwerk/ui";
 import { useEffect, useId, useState } from "react";
 import { AuthLayout } from "../account/AuthLayout";
+import { LoadFailed, reasonOf } from "../shell/failure";
+import { failureMessages } from "../shell/failureMessages";
 import { membersMessages, type MembersMessageKey } from "./messages";
 
 type JoinPageProps = {
@@ -20,7 +22,7 @@ type JoinPageProps = {
   onBack?: () => void;
 };
 
-type Loaded = { kind: "loading" } | { kind: "gone" } | { kind: "failed" } | { kind: "ready"; invitation: InvitationToJoin };
+type Loaded = { kind: "loading" } | { kind: "gone" } | { kind: "failed"; caught: unknown } | { kind: "ready"; invitation: InvitationToJoin };
 
 /** Opening an invitation link (AWK-30, W18 C): a new person sets name and password; an account joins as it is. */
 export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onSignIn, onBack }: JoinPageProps) {
@@ -29,13 +31,14 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<MembersMessageKey | null>(null);
+  // A field's problem by its key; anything else is the caught failure, shown with its reason and reference (W71).
+  const [error, setError] = useState<MembersMessageKey | { caught: unknown } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     members.invitation(token).then(
       (invitation) => setLoaded({ kind: "ready", invitation }),
-      (failure: unknown) => setLoaded(failure instanceof ApiError && failure.status === 410 ? { kind: "gone" } : { kind: "failed" }),
+      (failure: unknown) => setLoaded(failure instanceof ApiError && failure.status === 410 ? { kind: "gone" } : { kind: "failed", caught: failure }),
     );
   }, [members, token]);
 
@@ -53,10 +56,23 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
   }
 
   if (loaded.kind !== "ready") {
+    const why = loaded.kind === "failed" ? reasonOf(loaded.caught, locale) : undefined;
+
     return (
       <AuthLayout {...layout}>
-        <h1>{loaded.kind === "gone" ? t("joinGoneTitle") : t("failed")}</h1>
+        <h1>{loaded.kind === "gone" ? t("joinGoneTitle") : t("joinNotLoaded")}</h1>
         {loaded.kind === "gone" && <p className="auth__lead">{t("joinGoneText")}</p>}
+        {why !== undefined && (
+          <p className="auth__lead" role="alert">
+            {why.text}
+            {why.reference !== undefined && (
+              <>
+                {" "}
+                {createTranslator(failureMessages, locale)("reference")} <code>{why.reference}</code>
+              </>
+            )}
+          </p>
+        )}
         {onBack !== undefined && (
           <div>
             <button type="button" className="auth__button" onClick={onBack}>
@@ -74,7 +90,7 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
     setError(null);
     members.join(token, account).then(onJoined, (failure: unknown) => {
       setBusy(false);
-      setError(failure instanceof ApiError && failure.status === 410 ? "joinGoneTitle" : failure instanceof ApiError && failure.problem.errors?.["password"] !== undefined ? "joinPasswordShort" : "failed");
+      setError(failure instanceof ApiError && failure.status === 410 ? "joinGoneTitle" : failure instanceof ApiError && failure.problem.errors?.["password"] !== undefined ? "joinPasswordShort" : { caught: failure });
     });
   };
 
@@ -85,7 +101,7 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
       {invitation.signedInAs !== null ? (
         <div className="auth__stack">
           <p>{t("joinSignedInAs", { email: invitation.signedInAs })}</p>
-          {error !== null && <p className="auth__error" role="alert">{t(error)}</p>}
+          {error !== null && <JoinError t={t} error={error} locale={locale} />}
           <button type="button" className="auth__button auth__button--primary" disabled={busy} onClick={() => join()}>
             {t("joinButton", { organisation: invitation.organisation })}
           </button>
@@ -113,11 +129,7 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
             }
           }}
         >
-          {error !== null && (
-            <p className="auth__error" role="alert">
-              {t(error)}
-            </p>
-          )}
+          {error !== null && <JoinError t={t} error={error} locale={locale} />}
           <div className="auth__field">
             <label className="auth__label" htmlFor={`${id}-name`}>
               {t("joinName")}
@@ -154,5 +166,16 @@ export function JoinPage({ members, token, locale, onLocaleChange, onJoined, onS
         </form>
       )}
     </AuthLayout>
+  );
+}
+
+/** Why joining failed: a field's problem as it is, anything else with its reason and reference (W71). */
+function JoinError({ t, error, locale }: { t: (key: MembersMessageKey) => string; error: MembersMessageKey | { caught: unknown }; locale: Locale }) {
+  return typeof error === "string" ? (
+    <p className="auth__error" role="alert">
+      {t(error)}
+    </p>
+  ) : (
+    <LoadFailed className="auth__error" title={t("notJoined")} caught={error.caught} locale={locale} />
   );
 }

@@ -4,9 +4,11 @@ import "./designer.css";
 import { ApiError } from "@askwerk/app-client";
 import { checkDefinition, createTranslator, privacyNoticeOf, type Locale, type MotionEffectName, type Translate } from "@askwerk/schema";
 import { Skeleton, Dialog, DialogActions } from "@askwerk/ui";
-import { useCallback, useDeferredValue, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
+import { useCallback, useContext, useDeferredValue, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useShellSlot } from "../shell/AppShell";
+import { HelpContext, useHelpFacts } from "../help/HelpContext";
+import { helpMessages } from "../help/messages";
 import { CommandPalette, type Command } from "./CommandPalette";
 import type { DesignerApi, SurveyDraft } from "./api";
 import { useAutosave } from "./autosave";
@@ -315,6 +317,15 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
     () => checkDefinition(deferredDefinition, draft.published ?? undefined).filter((issue) => issue.code === "translation-missing").length,
     [deferredDefinition, draft.published],
   );
+
+  // Help (AWK-128, W72 B): how many questions, and the texts still to translate as the next step.
+  const helpLocale = useContext(HelpContext)?.locale ?? locale;
+  const ht = createTranslator(helpMessages, helpLocale);
+  const questionCount = state.definition.pages.reduce((sum, page) => sum + page.questions.length, 0);
+  useHelpFacts("page", {
+    state: [questionCount === 1 ? ht("stateQuestionsOne") : ht("stateQuestions", { count: questionCount })],
+    next: missing > 0 ? { text: missing === 1 ? ht("nextMissingOne") : ht("nextMissing", { count: missing }), target: "language", tip: ht("nextMissingTip"), action: ht("showThem") } : null,
+  });
 
   // Until the summary comes, the draft gives the name; edits since the last publish are changes to publish (W17).
   const shown: SurveySummary =

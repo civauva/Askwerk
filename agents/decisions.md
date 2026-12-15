@@ -543,3 +543,12 @@ Owner approval of contract C1 (gap plan AWK-P30, B1). Public: create a draft fro
 - The schema is generated from the C# definition with .NET's `JsonSchemaExporter` (no package), served at /api/v1/schemas/survey.json and committed as `packages/schema/askwerk.schema.json`, kept equal by a snapshot test. A validation of exported definitions against the schema in tests would need a schema validator package; instead the strict reader is tested on the whole definition corpus and the round trip export → create.
 - Alternatives rejected: a separate import endpoint for Askwerk JSON (B3 covers files), JSON Patch on the draft (designer edits stay App API), a weak ETag from the row version (does not survive a backup restore).
 Work item: AWK-125.
+
+## 2026-12-15 — Help in the app from the user guide, no AI (AWK-128)
+Owner approval of W72 as proposed: Help sits at the right end of every page bar and on F1, opens only on a click and is remembered per person; answers come only from the user guide in this step.
+- Content as data: one help entry per page in `docs/user/help/<page>.md` and `.de.md` (purpose, What you can do here, Parts of this page, Questions people ask), the answers in the guide's own articles (`docs/user/*.md`), each `##` section one answer, `<!-- go: <page> -->` for Go there. One source for the guide on GitHub and the help in the app; bundled with `import.meta.glob`, so the help matches the version and works offline. Tests keep every page covered in both languages, EN and DE alike, every Show me target present as `data-help` in the app, every question pointing at a section in the same language.
+- Ask searches the guide in the person's language with word stems and title weight, no index service and no dependency. Facts (where, state, next step) come from the page through a context, not from a second model of the app.
+- Show me rings the control and explains it; it clicks nothing for the person.
+- Vitest's file-system module cache is off for the designer, as for packages/schema: it kept the expanded glob of an unchanged file and missed new help files.
+- Alternatives rejected: an AI answering (owner: later, if at all), a tour that starts by itself, help texts in the message catalogs (not readable as a guide).
+Work item: AWK-128.

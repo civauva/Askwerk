@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError, type ParticipantDetail, type ParticipantEvent, type ParticipantsClient, type ParticipantStatus } from "@askwerk/app-client";
+import { useFailure } from "../shell/failure";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, Dialog } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -63,6 +64,7 @@ function eventText(t: ReturnType<typeof createTranslator<PeopleMessageKey>>, ent
  * next automatic reminder; a reminder now, no more reminders, remove, save.
  */
 export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove, onChanged, readOnly = false }: PersonPanelProps) {
+  const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [person, setPerson] = useState<ParticipantDetail | null>(null);
@@ -73,7 +75,6 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
   const [details, setDetails] = useState<Details>(emptyDetails);
   const [fields, setFields] = useState<[string, string][]>([]);
   const [errors, setErrors] = useState<Partial<Record<"email" | "externalId" | "firstName" | "lastName" | "birthdate", PeopleMessageKey>>>({});
-  const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // Hidden until asked for (AWK-102): the link lets anyone answer as this person.
   const [linkShown, setLinkShown] = useState(false);
@@ -99,7 +100,6 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
 
   const save = () => {
     setErrors({});
-    setNotice(null);
     client
       .change(surveyId, participantId, {
         email,
@@ -112,7 +112,7 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
       .then(
         () => {
           setChanged(true);
-          setNotice(t("changed"));
+          toasts.done(t("changed"));
           onChanged?.();
           void load();
         },
@@ -134,15 +134,15 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
           }
 
           setErrors(next);
-          Object.keys(next).length === 0 && setNotice(t("failed"));
+          Object.keys(next).length === 0 && toasts.fail(t("personNotSaved"), caught);
         },
       );
   };
 
   const remind = () =>
     client.remind(surveyId, { participantIds: [participantId] }).then(
-      (sending) => setNotice(sendingText(t, "reminder", sending)),
-      (caught: unknown) => setNotice(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("noEmail") : t("failed")),
+      (sending) => toasts.done(sendingText(t, "reminder", sending)),
+      (caught: unknown) => toasts.fail(t("notSent"), caught, { reasons: { "email-not-set-up": t("noEmail") } }),
     );
 
   const toggleReminders = () =>
@@ -295,11 +295,6 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
             )}
           </ol>
 
-          {notice !== null && (
-            <p role="status" className="participants__notice">
-              {notice}
-            </p>
-          )}
         </div>
       )}
     </Dialog>

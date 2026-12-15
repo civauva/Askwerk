@@ -36,7 +36,7 @@ export function StatusSection({ t, summary, canEdit, ...actions }: StatusSection
   const current = stepOf[tone];
 
   return (
-    <section id="status" className="survey-settings__section survey-status" aria-labelledby="survey-settings-status" tabIndex={-1}>
+    <section id="status" className="survey-settings__section survey-status" aria-labelledby="survey-settings-status" tabIndex={-1} data-help="settings-status">
       <h3 id="survey-settings-status">{t("statusSection")}</h3>
       <div className="survey-status__card">
         <span className={`survey-status__badge survey-status__badge--${tone}`}>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./participants.css";
-import { ApiError, type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus } from "@askwerk/app-client";
+import { type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, DataGrid, dataGridTexts, Menu, MenuItem, MenuLink, MenuSeparator, type DataGridColumn } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { AddPeopleSheet } from "./AddPeopleSheet";
 import { dayText, fieldLabel, relativeDay, sendingText, whenText } from "./peopleFormat";
 import { Locked } from "../workspace/Locked";
 import { PersonPanel } from "./PersonPanel";
+import { useFailure } from "../shell/failure";
 import { peopleMessages, type PeopleMessageKey } from "./peopleMessages";
 
 type ParticipantsPanelProps = {
@@ -29,6 +30,10 @@ type ParticipantsPanelProps = {
   now?: () => Date;
   /** An archived survey (AWK-95): the people are shown, exported and saved to contacts, but nobody is added, invited or changed. */
   readOnly?: boolean;
+  /** The survey is a draft (W71): the import says so on its first step. */
+  draft?: boolean;
+  /** Opens the survey's Status. */
+  onOpenStatus?: () => void;
 };
 
 /** A page of 50, with ‹ › (W35). */
@@ -57,12 +62,12 @@ function who(item: ParticipantItem): string {
   return item.email || item.name || item.externalId || "";
 }
 
-export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false }: ParticipantsPanelProps) {
+export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false, draft = false, onOpenStatus }: ParticipantsPanelProps) {
+  const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [list, setList] = useState<ParticipantList | null>(null);
   const [failed, setFailed] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState<"typed" | "file" | "contacts" | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -116,11 +121,10 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
     setConfirming(false);
     setGrouping(null);
   };
-  const failure = (error: unknown) => setNotice(error instanceof ApiError && error.problem.code === "email-not-set-up" ? t("noEmail") : t("failed"));
+  const failure = (error: unknown) => toasts.fail(t("notChanged"), error, { reasons: { "email-not-set-up": t("noEmail") } });
   const act = <T,>(action: Promise<T>, done: string | ((result: T) => string), refresh = true) => {
-    setNotice(null);
     action.then((result) => {
-      setNotice(typeof done === "string" ? done : done(result));
+      toasts.done(typeof done === "string" ? done : done(result));
       clearChoice();
       refresh && void reload();
     }, failure);
@@ -248,7 +252,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
         <Menu
           label={t("export")}
           trigger={(props) => (
-            <button type="button" className="participants__button" {...props}>
+            <button type="button" className="participants__button" data-help="participants-export" {...props}>
               {t("export")} ▾
             </button>
           )}
@@ -262,7 +266,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
         <Menu
           label={t("addPeople")}
           trigger={(props) => (
-            <button type="button" className="participants__button participants__button--primary" {...props}>
+            <button type="button" className="participants__button participants__button--primary" data-help="participants-add" {...props}>
               {t("addPeople")} ▾
             </button>
           )}
@@ -283,7 +287,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
       </div>
 
       {list !== null && total > 0 && (
-        <div className={side ? "participants__funnel participants__funnel--side" : "participants__funnel"}>
+        <div className={side ? "participants__funnel participants__funnel--side" : "participants__funnel"} data-help="participants-funnel">
           {funnel.map((step, index) => (
             <div key={index} className="participants__step" data-last={step.last ? "" : undefined}>
               <b>{step.value}</b>
@@ -316,6 +320,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           <input
             type="search"
             className="participants__search"
+            data-help="participants-search"
             aria-label={t("search")}
             placeholder={t("search")}
             value={search}
@@ -324,7 +329,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
               setPage(1);
             }}
           />
-          <span className="participants__chips" role="group" aria-label={t("statuses")}>
+          <span className="participants__chips" role="group" aria-label={t("statuses")} data-help="participants-chips">
             {chips.map(([key, label]) => (
               <button
                 key={label}
@@ -381,11 +386,6 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
         </div>
       )}
 
-      {notice !== null && (
-        <p role="status" className="participants__notice">
-          {notice}
-        </p>
-      )}
       {list !== null && total === 0 && (readOnly ? (
         <p className="participants__muted">{t("none")}</p>
       ) : (
@@ -512,13 +512,15 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           onImportFile={() => setAdding("file")}
           onClose={(done) => {
             setAdding(null);
-            done !== undefined && setNotice(done);
+            done !== undefined && toasts.done(done);
             void reload();
           }}
         />
       )}
       {adding === "file" && (
         <ImportDialog
+          draft={draft}
+          {...(onOpenStatus === undefined ? {} : { onOpenStatus })}
           locale={locale}
           mode="participants"
           contacts={contacts !== undefined}
@@ -532,7 +534,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           }
           onClose={(done) => {
             setAdding(null);
-            done !== undefined && setNotice(done);
+            done !== undefined && toasts.done(done);
             void reload();
           }}
         />
@@ -544,7 +546,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           onInvite={(contactIds) => client.invite(surveyId, { participants: [], contactIds }).then(({ invited }) => t("imported", { count: invited }))}
           onClose={(done) => {
             setAdding(null);
-            done !== undefined && setNotice(done);
+            done !== undefined && toasts.done(done);
             void reload();
           }}
         />
@@ -582,7 +584,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
  */
 function ReminderBar({ t, id, settings, when, onChange }: { t: ReturnType<typeof createTranslator<PeopleMessageKey>>; id: string; settings: AutoReminders; when: (at: string) => string; onChange: (on: boolean, days: number, max: number) => void }) {
   return (
-    <div className="participants__reminders">
+    <div className="participants__reminders" data-help="participants-reminders">
       <button type="button" role="switch" aria-checked={settings.on} aria-labelledby={`${id}-auto`} className="participants__switch" onClick={() => onChange(!settings.on, settings.days, settings.max)} />
       <span className="participants__sentence">
         <b id={`${id}-auto`}>{t("autoReminders")}</b>

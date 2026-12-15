@@ -138,6 +138,29 @@ describe("SetupWizard (M2)", () => {
     expect(client.calls).toContainEqual(["sendTestEmail", { host: "smtp.acme.at", port: 587, userName: "surveys@acme.at", password: "smtp-secret", sender: "Acme Surveys <surveys@acme.at>" }, "anna@acme.at", "en"]);
   });
 
+  it("says why the test email was not sent and why setup did not finish, with the reference (W71)", async () => {
+    const client = new FakeAuthClient();
+    client.sendTestEmail = () => Promise.reject(problem(400, { errors: { smtp: ["smtp-failed"] } }));
+    client.setupAnswers = [problem(500, {})];
+    render(<SetupWizard client={client} locale="en" baseAddress="https://surveys.acme.at" timeZone="Europe/Vienna" onDone={vi.fn()} />);
+    fillAccountAndInstance();
+    type("Organisation name", "Acme GmbH");
+    type("Short name", "acme");
+    next();
+    await screen.findByRole("heading", { name: "Email" });
+    type("SMTP server", "smtp.acme.at");
+
+    fireEvent.click(screen.getByRole("button", { name: "Send test email" }));
+    const test = await screen.findByRole("alert");
+    expect(test.textContent).toContain("The test email was not sent");
+    expect(test.textContent).toContain("The server did not accept the test email. Check host, port and login.");
+    expect(test.textContent).toContain("4BF92F35");
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+
+    expect(await screen.findByText("Askwerk was not set up")).toBeTruthy();
+    expect(screen.getAllByRole("alert")[1]!.textContent).toContain("Askwerk had a problem and saved nothing.");
+  });
+
   it("has no accessibility violations", async () => {
     const { container } = render(<SetupWizard client={new FakeAuthClient()} locale="de" baseAddress="https://surveys.acme.at" timeZone="Europe/Vienna" onDone={vi.fn()} />);
     await act(() => Promise.resolve());

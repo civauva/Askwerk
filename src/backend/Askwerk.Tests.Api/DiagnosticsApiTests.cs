@@ -112,4 +112,46 @@ public sealed class DiagnosticsApiTests(PostgresServer server)
     }
 
     private static long Sum(JsonElement hour, string name) => hour.GetProperty(name).EnumerateArray().Sum(each => each.GetInt64());
+
+    [Fact]
+    public async Task RecentErrors_KeepRefusalsWithTheirCode_FoundByTheReference_ButNotSignedOutOrNotFound()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var (editor, _) = await MembersApiTests.JoinedAsync(factory, owner, "cleo@acme.at", "editor", "Cleo Novak");
+        using var __ = editor;
+        var id = await SurveysApiTests.CreateSurveyAsync(owner, "Customer survey 2027");
+
+        // Adding people to a draft is refused; an empty list is invalid; a missing survey and a stranger are ordinary answers.
+        var refused = await editor.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { new { email = "lena@acme.at", firstName = "Lena", lastName = "Gruber" } }, send = false }, Cancel);
+        var traceId = (await refused.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("traceId").GetString()!;
+        using var empty = new MultipartFormDataContent { { new ByteArrayContent([]), "file", "people.csv" } };
+        var invalid = await editor.PostAsync(Url($"/api/app/surveys/{id}/participants/table"), empty, Cancel);
+        await editor.GetAsync(Url($"/api/app/surveys/{Guid.NewGuid()}"), Cancel);
+        using var stranger = await factory.CreateReadyClientAsync();
+        await stranger.GetAsync(Url("/api/app/surveys"), Cancel);
+
+        var forbidden = await editor.GetAsync(Url("/api/app/installation/diagnostics/errors"), Cancel);
+        var reference = traceId[..8].ToUpperInvariant();
+        var found = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/installation/diagnostics/errors?search={reference}"), Cancel);
+        var all = await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/installation/diagnostics/errors"), Cancel);
+        var byPerson = await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/installation/diagnostics/errors?search=cleo"), Cancel);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        var item = Assert.Single(found.GetProperty("items").EnumerateArray());
+        Assert.Equal("not-published", item.GetProperty("code").GetString());
+        Assert.Equal(409, item.GetProperty("status").GetInt32());
+        Assert.Equal("Participants.Invite", item.GetProperty("action").GetString());
+        Assert.Equal("Customer survey 2027", item.GetProperty("subject").GetString());
+        Assert.Equal("user", item.GetProperty("actorKind").GetString());
+        Assert.Equal("Cleo Novak", item.GetProperty("actor").GetString());
+        Assert.Equal(traceId, item.GetProperty("traceId").GetString());
+
+        // The editor's refusals, newest first: Diagnostics refused (403), the empty list, the draft; not the 404 or the 401.
+        var codes = all.GetProperty("items").EnumerateArray().Select(row => $"{row.GetProperty("status").GetInt32()} {row.GetProperty("code").GetString()}").ToList();
+        Assert.Equal(["403 ", "400 no-rows", "409 not-published"], codes, StringComparer.Ordinal);
+        Assert.Equal(3, byPerson.GetProperty("items").GetArrayLength());
+    }
 }

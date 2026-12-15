@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ConnectionCredentials, ConnectionItem, ConnectionRequest, ConnectionsClient, SurveyList } from "@askwerk/app-client";
+import { ApiError, type ConnectionCredentials, type ConnectionItem, type ConnectionRequest, type ConnectionsClient, type SurveyList } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { ConnectionsPage } from "./ConnectionsPage";
 import { ConnectPage } from "./ConnectPage";
 import { tileOf } from "./parts";
 import { sampleOf } from "./samples";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -69,7 +70,11 @@ const now = () => new Date("2026-10-17T10:00:00Z");
 
 async function list(client = new FakeConnections()) {
   const onNavigate = vi.fn();
-  const view = render(<ConnectionsPage client={client} locale="en" onNavigate={onNavigate} writeClipboard={() => Promise.resolve()} baseUrl="https://surveys.acme.at" now={now} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <ConnectionsPage client={client} locale="en" onNavigate={onNavigate} writeClipboard={() => Promise.resolve()} baseUrl="https://surveys.acme.at" now={now} />
+    </FailureProvider>,
+  );
   await screen.findByRole("list", { name: "Connections" });
 
   return { client, onNavigate, ...view };
@@ -78,7 +83,11 @@ async function list(client = new FakeConnections()) {
 function connect(client = new FakeConnections()) {
   const writeClipboard = vi.fn(() => Promise.resolve());
   const onNavigate = vi.fn();
-  const view = render(<ConnectPage client={client} surveys={{ list: () => Promise.resolve(surveyList) }} locale="en" onNavigate={onNavigate} writeClipboard={writeClipboard} baseUrl="https://surveys.acme.at" now={now} pollMs={20} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <ConnectPage client={client} surveys={{ list: () => Promise.resolve(surveyList) }} locale="en" onNavigate={onNavigate} writeClipboard={writeClipboard} baseUrl="https://surveys.acme.at" now={now} pollMs={20} />
+    </FailureProvider>,
+  );
 
   return { client, writeClipboard, onNavigate, ...view };
 }
@@ -203,6 +212,38 @@ describe("Connections (W36)", () => {
     await waitFor(() => expect(client.calls).toContainEqual(["remove", "c1"]));
     await act(async () => {});
     expect(screen.queryByRole("dialog", { name: "Acme CRM" })).toBeNull();
+  });
+
+  it("says in a toast what failed, why and the reference; a save says it is done (W71)", async () => {
+    const client = new FakeConnections();
+    client.pause = () => Promise.reject(new ApiError(404, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "connection-not-found" }));
+    await list(client);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open: Acme CRM" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Acme CRM" }));
+    fireEvent.click(panel.getByRole("button", { name: "Pause" }));
+    const toast = within(await screen.findByRole("alert"));
+    expect(toast.getByText("The connection was not paused")).toBeTruthy();
+    expect(toast.getByText("The connection no longer exists. Reload the page.")).toBeTruthy();
+    expect(toast.getByText("0AF76519")).toBeTruthy();
+
+    fireEvent.click(panel.getByRole("button", { name: "Save" }));
+    expect(within(await screen.findByRole("status")).getByText("Saved.")).toBeTruthy();
+  });
+
+  it("says why the connections did not load, in place of the list (W71)", async () => {
+    const client = new FakeConnections();
+    client.list = () => Promise.reject(new ApiError(503, "1bc2d3e4f5a6", "msg"));
+    render(
+      <FailureProvider locale="en">
+        <ConnectionsPage client={client} locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} now={now} />
+      </FailureProvider>,
+    );
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("The connections did not load");
+    expect(failed.textContent).toContain("Askwerk is starting. Try again in a minute.");
+    expect(failed.textContent).toContain("1BC2D3E4");
   });
 
   it("closes a connection with its ✕", async () => {

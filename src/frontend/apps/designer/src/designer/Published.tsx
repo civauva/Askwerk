@@ -173,7 +173,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
   return (
     <div className="designer-published">
       {/* The link first, with its QR code beside it (W34): the way most people share. */}
-      <section className="designer-share designer-share--link" aria-labelledby={addressId}>
+      <section className="designer-share designer-share--link" aria-labelledby={addressId} data-help="share-link">
         <div className="designer-share__main">
           <h2 id={addressId} className="designer-share__title">
             {t("linkTitle")}
@@ -193,7 +193,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
               />
             )}
             <code ref={linkText}>{url}</code>
-            <button type="button" className="designer-button" aria-label={t("copyLink", { url })} onClick={() => void copy("link", url)}>
+            <button type="button" className="designer-button" aria-label={t("copyLink", { url })} data-help="share-copy" onClick={() => void copy("link", url)}>
               {copied === "link" ? t("copied") : t("copy")}
             </button>
             <a className="designer-button" href={url} target="_blank" rel="noopener">
@@ -221,13 +221,13 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
         </div>
         <div className="designer-published__qr" aria-label={t("qrCode")} role="group">
           <QrCode value={url} label={t("qrFor", { url })} size={92} />
-          <button type="button" className="designer-button designer-button--small" onClick={() => void qrPng(url).then((png) => png !== null && saveFile(`${code}-qr.png`, png))}>
+          <button type="button" className="designer-button designer-button--small" data-help="share-qr" onClick={() => void qrPng(url).then((png) => png !== null && saveFile(`${code}-qr.png`, png))}>
             {t("downloadQr")}
           </button>
         </div>
       </section>
       {/* Then the other ways, as three equal cards: email, a website, paper. */}
-      <div className="designer-share__ways">
+      <div className="designer-share__ways" data-help="share-ways">
         {participants !== undefined && (
           <section className="designer-share" aria-labelledby={`${addressId}-invite`}>
             <h2 id={`${addressId}-invite`} className="designer-share__title">
@@ -238,7 +238,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
               {people !== null && people.invited > 0 && ` ${t("invitedAnswered", { invited: people.invited, answered: people.answered })}`}
             </p>
             <div>
-              <button type="button" className="designer-button" onClick={() => setInviting(true)}>
+              <button type="button" className="designer-button" data-help="share-invite" onClick={() => setInviting(true)}>
                 {t("invitePeople")}
               </button>
             </div>
@@ -260,7 +260,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
           </h2>
           <p className="designer-published__hint">{t("onWebsiteHint")}</p>
           <div>
-            <button type="button" className="designer-button" onClick={() => setEmbedding(true)}>
+            <button type="button" className="designer-button" data-help="share-embed" onClick={() => setEmbedding(true)}>
               {t("getEmbedCode")}
             </button>
           </div>
@@ -297,7 +297,7 @@ function Addresses({ t, surveyId, title, language, languages = [], links, writeC
               label={t("downloadPdf")}
               alignEnd={false}
               trigger={(props) => (
-                <button type="button" className="designer-button" {...props}>
+                <button type="button" className="designer-button" data-help="share-pdf" {...props}>
                   {t("downloadPdf")} <span aria-hidden="true">▾</span>
                 </button>
               )}

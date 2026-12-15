@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Theme
+
+How this survey looks on the web, in its invitation emails and as a PDF. Pick a theme, then change what you like; changes are saved by themselves.
+
+## What you can do here
+
+- [Pick a theme](#survey-look-gallery): **Choose from gallery** shows every theme with this survey's first question; click one to use it.
+- [Change colour, type and shape](#survey-look-style): The **Style** tab holds **Accent colour**, **Type**, **Shape**, **Background** and **Density**.
+- [Check that it reads well](#survey-look-checks): The line under the settings says **Readable everywhere**, or names what is hard to read.
+- [Save it for the organisation](#survey-look-more): **⋯** → **Save as our organisation's theme** makes it available to every survey under a name.
+
+## Parts of this page
+
+- [Theme in use](#survey-look-current): The theme's name and how many things you changed for this survey.
+- [Theme settings](#survey-look-side): **Style** for the usual choices; **Parts**, **Pages** and **Email & PDF** for every detail.
+
+## Questions people ask
+
+- [How do I pick a theme?](../theme.md#choose-a-theme)
+- [How do I change one part of the look?](../theme.md#change-colours-fonts-and-shapes)
+- [Why is my theme not saved?](../theme.md#why-is-my-theme-not-saved)
+- [Why does my survey follow a kit's theme?](../theme.md#a-survey-made-from-a-kit)

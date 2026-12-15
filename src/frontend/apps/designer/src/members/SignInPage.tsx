@@ -3,10 +3,11 @@ import "../designer/designer.css";
 import "./members.css";
 import { ApiError, type DirectoryTest, type MappedRole, type SignInSettings, type SignInSettingsChange, type SignInSettingsClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, Field, Notice, RadioGroup, Switch } from "@askwerk/ui";
+import { ComboBox, Field, RadioGroup, Switch } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { signInMessages, type SignInMessageKey } from "./signInMessages";
 import { PageBar } from "../shell/PageBar";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: SignInMessageKey, values?: Record<string, string | number>) => string;
 type Draft = SignInSettingsChange;
@@ -22,9 +23,9 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
   const t: T = useMemo(() => createTranslator(signInMessages, locale), [locale]);
   const [saved, setSaved] = useState<SignInSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [state, setState] = useState<"loading" | "loaded" | "refused" | "failed">("loading");
+  const { fail, done } = useFailure();
+  const [state, setState] = useState<"loading" | "loaded" | "refused" | { failed: unknown }>("loading");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<"saved" | "failed" | null>(null);
   const id = useId();
 
   useEffect(() => {
@@ -34,15 +35,15 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         setDraft({ ...settings, oidcClientSecret: null, ldapBindPassword: null });
         setState("loaded");
       },
-      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 403 ? "refused" : "failed"),
+      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 403 ? "refused" : { failed: failure }),
     );
   }, [client]);
 
-  if (state === "refused" || state === "failed") {
+  if (state === "refused" || typeof state === "object") {
     return (
       <main className="members sign-in-settings" lang={locale}>
         <PageBar path={[{ place: "administration" }]} title={t("title")} />
-        <p role="alert">{t(state === "refused" ? "notAllowed" : "failed")}</p>
+        {state === "refused" ? <p role="alert">{t("notAllowed")}</p> : <LoadFailed title={t("notLoaded")} caught={state.failed} locale={locale} />}
       </main>
     );
   }
@@ -62,7 +63,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
       (settings) => {
         setSaved(settings);
         setDraft({ ...settings, oidcClientSecret: null, ldapBindPassword: null });
-        setNotice("saved");
+        done(t("saved"));
       },
       (failure: unknown) => {
         const fields = failure instanceof ApiError ? failure.problem.errors : undefined;
@@ -70,7 +71,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         if (fields !== undefined) {
           setErrors(Object.fromEntries(Object.entries(fields).map(([field, codes]) => [field.charAt(0).toLowerCase() + field.slice(1), codes[0] ?? "failed"])));
         } else {
-          setNotice("failed");
+          fail(t("notSaved"), failure);
         }
       },
     );
@@ -83,7 +84,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
       <PageBar path={[{ place: "administration" }]} title={t("title")} />
       <p className="members__lead">{t("intro")}</p>
 
-      <section className="sign-in-settings__section">
+      <section className="sign-in-settings__section" data-help="sign-in-accounts">
         <Switch label={<span>{t("accounts")}</span>} checked disabled onChange={() => undefined} />
         <p className="members__muted">{t("accountsHint")}</p>
       </section>
@@ -94,7 +95,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         </p>
       )}
 
-      <section className="sign-in-settings__section">
+      <section className="sign-in-settings__section" data-help="sign-in-handover">
         <Switch label={<span>{t("handover")}</span>} checked={draft.handoverEnabled} onChange={(on) => change({ handoverEnabled: on })} />
         <p className="members__muted">{t("handoverHint")}</p>
         {draft.handoverEnabled && (
@@ -118,7 +119,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         )}
       </section>
 
-      <section className="sign-in-settings__section">
+      <section className="sign-in-settings__section" data-help="sign-in-oidc">
         <Switch label={<span>{t("oidc")}</span>} checked={draft.oidcEnabled} onChange={(on) => change({ oidcEnabled: on })} />
         <p className="members__muted">{t("oidcHint")}</p>
         {draft.oidcEnabled && (
@@ -141,7 +142,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         )}
       </section>
 
-      <section className="sign-in-settings__section">
+      <section className="sign-in-settings__section" data-help="sign-in-ldap">
         <Switch label={<span>{t("ldap")}</span>} checked={draft.ldapEnabled} onChange={(on) => change({ ldapEnabled: on })} />
         <p className="members__muted">{t("ldapHint")}</p>
         {draft.ldapEnabled && (
@@ -197,7 +198,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
         )}
       </section>
 
-      <section className="sign-in-settings__section">
+      <section className="sign-in-settings__section" data-help="sign-in-provisioning">
         <Switch label={<span>{t("provisioning")}</span>} checked={draft.provisioningEnabled} onChange={(on) => change({ provisioningEnabled: on })} />
         <p className="members__muted">{t("provisioningHint")}</p>
         {draft.provisioningEnabled && (
@@ -210,7 +211,7 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
       </section>
 
       {(draft.handoverEnabled || draft.oidcEnabled || draft.ldapEnabled) && (
-        <section className="sign-in-settings__section">
+        <section className="sign-in-settings__section" data-help="sign-in-roles">
           <h2>{t("roles")}</h2>
           <p className="members__muted">{t("rolesHint")}</p>
           {errorOf("roleRules") !== undefined && <p role="alert" className="members__error">{errorOf("roleRules")}</p>}
@@ -260,15 +261,10 @@ export function SignInPage({ client, locale, writeClipboard = (text) => navigato
       )}
 
       <div className="sign-in-settings__actions">
-        <button type="button" className="designer-button designer-button--primary" onClick={save}>
+        <button type="button" className="designer-button designer-button--primary" data-help="sign-in-save" onClick={save}>
           {t("save")}
         </button>
       </div>
-      {notice !== null && (
-        <Notice kind={notice === "saved" ? "done" : "error"} onClose={() => setNotice(null)} closeLabel={t("close")}>
-          {t(notice)}
-        </Notice>
-      )}
     </main>
   );
 }
@@ -299,6 +295,7 @@ function Copyable({ label, value, t, writeClipboard }: { label: string; value: s
 
 /** "Test connection" with a test person: what the saved settings find, and the role they would give. */
 function DirectoryCheck({ t, client }: { t: T; client: SignInSettingsClient }) {
+  const { fail } = useFailure();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [result, setResult] = useState<DirectoryTest | null>(null);
@@ -309,7 +306,7 @@ function DirectoryCheck({ t, client }: { t: T; client: SignInSettingsClient }) {
       <div className="sign-in-settings__check-row">
         <input className="designer-input" aria-label={t("ldapTestUser")} placeholder={t("ldapTestUser")} value={username} onChange={(event) => setUsername(event.target.value)} />
         <input className="designer-input" type="password" autoComplete="off" aria-label={t("ldapTestPassword")} placeholder={t("ldapTestPassword")} value={password} onChange={(event) => setPassword(event.target.value)} />
-        <button type="button" className="designer-button designer-button--quiet" onClick={() => void client.testDirectory(username, password).then(setResult, () => setResult({ ok: false, problem: "directory-unreachable", email: null, name: null, groups: [], role: null }))}>
+        <button type="button" className="designer-button designer-button--quiet" onClick={() => void client.testDirectory(username, password).then(setResult, (failure: unknown) => (setResult(null), fail(t("testNotRun"), failure)))}>
           {t("ldapTestRun")}
         </button>
       </div>

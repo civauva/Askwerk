@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type ParticipantCheck, type ParticipantInput, type PeopleTable } from "@askwerk/app-client";
+import { type ParticipantCheck, type ParticipantInput, type PeopleTable } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, Dialog } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
+import { useFailure } from "../shell/failure";
 import { peopleMessages, type PeopleMessageKey } from "./peopleMessages";
 
 type Target = PeopleTable["guesses"][number] | "skip";
@@ -24,6 +25,10 @@ type ImportDialogProps = {
   /** Imports the people; resolves with what to tell the user. */
   onImport: (people: readonly ParticipantInput[], choice: ImportChoice) => Promise<string>;
   onClose: (notice?: string) => void;
+  /** The survey is a draft (W71): people can be added once it is published, so the first step says so. */
+  draft?: boolean;
+  /** Opens the survey's Status, for a draft. */
+  onOpenStatus?: () => void;
 };
 
 const address = /^[^@\s<>",;]+@[^@\s<>",;]+\.[a-z]{2,}$/i;
@@ -33,14 +38,15 @@ const address = /^[^@\s<>",;]+@[^@\s<>",;]+\.[a-z]{2,}$/i;
  * (Askwerk guesses, extra columns become fields), what the check found and, for a survey, whether to send now and
  * keep them in Contacts.
  */
-export function ImportDialog({ locale, mode, read, check, knownFields = [], contacts = true, onImport, onClose }: ImportDialogProps) {
+export function ImportDialog({ locale, mode, read, check, knownFields = [], contacts = true, onImport, onClose, draft = false, onOpenStatus }: ImportDialogProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
+  const { fail } = useFailure();
+  const toStatus = onOpenStatus === undefined ? {} : { "not-published": { label: t("goToStatus"), onSelect: () => (onClose(), onOpenStatus()) } };
   const id = useId();
   const [table, setTable] = useState<PeopleTable | null>(null);
   const [targets, setTargets] = useState<Target[]>([]);
   const [pasted, setPasted] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState<ParticipantCheck | null>(null);
   const [showInvalid, setShowInvalid] = useState(false);
   const [sendNow, setSendNow] = useState(true);
@@ -50,7 +56,6 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
 
   const load = (source: File | string) => {
     setBusy(true);
-    setError(null);
     read(source).then(
       (read) => {
         setTable(read);
@@ -59,8 +64,7 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
         setBusy(false);
       },
       (caught: unknown) => {
-        const code = caught instanceof ApiError ? caught.problem.errors?.file?.[0] : undefined;
-        setError(code === "file-too-large" ? t("tooLarge") : code === "no-rows" ? t("noRows") : t("failed"));
+        fail(t("notRead"), caught, { reasons: { "file-too-large": t("tooLarge"), "no-rows": t("noRows") } });
         setBusy(false);
       },
     );
@@ -123,7 +127,7 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
       () =>
         check(everyone).then(
           (result) => current && setChecked(result),
-          () => current && setError(t("failed")),
+          (caught: unknown) => current && fail(t("checkNotRun"), caught),
         ),
       150,
     );
@@ -142,9 +146,9 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
     }
 
     setBusy(true);
-    setError(null);
     onImport(checked.participants, { sendNow, saveToContacts: keepInContacts, group: group.trim(), fileName: table?.fileName ?? null }).then(onClose, (caught: unknown) => {
-      setError(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("noEmail") : t("failed"));
+      // The dialog stays on this step with the columns kept, so after the fix one click imports.
+      fail(mode === "contacts" ? t("contactsNotImported") : t("notImported"), caught, { reasons: { "email-not-set-up": t("noEmail"), "not-published": t("importDraft") }, actions: toStatus });
       setBusy(false);
     });
   };
@@ -224,6 +228,16 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
       }
       footer={footer}
     >
+      {table === null && draft && mode === "participants" && (
+        <p className="import-draft" role="note">
+          {t("draftNotice")}
+          {onOpenStatus !== undefined && (
+            <button type="button" className="participants__button" onClick={() => (onClose(), onOpenStatus())}>
+              {t("goToStatus")}
+            </button>
+          )}
+        </p>
+      )}
       {table === null && (
         <div className="import-file">
           <label className="participants__button import-file__choose">
@@ -377,11 +391,6 @@ export function ImportDialog({ locale, mode, read, check, knownFields = [], cont
         </div>
       )}
 
-      {error !== null && (
-        <p className="designer-error" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
   );
 }

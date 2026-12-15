@@ -442,6 +442,26 @@
   min-width: 0;
 }
 
+/* Help open (AWK-128, W72 B): a third column; the page moves over and stays usable. */
+.shell--help {
+  grid-template-columns: 232px minmax(0, 1fr) 384px;
+}
+
+/* A narrower window: Help lies over the page's right side instead. */
+@media (max-width: 1180px) {
+  .shell--help {
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+
+  .shell--help .help-panel {
+    position: fixed;
+    right: 0;
+    z-index: 40;
+    width: 384px;
+    box-shadow: -6px 0 18px rgb(0 0 0 / 12%);
+  }
+}
+
 /* The page's bar (W39): filled by the page, empty (and gone) inside a survey, whose own bar is the same. */
 .shell-bar {
   position: sticky;
@@ -511,8 +531,14 @@
 
 /* Phones: the sidebar is a drawer behind a menu button. */
 @media (max-width: 760px) {
+  /* Help covers the screen on a phone (W72). */
+  .shell--help .help-panel {
+    width: 100%;
+  }
+
   /* The top bar keeps its height; the page takes the rest, so a short page leaves no band above its bar (AWK-99). */
-  .shell {
+  .shell,
+  .shell--help {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
@@ -669,6 +695,11 @@
   align-items: baseline;
   gap: 10px;
   min-width: 0;
+}
+
+/* When the bar is short of room (a narrow window, Help open), the path gives way: the names end in "…" (AWK-128). */
+.survey-bar > .survey-bar__crumbs {
+  flex: 0 1 auto;
 }
 
 .survey-bar__crumb {

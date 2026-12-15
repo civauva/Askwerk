@@ -425,6 +425,8 @@ export function DataGrid<Row>({
             <tr aria-rowindex={1}>
               {selection !== undefined && (
                 <th scope="col" className="aw-grid__cell aw-grid__cell--check">
+                  {/* While the rows load there is no checkbox yet; the column still has a name (axe: empty-table-header). */}
+                  {rows === null && <span className="aw-visually-hidden">{texts.selectPage}</span>}
                   {rows !== null && (
                   <Checkbox
                     label={texts.selectPage}

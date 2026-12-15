@@ -9,6 +9,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { membersMessages, type MembersMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
 import { formatTag } from "../shell/dates";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: MembersMessageKey, values?: Record<string, string | number>) => string;
 
@@ -40,13 +41,12 @@ type MembersPageProps = {
  */
 export function MembersPage({ client, locale, organisation, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), partner, isPartner = false, onPartnershipEnded }: MembersPageProps) {
   const t: T = useMemo(() => createTranslator(membersMessages, locale), [locale]);
+  const { fail, done } = useFailure();
   const [page, setPage] = useState<Page | null>(null);
-  const [state, setState] = useState<"loaded" | "failed" | "refused">("loaded");
+  const [state, setState] = useState<"loaded" | "refused" | { failed: unknown }>("loaded");
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
   const [revoking, setRevoking] = useState<MemberInvitation | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const day = new Intl.DateTimeFormat(formatTag(locale), { month: "short", day: "numeric", ...(timeZone === undefined ? {} : { timeZone }) });
   const [team, setTeam] = useState<PartnerTeam | null>(null);
   const [editingAccess, setEditingAccess] = useState<PartnerTeamMember | null>(null);
@@ -66,7 +66,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
         setPage(answer);
         setState("loaded");
       },
-      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 403 ? "refused" : "failed"),
+      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 403 ? "refused" : { failed: failure }),
     );
 
   // Loads once per client; reload is recreated on every render.
@@ -74,14 +74,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
     void reload();
   }, [client]);
 
-  const act = (work: Promise<unknown>) =>
-    work.then(
-      () => {
-        setError(null);
-        return reload();
-      },
-      (failure: unknown) => setError(failure instanceof ApiError && (failure.problem as { code?: string }).code === "last-owner" ? t("lastOwner") : t("failed")),
-    );
+  const act = (work: Promise<unknown>, title: string) => work.then(reload, (failure: unknown) => fail(title, failure, { reasons: { "last-owner": t("lastOwner") } }));
 
   const mayManage = (role: MemberRole) => page !== null && (page.canManageOwners || role !== "owner");
   const lastSignIn = (member: Member) => {
@@ -110,7 +103,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
         ) : member.you || !mayManage(member.role) ? (
           <span className="members__role">{t(roleKey(member.role))}</span>
         ) : (
-          <RoleChoice t={t} member={member} canManageOwners={page?.canManageOwners ?? false} onChange={(role) => void act(client.changeRole(member.id, role))} />
+          <RoleChoice t={t} member={member} canManageOwners={page?.canManageOwners ?? false} onChange={(role) => void act(client.changeRole(member.id, role), t("roleNotChanged"))} />
         ),
     },
     ...(team === null
@@ -176,7 +169,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
         path={[{ place: "administration" }]}
         title={t("title")}
         actions={
-          <button type="button" className="designer-button designer-button--primary members__invite" onClick={() => setInviting(true)}>
+          <button type="button" className="designer-button designer-button--primary members__invite" data-help="members-invite" onClick={() => setInviting(true)}>
             {t("invite")}
           </button>
         }
@@ -184,22 +177,12 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
       <div className="members__head">
         <div>
           {page !== null && (
-            <p className="members__lead">
+            <p className="members__lead" data-help="members-counts">
               {open === 0 ? t("countsNoInvitation", { members: count }) : open === 1 ? t("countsOneInvitation", { members: count }) : t("counts", { members: count, invitations: open })}
             </p>
           )}
         </div>
       </div>
-      {notice !== null && (
-        <p className="members__notice" role="status">
-          {notice}
-        </p>
-      )}
-      {error !== null && (
-        <p className="members__error" role="alert">
-          {error}
-        </p>
-      )}
       {page?.partner != null && (
         <div className="partner-end">
           <p>{t("supportedBy", { partner: page.partner.name })}</p>
@@ -211,17 +194,17 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
         </div>
       )}
       {team !== null && <p className="members__muted">{t("teamLead")}</p>}
-      <DataGrid
-        label={t("members")}
-        columns={columns}
-        rows={page?.members ?? null}
-        rowKey={(member) => member.id}
-        empty={null}
-        error={state === "failed"}
-        onRetry={() => void reload()}
-        texts={dataGridTexts(locale === "de" ? "de" : "en")}
-      />
-      <details className="members__roles">
+      {typeof state === "object" && page === null ? (
+        <div className="members__failed">
+          <LoadFailed title={t("notLoaded")} caught={state.failed} locale={locale} />
+          <button type="button" className="designer-button designer-button--quiet" onClick={() => void reload()}>
+            {dataGridTexts(locale === "de" ? "de" : "en").retry}
+          </button>
+        </div>
+      ) : (
+        <DataGrid label={t("members")} columns={columns} rows={page?.members ?? null} rowKey={(member) => member.id} empty={null} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      )}
+      <details className="members__roles" data-help="members-roles">
         <summary>{t("rolesExplained")}</summary>
         <dl>
           {roles.map((role) => (
@@ -240,8 +223,8 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
           canManageOwners={page.canManageOwners}
           day={day}
           now={now}
-          onCopy={(invitation) => client.link(invitation.id).then(writeClipboard)}
-          onSendAgain={(invitation) => void act(client.sendAgain(invitation.id))}
+          onCopy={(invitation) => client.link(invitation.id).then(writeClipboard).catch((failure: unknown) => (fail(t("linkNotCopied"), failure), Promise.reject(failure)))}
+          onSendAgain={(invitation) => void act(client.sendAgain(invitation.id), t("notSentAgain"))}
           onRevoke={setRevoking}
         />
       )}
@@ -256,7 +239,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
             setInviting(false);
 
             if (invited !== undefined && invited.sent) {
-              setNotice(invited.invitations.length === 1 ? t("invitedSentOne") : t("invitedSent", { count: invited.invitations.length }));
+              done(invited.invitations.length === 1 ? t("invitedSentOne") : t("invitedSent", { count: invited.invitations.length }));
             }
 
             void reload();
@@ -276,9 +259,9 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
                 setEnding(false);
                 onPartnershipEnded?.();
               },
-              () => {
+              (failure: unknown) => {
                 setEnding(false);
-                setError(t("endFailed"));
+                fail(t("endFailed"), failure);
               },
             )
           }
@@ -308,7 +291,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
           onConfirm={() => {
             const invitation = revoking;
             setRevoking(null);
-            void act(client.revoke(invitation.id));
+            void act(client.revoke(invitation.id), t("notRevoked"));
           }}
         />
       )}
@@ -325,7 +308,7 @@ export function MembersPage({ client, locale, organisation, writeClipboard = (te
               onClick={() => {
                 const member = removing;
                 setRemoving(null);
-                void act(client.remove(member.id));
+                void act(client.remove(member.id), t("notRemoved"));
               }}
             >
               {t("remove")}
@@ -348,8 +331,8 @@ function AccessDialog({ t, member, customers, onCancel, onSave }: { t: T; member
   const [mode, setMode] = useState(member.mode);
   const [role, setRole] = useState<CustomerRole>(member.role ?? "editor");
   const [exceptions, setExceptions] = useState<{ customerId: string; role: CustomerRole | "none" }[]>(member.exceptions.map(({ customerId, role: each }) => ({ customerId, role: each })));
+  const { fail } = useFailure();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const unused = customers.filter((customer) => !exceptions.some((exception) => exception.customerId === customer.id));
   const roleOptions = [...customerRoles.map((each) => ({ value: each, label: t(roleKey(each)) })), ...(mode === "all" ? [{ value: "none", label: t("noAccess") }] : [])];
   const nameOf = (customerId: string) => customers.find((customer) => customer.id === customerId)?.name ?? "";
@@ -361,10 +344,9 @@ function AccessDialog({ t, member, customers, onCancel, onSave }: { t: T; member
         onSubmit={(event) => {
           event.preventDefault();
           setBusy(true);
-          setFailed(false);
-          onSave({ mode, role: mode === "all" ? role : null, exceptions: mode === "chosen" ? exceptions.filter((exception) => exception.role !== "none") : exceptions }).catch(() => {
+          onSave({ mode, role: mode === "all" ? role : null, exceptions: mode === "chosen" ? exceptions.filter((exception) => exception.role !== "none") : exceptions }).catch((failure: unknown) => {
             setBusy(false);
-            setFailed(true);
+            fail(t("accessNotSaved"), failure);
           });
         }}
       >
@@ -420,7 +402,6 @@ function AccessDialog({ t, member, customers, onCancel, onSave }: { t: T; member
             />
           </div>
         )}
-        {failed && <p className="designer-error">{t("failed")}</p>}
         <DialogActions>
           <button type="button" className="designer-button designer-button--quiet" onClick={onCancel}>
             {t("cancel")}
@@ -439,7 +420,7 @@ function RoleChoice({ t, member, canManageOwners, onChange }: { t: T; member: Me
   const choices = roles.filter((role) => canManageOwners || role !== "owner");
 
   return (
-    <span className="members__choice">
+    <span className="members__choice" data-help="members-role">
       <span id={id} className="members__hidden">
         {t("roleOf", { name: member.name })}
       </span>
@@ -485,7 +466,7 @@ function Invitations({
   };
 
   return (
-    <section className="members__invitations" aria-labelledby={headingId}>
+    <section className="members__invitations" aria-labelledby={headingId} data-help="members-invitations">
       <h2 id={headingId}>{t("invitations")}</h2>
       <ul>
         {invitations.map((invitation) => (
@@ -540,8 +521,8 @@ function InviteDialog({
   const id = useId();
   const [text, setText] = useState("");
   const [role, setRole] = useState<MemberRole>("editor");
+  const { fail } = useFailure();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [links, setLinks] = useState<Invited | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -567,12 +548,11 @@ function InviteDialog({
           onSubmit={(event) => {
             event.preventDefault();
             setBusy(true);
-            setFailed(false);
             client.invite(fresh, role).then(
               (invited) => (invited.sent ? onClose(invited) : setLinks(invited)),
-              () => {
+              (failure: unknown) => {
                 setBusy(false);
-                setFailed(true);
+                fail(t("notInvited"), failure, { reasons: { "last-owner": t("lastOwner") } });
               },
             );
           }}
@@ -590,7 +570,6 @@ function InviteDialog({
             <span className="members__muted">{t(hintKey(role))}</span>
           </div>
           <p className="members__muted">{t("inviteValid")}</p>
-          {failed && <p className="designer-error">{t("failed")}</p>}
           <div className="designer-row">
             <button type="button" className="designer-button designer-button--quiet" onClick={() => onClose()}>
               {t("cancel")}

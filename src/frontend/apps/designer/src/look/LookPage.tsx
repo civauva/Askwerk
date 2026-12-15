@@ -87,7 +87,7 @@ export function LookPage({ client, locale, saveDelayMs = 600, initialThemeId = n
         </p>
       ) : (
         themes.length > 0 && (
-          <nav className="look-list" aria-label={t("themes")} ref={list}>
+          <nav className="look-list" aria-label={t("themes")} ref={list} data-help="themes-list">
             {themes.map((theme) => (
               <button
                 key={theme.id}
@@ -118,7 +118,7 @@ export function LookPage({ client, locale, saveDelayMs = 600, initialThemeId = n
                 )}
               </button>
             ))}
-            <button type="button" className="look-list__new" onClick={() => setChoosing(true)}>
+            <button type="button" className="look-list__new" data-help="new-theme" onClick={() => setChoosing(true)}>
               {t("newTheme")}
             </button>
           </nav>
@@ -220,7 +220,7 @@ function PartnerTheme({ t, theme, head, logoUrl, onCopy }: { t: T; theme: Theme;
 
 function Presets({ t, locale, empty, onPick, onCancel }: { t: T; locale: Locale; empty: boolean; onPick: (id: string) => void; onCancel: (() => void) | undefined }) {
   return (
-    <section className="look-presets" aria-labelledby="look-presets-title">
+    <section className="look-presets" aria-labelledby="look-presets-title" data-help="theme-presets">
       {empty && <p className="look-empty">{t("noTheme")}</p>}
       <h2 id="look-presets-title">{t("startFrom")}</h2>
       <div className="look-presets__grid">
@@ -343,7 +343,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
     <>
       <div className="look-side" ref={side}>
         {head}
-        <section className="look-editor" aria-label={t("theme")}>
+        <section className="look-editor" aria-label={t("theme")} data-help="theme-editor">
           <div className="look-field">
             <label htmlFor="look-name">{t("name")}</label>
             <input id="look-name" className="look-input" value={name} onChange={(event) => setName(event.target.value)} />
@@ -384,7 +384,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
               </p>
             </div>
           )}
-          <button type="button" className="look-more" aria-expanded={more} onClick={() => setMore((current) => !current)}>
+          <button type="button" className="look-more" data-help="theme-more" aria-expanded={more} onClick={() => setMore((current) => !current)}>
             {more ? t("less") : t("more")} <span aria-hidden="true">{more ? "▴" : "▾"}</span>
           </button>
           {more && <More t={t} tokens={tokens} setColours={setColours} set={set} upload={upload} />}
@@ -402,16 +402,16 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
             {theme.isDefault ? (
               <>
                 <p className="look-note">{t("isDefault")}</p>
-                <button type="button" className="look-button" onClick={() => void client.removeDefault(theme.id).then(() => onMadeDefault(false))}>
+                <button type="button" className="look-button" data-help="theme-default" onClick={() => void client.removeDefault(theme.id).then(() => onMadeDefault(false))}>
                   {t("noDefault")}
                 </button>
               </>
             ) : (
-              <button type="button" className="look-button" onClick={() => void client.makeDefault(theme.id).then(() => onMadeDefault(true))}>
+              <button type="button" className="look-button" data-help="theme-default" onClick={() => void client.makeDefault(theme.id).then(() => onMadeDefault(true))}>
                 {t("makeDefault")}
               </button>
             )}
-            <button type="button" className="look-link" ref={deleteButton} onClick={() => setConfirmDelete(true)}>
+            <button type="button" className="look-link" ref={deleteButton} data-help="theme-delete" onClick={() => setConfirmDelete(true)}>
               {t("delete")}
             </button>
           </div>
@@ -435,7 +435,7 @@ function Editor({ t, locale, client, theme, head, saveDelayMs, onSaved, onMadeDe
           )}
         </section>
       </div>
-      <section className="look-stage" aria-label={t("preview")}>
+      <section className="look-stage" aria-label={t("preview")} data-help="theme-preview">
         <ZoomBox
           texts={{ zoom: t("zoom"), zoomIn: t("zoomIn"), zoomOut: t("zoomOut"), fit: t("fit") }}
           bar={<DeviceSwitch label={t("width")} texts={{ phone: t("phone"), tablet: t("tablet"), desktop: t("desktop") }} value={device} onChange={setDevice} />}

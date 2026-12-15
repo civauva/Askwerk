@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./developers.css";
-import { ApiError, type DevelopersClient, type DevelopersInfo, type TrialKey } from "@askwerk/app-client";
+import { type DevelopersClient, type DevelopersInfo, type TrialKey } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ConfirmDialog } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -9,6 +9,7 @@ import { Markdown } from "./markdown";
 import { developersMessages, type DevelopersMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
 import { formatTag } from "../shell/dates";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: DevelopersMessageKey, values?: Record<string, string | number>) => string;
 
@@ -90,14 +91,14 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
   const t: T = useMemo(() => createTranslator(developersMessages, locale), [locale]);
   const [info, setInfo] = useState<DevelopersInfo | null>(null);
   const [operations, setOperations] = useState<Operation[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { fail, done } = useFailure();
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [view, setView] = useState<View>(initialGuide !== null && guides.some((guide) => guide.id === initialGuide) ? { kind: "guide", id: initialGuide } : { kind: "start" });
   const [trial, setTrial] = useState<TrialKey | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    client.info().then(setInfo, () => setFailed(true));
-    client.openApi().then((document) => setOperations(operationsOf(document)), () => setFailed(true));
+    client.info().then(setInfo, (caught: unknown) => setFailed({ caught }));
+    client.openApi().then((document) => setOperations(operationsOf(document)), (caught: unknown) => setFailed({ caught }));
   }, [client]);
 
   const areas = useMemo(() => [...new Set((operations ?? []).map((operation) => operation.area))], [operations]);
@@ -108,15 +109,15 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
         setTrial(created);
         setView({ kind: "reference", area: areas.includes("Surveys") ? "Surveys" : (areas[0] ?? "Surveys") });
       },
-      (error: unknown) => setNotice(error instanceof ApiError && error.status === 403 ? t("notAllowed") : t("failed")),
+      (caught: unknown) => fail(t("trialNotCreated"), caught, { reasons: { "role-not-allowed": t("notAllowed") } }),
     );
 
-  const copy = (text: string) => void writeClipboard(text).then(() => setNotice(t("copied")), () => undefined);
+  const copy = (text: string) => void writeClipboard(text).then(() => done(t("copied")), () => undefined);
 
-  if (failed && info === null) {
+  if (failed !== null && (info === null || operations === null)) {
     return (
       <main className="dev" aria-label={t("hub")}>
-        <p role="alert">{t("failed")}</p>
+        <LoadFailed title={t("failed")} caught={failed.caught} locale={locale} />
       </main>
     );
   }
@@ -133,7 +134,6 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
       onClick={(event) => {
         event.preventDefault();
         setView(target);
-        setNotice(null);
       }}
     >
       {label}
@@ -143,7 +143,7 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
   return (
     <div className="dev">
       <PageBar path={[{ place: "administration" }]} title={t("hub")} />
-      <nav className="dev-side" aria-label={t("hub")}>
+      <nav className="dev-side" aria-label={t("hub")} data-help="developers-nav">
         {link({ kind: "start" }, t("start"), view.kind === "start")}
         <h2 className="dev-side__head">{t("guidesNav")}</h2>
         {guides.map((guide) => link({ kind: "guide", id: guide.id }, t(guide.title), view.kind === "guide" && view.id === guide.id))}
@@ -175,11 +175,6 @@ export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, o
         )}
       </nav>
       <main className="dev-main" aria-label={t("hub")}>
-        {notice !== null && (
-          <p className="dev-notice" role="status">
-            {notice}
-          </p>
-        )}
         {view.kind === "start" && (
           <Start t={t} info={info} canManageKeys={canManageKeys} postmanUrl={client.postmanUrl} openApiUrl={client.openApiUrl} onCopy={copy} onTrial={() => void createTrial()} onTryIt={() => setView({ kind: "reference", area: areas[0] ?? "" })} onGuide={(id) => setView({ kind: "guide", id })} />
         )}
@@ -222,7 +217,7 @@ function Start({
   return (
     <>
       <p className="dev-lead">{t("lead")}</p>
-      <div className="dev-base">
+      <div className="dev-base" data-help="developers-base-url">
         <span className="dev-label">{t("baseUrl")}</span>
         <code>{info.apiUrl}</code>
         <button type="button" className="dev-button" onClick={() => onCopy(info.apiUrl)}>
@@ -236,7 +231,7 @@ function Start({
         </a>
       </div>
       <h2 className="dev-h2">{t("firstCall")}</h2>
-      <ol className="dev-steps">
+      <ol className="dev-steps" data-help="developers-first-call">
         <li className="dev-card">
           <b>{t("stepKey")}</b>
           <span className="dev-muted">{canManageKeys ? t("stepKeyText") : t("stepKeyOther")}</span>
@@ -263,7 +258,7 @@ function Start({
         </li>
       </ol>
       <h2 className="dev-h2">{t("fit")}</h2>
-      <ul className="dev-guides">
+      <ul className="dev-guides" data-help="developers-guides">
         {guides.map((guide) => (
           <li key={guide.id}>
             <button type="button" className="dev-card dev-guide" onClick={() => onGuide(guide.id)}>

@@ -20,13 +20,26 @@ describe("Embedded designer and Results (AWK-13, W21)", () => {
   });
 
   it.each([
-    ["token-invalid", "en", "The sign-in link has expired. Reload the page."],
-    ["embedding-off", "de", "Die Einbettung ist für diese Organisation ausgeschaltet."],
-  ] as const)("shows %s in the frame and tells the host", async (code, lang, text) => {
+    ["token-invalid", "en", "Askwerk could not be opened", "The sign-in link has expired. Reload the page."],
+    ["embedding-off", "de", "Askwerk konnte nicht geöffnet werden", "Die Einbettung ist für diese Organisation ausgeschaltet."],
+  ] as const)("shows %s in the frame and tells the host", async (code, lang, title, text) => {
     const post = vi.fn<(event: HostEvent) => void>();
     render(<EmbeddedApp token="t" view="designer" lang={lang} telemetry={telemetry} post={post} start={() => Promise.reject(new ApiError(401, undefined, "no", { code }))} />);
 
-    expect((await screen.findByRole("alert")).textContent).toBe(text);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(title);
+    expect(alert.textContent).toContain(text);
     expect(post).toHaveBeenCalledWith({ type: "askwerk:error", code });
+  });
+
+  it("says why it could not open, with the reference (W71)", async () => {
+    const post = vi.fn<(event: HostEvent) => void>();
+    render(<EmbeddedApp token="t" view="results" lang="en" telemetry={telemetry} post={post} start={() => Promise.reject(new ApiError(500, "0af7651916cd43dd8448eb211c80319c", "boom"))} />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Askwerk could not be opened");
+    expect(alert.textContent).toContain("Askwerk had a problem and saved nothing.");
+    expect(alert.textContent).toContain("0AF76519");
+    expect(post).toHaveBeenCalledWith({ type: "askwerk:error", code: "failed" });
   });
 });

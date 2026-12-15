@@ -4,6 +4,7 @@ import type { Locale, Translate } from "@askwerk/schema";
 import { ComboBox } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { BridgeMessageKey } from "./bridgeMessages";
+import { useFailure } from "../shell/failure";
 import { answerSources, columnsFor, databaseKinds, generatedKey, newStep, responseSources, sourceOptions, stepKinds, type SourceOption } from "./bridgeSteps";
 
 type T = Translate<BridgeMessageKey>;
@@ -68,6 +69,7 @@ export function MappingEditor({
   const [preview, setPreview] = useState<BridgePreview | null>(null);
   const [skip, setSkip] = useState(0);
   const [errors, setErrors] = useState<BridgeMessageKey[]>([]);
+  const { fail } = useFailure();
   const [busy, setBusy] = useState(false);
   const [testNote, setTestNote] = useState(false);
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }), [locale]);
@@ -112,9 +114,12 @@ export function MappingEditor({
       return mapping === undefined ? await client.createMapping(request) : await client.changeMapping(mapping.id, request);
     } catch (failure) {
       const fields = failure instanceof ApiError ? Object.keys(failure.problem.errors ?? {}) : [];
-      setErrors([
-        fields.includes("surveyIds") ? "errSurveys" : fields.includes("connection") ? "errConnection" : fields.includes("name") ? "errName" : fields.length > 0 ? "errSteps" : failure instanceof ApiError && failure.status === 409 ? "tooManyMappings" : "failed",
-      ]);
+      // What the server finds wrong with the settings is said here; anything else in a toast (W71).
+      if (fields.length > 0) {
+        setErrors([fields.includes("surveyIds") ? "errSurveys" : fields.includes("connection") ? "errConnection" : fields.includes("name") ? "errName" : "errSteps"]);
+      } else {
+        fail(t("mappingNotSaved"), failure, { reasons: { "mappings-too-many": t("tooManyMappings") } });
+      }
 
       return null;
     } finally {
@@ -141,7 +146,7 @@ export function MappingEditor({
               onClick={() =>
                 void client.testMapping(mapping.id).then(
                   () => setTestNote(true),
-                  () => setErrors(["failed"]),
+                  (caught: unknown) => fail(t("testNotStarted"), caught),
                 )
               }
             >

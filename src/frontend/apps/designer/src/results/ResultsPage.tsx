@@ -9,6 +9,7 @@ import { SurveyFrame, type SurveyTab, type WorkspaceSurveys } from "../workspace
 import { ExportDialog, fileSize } from "./ExportDialog";
 import { resultsMessages, type ResultsMessageKey } from "./messages";
 import { dateLocale } from "../participants/peopleFormat";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: ResultsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -41,7 +42,7 @@ type ResultsPageProps = {
 type Status = "" | "complete" | "partial";
 type Time = "all" | "today" | "7" | "30";
 type Tab = "overview" | "responses";
-type Loaded = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; results: Results };
+type Loaded = { kind: "loading" } | { kind: "failed"; error: unknown } | { kind: "ready"; results: Results };
 
 const choiceTypes = new Set(["single", "multiple", "dropdown", "yes-no"]);
 
@@ -125,7 +126,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
     setLoaded((previous) => (previous.kind === "ready" ? previous : { kind: "loading" }));
     client.overview(surveyId, { ...base, ...(overviewStatus === "" ? {} : { status: overviewStatus }) }, language).then(
       (results) => current && setLoaded({ kind: "ready", results }),
-      () => current && setLoaded({ kind: "failed" }),
+      (error: unknown) => current && setLoaded({ kind: "failed", error }),
     );
 
     return () => {
@@ -155,7 +156,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
         results !== null &&
         results.published &&
         results.totals.responses > 0 && (
-          <button type="button" className="designer-button designer-button--quiet" onClick={() => setExporting(true)}>
+          <button type="button" className="designer-button designer-button--quiet" data-help="results-export" onClick={() => setExporting(true)}>
             {t("export")}
           </button>
         )
@@ -207,11 +208,12 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
           </div>
         )}
         {loaded.kind === "failed" && (
-          <State title={t("failed")} hint={t("failedHint")}>
+          <div className="results-state">
+            <LoadFailed title={t("resultsNotLoaded")} caught={loaded.error} locale={locale} />
             <button type="button" className="designer-button" onClick={() => setAttempt((count) => count + 1)}>
               {t("tryAgain")}
             </button>
-          </State>
+          </div>
         )}
         {results !== null && !results.published && (
           <State title={t("notPublished")} hint={t("notPublishedHint")}>
@@ -226,8 +228,8 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
         )}
         {results !== null && results.published && (
           <>
-            <div className="results-head">
-              <h2 className="results-total">
+            <div className="results-head" data-help="results-head">
+              <h2 className="results-total" data-help="results-total">
                 {results.totals.responses === 1 ? t("responsesOne") : t("responsesMany", { count: results.totals.responses })}
               </h2>
               <p className="results-meta">
@@ -240,7 +242,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
                     : []),
                 ].join(" · ")}
               </p>
-              <div className="results-filters" role="group" aria-label={t("filters")}>
+              <div className="results-filters" role="group" aria-label={t("filters")} data-help="results-filters">
                 <Chip
                   label={t("status")}
                   value={status}
@@ -280,7 +282,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
               </State>
             ) : tab === "overview" ? (
               <div id={`${surveyId}-panel-overview`} role="tabpanel" aria-labelledby={`${surveyId}-tab-overview`} className="results-overview">
-                <nav className="results-outline" aria-label={t("questions")}>
+                <nav className="results-outline" aria-label={t("questions")} data-help="results-outline">
                   <ol>
                     {results.questions.map((question) => (
                       <li key={question.id}>
@@ -289,7 +291,7 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
                     ))}
                   </ol>
                 </nav>
-                <div className="results-cards">
+                <div className="results-cards" data-help="results-cards">
                   {results.questions.map((question) =>
                     question.privacy !== null ? (
                       <PrivacyCard key={question.id} t={t} question={question} privacy={question.privacy} />
@@ -635,6 +637,7 @@ function ResponseList({
   searchDelayMs: number;
   timeZone: string | undefined;
 }) {
+  const { fail } = useFailure();
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const [list, setList] = useState<ListState>({ rows: [], page: null, loading: true, failed: false });
@@ -676,7 +679,10 @@ function ResponseList({
     setList((current) => ({ ...current, loading: true }));
     client.responses(surveyId, { ...query, cursor }, language).then(
       (page) => setList((current) => ({ rows: [...current.rows, ...page.items], page, loading: false, failed: false })),
-      () => setList((current) => ({ ...current, loading: false })),
+      (error: unknown) => {
+        setList((current) => ({ ...current, loading: false }));
+        fail(t("moreNotLoaded"), error);
+      },
     );
   };
 
@@ -735,6 +741,7 @@ function ResponseList({
       {open !== null && (
         <ResponsePanel
           t={t}
+          locale={locale}
           client={client}
           surveyId={surveyId}
           responseId={open}
@@ -753,6 +760,7 @@ function ResponseList({
 
 function ResponsePanel({
   t,
+  locale,
   client,
   surveyId,
   responseId,
@@ -765,6 +773,7 @@ function ResponsePanel({
   onClose,
 }: {
   t: T;
+  locale: Locale;
   client: ResultsClient;
   surveyId: string;
   responseId: string;
@@ -778,14 +787,16 @@ function ResponsePanel({
   onClose: () => void;
 }) {
   const [detail, setDetail] = useState<ResponseDetail | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
   const panel = useRef<HTMLElement>(null);
 
   useEffect(() => {
     let current = true;
     setDetail(null);
+    setFailed(null);
     client.response(surveyId, responseId).then(
       (answer) => current && setDetail(answer),
-      () => undefined,
+      (error: unknown) => current && setFailed(error ?? new Error("response")),
     );
 
     return () => {
@@ -822,7 +833,9 @@ function ResponsePanel({
           ✕
         </button>
       </div>
-      {detail === null ? (
+      {detail === null && failed !== null ? (
+        <LoadFailed title={t("responseNotLoaded")} caught={failed} locale={locale} />
+      ) : detail === null ? (
         <div aria-busy="true">
           <Skeleton width="80%" height="14px" />
           <Skeleton width="60%" height="14px" />

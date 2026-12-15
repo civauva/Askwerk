@@ -8,7 +8,9 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { ImportDialog } from "../participants/ImportDialog";
 import { dayText, fieldLabel } from "../participants/peopleFormat";
 import { peopleMessages, type PeopleMessageKey } from "../participants/peopleMessages";
+import { useFailure } from "../shell/failure";
 import { PageBar } from "../shell/PageBar";
+import { contactsMessages } from "./contactsMessages";
 import { EraseDialog } from "./EraseDialog";
 import { eraseMessages } from "./eraseMessages";
 
@@ -52,6 +54,8 @@ export function ContactsOff({ locale, partner = null }: { locale: Locale; partne
 
 export function ContactsPage({ client, participants, surveys, locale, canEdit, canErase = false, onCount, saveFile = download }: ContactsPageProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
+  const c = useMemo(() => createTranslator(contactsMessages, locale), [locale]);
+  const toasts = useFailure();
   const [list, setList] = useState<ContactList | null>(null);
   const [failed, setFailed] = useState(false);
   const [group, setGroup] = useState<string | null>(null);
@@ -59,7 +63,6 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<ContactItem | "new" | null>(null);
   const [importing, setImporting] = useState(false);
   const [inviting, setInviting] = useState(false);
@@ -89,7 +92,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
   const empty = group !== null && groups.some((each) => each.name === group && each.count === 0);
   const ids = [...selected];
   const done = (text: string) => {
-    setNotice(text);
+    toasts.done(text);
     setSelected(new Set());
     setGrouping(null);
     setConfirming(false);
@@ -154,19 +157,19 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
         actions={
           <>
         {canErase && (
-          <button type="button" className="participants__button" onClick={() => setErasing(true)}>
+          <button type="button" className="participants__button" data-help="erase-person" onClick={() => setErasing(true)}>
             {createTranslator(eraseMessages, locale)("open")}
           </button>
         )}
-        <a className="participants__button" href={client.exportUrl(group ?? undefined)} download>
+        <a className="participants__button" data-help="contacts-export" href={client.exportUrl(group ?? undefined)} download>
           {t("export")}
         </a>
         {canEdit && (
           <>
-            <button type="button" className="participants__button" onClick={() => setImporting(true)}>
+            <button type="button" className="participants__button" data-help="contacts-import" onClick={() => setImporting(true)}>
               {t("import")}
             </button>
-            <button type="button" className="participants__button participants__button--primary" onClick={() => setEditing("new")}>
+            <button type="button" className="participants__button participants__button--primary" data-help="add-contact" onClick={() => setEditing("new")}>
               {t("addContact")}
             </button>
           </>
@@ -177,8 +180,8 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
       <p className="participants__lead">{t("contactsLead")}</p>
 
         <div className="participants__tools">
-          <input type="search" className="participants__search" aria-label={t("searchContacts")} placeholder={t("searchContacts")} value={search} onChange={(event) => (setSearch(event.target.value), setPage(1))} />
-          <span className="participants__chips" role="group" aria-label={t("invitable")}>
+          <input type="search" className="participants__search" data-help="contacts-search" aria-label={t("searchContacts")} placeholder={t("searchContacts")} value={search} onChange={(event) => (setSearch(event.target.value), setPage(1))} />
+          <span className="participants__chips" role="group" aria-label={t("invitable")} data-help="contacts-states">
             {states.map(([key, label, counted]) => (
               <button key={label} type="button" aria-pressed={state === key} onClick={() => (setState(key), setPage(1))}>
                 {t(label, { count: list?.counts[counted] ?? 0 })}
@@ -188,7 +191,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
         </div>
 
       <div className="contacts__work">
-        <nav className="contacts__groups-nav" aria-label={t("groups")}>
+        <nav className="contacts__groups-nav" aria-label={t("groups")} data-help="contacts-groups">
           <p className="import-map__title">{t("groups")}</p>
           <button type="button" aria-current={group === null ? "true" : undefined} onClick={() => (setGroup(null), setPage(1))}>
             <span>{t("allContacts")}</span>
@@ -202,7 +205,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
           ))}
           {canEdit &&
             (naming === null ? (
-              <button type="button" className="contacts__new-group" onClick={() => setNaming("")}>
+              <button type="button" className="contacts__new-group" data-help="new-group" onClick={() => setNaming("")}>
                 {t("newGroup")}
               </button>
             ) : (
@@ -215,7 +218,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
                   if (name !== "") {
                     void client.group([], name).then(
                       () => (setGroup(name), setPage(1), void reload()),
-                      () => setNotice(t("failed")),
+                      (caught: unknown) => toasts.fail(c("groupNotMade"), caught),
                     );
                   }
 
@@ -234,12 +237,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
           ))}
         </nav>
 
-        <div className="contacts__list">
-          {notice !== null && (
-            <p role="status" className="participants__notice">
-              {notice}
-            </p>
-          )}
+        <div className="contacts__list" data-help="contacts-list">
           {empty && (
             // An empty group is kept (AWK-102); it can be deleted while nobody is in it.
             <p role="status" className="participants__muted contacts__empty-group">
@@ -250,8 +248,8 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
                   className="designer-link-button"
                   onClick={() =>
                     void client.deleteGroup(group).then(
-                      () => (setGroup(null), setPage(1), setNotice(t("groupDeleted", { group }))),
-                      () => setNotice(t("failed")),
+                      () => (setGroup(null), setPage(1), toasts.done(t("groupDeleted", { group }))),
+                      (caught: unknown) => toasts.fail(c("groupNotDeleted"), caught),
                     )
                   }
                 >
@@ -287,7 +285,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
                       actions: confirming ? (
                         <>
                           <span>{t("contactRemoveAsk", { count: ids.length })}</span>
-                          <button type="button" onClick={() => void client.remove(ids).then(({ removed }) => done(t("contactsRemoved", { count: removed })), () => setNotice(t("failed")))}>
+                          <button type="button" onClick={() => void client.remove(ids).then(({ removed }) => done(t("contactsRemoved", { count: removed })), (caught: unknown) => toasts.fail(c("notRemoved"), caught))}>
                             {t("removeYes")}
                           </button>
                           <button type="button" onClick={() => setConfirming(false)}>
@@ -297,7 +295,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
                       ) : grouping !== null ? (
                         <>
                           <input className="participants__group" aria-label={t("groupName")} placeholder={t("groupName")} value={grouping} autoFocus onChange={(event) => setGrouping(event.target.value)} />
-                          <button type="button" disabled={grouping.trim() === ""} onClick={() => void client.group(ids, grouping.trim()).then(({ changed }) => done(t("groupAdded", { count: changed, group: grouping.trim() })), () => setNotice(t("failed")))}>
+                          <button type="button" disabled={grouping.trim() === ""} onClick={() => void client.group(ids, grouping.trim()).then(({ changed }) => done(t("groupAdded", { count: changed, group: grouping.trim() })), (caught: unknown) => toasts.fail(c("notGrouped"), caught))}>
                             {t("save")}
                           </button>
                           <button type="button" onClick={() => setGrouping(null)}>
@@ -312,7 +310,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
                           <button type="button" onClick={() => setGrouping(empty ? group : "")}>
                             {t("addToGroup")}
                           </button>
-                          <button type="button" onClick={() => void client.exportChosen(ids).then(({ blob, fileName }) => saveFile(fileName, blob), () => setNotice(t("failed")))}>
+                          <button type="button" onClick={() => void client.exportChosen(ids).then(({ blob, fileName }) => saveFile(fileName, blob), (caught: unknown) => toasts.fail(c("notExported"), caught))}>
                             {t("export")}
                           </button>
                           <button type="button" onClick={() => setConfirming(true)}>
@@ -336,13 +334,14 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
           t={t}
           contact={editing === "new" ? null : editing}
           onSave={(input) => (editing === "new" ? client.create(input).then(() => undefined) : client.change(editing.id, input))}
+          onFailed={(caught) => toasts.fail(c("notSaved"), caught)}
           onClose={(saved) => {
             setEditing(null);
             saved && done(t("changed"));
           }}
         />
       )}
-      {erasing && <EraseDialog client={client} locale={locale} onClose={(erased) => (setErasing(false), erased !== null && (setNotice(erased), void reload()))} />}
+      {erasing && <EraseDialog client={client} locale={locale} onClose={(erased) => (setErasing(false), erased !== null && (toasts.done(erased), void reload()))} />}
       {importing && (
         <ImportDialog
           locale={locale}
@@ -361,6 +360,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
           surveys={surveys}
           count={ids.length}
           onInvite={(survey) => participants.invite(survey.id, { participants: [], contactIds: ids }).then(({ invited }) => t("invitedContacts", { count: invited, survey: survey.title }))}
+          onFailed={(caught) => toasts.fail(c("notInvited"), caught, { reasons: { "email-not-set-up": t("noEmail") } })}
           onClose={(text) => {
             setInviting(false);
             text !== undefined && done(text);
@@ -372,7 +372,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, c
 }
 
 /** Adds or changes a contact: email, name, language, External ID, fields and groups. */
-function ContactDialog({ t, contact, onSave, onClose }: { t: (key: PeopleMessageKey, values?: Record<string, string | number>) => string; contact: ContactItem | null; onSave: (input: { email: string; name: string | null; language: string | null; externalId: string | null; fields: Record<string, string>; groups: string[] }) => Promise<void>; onClose: (saved: boolean) => void }) {
+function ContactDialog({ t, contact, onSave, onFailed, onClose }: { t: (key: PeopleMessageKey, values?: Record<string, string | number>) => string; contact: ContactItem | null; onSave: (input: { email: string; name: string | null; language: string | null; externalId: string | null; fields: Record<string, string>; groups: string[] }) => Promise<void>; onFailed: (caught: unknown) => void; onClose: (saved: boolean) => void }) {
   const id = useId();
   const [email, setEmail] = useState(contact?.email ?? "");
   const [name, setName] = useState(contact?.name ?? "");
@@ -395,7 +395,12 @@ function ContactDialog({ t, contact, onSave, onClose }: { t: (key: PeopleMessage
       () => onClose(true),
       (caught: unknown) => {
         const problem = caught instanceof ApiError ? caught.problem.errors : undefined;
-        setError(problem?.email?.[0] === "email-taken" ? t("emailTaken") : problem?.email !== undefined ? t("emailInvalid") : problem?.externalId !== undefined ? t("externalIdTaken") : t("failed"));
+        // The email address and the External ID are said at the dialog; anything else in a toast (W71).
+        if (problem?.email !== undefined || problem?.externalId !== undefined) {
+          setError(problem?.email?.[0] === "email-taken" ? t("emailTaken") : problem?.email !== undefined ? t("emailInvalid") : t("externalIdTaken"));
+        } else {
+          onFailed(caught);
+        }
       },
     );
   };
@@ -481,11 +486,10 @@ function download(name: string, file: Blob) {
 }
 
 /** Invite the chosen contacts to a survey: published surveys only, newest first. */
-function InviteToSurvey({ t, surveys, count, onInvite, onClose }: { t: (key: PeopleMessageKey, values?: Record<string, string | number>) => string; surveys: Pick<SurveysClient, "list">; count: number; onInvite: (survey: SurveyListItem) => Promise<string>; onClose: (notice?: string) => void }) {
+function InviteToSurvey({ t, surveys, count, onInvite, onFailed, onClose }: { t: (key: PeopleMessageKey, values?: Record<string, string | number>) => string; surveys: Pick<SurveysClient, "list">; count: number; onInvite: (survey: SurveyListItem) => Promise<string>; onFailed: (caught: unknown) => void; onClose: (notice?: string) => void }) {
   const id = useId();
   const [options, setOptions] = useState<SurveyListItem[] | null>(null);
   const [chosen, setChosen] = useState("");
-  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     surveys.list({ status: "published", limit: 100 }).then((answer) => {
@@ -502,7 +506,6 @@ function InviteToSurvey({ t, surveys, count, onInvite, onClose }: { t: (key: Peo
         <span id={`${id}-survey`}>{t("chooseSurvey")}</span>
         <ComboBox labelledBy={`${id}-survey`} options={(options ?? []).map((each) => ({ value: each.id, label: each.title }))} value={chosen} onChange={setChosen} texts={{ choose: t("chooseSurvey") }} />
       </div>
-      {failed !== null && <p className="designer-error">{failed}</p>}
       <DialogActions>
         <button type="button" className="participants__button" onClick={() => onClose()}>
           {t("cancel")}
@@ -511,7 +514,7 @@ function InviteToSurvey({ t, surveys, count, onInvite, onClose }: { t: (key: Peo
           type="button"
           className="participants__button participants__button--primary"
           disabled={survey === undefined}
-          onClick={() => survey !== undefined && onInvite(survey).then(onClose, (caught: unknown) => setFailed(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("noEmail") : t("failed")))}
+          onClick={() => survey !== undefined && onInvite(survey).then(onClose, onFailed)}
         >
           {t("inviteContacts", { count })}
         </button>

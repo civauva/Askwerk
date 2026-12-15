@@ -8,11 +8,24 @@ import { adminMessages, type AdminMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
 import { suggestSlug } from "../partners/CustomersPage";
 import { initialsOf } from "../account/ProfileMenu";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: AdminMessageKey, values?: Record<string, string | number>) => string;
 const useT = (locale: Locale): T => useMemo(() => createTranslator(adminMessages, locale), [locale]);
 const day = (locale: Locale, at: string) => new Intl.DateTimeFormat(locale === "de" ? "de" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(at));
 const fieldCode = (error: unknown, field: string) => (error instanceof ApiError ? error.problem.errors?.[field]?.[0] : undefined);
+
+/** A list that could not load (W71): what, why and the reference in its place, and Try again. */
+export function ListFailed({ title, caught, locale, onRetry }: { title: string; caught: unknown; locale: Locale; onRetry: () => void }) {
+  return (
+    <div className="admin__failed">
+      <LoadFailed title={title} caught={caught} locale={locale} />
+      <button type="button" className="admin__button" onClick={onRetry}>
+        {dataGridTexts(locale === "de" ? "de" : "en").retry}
+      </button>
+    </div>
+  );
+}
 
 /**
  * Administration → Organisation (AWK-38, W29): the organisation's name and short name, its time zone, and for owners
@@ -25,23 +38,20 @@ const fieldCode = (error: unknown, field: string) => (error instanceof ApiError 
 /** Keep responses (W65, AWK-113): owners choose a period; a shorter one first says what goes tonight. */
 function PrivacySection({ t, details, client, onChanged }: { t: T; details: OrganisationDetails; client: Pick<OrganisationClient, "previewRetention" | "setRetention">; onChanged: () => void }) {
   const id = useId();
+  const { fail, done } = useFailure();
   const [asking, setAsking] = useState<{ months: number; preview: RetentionPreview } | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [failed, setFailed] = useState(false);
   const current = details.keepResponsesMonths == null ? null : Number(details.keepResponsesMonths);
   const label = (months: number | null) => (months === null ? t("keepAlways") : t(`keep${months}` as AdminMessageKey));
   const options = [{ value: "", label: t("keepAlways") }, ...keepResponsesChoices.map((months) => ({ value: String(months), label: label(months) }))];
   const save = (months: number | null) => {
     setAsking(null);
-    setFailed(false);
     client.setRetention(months).then(
-      () => (setSaved(true), onChanged()),
-      () => setFailed(true),
+      () => (done(t("retentionSaved")), onChanged()),
+      (caught: unknown) => fail(t("retentionNotSaved"), caught),
     );
   };
   const choose = (value: string) => {
     const months = value === "" ? null : Number(value);
-    setSaved(false);
 
     if (months === current) {
       return;
@@ -56,12 +66,12 @@ function PrivacySection({ t, details, client, onChanged }: { t: T; details: Orga
 
     client.previewRetention(months).then(
       (preview) => (Number(preview.responses) > 0 ? setAsking({ months, preview }) : save(months)),
-      () => setFailed(true),
+      (caught: unknown) => fail(t("retentionNotSaved"), caught),
     );
   };
 
   return (
-    <section className="admin__section" aria-labelledby={`${id}-privacy`}>
+    <section className="admin__section" aria-labelledby={`${id}-privacy`} data-help="organisation-privacy">
       <div>
         <h2 id={`${id}-privacy`}>{t("privacy")}</h2>
         <p>{t("privacyText")}</p>
@@ -71,14 +81,12 @@ function PrivacySection({ t, details, client, onChanged }: { t: T; details: Orga
           <div className="admin__row admin__keep">
             <b id={`${id}-keep`}>{t("keepResponses")}</b>
             <ComboBox labelledBy={`${id}-keep`} options={options} value={asking === null ? (current === null ? "" : String(current)) : String(asking.months)} onChange={choose} texts={{ choose: t("keepResponses") }} />
-            {saved && <span role="status">{t("saved")}</span>}
           </div>
         ) : (
           <p className="admin__value">
             <b id={`${id}-keep`}>{t("keepResponses")}</b> {label(current)}
           </p>
         )}
-        {failed && <p role="alert">{t("saveFailed")}</p>}
         {asking !== null && (
           <div className="admin__ask" role="group" aria-labelledby={`${id}-ask`}>
             <b id={`${id}-ask`}>{Number(asking.preview.responses) === 1 ? t("retentionAskOne") : t("retentionAsk", { count: asking.preview.responses })}</b>
@@ -106,7 +114,9 @@ function PrivacySection({ t, details, client, onChanged }: { t: T; details: Orga
 
 function LogoSection({ t, details, manager, client, onChanged }: { t: T; details: OrganisationDetails; manager: boolean; client: Pick<OrganisationClient, "uploadLogo" | "removeLogo">; onChanged: () => void }) {
   const id = useId();
-  const [problem, setProblem] = useState<AdminMessageKey | null>(null);
+  const { fail } = useFailure();
+  // What is wrong with the chosen file stays here; anything else says why in a toast (W71).
+  const [problem, setProblem] = useState<"logoTooLarge" | "logoNotImage" | null>(null);
   const [busy, setBusy] = useState(false);
   const logo = details.logo ?? null;
   const upload = (file: File | undefined) => {
@@ -121,13 +131,13 @@ function LogoSection({ t, details, manager, client, onChanged }: { t: T; details
       (error: unknown) => {
         const code = fieldCode(error, "file");
         setBusy(false);
-        setProblem(code === "file-too-large" ? "logoTooLarge" : code === "file-type-not-allowed" ? "logoNotImage" : "logoFailed");
+        code === "file-too-large" ? setProblem("logoTooLarge") : code === "file-type-not-allowed" ? setProblem("logoNotImage") : fail(t("logoNotUploaded"), error);
       },
     );
   };
 
   return (
-    <section className="admin__section" aria-labelledby={`${id}-logo`}>
+    <section className="admin__section" aria-labelledby={`${id}-logo`} data-help="organisation-logo">
       <div>
         <h2 id={`${id}-logo`}>{t("logo")}</h2>
         <p>{t("logoText")}</p>
@@ -142,7 +152,7 @@ function LogoSection({ t, details, manager, client, onChanged }: { t: T; details
                 {t(logo === null ? "uploadLogo" : "replaceLogo")}
               </label>
               {logo !== null && (
-                <button type="button" className="admin__plain-link" onClick={() => void client.removeLogo().then(onChanged, () => setProblem("logoFailed"))}>
+                <button type="button" className="admin__plain-link" onClick={() => void client.removeLogo().then(onChanged, (caught: unknown) => fail(t("logoNotRemoved"), caught))}>
                   {t("removeLogo")}
                 </button>
               )}
@@ -183,12 +193,12 @@ export function OrganisationPage({
 }) {
   const t = useT(locale);
   const id = useId();
+  const { fail, done } = useFailure();
   const [details, setDetails] = useState<OrganisationDetails | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [errors, setErrors] = useState<{ name?: string; slug?: string }>({});
-  const [saved, setSaved] = useState(false);
   const [dialog, setDialog] = useState<"transfer" | "delete" | null>(null);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [newOwner, setNewOwner] = useState("");
@@ -200,30 +210,31 @@ export function OrganisationPage({
         setName(loaded.name);
         setSlug(loaded.slug);
       },
-      () => setFailed(true),
+      (caught: unknown) => setFailed({ caught }),
     );
   }, [client]);
 
   useEffect(load, [load]);
 
   if (details === null) {
-    return <main className="admin" aria-busy={!failed}>{failed && <p role="alert">{t("failed")}</p>}</main>;
+    return <main className="admin" aria-busy={failed === null}>{failed !== null && <LoadFailed title={t("organisationNotLoaded")} caught={failed.caught} locale={locale} />}</main>;
   }
 
   const manager = details.role === "owner" || details.role === "admin";
   const save = () => {
-    setSaved(false);
     setErrors({});
     client.change(name.trim(), slug.trim()).then(
-      () => (setSaved(true), load(), onRenamed()),
+      () => (done(t("organisationSaved")), load(), onRenamed()),
       (error: unknown) => {
         const nameCode = fieldCode(error, "name");
         const slugCode = fieldCode(error, "slug");
         setErrors({
           ...(nameCode !== undefined && { name: t("nameRequired") }),
           ...(slugCode !== undefined && { slug: slugCode === "slug-taken" ? t("slugTaken") : t("slugInvalid") }),
-          ...(nameCode === undefined && slugCode === undefined && { name: t("saveFailed") }),
         });
+
+        // Not about a field: says why in a toast (W71).
+        nameCode === undefined && slugCode === undefined && fail(t("organisationNotSaved"), error);
       },
     );
   };
@@ -240,7 +251,7 @@ export function OrganisationPage({
         </div>
         <div className="admin__form">
           <Field label={t("name")} {...(errors.name !== undefined && { error: errors.name })}>
-            <input className="admin__input" maxLength={200} value={name} readOnly={!manager} onChange={(event) => (setName(event.target.value), setSaved(false))} />
+            <input className="admin__input" data-help="organisation-name" maxLength={200} value={name} readOnly={!manager} onChange={(event) => setName(event.target.value)} />
           </Field>
         </div>
       </section>
@@ -251,20 +262,19 @@ export function OrganisationPage({
         </div>
         <div className="admin__form">
           <Field label={t("shortName")} {...(errors.slug !== undefined && { error: errors.slug })}>
-            <input className="admin__input admin__mono" maxLength={40} value={slug} readOnly={!manager} onChange={(event) => (setSlug(event.target.value), setSaved(false))} />
+            <input className="admin__input admin__mono" data-help="organisation-short-name" maxLength={40} value={slug} readOnly={!manager} onChange={(event) => setSlug(event.target.value)} />
           </Field>
           {manager && (
             <div className="admin__row">
               <button type="button" className="admin__button admin__button--primary" disabled={name.trim() === details.name && slug.trim() === details.slug} onClick={save}>
                 {t("save")}
               </button>
-              {saved && <span role="status">{t("saved")}</span>}
             </div>
           )}
         </div>
       </section>
       <LogoSection t={t} details={details} manager={manager} client={client} onChanged={() => (load(), onRenamed())} />
-      <section className="admin__section" aria-labelledby={`${id}-zone`}>
+      <section className="admin__section" aria-labelledby={`${id}-zone`} data-help="organisation-time-zone">
         <div>
           <h2 id={`${id}-zone`}>{t("defaults")}</h2>
           <p>{t("defaultsText")}</p>
@@ -279,7 +289,7 @@ export function OrganisationPage({
           <p>{t("contactsText")}</p>
         </div>
         <div className="admin__form">
-          <label className="admin__checkbox">
+          <label className="admin__checkbox" data-help="organisation-contacts">
             <input
               type="checkbox"
               checked={details.contactsOn !== false}
@@ -287,7 +297,7 @@ export function OrganisationPage({
               onChange={(event) => {
                 const on = event.target.checked;
                 setDetails({ ...details, contactsOn: on });
-                void client.setContacts(on).then(onContactsChanged, () => (setDetails(details), setFailed(true)));
+                void client.setContacts(on).then(onContactsChanged, (caught: unknown) => (setDetails(details), fail(t("contactsNotChanged"), caught)));
               }}
             />
             <span>
@@ -300,7 +310,7 @@ export function OrganisationPage({
       </section>
       <PrivacySection t={t} details={details} client={client} onChanged={load} />
       {details.role === "owner" && (
-        <section className="admin__section" aria-labelledby={`${id}-owner`}>
+        <section className="admin__section" aria-labelledby={`${id}-owner`} data-help="organisation-ownership">
           <div>
             <h2 id={`${id}-owner`}>{t("ownership")}</h2>
             <p>{t("ownershipText")}</p>
@@ -314,9 +324,10 @@ export function OrganisationPage({
               <button
                 type="button"
                 className="admin__button"
+                data-help="organisation-transfer"
                 onClick={() => {
                   setDialog("transfer");
-                  members.list().then((list) => setPeople(list.members.filter((member) => !member.you).map((member) => ({ id: member.id, name: member.name }))), () => setPeople([]));
+                  members.list().then((list) => setPeople(list.members.filter((member) => !member.you).map((member) => ({ id: member.id, name: member.name }))), (caught: unknown) => (setPeople([]), fail(t("membersNotLoaded"), caught)));
                 }}
               >
                 {t("transferButton")}
@@ -327,7 +338,7 @@ export function OrganisationPage({
                 <b>{t("deleteOrganisation")}</b>
                 <p>{t("deleteText")}</p>
               </div>
-              <button type="button" className="admin__button admin__button--red" onClick={() => setDialog("delete")}>
+              <button type="button" className="admin__button admin__button--red" data-help="organisation-delete" onClick={() => setDialog("delete")}>
                 {t("deleteButton")}
               </button>
             </div>
@@ -344,14 +355,14 @@ export function OrganisationPage({
             <button type="button" className="admin__button" onClick={() => setDialog(null)}>
               {t("cancel")}
             </button>
-            <button type="button" className="admin__button admin__button--primary" disabled={newOwner === ""} onClick={() => void client.transfer(newOwner).then(() => (setDialog(null), load()))}>
+            <button type="button" className="admin__button admin__button--primary" disabled={newOwner === ""} onClick={() => void client.transfer(newOwner).then(() => (setDialog(null), load()), (caught: unknown) => fail(t("transferNotDone"), caught))}>
               {t("transferConfirm")}
             </button>
           </DialogActions>
         </Dialog>
       )}
       {dialog === "delete" && (
-        <ConfirmDialog title={t("deleteOrganisation")} text={t("deleteAsk", { name: details.name })} confirm={t("deleteConfirm")} cancel={t("cancel")} onCancel={() => setDialog(null)} onConfirm={() => void client.remove().then(onDeleted)} />
+        <ConfirmDialog title={t("deleteOrganisation")} text={t("deleteAsk", { name: details.name })} confirm={t("deleteConfirm")} cancel={t("cancel")} onCancel={() => setDialog(null)} onConfirm={() => void client.remove().then(onDeleted, (caught: unknown) => (setDialog(null), fail(t("organisationNotDeleted"), caught)))} />
       )}
     </main>
   );
@@ -364,28 +375,27 @@ const daysUntil = (at: string) => Math.max(0, Math.ceil((new Date(at).getTime() 
 export function OrganisationsPage({ client, locale, startNew = false }: { client: Pick<InstallationClient, "organisations" | "createOrganisation" | "suspend" | "resume" | "deleteOrganisation" | "restore" | "removal" | "removeData" | "markPartner" | "supportedBy">; locale: Locale; startNew?: boolean }) {
   const t = useT(locale);
   const id = useId();
+  const { fail, done } = useFailure();
   const [list, setList] = useState<InstallationOrganisations | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [creating, setCreating] = useState(startNew);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [created, setCreated] = useState<{ name: string; answer: CreatedOrganisation } | null>(null);
   const [purging, setPurging] = useState<{ id: string; name: string; slug: string } | null>(null);
-  const [purged, setPurged] = useState<string | null>(null);
-  const [partnerProblem, setPartnerProblem] = useState<string | null>(null);
   const load = useCallback(() => {
-    client.organisations().then(setList, () => setFailed(true));
+    client.organisations().then(
+      (loaded) => (setList(loaded), setFailed(null)),
+      (caught: unknown) => setFailed({ caught }),
+    );
   }, [client]);
+  const after = (work: Promise<unknown>, title: AdminMessageKey) => void work.then(load, (caught: unknown) => fail(t(title), caught));
 
   useEffect(load, [load]);
 
   type Row = InstallationOrganisations["items"][number];
   // Partners (W52, AWK-85): who is one, and which partner supports each other organisation.
   const partners = (list?.items ?? []).filter((item) => item.isPartner === true && item.status !== "deleted");
-  const partnerChange = (work: Promise<void>) =>
-    work.then(
-      () => (setPartnerProblem(null), load()),
-      (error: unknown) => setPartnerProblem(error instanceof ApiError && error.problem.code === "has-customers" ? t("partnerHasCustomers") : t("failed")),
-    );
+  const partnerChange = (work: Promise<void>) => work.then(load, (error: unknown) => fail(t("partnerNotChanged"), error, { reasons: { "has-customers": t("partnerHasCustomers") } }));
   const columns: DataGridColumn<Row>[] = [
     {
       key: "name",
@@ -441,7 +451,7 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
       header: t("colStatus"),
       cell: (row) => (
         <>
-          <span className={`admin__status admin__status--${row.status}`}>{t(row.status)}</span>
+          <span className={`admin__status admin__status--${row.status}`} data-help="organisations-status">{t(row.status)}</span>
           {row.status === "deleted" && row.removesAt != null && <span className="admin__countdown">{t("daysLeft", { days: daysUntil(row.removesAt) })}</span>}
         </>
       ),
@@ -459,9 +469,9 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
             label={row.name}
             tools={
               row.status === "deleted"
-                ? [tool("rotate-ccw", t("restore"), () => void client.restore(row.id).then(load)), tool("trash-2", t("removeNow"), () => setPurging({ id: row.id, name: row.name, slug: row.slug }), true)]
+                ? [tool("rotate-ccw", t("restore"), () => after(client.restore(row.id), "organisationNotRestored")), tool("trash-2", t("removeNow"), () => setPurging({ id: row.id, name: row.name, slug: row.slug }), true)]
                 : [
-                    row.status === "active" ? tool("circle-pause", t("suspend"), () => void client.suspend(row.id).then(load)) : tool("circle-play", t("resume"), () => void client.resume(row.id).then(load)),
+                    row.status === "active" ? tool("circle-pause", t("suspend"), () => after(client.suspend(row.id), "organisationNotSuspended")) : tool("circle-play", t("resume"), () => after(client.resume(row.id), "organisationNotResumed")),
                     tool("trash-2", t("remove"), () => setRemoving({ id: row.id, name: row.name }), true),
                   ]
             }
@@ -477,7 +487,7 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
         path={[{ place: "thisAskwerk" }]}
         title={t("organisations")}
         actions={
-          <button type="button" className="admin__button admin__button--primary" onClick={() => setCreating(true)}>
+          <button type="button" className="admin__button admin__button--primary" data-help="organisations-new" onClick={() => setCreating(true)}>
             {t("newOrganisation")}
           </button>
         }
@@ -493,18 +503,8 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
           {!created.answer.ownerJoined && !created.answer.invitationSent && created.answer.invitationLink !== null && <code className="admin__link">{created.answer.invitationLink}</code>}
         </p>
       )}
-      {purged !== null && (
-        <p className="admin__done" role="status">
-          {t("removedData", { name: purged })}
-        </p>
-      )}
-      {partnerProblem !== null && (
-        <p className="admin__problem" role="alert">
-          {partnerProblem}
-        </p>
-      )}
       {list !== null && (
-        <dl className="admin__totals">
+        <dl className="admin__totals" data-help="organisations-totals">
           <div>
             <dt>{t("totalOrganisations")}</dt>
             <dd>{list.items.filter((item) => item.status !== "deleted").length}</dd>
@@ -523,7 +523,11 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
           </div>
         </dl>
       )}
-      <DataGrid label={t("organisations")} columns={columns} rows={list?.items ?? null} rowKey={(row) => row.id} empty={null} error={failed} onRetry={load} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      {failed !== null && list === null ? (
+        <ListFailed title={t("organisationsNotLoaded")} caught={failed.caught} locale={locale} onRetry={load} />
+      ) : (
+        <DataGrid label={t("organisations")} columns={columns} rows={list?.items ?? null} rowKey={(row) => row.id} empty={null} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      )}
       {creating && (
         <NewOrganisationDialog
           t={t}
@@ -545,18 +549,19 @@ export function OrganisationsPage({ client, locale, startNew = false }: { client
           confirm={t("remove").replace("…", "")}
           cancel={t("cancel")}
           onCancel={() => setRemoving(null)}
-          onConfirm={() => void client.deleteOrganisation(removing.id).then(() => (setRemoving(null), load()))}
+          onConfirm={() => void client.deleteOrganisation(removing.id).then(() => (setRemoving(null), load()), (caught: unknown) => (setRemoving(null), fail(t("organisationNotDeleted"), caught)))}
         />
       )}
       {purging !== null && (
         <RemoveDataDialog
           t={t}
           organisation={purging}
+          locale={locale}
           counts={() => client.removal(purging.id)}
           onCancel={() => setPurging(null)}
           onRemove={() =>
             client.removeData(purging.id, purging.slug).then(() => {
-              setPurged(purging.name);
+              done(t("removedData", { name: purging.name }));
               setPurging(null);
               load();
             })
@@ -573,7 +578,7 @@ function SupportedBy({ t, row, partners, onChange }: { t: T; row: InstallationOr
   const none = "none";
 
   return (
-    <span className="admin__choice">
+    <span className="admin__choice" data-help="organisations-supported-by">
       <span id={id} className="admin__hidden">
         {t("supportedByOf", { name: row.name })}
       </span>
@@ -589,15 +594,16 @@ function SupportedBy({ t, row, partners, onChange }: { t: T; row: InstallationOr
 }
 
 /** Removing a deleted organisation's data now (AWK-39, W30): what goes, confirmed by typing the short name. */
-function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: T; organisation: { name: string; slug: string }; counts: () => Promise<RemovalCounts>; onCancel: () => void; onRemove: () => Promise<void> }) {
+function RemoveDataDialog({ t, organisation, locale, counts, onCancel, onRemove }: { t: T; organisation: { name: string; slug: string }; locale: Locale; counts: () => Promise<RemovalCounts>; onCancel: () => void; onRemove: () => Promise<void> }) {
   const id = useId();
+  const { fail } = useFailure();
   const [loaded, setLoaded] = useState<RemovalCounts | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
 
   useEffect(() => {
-    counts().then(setLoaded, () => setFailed(true));
+    counts().then(setLoaded, (caught: unknown) => setFailed({ caught }));
     // Counted once when the dialog opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -607,7 +613,7 @@ function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: 
   return (
     <Dialog title={t("removeTitle", { name: organisation.name })} onClose={onCancel}>
       <p>{t("removeText")}</p>
-      <dl className="admin__counts" aria-busy={loaded === null && !failed}>
+      <dl className="admin__counts" aria-busy={loaded === null && failed === null}>
         {rows.map(([key, value]) => (
           <div key={key}>
             <dt>{t(key)}</dt>
@@ -619,11 +625,7 @@ function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: 
         {t("typeToConfirm", { slug: organisation.slug })}
       </label>
       <input id={`${id}-slug`} className="admin__input admin__mono" autoComplete="off" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />
-      {failed && (
-        <p className="admin__problem" role="alert">
-          {t("failed")}
-        </p>
-      )}
+      {failed !== null && <LoadFailed title={t("countsNotLoaded")} caught={failed.caught} locale={locale} />}
       <DialogActions>
         <button type="button" className="admin__button" onClick={onCancel}>
           {t("cancel")}
@@ -634,8 +636,7 @@ function RemoveDataDialog({ t, organisation, counts, onCancel, onRemove }: { t: 
           disabled={typed.trim() !== organisation.slug || busy}
           onClick={() => {
             setBusy(true);
-            setFailed(false);
-            onRemove().catch(() => (setBusy(false), setFailed(true)));
+            onRemove().catch((caught: unknown) => (setBusy(false), fail(t("dataNotRemoved"), caught)));
           }}
         >
           {t("removeData")}
@@ -652,6 +653,7 @@ function NewOrganisationDialog({ t, id, onCancel, onCreate }: { t: T; id: string
   const slug = typedSlug ?? suggestSlug(name);
   const [owner, setOwner] = useState("");
   const [errors, setErrors] = useState<{ name?: string; slug?: string; owner?: string }>({});
+  const { fail } = useFailure();
 
   return (
     <Dialog title={t("newOrganisation")} onClose={onCancel}>
@@ -663,11 +665,14 @@ function NewOrganisationDialog({ t, id, onCancel, onCreate }: { t: T; id: string
           setErrors({});
           onCreate(name.trim(), slug.trim(), owner.trim()).catch((error: unknown) => {
             const slugCode = fieldCode(error, "slug");
-            setErrors({
+            const found = {
               ...(fieldCode(error, "name") !== undefined && { name: t("nameRequired") }),
               ...(slugCode !== undefined && { slug: slugCode === "slug-taken" ? t("slugTaken") : t("slugInvalid") }),
               ...(fieldCode(error, "ownerEmail") !== undefined && { owner: t("emailInvalid") }),
-            });
+            };
+            setErrors(found);
+            // Not about a field: says why in a toast (W71).
+            Object.keys(found).length === 0 && fail(t("organisationNotCreated"), error);
           });
         }}
       >
@@ -696,19 +701,22 @@ function NewOrganisationDialog({ t, id, onCancel, onCreate }: { t: T; id: string
 /** Administration → This Askwerk → Administrators (AWK-38, W29). */
 export function AdministratorsPage({ client, locale }: { client: Pick<InstallationClient, "administrators" | "addAdministrator" | "removeAdministrator">; locale: Locale }) {
   const t = useT(locale);
+  const { fail } = useFailure();
   const [items, setItems] = useState<InstallationAdministrator[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [email, setEmail] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<InstallationAdministrator | null>(null);
   const load = useCallback(() => {
-    client.administrators().then(setItems, () => setFailed(true));
+    client.administrators().then(
+      (loaded) => (setItems(loaded), setFailed(null)),
+      (caught: unknown) => setFailed({ caught }),
+    );
   }, [client]);
 
   useEffect(load, [load]);
 
   const columns: DataGridColumn<InstallationAdministrator>[] = [
-    { key: "name", header: t("name"), phone: "title", cell: (row) => <b>{row.name}{row.me && <span className="admin__muted"> · {t("you")}</span>}</b> },
+    { key: "name", header: t("name"), phone: "title", cell: (row) => <b data-help="administrators-list">{row.name}{row.me && <span className="admin__muted"> · {t("you")}</span>}</b> },
     { key: "email", header: "Email", cell: (row) => row.email },
     {
       key: "remove",
@@ -724,28 +732,27 @@ export function AdministratorsPage({ client, locale }: { client: Pick<Installati
       <p className="admin__lead">{t("administratorsLead")}</p>
       <form
         className="admin__row admin__add"
+        data-help="administrators-add"
         onSubmit={(event) => {
           event.preventDefault();
-          setProblem(null);
           client.addAdministrator(email.trim()).then(
             () => (setEmail(""), load()),
-            (error: unknown) => setProblem(error instanceof ApiError && error.status === 404 ? t("userNotFound") : t("saveFailed")),
+            (error: unknown) => fail(t("administratorNotAdded"), error, { reasons: { "user-not-found": t("userNotFound") } }),
           );
         }}
       >
         <Field label={t("administratorEmail")}>
-          <input className="admin__input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+          <input className="admin__input" type="email" value={email} data-help="administrators-email" onChange={(event) => setEmail(event.target.value)} />
         </Field>
         <button type="submit" className="admin__button" disabled={email.trim() === ""}>
           {t("addAdministrator")}
         </button>
       </form>
-      {problem !== null && (
-        <p className="admin__problem" role="alert">
-          {problem}
-        </p>
+      {failed !== null && items === null ? (
+        <ListFailed title={t("administratorsNotLoaded")} caught={failed.caught} locale={locale} onRetry={load} />
+      ) : (
+        <DataGrid label={t("administrators")} columns={columns} rows={items} rowKey={(row) => row.id} empty={null} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       )}
-      <DataGrid label={t("administrators")} columns={columns} rows={items} rowKey={(row) => row.id} empty={null} error={failed} onRetry={load} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       {leaving !== null && (
         <ConfirmDialog
           title={t("removeAdministratorAsk", { name: leaving.name })}
@@ -756,8 +763,7 @@ export function AdministratorsPage({ client, locale }: { client: Pick<Installati
           onConfirm={() => {
             const row = leaving;
             setLeaving(null);
-            setProblem(null);
-            client.removeAdministrator(row.id).then(load, (error: unknown) => setProblem(error instanceof ApiError && error.status === 409 ? t("lastAdmin") : t("saveFailed")));
+            client.removeAdministrator(row.id).then(load, (error: unknown) => fail(t("administratorNotRemoved"), error, { reasons: { "last-admin": t("lastAdmin") } }));
           }}
         />
       )}
@@ -794,23 +800,23 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
   const t = useT(locale);
   const id = useId();
   const [info, setInfo] = useState<InstallationInfo | null>(null);
+  const { fail, done } = useFailure();
   const [form, setForm] = useState<InstallationForm | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof InstallationForm, string>>>({});
-  const [saved, setSaved] = useState(false);
-  const [test, setTest] = useState<{ ok: true; to: string; at: Date } | { ok: false } | null>(null);
+  const [test, setTest] = useState<{ to: string; at: Date } | null>(null);
   const zones = useMemo(() => timeZones(info?.timeZone ?? "").map((zone) => ({ value: zone, label: zone })), [info?.timeZone]);
 
   const load = useCallback(() => {
-    client.info().then((loaded) => (setInfo(loaded), setForm(formOf(loaded))), () => setFailed(true));
+    client.info().then((loaded) => (setInfo(loaded), setForm(formOf(loaded))), (caught: unknown) => setFailed({ caught }));
   }, [client]);
 
   useEffect(load, [load]);
 
   if (info === null || form === null) {
     return (
-      <main className="admin" lang={locale} aria-busy={!failed}>
-        {failed && <p role="alert">{t("failed")}</p>}
+      <main className="admin" lang={locale} aria-busy={failed === null}>
+        {failed !== null && <LoadFailed title={t("installationNotLoaded")} caught={failed.caught} locale={locale} />}
       </main>
     );
   }
@@ -819,18 +825,17 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
   const emailLocked = locked.has("email");
   // Nothing left to change here when the configuration sets it all (AWK-100): Save is off then.
   const allLocked = ["name", "defaultLanguage", "timeZone", "email"].every((key) => locked.has(key));
-  const set = (key: keyof InstallationForm) => (value: string | boolean) => (setForm({ ...form, [key]: value }), setSaved(false));
+  const set = (key: keyof InstallationForm) => (value: string | boolean) => setForm({ ...form, [key]: value });
   const lock = (key: string) => locked.has(key) && <span className="admin__lock">{t("lockedByConfiguration")}</span>;
   const port = Number.parseInt(form.smtpPort, 10);
   const email = { host: form.smtpHost.trim(), port: Number.isNaN(port) ? null : port, userName: form.smtpUserName.trim() || null, password: form.smtpPassword === "" ? null : form.smtpPassword, sender: form.smtpSender.trim(), plain: form.smtpPlain };
 
   const save = () => {
-    setSaved(false);
     setErrors({});
     client
       .change({ name: form.name.trim(), defaultLanguage: form.defaultLanguage, timeZone: form.timeZone, smtpHost: email.host, smtpPort: email.port, smtpUserName: email.userName, smtpPassword: email.password, smtpSender: email.sender, smtpPlain: email.plain })
       .then(
-        () => (setSaved(true), load()),
+        () => (done(t("installationSaved")), load()),
         (error: unknown) => {
           const found: Partial<Record<keyof InstallationForm, string>> = {
             ...(fieldCode(error, "name") !== undefined && { name: t("nameRequired") }),
@@ -838,7 +843,9 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
             ...(fieldCode(error, "smtpPort") !== undefined && { smtpPort: t("portInvalid") }),
             ...(fieldCode(error, "smtpSender") !== undefined && { smtpSender: t("senderInvalid") }),
           };
-          setErrors(Object.keys(found).length > 0 ? found : { name: t("saveFailed") });
+          setErrors(found);
+          // Not about a field: says why in a toast (W71).
+          Object.keys(found).length === 0 && fail(t("installationNotSaved"), error);
         },
       );
   };
@@ -848,7 +855,7 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
       <PageBar path={[{ place: "thisAskwerk" }]} title={t("installation")} />
       <p className="admin__lead">{t("installationVersionLead", { version: info.version })}</p>
 
-      <section className="admin__section" aria-labelledby={`${id}-name`}>
+      <section className="admin__section" aria-labelledby={`${id}-name`} data-help="installation-name">
         <div>
           <h2 id={`${id}-name`}>{t("installationName")}</h2>
           <p>{t("installationNameText")}</p>
@@ -860,7 +867,7 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
           {lock("name")}
         </div>
       </section>
-      <section className="admin__section" aria-labelledby={`${id}-defaults`}>
+      <section className="admin__section" aria-labelledby={`${id}-defaults`} data-help="installation-defaults">
         <div>
           <h2 id={`${id}-defaults`}>{t("installationDefaults")}</h2>
           <p>{t("installationDefaultsText")}</p>
@@ -902,7 +909,7 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
           </div>
         </div>
       </section>
-      <section className="admin__section" aria-labelledby={`${id}-email`}>
+      <section className="admin__section" aria-labelledby={`${id}-email`} data-help="installation-email">
         <div>
           <h2 id={`${id}-email`}>{t("installationEmail")}</h2>
           <p>{t("emailText")}</p>
@@ -941,33 +948,28 @@ export function InstallationPage({ client, locale }: { client: Pick<Installation
             <button
               type="button"
               className="admin__button"
+              data-help="installation-test-email"
               disabled={!emailLocked && (email.host === "" || email.sender === "")}
               onClick={() => {
                 setTest(null);
-                client.testEmail(email).then((to) => setTest({ ok: true, to, at: new Date() }), () => setTest({ ok: false }));
+                client.testEmail(email).then((to) => setTest({ to, at: new Date() }), (caught: unknown) => fail(t("testNotSent"), caught, { reasons: { "smtp-failed": t("testFailed") } }));
               }}
             >
               {t("sendTest")}
             </button>
-            {test?.ok === true && (
+            {test !== null && (
               <span className="admin__ok" role="status">
                 ✓ {t("testSent", { to: test.to, time: new Intl.DateTimeFormat(locale === "de" ? "de" : "en-GB", { hour: "2-digit", minute: "2-digit" }).format(test.at) })}
               </span>
             )}
-            {test?.ok === false && (
-              <span className="admin__problem" role="alert">
-                {t("testFailed")}
-              </span>
-            )}
             <span className="admin__grow" />
-            {saved && <span role="status">{t("saved")}</span>}
-            <button type="button" className="admin__button admin__button--primary" disabled={allLocked} onClick={save}>
+            <button type="button" className="admin__button admin__button--primary" disabled={allLocked} data-help="installation-save" onClick={save}>
               {t("save")}
             </button>
           </div>
         </div>
       </section>
-      <section className="admin__section" aria-labelledby={`${id}-address`}>
+      <section className="admin__section" aria-labelledby={`${id}-address`} data-help="installation-address">
         <div>
           <h2 id={`${id}-address`}>{t("installationAddress")}</h2>
           <p>{t("installationAddressText")}</p>

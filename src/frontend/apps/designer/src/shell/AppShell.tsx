@@ -3,12 +3,15 @@ import "./shell.css";
 import { ApiError, organisationLogoUrl, type AuthClient, type Me } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ConfirmDialog, Dialog, DialogActions, Menu, MenuItem, MenuSeparator } from "@askwerk/ui";
-import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { browserStorage, type PreferenceStorage } from "../account/AccountApp";
 import { roleName } from "../account/ChooseOrganisationPage";
 import { accountMessages } from "../account/messages";
 import { initialsOf } from "../account/ProfileMenu";
 import { Logo } from "../designer/Logo";
+import { HelpContext, mergeFacts, type HelpFacts, type HelpSource } from "../help/HelpContext";
+import { HelpPanel } from "../help/HelpPanel";
+import type { HelpPage } from "../help/pages";
 import { shellMessages, type ShellMessageKey } from "./messages";
 import { BarLocale, BarNavigate, BarSlot } from "./PageBar";
 
@@ -157,6 +160,8 @@ export type AppShellProps = {
   storage?: PreferenceStorage;
   /** The running version beside the logo (W51, AWK-84): a link to the history, with a dot until its notes were seen. */
   version?: { version: string; development: boolean; isNew: boolean };
+  /** The page Help explains (AWK-128, W72) and the open survey, for Go there; without it there is no Help. */
+  help?: { page: HelpPage; surveyId: string | null };
   children: ReactNode;
 };
 
@@ -164,7 +169,7 @@ export type AppShellProps = {
  * The app's frame (AWK-38, W29): a sidebar with the organisation, the places and Administration, the person at the
  * foot; inside a survey it steps into the survey. On phones the sidebar is a drawer behind a menu button.
  */
-export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, onSwitched, onOpenAccount, onLeave, survey, counts, storage = browserStorage, version, children }: AppShellProps) {
+export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, onSwitched, onOpenAccount, onLeave, survey, counts, storage = browserStorage, version, help, children }: AppShellProps) {
   const t = createTranslator(shellMessages, locale);
   const a = createTranslator(accountMessages, locale);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -176,6 +181,30 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
   // Preferences are kept per person on this device, like the list or cards choice of the lists.
   const preferences = useMemo<PreferenceStorage>(() => ({ get: (key) => storage.get(`${key}.${me.id}`), set: (key, value) => storage.set(`${key}.${me.id}`, value) }), [storage, me.id]);
   const adminId = useId();
+  // Help (AWK-128, W72): opened and closed with a click or F1, remembered per person; it never opens by itself.
+  const helpId = useId();
+  const [helpOpen, setHelpOpen] = useRememberedOpen("askwerk.help", false, preferences);
+  const [facts, setFacts] = useState<Record<HelpSource, HelpFacts | null>>({ bar: null, page: null });
+  const tell = useCallback((source: HelpSource, told: HelpFacts | null) => setFacts((before) => ({ ...before, [source]: told })), []);
+  const toggleHelp = useCallback(() => setHelpOpen(!helpOpen), [helpOpen, setHelpOpen]);
+  const helpControl = useMemo(() => (help === undefined ? null : { open: helpOpen, toggle: toggleHelp, panelId: helpId, locale, tell }), [help, helpOpen, toggleHelp, helpId, locale, tell]);
+
+  useEffect(() => {
+    if (help === undefined) {
+      return undefined;
+    }
+
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "F1" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        toggleHelp();
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+
+    return () => document.removeEventListener("keydown", onKey);
+  }, [help, toggleHelp]);
   // Administration folds, and This Askwerk at the sidebar's foot folds with it (W50 follow-up, AWK-83).
   const [adminOpen, toggleAdmin] = useAdministrationOpen(active !== null && (administrationPlaces.has(active) || installationPlaces.has(active)), preferences);
   const current = me.organisations.find((organisation) => organisation.id === me.currentOrganisationId);
@@ -277,7 +306,8 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
 
   return (
     <ShellPreferences.Provider value={preferences}>
-      <div className={drawer ? "shell shell--open" : "shell"} lang={locale}>
+      <HelpContext.Provider value={helpControl}>
+      <div className={["shell", drawer && "shell--open", helpControl?.open === true && "shell--help"].filter(Boolean).join(" ")} lang={locale}>
         <section className="shell-top" aria-label="Askwerk">
           <button type="button" className="shell-top__menu" aria-label={t("menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -393,7 +423,7 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
             {/* The partner's team access to a customer is the partner's to remove (W52, AWK-100), so it is not left here. */}
             {onLeave !== undefined && current !== undefined && current.source !== "partner" && <MenuItem onSelect={() => setLeaving("ask")}>{a("leave")}</MenuItem>}
           </Menu>
-          <nav className="shell-nav" aria-label={t("navigation")}>
+          <nav className="shell-nav" aria-label={t("navigation")} data-help="nav">
             {survey !== undefined ? (
               <>
                 <a
@@ -469,6 +499,22 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
             </BarLocale.Provider>
           </BarNavigate.Provider>
         </div>
+        {help !== undefined && helpOpen && (
+          <HelpPanel
+            id={helpId}
+            locale={locale}
+            page={help.page}
+            facts={mergeFacts(facts.bar, facts.page)}
+            organisation={current?.name ?? ""}
+            surveyId={help.surveyId}
+            onNavigate={go}
+            onClose={() => {
+              setHelpOpen(false);
+              // Back to the button that opened it.
+              document.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(helpId)}"]`)?.focus();
+            }}
+          />
+        )}
         {leaving === "ask" && onLeave !== undefined && (
           <ConfirmDialog
             title={a("leaveTitle")}
@@ -490,6 +536,7 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
           </Dialog>
         )}
       </div>
+      </HelpContext.Provider>
     </ShellPreferences.Provider>
   );
 }

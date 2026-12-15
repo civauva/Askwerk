@@ -1483,3 +1483,22 @@
 .person-panel .aw-dialog__head {
   padding-right: 56px;
 }
+
+/* A draft survey (W71, AWK-129): the import says on its first step that people come once it is published. */
+.import-draft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--aw-warning) 45%, transparent);
+  border-radius: var(--aw-radius-card);
+  background: color-mix(in srgb, var(--aw-warning) 10%, var(--aw-surface));
+  color: var(--aw-ink);
+  font: 400 14px/1.45 var(--aw-font);
+}
+
+.import-draft .participants__button {
+  flex: none;
+  margin-left: auto;
+}

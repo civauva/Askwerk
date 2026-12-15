@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { KeyRowTools, type MakeConnection } from "./MakeConnection";
 import type { ApiKeysMessageKey } from "./messages";
 import { formatTag } from "../shell/dates";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 
@@ -26,12 +27,12 @@ export function WebhooksPanel({
   makeConnection?: MakeConnection | undefined;
   dialog: (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
 }) {
+  const { fail, done } = useFailure();
   const [items, setItems] = useState<WebhookItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<WebhookItem | null>(null);
   const [log, setLog] = useState<{ webhook: WebhookItem; deliveries: WebhookDeliveryItem[] } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const logId = useId();
   const time = new Intl.DateTimeFormat(formatTag(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) });
 
@@ -39,9 +40,9 @@ export function WebhooksPanel({
     client.list().then(
       (list) => {
         setItems(list);
-        setFailed(false);
+        setFailed(null);
       },
-      () => setFailed(true),
+      (caught: unknown) => setFailed({ caught }),
     );
 
   // Loads once per client.
@@ -62,7 +63,7 @@ export function WebhooksPanel({
     return webhook.lastDelivery.status === "delivered" ? t("deliveredAt", { time: at }) : webhook.lastDelivery.status === "failed" ? t("failedAt", { time: at }) : t("pendingAt", { time: at });
   };
 
-  const openLog = (webhook: WebhookItem) => client.deliveries(webhook.id).then((deliveries) => setLog({ webhook, deliveries }), () => setFailed(true));
+  const openLog = (webhook: WebhookItem) => client.deliveries(webhook.id).then((deliveries) => setLog({ webhook, deliveries }), (caught: unknown) => fail(t("deliveriesNotLoaded"), caught));
 
   const columns: DataGridColumn<WebhookItem>[] = [
     { key: "url", header: t("webhookUrlColumn"), phone: "title", cell: (webhook) => <code>{webhook.url}</code> },
@@ -82,8 +83,8 @@ export function WebhooksPanel({
           label={webhook.url}
           tools={[
             webhook.paused || !webhook.active
-              ? { icon: "circle-play", label: t("resume"), name: t("resumeOf", { url: webhook.url }), onClick: () => void client.change(webhook.id, { active: true }).then(reload) }
-              : { icon: "send", label: t("testShort"), name: t("testOf", { url: webhook.url }), onClick: () => void client.ping(webhook.id).then(() => setNotice(t("testSent")), () => setFailed(true)) },
+              ? { icon: "circle-play", label: t("resume"), name: t("resumeOf", { url: webhook.url }), onClick: () => void client.change(webhook.id, { active: true }).then(reload, (caught: unknown) => fail(t("webhookNotResumed"), caught)) }
+              : { icon: "send", label: t("testShort"), name: t("testOf", { url: webhook.url }), onClick: () => void client.ping(webhook.id).then(() => done(t("testSent")), (caught: unknown) => fail(t("testNotSent"), caught)) },
             { icon: "history", label: t("deliveriesShort"), name: t("deliveriesOf", { url: webhook.url }), onClick: () => void openLog(webhook) },
             { icon: "trash-2", label: t("deleteShort"), name: t("deleteOf", { url: webhook.url }), danger: true, onClick: () => setDeleting(webhook) },
           ]}
@@ -100,21 +101,16 @@ export function WebhooksPanel({
           {t("addWebhook")}
         </button>
       </div>
-      {notice !== null && (
-        <p role="status" className="api-keys__lead">
-          {notice}
-        </p>
+      {failed !== null && items === null ? (
+        <div className="api-keys__failed">
+          <LoadFailed title={t("webhooksNotLoaded")} caught={failed.caught} locale={locale === "de" ? "de" : "en"} />
+          <button type="button" className="designer-button designer-button--quiet" onClick={() => void reload()}>
+            {dataGridTexts(locale === "de" ? "de" : "en").retry}
+          </button>
+        </div>
+      ) : (
+        <DataGrid label={t("webhooks")} columns={columns} rows={items} rowKey={(webhook) => webhook.id} empty={<p>{t("webhooksEmpty")}</p>} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       )}
-      <DataGrid
-        label={t("webhooks")}
-        columns={columns}
-        rows={items}
-        rowKey={(webhook) => webhook.id}
-        empty={<p>{t("webhooksEmpty")}</p>}
-        error={failed}
-        onRetry={() => void reload()}
-        texts={dataGridTexts(locale === "de" ? "de" : "en")}
-      />
       {log !== null && (
         <section className="api-keys__log" aria-labelledby={logId}>
           <div className="api-keys__log-head">
@@ -139,7 +135,7 @@ export function WebhooksPanel({
                       type="button"
                       className="api-keys__revoke"
                       aria-label={t("replayOf", { event: delivery.event, time: at })}
-                      onClick={() => void client.replay(log.webhook.id, delivery.id).then(() => openLog(log.webhook), () => setFailed(true))}
+                      onClick={() => void client.replay(log.webhook.id, delivery.id).then(() => openLog(log.webhook), (caught: unknown) => fail(t("notReplayed"), caught))}
                     >
                       {t("replay")}
                     </button>
@@ -176,7 +172,7 @@ export function WebhooksPanel({
                 const webhook = deleting;
                 setDeleting(null);
                 setLog((current) => (current?.webhook.id === webhook.id ? null : current));
-                void client.remove(webhook.id).then(reload, () => setFailed(true));
+                void client.remove(webhook.id).then(reload, (caught: unknown) => fail(t("webhookNotDeleted"), caught));
               }}
             >
               {t("delete")}
@@ -202,11 +198,12 @@ function AddWebhook({
   dialog: (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
   onDone: () => void;
 }) {
+  const { fail } = useFailure();
   const id = useId();
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>([...webhookEvents]);
   const [description, setDescription] = useState("");
-  const [error, setError] = useState<ApiKeysMessageKey | null>(null);
+  const [error, setError] = useState<"urlInvalid" | null>(null);
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -225,7 +222,8 @@ function AddWebhook({
               (failure: unknown) => {
                 setBusy(false);
                 const code = failure instanceof ApiError ? failure.problem.code : undefined;
-                setError(code === "url-invalid" ? "urlInvalid" : code === "webhooks-too-many" ? "webhooksTooMany" : "failed");
+                // A wrong address stays at the field; anything else says why in a toast (W71).
+                code === "url-invalid" ? setError("urlInvalid") : fail(t("webhookNotAdded"), failure, { reasons: { "webhooks-too-many": t("webhooksTooMany") } });
               },
             );
           }}

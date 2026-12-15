@@ -147,7 +147,9 @@ if (!string.IsNullOrWhiteSpace(otlpEndpoint))
 }
 
 // HTTP surface: controllers only, problem details with the trace id on every error.
-builder.Services.AddControllers();
+// Refusals and server errors are kept for Diagnostics → Recent errors with their code (W71, AWK-129).
+builder.Services.AddSingleton<Askwerk.Api.App.Diagnostics.RequestErrorLog>();
+builder.Services.AddControllers(options => options.Filters.Add<Askwerk.Api.App.Diagnostics.RefusalCodeFilter>());
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
     context.ProblemDetails.Extensions["traceId"] = Activity.Current?.TraceId.ToHexString());
 builder.Services.AddHealthChecks().AddCheck<DatabaseReadyHealthCheck>("database", tags: ["ready"]);
@@ -218,6 +220,8 @@ app.Use(async (context, next) =>
         context.RequestServices.GetRequiredService<Askwerk.Api.App.Diagnostics.AskwerkMetrics>()
             .Request(Stopwatch.GetElapsedTime(started).TotalMilliseconds, context.Response.StatusCode);
     }
+
+    await context.RequestServices.GetRequiredService<Askwerk.Api.App.Diagnostics.RequestErrorLog>().RecordAsync(context);
 });
 
 // Registered IExceptionHandlers (DomainValidationExceptionHandler) run first; this handles the rest.

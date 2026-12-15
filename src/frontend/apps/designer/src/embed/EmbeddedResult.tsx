@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { frontText } from "../surveys/ContentCard";
 import { keyShare, keySummary } from "./keys";
 import { embedMessages } from "./messages";
+import { LoadFailed } from "../shell/failure";
 
 type EmbeddedResultProps = {
   load: () => Promise<SurveyKeyResult>;
@@ -17,18 +18,18 @@ type EmbeddedResultProps = {
 export function EmbeddedResult({ load, locale, refreshMs = 60_000 }: EmbeddedResultProps) {
   const t = useMemo(() => createTranslator(embedMessages, locale), [locale]);
   const [result, setResult] = useState<SurveyKeyResult | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
 
   useEffect(() => {
-    const read = () => void load().then(setResult, () => setFailed(true));
+    const read = () => void load().then(setResult, (error: unknown) => setFailed(error ?? new Error("result")));
     read();
     const timer = setInterval(read, refreshMs);
 
     return () => clearInterval(timer);
   }, [load, refreshMs]);
 
-  if (failed) {
-    return <p role="alert">{t("failed")}</p>;
+  if (failed !== null) {
+    return <LoadFailed title={t("resultNotLoaded")} caught={failed} locale={locale} />;
   }
 
   if (result === null) {

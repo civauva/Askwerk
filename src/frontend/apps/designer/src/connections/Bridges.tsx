@@ -8,6 +8,7 @@ import { MappingPage, type SaveFile } from "./BridgeMapping";
 import { bridgeMessages, type BridgeMessageKey } from "./bridgeMessages";
 import { RecipeChooser } from "./BridgeRecipes";
 import { PeopleEditor } from "./PeopleEditor";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = Translate<BridgeMessageKey>;
 type SurveyOption = { id: string; title: string };
@@ -48,11 +49,11 @@ const providers: Record<string, string> = { sqlserver: "SQL Server", postgresql:
 export function BridgesTab({ client, surveys, locale, pairRequests = 0, guideUrl = guideOf(locale), now = () => new Date(), pollMs = 2000, saveFile }: BridgesTabProps) {
   const t = useMemo(() => createTranslator(bridgeMessages, locale), [locale]);
   const [data, setData] = useState<{ bridges: BridgeItem[]; mappings: BridgeMappingItem[] } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [side, setSide] = useState<Side>({ kind: "none" });
   const [surveyList, setSurveyList] = useState<SurveyOption[]>([]);
 
-  const reload = useCallback(() => client.list().then(setData, () => setFailed(true)), [client]);
+  const reload = useCallback(() => client.list().then((next) => (setData(next), setFailed(null)), (caught: unknown) => setFailed(caught ?? new Error())), [client]);
 
   useEffect(() => {
     void reload();
@@ -163,11 +164,7 @@ export function BridgesTab({ client, surveys, locale, pairRequests = 0, guideUrl
           {t("guide")}
         </a>
       </p>
-      {failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
+      {failed !== null && <LoadFailed title={t("notLoaded")} caught={failed} locale={locale} />}
       <div className="fd__split">
         <div className="fd__list">
           {data !== null && data.bridges.length === 0 && <p className="connections__empty">{t("empty")}</p>}
@@ -279,6 +276,7 @@ function Status({ t, status }: { t: T; status: BridgeRunStatus | null }) {
 /** The code the bridge shows, in three boxes (K7Q-4WX-9P), and a name (w48b-pair). */
 function PairForm({ t, client, onPaired, onCancel }: { t: T; client: BridgesClient; onPaired: (bridge: BridgeItem) => void; onCancel: () => void }) {
   const id = useId();
+  const { fail } = useFailure();
   const [parts, setParts] = useState(["", "", ""]);
   const [name, setName] = useState("");
   const [error, setError] = useState<BridgeMessageKey | null>(null);
@@ -327,7 +325,12 @@ function PairForm({ t, client, onPaired, onCancel }: { t: T; client: BridgesClie
       onPaired(await client.pair(`${parts[0]}-${parts[1]}-${parts[2]}`, name.trim()));
     } catch (failure) {
       const fields = failure instanceof ApiError ? Object.keys(failure.problem.errors ?? {}) : [];
-      setError(fields.includes("code") ? "codeInvalid" : fields.includes("name") ? "nameRequired" : failure instanceof ApiError && failure.status === 409 ? "tooManyBridges" : "failed");
+      // A wrong code or a missing name is said at the form; anything else in a toast (W71).
+      if (fields.includes("code") || fields.includes("name")) {
+        setError(fields.includes("code") ? "codeInvalid" : "nameRequired");
+      } else {
+        fail(t("notPaired"), failure, { reasons: { "bridges-too-many": t("tooManyBridges") } });
+      }
     } finally {
       setBusy(false);
     }
@@ -466,7 +469,7 @@ function BridgePanel({
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { fail } = useFailure();
   const reachable = bridge.connections.filter((connection) => connection.reachable);
   const writes = mappings.filter((mapping) => mapping.settings.recipe !== "people");
   const fetches = mappings.filter((mapping) => mapping.settings.recipe === "people");
@@ -493,8 +496,8 @@ function BridgePanel({
       await client.rename(bridge.id, renaming!.trim());
       setRenaming(null);
       onChanged();
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      fail(t("notRenamed"), caught);
     }
   };
 
@@ -544,11 +547,6 @@ function BridgePanel({
           {fetches.map(line)}
         </ul>
       )}
-      {failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
       <div className="fd-actions">
         <button type="button" className="designer-button designer-button--primary" disabled={reachable.length === 0 && bridge.folders.length === 0} onClick={() => onNewMapping(reachable[0]?.name ?? "")}>
           {t("newMapping")}
@@ -573,9 +571,9 @@ function BridgePanel({
           onConfirm={() =>
             void client.remove(bridge.id).then(
               () => onClosed(true),
-              () => {
+              (caught: unknown) => {
                 setRemoving(false);
-                setFailed(true);
+                fail(t("bridgeNotRemoved"), caught);
               },
             )
           }

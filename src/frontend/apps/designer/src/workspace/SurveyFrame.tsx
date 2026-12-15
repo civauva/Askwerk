@@ -228,6 +228,8 @@ export function ParticipantsPage({ participants, contacts, saveFile, preview, ti
             locale={navigation.locale}
             onLoaded={reload}
             readOnly={isArchived(summary)}
+            draft={summary?.status === "draft"}
+            onOpenStatus={() => navigation.onTab("survey-settings")}
             {...(contacts === undefined ? {} : { contacts })}
             {...(saveFile === undefined ? {} : { saveFile })}
             {...(preview === undefined ? {} : { preview })}

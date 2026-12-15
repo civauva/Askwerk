@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { SurveyApprovals } from "@askwerk/app-client";
+import { ApiError, type SurveyApprovals } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApprovalPill, ApprovalSlot, approvalLine, workspaceText } from "./index";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -29,8 +30,26 @@ describe("Approve in Preview (AWK-28, W16 A, B)", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Freigeben" }));
 
     await waitFor(() => expect(onApprove).toHaveBeenCalledWith("geprüft mit dem Betriebsrat"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await expectNoAxeViolations(container);
+  });
+
+  it("says why the draft was not approved, and keeps the dialog open (W71)", async () => {
+    const onApprove = vi.fn(() => Promise.reject(new ApiError(403, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "role-not-allowed" })));
+    render(
+      <FailureProvider locale="de">
+        <ApprovalSlot t={workspaceText("de")} approvals={none} title="Kundenzufriedenheit 2026" languages={["de"]} timeZone="UTC" now={now} onApprove={onApprove} onWithdraw={() => Promise.resolve()} />
+      </FailureProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Freigeben…" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Diesen Stand freigeben" })).getByRole("button", { name: "Freigeben" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("Der Entwurf wurde nicht freigegeben");
+    expect(toast.textContent).toContain("Ihre Rolle erlaubt das nicht. Ein Inhaber oder Admin der Organisation kann es.");
+    expect(toast.textContent).toContain("0AF76519");
+    expect(screen.getByRole("dialog", { name: "Diesen Stand freigeben" })).toBeTruthy();
   });
 
   it("says the draft is approved by you, and withdraws it", async () => {

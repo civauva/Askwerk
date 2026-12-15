@@ -5,6 +5,7 @@ import { ConfirmDialog, Dialog } from "@askwerk/ui";
 import { useId, useState } from "react";
 import { CodeTabs, Credentials, eventOptions, goalKeys, Health, permissionKeys, setupOf, type T } from "./parts";
 import { formatTag } from "../shell/dates";
+import { useFailure } from "../shell/failure";
 
 type ConnectionPanelProps = {
   t: T;
@@ -23,12 +24,12 @@ type ConnectionPanelProps = {
  */
 export function ConnectionPanel({ t, client, connection: first, locale, baseUrl, writeClipboard, onClose, now = new Date() }: ConnectionPanelProps) {
   const id = useId();
+  const { fail, done } = useFailure();
   const [connection, setConnection] = useState(first);
   const [name, setName] = useState(first.name);
   const [url, setUrl] = useState(first.webhook?.url ?? "");
   const [matchBy, setMatchBy] = useState(first.matchBy);
   const [changed, setChanged] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<"secrets" | "remove" | null>(null);
   const [credentials, setCredentials] = useState<ConnectionCredentials | null>(null);
@@ -39,15 +40,14 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
   const update = (next: ConnectionItem, text?: string) => {
     setConnection(next);
     setChanged(true);
-    setNotice(text ?? null);
+    text !== undefined && done(text);
   };
-  const failed = () => setNotice(t("failed"));
 
   const save = () => {
     setError(null);
     client.change(connection.id, { name: name.trim(), ...(webhook !== null && url.trim() !== webhook.url ? { webhookUrl: url.trim() } : {}), ...(people ? { matchBy } : {}) }).then(
       (next) => update(next, t("saved")),
-      (caught: unknown) => (caught instanceof ApiError && caught.problem.errors?.webhookUrl !== undefined ? setError(t("urlInvalid")) : failed()),
+      (caught: unknown) => (caught instanceof ApiError && caught.problem.errors?.webhookUrl !== undefined ? setError(t("urlInvalid")) : fail(t("notSaved"), caught)),
     );
   };
 
@@ -113,14 +113,9 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
         {credentials !== null && <Credentials t={t} credentials={credentials} writeClipboard={writeClipboard} />}
         {credentials !== null && <CodeTabs t={t} setup={setupOf(connection, credentials.clientId, baseUrl)} />}
 
-        {notice !== null && (
-          <p role="status" className="connection-notice">
-            {notice}
-          </p>
-        )}
         <div className="connect-actions">
           {webhook !== null && (
-            <button type="button" className="designer-button" disabled={connection.pausedAt !== null} onClick={() => void client.test(connection.id).then(() => setNotice(t("testWaiting", { host: new URL(webhook.url).host })), failed)}>
+            <button type="button" className="designer-button" disabled={connection.pausedAt !== null} onClick={() => void client.test(connection.id).then(() => done(t("testWaiting", { host: new URL(webhook.url).host })), (caught: unknown) => fail(t("testFailed"), caught))}>
               {t("sendTest")}
             </button>
           )}
@@ -129,7 +124,7 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
               {t("newSecrets")}
             </button>
           )}
-          <button type="button" className="designer-button" onClick={() => void client.pause(connection.id, connection.pausedAt === null).then((next) => update(next), failed)}>
+          <button type="button" className="designer-button" onClick={() => void client.pause(connection.id, connection.pausedAt === null).then((next) => update(next), (caught: unknown) => fail(connection.pausedAt === null ? t("notPaused") : t("notResumed"), caught))}>
             {connection.pausedAt === null ? t("pause") : t("resume")}
           </button>
           <button type="button" className="designer-button connection-remove" onClick={() => setConfirming("remove")}>
@@ -155,9 +150,9 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
                 setCredentials(fresh);
                 setChanged(true);
               },
-              () => {
+              (caught: unknown) => {
                 setConfirming(null);
-                failed();
+                fail(t("secretsNotMade"), caught);
               },
             )
           }
@@ -173,9 +168,9 @@ export function ConnectionPanel({ t, client, connection: first, locale, baseUrl,
           onConfirm={() =>
             void client.remove(connection.id).then(
               () => onClose(true),
-              () => {
+              (caught: unknown) => {
                 setConfirming(null);
-                failed();
+                fail(t("notRemoved"), caught);
               },
             )
           }

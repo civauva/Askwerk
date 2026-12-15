@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ApiError } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContactsPage } from "../contacts/ContactsPage";
 import { groupOf, ImportDialog } from "./ImportDialog";
 import { ParticipantsPanel } from "./ParticipantsPanel";
+import { FailureProvider } from "../shell/failure";
 import { dayTimeText, fieldLabel, shortLink } from "./peopleFormat";
 import { PersonPanel } from "./PersonPanel";
 import { FakeContactsClient, FakeParticipantsClient, sampleList } from "./testing";
@@ -49,7 +51,11 @@ describe("Participants page (W35 a)", () => {
 
   it("says what the chosen are of, and clears them with the bar's box", async () => {
     const client = new FakeParticipantsClient();
-    render(<ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />);
+    render(
+      <FailureProvider locale="en">
+        <ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />
+      </FailureProvider>,
+    );
     const grid = within(await screen.findByRole("grid", { name: "Participants" }));
 
     fireEvent.click(await grid.findByRole("checkbox", { name: "Select: josef@acme.at" }));
@@ -62,7 +68,11 @@ describe("Participants page (W35 a)", () => {
 
   it("puts the automatic reminders in one sentence and the field filter's count by the pager", async () => {
     const client = new FakeParticipantsClient();
-    render(<ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />);
+    render(
+      <FailureProvider locale="en">
+        <ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />
+      </FailureProvider>,
+    );
     expect((await screen.findByRole("switch", { name: "Automatic reminders" })).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("button", { name: /^Automatic reminders after 7 days/ })).toBeTruthy();
     expect(screen.getByText("next: 23 Oct, 08:00 to 2 people")).toBeTruthy();
@@ -138,6 +148,36 @@ describe("Ways out (AWK-99)", () => {
 });
 
 describe("Import people (W35 b)", () => {
+  it("on a draft says so first, and a refused import says why with a reference and keeps the step (W71)", async () => {
+    const client = new FakeParticipantsClient();
+    const onImport = vi.fn(() => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "refused", { code: "not-published" })));
+    const onClose = vi.fn();
+    const onOpenStatus = vi.fn();
+    render(
+      <FailureProvider locale="en" writeClipboard={() => Promise.resolve()}>
+        <ImportDialog locale="en" mode="participants" draft onOpenStatus={onOpenStatus} read={(source) => client.table("s1", source)} check={(people) => client.checkPeople("s1", people)} onImport={onImport} onClose={onClose} />
+      </FailureProvider>,
+    );
+
+    expect(screen.getByRole("note").textContent).toBe("This survey is a draft. People can be added once it is published.Go to Status");
+    fireEvent.change(screen.getByRole("textbox", { name: "or paste a table from Excel, the header first" }), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Import people" }));
+    await waitFor(() => expect((dialog.getByRole("button", { name: /^Import \d/ }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(dialog.getByRole("button", { name: /^Import \d/ }));
+
+    const toast = within(await screen.findByRole("alert"));
+    expect(toast.getByText("The people were not added")).toBeTruthy();
+    expect(toast.getByText("This survey is still a draft. Publish it, then import again: your columns are kept.")).toBeTruthy();
+    expect(toast.getByText("0AF76519")).toBeTruthy();
+    // The dialog stays on the step with the columns, so after publishing one click imports.
+    expect(screen.getByRole("table", { name: "Which column is what" })).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(toast.getByRole("button", { name: "Go to Status" }));
+    expect(onOpenStatus).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("reads a pasted table, maps the columns, checks them on the same step and invites with External ID and fields", async () => {
     const client = new FakeParticipantsClient();
     const onImport = vi.fn(() => Promise.resolve("2 added."));
@@ -212,7 +252,9 @@ describe("One person (W35 c)", () => {
   it("shows the details and history, changes them, says when an address is taken, and turns reminders off", async () => {
     const client = new FakeParticipantsClient();
     const { container } = render(
-      <PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="started" statusText="Started" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} />,
+      <FailureProvider locale="en">
+        <PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="started" statusText="Started" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} />
+      </FailureProvider>,
     );
     const panel = within(await screen.findByRole("dialog", { name: "Josef Huber" }));
 
@@ -237,7 +279,7 @@ describe("One person (W35 c)", () => {
     expect(await panel.findByText("Someone else in this survey has this address.")).toBeTruthy();
     fireEvent.change(panel.getByRole("textbox", { name: "Email" }), { target: { value: "josef.huber@acme.at" } });
     fireEvent.click(panel.getByRole("button", { name: "Save" }));
-    expect(await panel.findByText("Saved.")).toBeTruthy();
+    expect(await screen.findByText("Saved.")).toBeTruthy();
     fireEvent.click(panel.getByRole("button", { name: "No more reminders" }));
 
     await waitFor(() => expect(client.calls).toContainEqual(["setRemindersOff", "s1", "p2", true]));
@@ -249,17 +291,21 @@ describe("Reminders and invitations say what really goes out (AWK-100)", () => {
   it("counts only who gets mail, in the singular for one, and names who was left out", async () => {
     const client = new FakeParticipantsClient();
     client.sending = { sending: 1, unsubscribed: 1, notSent: 1 };
-    render(<ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />);
+    render(
+      <FailureProvider locale="en">
+        <ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />
+      </FailureProvider>,
+    );
     const grid = within(await screen.findByRole("grid", { name: "Participants" }));
 
     fireEvent.click(await grid.findByRole("checkbox", { name: "Select: josef@acme.at" }));
     fireEvent.click(within(screen.getByRole("region", { name: "1 chosen" })).getByRole("button", { name: "Remind now" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Reminder on its way to 1 person. 1 unsubscribed, so left out. 1 not sent the invitation yet, so left out.");
+    expect(within(await screen.findByRole("status")).getByText("Reminder on its way to 1 person. 1 unsubscribed, so left out. 1 not sent the invitation yet, so left out.")).toBeTruthy();
 
     client.sending = { sending: 0, unsubscribed: 1 };
     fireEvent.click(await grid.findByRole("checkbox", { name: "Select: josef@acme.at" }));
     fireEvent.click(within(screen.getByRole("region", { name: "1 chosen" })).getByRole("button", { name: "Send invitation again" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("No invitation sent. 1 unsubscribed, so left out."));
+    expect(await screen.findByText("No invitation sent. 1 unsubscribed, so left out.")).toBeTruthy();
   });
 
   it("counts everyone the invitation went to as sent, says when a waiting one goes out, and says Send for people never sent anything", async () => {
@@ -284,10 +330,14 @@ describe("Reminders and invitations say what really goes out (AWK-100)", () => {
     expect(panel.queryByRole("button", { name: "Send reminder now" })).toBeNull();
     cleanup();
 
-    render(<PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="sent" statusText="Sent" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} />);
+    render(
+      <FailureProvider locale="en">
+        <PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="sent" statusText="Sent" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} />
+      </FailureProvider>,
+    );
     const sent = within(await screen.findByRole("dialog", { name: "Josef Huber" }));
     fireEvent.click(sent.getByRole("button", { name: "Send reminder now" }));
-    expect(await sent.findByText("Reminder on its way to 1 person.")).toBeTruthy();
+    expect(within(await screen.findByRole("status")).getByText("Reminder on its way to 1 person.")).toBeTruthy();
   });
 });
 
@@ -322,7 +372,11 @@ describe("Contacts (W35 d)", () => {
 
   it("erases a person found by External ID, with the contact, after naming what goes (W65, AWK-113)", async () => {
     const client = new FakeContactsClient();
-    render(<ContactsPage client={client} participants={new FakeParticipantsClient()} surveys={surveys} locale="en" canEdit canErase />);
+    render(
+      <FailureProvider locale="en">
+        <ContactsPage client={client} participants={new FakeParticipantsClient()} surveys={surveys} locale="en" canEdit canErase />
+      </FailureProvider>,
+    );
     await screen.findByText("CRM-10442");
 
     fireEvent.click(screen.getByRole("button", { name: "Erase a person…" }));

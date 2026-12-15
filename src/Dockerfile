@@ -12,6 +12,8 @@ COPY src/frontend frontend
 # The Developers hub (AWK-34) bundles the guides from docs/.
 COPY docs/api /docs/api
 COPY docs/integrations /docs/integrations
+# Help (AWK-128) bundles the help entries and the user guide from docs/user.
+COPY docs/user /docs/user
 RUN --mount=type=cache,id=askwerk-pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm --filter @askwerk/designer --filter @askwerk/runner build
 

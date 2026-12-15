@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type ParticipantCheck, type ParticipantInput } from "@askwerk/app-client";
+import { type ParticipantCheck, type ParticipantInput } from "@askwerk/app-client";
+import { useFailure } from "../shell/failure";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ConfirmDialog, Dialog } from "@askwerk/ui";
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
@@ -206,12 +207,12 @@ type AddPeopleSheetProps = {
  * beside it says how; it opens the first time and stays closed once closed.
  */
 export function AddPeopleSheet({ locale, check, onAdd, onImportFile, onClose, checkDelayMs = 300 }: AddPeopleSheetProps) {
+  const { fail } = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const [rows, setRows] = useState<SheetRow[]>(() => [emptyRow(), emptyRow(), emptyRow()]);
   const [sendNow, setSendNow] = useState(true);
   const [checked, setChecked] = useState<ParticipantCheck | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [help, setHelp] = useState(() => {
     try {
@@ -280,9 +281,8 @@ export function AddPeopleSheet({ locale, check, onAdd, onImportFile, onClose, ch
   };
   const add = () => {
     setBusy(true);
-    setError(null);
     onAdd(checked?.participants ?? people, sendNow).then(onClose, (caught: unknown) => {
-      setError(caught instanceof ApiError && caught.problem.code === "email-not-set-up" ? t("sheetNoEmail") : t("failed"));
+      fail(t("notImported"), caught, { reasons: { "email-not-set-up": t("sheetNoEmail") } });
       setBusy(false);
     });
   };
@@ -415,11 +415,6 @@ export function AddPeopleSheet({ locale, check, onAdd, onImportFile, onClose, ch
         </div>
         {help && <AddPeopleHelp t={t} onClose={closeHelp} />}
       </div>
-      {error !== null && (
-        <p className="designer-error" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
     {asking && (
       <ConfirmDialog

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ContactItem, ContactList, ContactsClient } from "@askwerk/app-client";
+import { LoadFailed, useFailure } from "../shell/failure";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, Dialog, DialogActions } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -10,6 +11,7 @@ import { peopleMessages } from "./peopleMessages";
  * refused cannot be chosen.
  */
 export function ContactsPicker({ contacts, locale, onInvite, onClose }: { contacts: ContactsClient; locale: Locale; onInvite: (contactIds: string[]) => Promise<string>; onClose: (notice?: string) => void }) {
+  const { fail } = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
   const [group, setGroup] = useState("");
@@ -17,10 +19,10 @@ export function ContactsPicker({ contacts, locale, onInvite, onClose }: { contac
   const [list, setList] = useState<ContactList | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => void contacts.list({ ...(group === "" ? {} : { group }), search, state: "invitable", limit: 100 }).then(setList, () => setFailed(true)), 150);
+    const timer = setTimeout(() => void contacts.list({ ...(group === "" ? {} : { group }), search, state: "invitable", limit: 100 }).then(setList, (caught: unknown) => setFailed(caught ?? new Error())), 150);
     return () => clearTimeout(timer);
   }, [contacts, group, search]);
 
@@ -58,7 +60,7 @@ export function ContactsPicker({ contacts, locale, onInvite, onClose }: { contac
             </li>
           ))}
         </ul>
-        {failed && <p className="designer-error">{t("failed")}</p>}
+        {failed !== null && <LoadFailed title={t("contactsNotLoaded")} caught={failed} locale={locale} />}
         <DialogActions>
           <button type="button" className="designer-button designer-button--quiet" onClick={() => onClose()}>
             {t("cancel")}
@@ -69,9 +71,9 @@ export function ContactsPicker({ contacts, locale, onInvite, onClose }: { contac
             disabled={busy || chosen.size === 0}
             onClick={() => {
               setBusy(true);
-              onInvite([...chosen]).then(onClose, () => {
+              onInvite([...chosen]).then(onClose, (caught: unknown) => {
                 setBusy(false);
-                setFailed(true);
+                fail(t("notImported"), caught);
               });
             }}
           >

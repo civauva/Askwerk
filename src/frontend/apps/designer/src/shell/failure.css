@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* A page or part that could not load (W71, AWK-129): what, why and the reference, in place of its content. */
+.load-failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--aw-error) 40%, transparent);
+  border-left: 4px solid var(--aw-error);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 400 14px/1.45 var(--aw-font);
+}
+
+.load-failed__reference {
+  color: var(--aw-graphite);
+  font-size: 12.5px;
+}
+
+.load-failed__reference code {
+  font: 400 12px/1.4 var(--aw-font-mono);
+  color: var(--aw-ink);
+}

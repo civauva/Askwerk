@@ -765,12 +765,6 @@
   margin: 8px 0;
 }
 
-/* "That did not work" at the foot of Settings reads as an error too (AWK-99). */
-.survey-settings .designer-error {
-  color: var(--aw-error);
-  font-weight: 500;
-}
-
 /* Privacy: what anonymous responses leave out (W65, AWK-113). */
 .survey-settings__points {
   margin: 6px 0 0;
@@ -789,4 +783,29 @@
   border-radius: 4px;
   background: color-mix(in srgb, var(--aw-warning) 10%, var(--aw-surface));
   color: var(--aw-ink);
+}
+
+/* Help open (AWK-128): the page is 384 px narrower, so the bar takes its narrow form sooner (as below 1,100 px). */
+@media (max-width: 1700px) {
+  .shell--help .survey-bar__search > span,
+  .shell--help .survey-bar__status:not(.survey-bar__status--link) {
+    display: none;
+  }
+
+  .shell--help .survey-bar__status.survey-bar__status--link {
+    display: inline-flex;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .shell--help .survey-bar__status--link .survey-bar__status-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }

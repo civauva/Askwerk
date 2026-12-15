@@ -7,5 +7,7 @@ export default defineConfig({
   // slow on its own is still found: alone, these take well under a second.
   // The Developers hub (AWK-34) bundles the guides from docs/ at the repository root.
   server: { fs: { allow: ["../../..", "../../../../docs"] } },
-  test: { environment: "jsdom", setupFiles: ["src/test-setup.ts"], testTimeout: 15_000 },
+  // Help (AWK-128) and the guides load docs/ with import.meta.glob. Vitest's file-system module cache keeps the expanded
+  // glob of an unchanged file, so a new help entry or guide article would be missed silently. Off, as in packages/schema.
+  test: { environment: "jsdom", setupFiles: ["src/test-setup.ts"], testTimeout: 15_000, fsModuleCache: false },
 });

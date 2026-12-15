@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Teilnehmende
+
+Alle, die mit eigenem Link eingeladen wurden, und wie weit jede Person gekommen ist. Antworten über den allgemeinen Link der Umfrage zählen in den Ergebnissen, nicht hier.
+
+## Was Sie hier tun können
+
+- [Personen hinzufügen](#participants-add): Mit **+ Personen hinzufügen** tippen Sie sie ein, fügen Zeilen aus Excel ein, importieren eine Datei oder wählen sie aus den Kontakten.
+- [An die erinnern, die nicht geantwortet haben](#participants-chips): Wählen Sie **Nicht beantwortet**, haken Sie die Personen an und wählen Sie **Jetzt erinnern**.
+- [Eine Person finden](#participants-search): Suchen Sie nach Name, E-Mail-Adresse oder einem Feld; ein Klick auf eine Person zeigt ihre Angaben und ihren Verlauf.
+- [Die Liste exportieren](#participants-export): **Exportieren** liefert alle, die angezeigten Personen oder die persönlichen Links als CSV-Datei.
+
+## Teile dieser Seite
+
+- [Verlauf](#participants-funnel): Wie viele eingeladen wurden, die Einladung bekamen, sie öffneten, begannen und antworteten.
+- [Automatische Erinnerungen](#participants-reminders): Erinnerungen, die nach einigen Tagen von selbst hinausgehen, höchstens so oft wie eingestellt.
+
+## Häufige Fragen
+
+- [Wie füge ich Personen hinzu?](../participants.de.md#personen-hinzufügen)
+- [Wie sende ich Erinnerungen?](../participants.de.md#erinnerungen-senden)
+- [Warum sehe ich nicht alle, die geantwortet haben?](../participants.de.md#warum-sehe-ich-nicht-alle-die-geantwortet-haben)
+- [Was, wenn E-Mail nicht eingerichtet ist?](../participants.de.md#e-mail-ist-nicht-eingerichtet)

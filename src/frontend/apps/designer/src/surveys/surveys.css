@@ -587,3 +587,8 @@
 .surveys__dialog--file {
   width: min(640px, 100%);
 }
+
+/* The list or the cards, one grid item (AWK-128: Help marks it as a part). */
+.surveys__list {
+  min-width: 0;
+}

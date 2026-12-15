@@ -38,7 +38,6 @@
   color: var(--aw-on-signal);
 }
 
-.members__notice,
 .members__error {
   margin: 0 0 16px;
   padding: 10px 14px;

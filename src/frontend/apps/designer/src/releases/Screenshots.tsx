@@ -12,7 +12,7 @@ export function Thumbnail({ name, images, index = 0, counted = false, locale, on
   const t = createTranslator(releasesMessages, locale);
 
   return (
-    <button type="button" className="releases-shot" aria-label={t("enlarge", { name })} onClick={() => onOpen({ name, images, start: index })}>
+    <button type="button" className="releases-shot" data-help="release-screenshot" aria-label={t("enlarge", { name })} onClick={() => onOpen({ name, images, start: index })}>
       <img src={images[index]} alt="" loading="lazy" />
       {counted && images.length > 1 && <span className="releases-shot__count">{t("screenshotOf", { number: index + 1, count: images.length })}</span>}
     </button>

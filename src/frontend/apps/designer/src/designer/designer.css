@@ -125,6 +125,11 @@
   min-height: 0;
 }
 
+/* Help open (AWK-128, W72 B): the page is 384 px narrower; the outline and the settings narrow and the survey gives way. */
+.shell--help .designer-work {
+  grid-template-columns: 240px minmax(0, 1fr) 300px;
+}
+
 .designer-outline {
   background: var(--aw-surface);
   border-right: 1px solid var(--aw-line);

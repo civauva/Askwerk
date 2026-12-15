@@ -50,7 +50,7 @@ test("an owner keeps responses a year, erases a person by External ID and makes 
   const privacy = page.getByRole("region", { name: "Privacy" });
   await privacy.getByRole("button", { name: /^Keep responses/ }).click();
   await page.getByRole("option", { name: "1 year" }).click();
-  await expect(privacy.getByRole("status")).toHaveText("Saved");
+  await expect(page.getByRole("status").filter({ hasText: "The period for keeping responses was saved" })).toBeVisible();
   await privacy.scrollIntoViewIfNeeded();
   await axe();
   await page.screenshot({ path: info.outputPath("privacy-retention.png") });

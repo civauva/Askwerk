@@ -6,6 +6,7 @@ import { showStatus, SurveyFrame, type WorkspaceNavigation } from "./SurveyFrame
 import { dateText, TitleDialog, type WorkspaceText } from "./SurveyBar";
 import { StatusSection } from "./SurveyStatus";
 import { useFocusBack } from "../designer/focusBack";
+import { useFailure } from "../shell/failure";
 
 type Dialog = "duplicate" | "template" | "close" | "archive" | null;
 
@@ -31,19 +32,23 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
   const editable = canEdit && summary.status !== "archived";
   const [name, setName] = useState(summary.title);
   const [saved, setSaved] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const { fail } = useFailure();
   useFocusBack(dialog !== null);
 
-
-  const run = (work: Promise<unknown>, then: () => void) =>
+  const run = (work: Promise<unknown>, then: () => void, title: string) =>
     work.then(
       () => {
         setDialog(null);
         then();
       },
-      () => setFailed(true),
+      (error: unknown) => fail(title, error),
     );
+  // A title dialog stays open when it did not work; the toast says why (W71).
+  const failing = (title: string) => (error: unknown) => {
+    fail(title, error);
+    throw error;
+  };
 
   // The bar's chip opens Settings at Status (W57), also from a link opened in a new tab.
   useEffect(() => {
@@ -54,13 +59,12 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
 
   const saveName = () => {
     setSaved(false);
-    setFailed(false);
     void surveys.rename(surveyId, name.trim()).then(
       () => {
         setSaved(true);
         onChanged();
       },
-      () => setFailed(true),
+      (error: unknown) => fail(t("notRenamed"), error),
     );
   };
 
@@ -75,17 +79,17 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
           canEdit={canEdit}
           onPublish={onPublish ?? (() => onTab("build"))}
           onClose={() => setDialog("close")}
-          onReopen={() => void surveys.reopen(surveyId).then(onChanged, () => setFailed(true))}
+          onReopen={() => void surveys.reopen(surveyId).then(onChanged, (error: unknown) => fail(t("notReopened"), error))}
           onArchive={() => setDialog("archive")}
           onDuplicate={() => setDialog("duplicate")}
-          onRestore={() => void surveys.restore(surveyId).then(onChanged, () => setFailed(true))}
+          onRestore={() => void surveys.restore(surveyId).then(onChanged, (error: unknown) => fail(t("notRestored"), error))}
         />
       )}
 
-      <section className="survey-settings__section" aria-labelledby="survey-settings-general">
+      <section className="survey-settings__section" aria-labelledby="survey-settings-general" data-help="settings-general">
         <h3 id="survey-settings-general">{t("settingsGeneral")}</h3>
         {editable ? (
-          <div className="survey-settings__name">
+          <div className="survey-settings__name" data-help="settings-title">
             <Field label={t("titleLabel")}>
               <input className="designer-input" maxLength={200} value={name} onChange={(event) => (setName(event.target.value), setSaved(false))} />
             </Field>
@@ -95,19 +99,19 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
             {saved && <span role="status">{t("saved")}</span>}
           </div>
         ) : (
-          <p>
+          <p data-help="settings-title">
             <span className="aw-label">{t("titleLabel")}</span> {summary.title}
           </p>
         )}
-        <Languages t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />
+        <Languages t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} />
       </section>
 
-      <Collecting t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />
+      <Collecting t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} />
 
-      {!isKit && <Privacy t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />}
+      {!isKit && <Privacy t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} />}
 
       {canEdit && (
-        <section className="survey-settings__section" aria-labelledby="survey-settings-more">
+        <section className="survey-settings__section" aria-labelledby="survey-settings-more" data-help="settings-more">
           <h3 id="survey-settings-more">{t("settingsMore")}</h3>
           <div className="survey-settings__actions">
             <button type="button" className="designer-button designer-button--quiet" onClick={() => setDialog("duplicate")}>
@@ -127,12 +131,6 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
         </section>
       )}
 
-      {failed && (
-        <p className="designer-error" role="alert">
-          {t("failed")}
-        </p>
-      )}
-
       {dialog === "duplicate" && (
         <TitleDialog
           t={t}
@@ -140,7 +138,7 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
           confirm={t("duplicate")}
           initial={t("copyOf", { title: summary.title })}
           onCancel={() => setDialog(null)}
-          onConfirm={(title) => surveys.duplicate(surveyId, title).then((copy) => (setDialog(null), onOpenSurvey?.(copy)))}
+          onConfirm={(title) => surveys.duplicate(surveyId, title).then((copy) => (setDialog(null), onOpenSurvey?.(copy)), failing(t("notDuplicated")))}
         />
       )}
       {dialog === "template" && surveys.saveAsTemplate !== undefined && (
@@ -150,7 +148,7 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
           confirm={t("save")}
           initial={summary.title}
           onCancel={() => setDialog(null)}
-          onConfirm={(title) => surveys.saveAsTemplate!(surveyId, title).then(() => setDialog(null))}
+          onConfirm={(title) => surveys.saveAsTemplate!(surveyId, title).then(() => setDialog(null), failing(t("kitNotSaved")))}
         />
       )}
       {dialog === "close" && (
@@ -160,7 +158,7 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
           confirm={t("closeForResponsesTitle")}
           cancel={t("cancel")}
           onCancel={() => setDialog(null)}
-          onConfirm={() => run(surveys.close(surveyId), onChanged)}
+          onConfirm={() => run(surveys.close(surveyId), onChanged, t("notClosed"))}
         />
       )}
       {dialog === "archive" && (
@@ -170,7 +168,7 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
           confirm={t("archiveTitle")}
           cancel={t("cancel")}
           onCancel={() => setDialog(null)}
-          onConfirm={() => run(surveys.archive(surveyId), onBack)}
+          onConfirm={() => run(surveys.archive(surveyId), onBack, t("notArchived"))}
         />
       )}
     </main>
@@ -180,14 +178,15 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
 /** The languages Askwerk's surveys can have. */
 const knownLanguages = ["de", "en"] as const;
 
-type LanguagesProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onFailed: () => void };
+type LanguagesProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void };
 
 /**
  * The survey's languages (AWK-99): an editor adds one and chooses the default here. They live in the draft; the new
  * language's texts then show as missing in the editor and the publish checks, and the next version has it.
  */
-function Languages({ t, summary, navigation, onChanged, onFailed }: LanguagesProps) {
+function Languages({ t, summary, navigation, onChanged }: LanguagesProps) {
   const { surveys, surveyId, canEdit } = navigation;
+  const { fail } = useFailure();
   const { loadDraft, saveDraft } = surveys;
   const editable = canEdit && loadDraft !== undefined && saveDraft !== undefined;
   const [draft, setDraft] = useState<{ languages: string[]; defaultLanguage: string } | null>(null);
@@ -217,17 +216,16 @@ function Languages({ t, summary, navigation, onChanged, onFailed }: LanguagesPro
         setDraft(definition);
         onChanged();
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         setDraft(before);
-        onFailed();
+        fail(t("languagesNotChanged"), error);
       })
       .finally(() => setBusy(false));
-
   };
 
   return (
     <>
-      <p className="survey-settings__line">
+      <p className="survey-settings__line" data-help="settings-languages">
         <span className="aw-label">{t("languages")}</span> {languages.map((language) => language.toUpperCase()).join(" · ")}
       </p>
       {editable && draft !== null && (
@@ -279,8 +277,9 @@ type DraftQuestions = { defaultLanguage: string; pages: { questions: { type: str
  * Privacy (W65, AWK-113): anonymous responses, off by default. Locked once the first response is in; a question that
  * asks for an email address or a phone number is named, since people may be recognised by it.
  */
-function Privacy({ t, summary, navigation, onChanged, onFailed }: CollectingProps) {
+function Privacy({ t, summary, navigation, onChanged }: CollectingProps) {
   const { surveys, surveyId, canEdit } = navigation;
+  const { fail } = useFailure();
   const [on, setOn] = useState(summary.anonymous === true);
   const [saved, setSaved] = useState(false);
   const [contact, setContact] = useState<ContactQuestion | null>(null);
@@ -302,12 +301,12 @@ function Privacy({ t, summary, navigation, onChanged, onFailed }: CollectingProp
     setSaved(false);
     surveys.setAnonymous?.(surveyId, next).then(
       () => (setSaved(true), onChanged()),
-      () => (setOn(!next), onFailed()),
+      (error: unknown) => (setOn(!next), fail(t("anonymousNotChanged"), error)),
     );
   };
 
   return (
-    <section className="survey-settings__section" aria-labelledby="survey-settings-privacy">
+    <section className="survey-settings__section" aria-labelledby="survey-settings-privacy" data-help="settings-privacy">
       <h3 id="survey-settings-privacy">{t("settingsPrivacy")}</h3>
       <div className="survey-settings__line">
         {canEdit && surveys.setAnonymous !== undefined ? (
@@ -333,14 +332,15 @@ function Privacy({ t, summary, navigation, onChanged, onFailed }: CollectingProp
   );
 }
 
-type CollectingProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onFailed: () => void };
+type CollectingProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void };
 
 /**
  * Collecting responses (W23, W24): the closing date in the instance's time zone (none by default) and one response per
  * person (on by default). Whether the link takes responses, and closing or reopening by hand, are in Status (W57).
  */
-function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingProps) {
+function Collecting({ t, summary, navigation, onChanged }: CollectingProps) {
   const { surveys, surveyId, canEdit, locale } = navigation;
+  const { fail } = useFailure();
   const id = useId();
   const zone = summary.timeZone ?? "UTC";
   const closesAt = summary.closesAt ?? null;
@@ -370,10 +370,11 @@ function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingP
       (error: unknown) => {
         const code = error instanceof ApiError ? error.problem.errors?.["closesAt"]?.[0] : undefined;
 
-        if (code === undefined) {
-          onFailed();
+        // A date in the past belongs to the field; anything else says why in a toast (W71).
+        if (code === "closing-date-past") {
+          setDateError(t("closingDatePast"));
         } else {
-          setDateError(code === "closing-date-past" ? t("closingDatePast") : t("failed"));
+          fail(t("closingDateNotSaved"), error);
         }
       },
     );
@@ -387,9 +388,9 @@ function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingP
         setOneSaved(true);
         onChanged();
       },
-      () => {
+      (error: unknown) => {
         setOne(!on);
-        onFailed();
+        fail(t("oneResponseNotChanged"), error);
       },
     );
   };
@@ -400,11 +401,11 @@ function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingP
   }
 
   return (
-    <section className="survey-settings__section" aria-labelledby="survey-settings-collecting">
+    <section className="survey-settings__section" aria-labelledby="survey-settings-collecting" data-help="settings-collecting">
       <h3 id="survey-settings-collecting">{t("settingsCollecting")}</h3>
 
       {collectingDates && editing !== null && (
-        <div className="survey-settings__date">
+        <div className="survey-settings__date" data-help="settings-closing-date">
           <div className="survey-settings__name">
             <div className="aw-formfield">
               <label className="aw-label" htmlFor={`${id}-date`}>
@@ -444,7 +445,7 @@ function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingP
         </div>
       )}
       {collectingDates && editing === null && (
-        <p className="survey-settings__line">
+        <p className="survey-settings__line" data-help="settings-closing-date">
           <span className="aw-label">{t("closingDate")}</span>{" "}
           <span className="survey-settings__value">
             <span>{closesAt === null ? t("closingDateNone") : dateText(t, closesAt, zone, { day: "numeric", month: "short", year: "numeric" }, true)}</span>
@@ -467,7 +468,7 @@ function Collecting({ t, summary, navigation, onChanged, onFailed }: CollectingP
         </p>
       )}
 
-      <div className="survey-settings__line">
+      <div className="survey-settings__line" data-help="settings-one-response">
         {canEdit ? (
           <span className="survey-settings__value">
             <Switch label={t("oneResponse")} checked={one} onChange={toggleOne} />

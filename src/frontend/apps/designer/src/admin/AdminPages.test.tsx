@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError, type InstallationClient, type OrganisationClient } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderPlain, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdministratorsPage, InstallationPage, OrganisationPage, OrganisationsPage } from "./AdminPages";
 import { TemplatesPage } from "./TemplatesPage";
+import { FailureProvider } from "../shell/failure";
+
+// Every page here runs in the shell, which shows toasts (W71).
+const render = (ui: ReactElement<{ locale?: "de" | "en" }>) => renderPlain(<FailureProvider locale={ui.props.locale ?? "en"}>{ui}</FailureProvider>);
 
 afterEach(cleanup);
 
@@ -198,8 +203,8 @@ function installationClient() {
     change: (settings) => (calls.push(["change", settings]), Promise.resolve()),
     testEmail: (email) => (calls.push(["test", email]), Promise.resolve("anna@acme.at")),
     administrators: () => Promise.resolve([{ id: "u1", name: "Anna Berger", email: "anna@acme.at", me: true }]),
-    addAdministrator: (email) => (calls.push(["add", email]), email === "nobody@acme.at" ? rejected(new ApiError(404, trace, "user-not-found")) : Promise.resolve()),
-    removeAdministrator: (userId) => (calls.push(["remove", userId]), rejected(new ApiError(409, trace, "last-admin"))),
+    addAdministrator: (email) => (calls.push(["add", email]), email === "nobody@acme.at" ? rejected(new ApiError(404, trace, "user-not-found", { code: "user-not-found" })) : Promise.resolve()),
+    removeAdministrator: (userId) => (calls.push(["remove", userId]), rejected(new ApiError(409, trace, "last-admin", { code: "last-admin" }))),
     markPartner: (id, isPartner) => (calls.push(["markPartner", id, isPartner]), id === "t5" && !isPartner ? rejected(new ApiError(409, trace, "has-customers", { code: "has-customers" })) : Promise.resolve()),
     supportedBy: (id, partnerId) => (calls.push(["supportedBy", id, partnerId]), Promise.resolve()),
   };
@@ -267,6 +272,22 @@ describe("This Askwerk (AWK-38, W29)", () => {
 
     expect(await screen.findByText("The last administrator stays.")).toBeTruthy();
     expect(calls).toContainEqual(["add", "nobody@acme.at"]);
+    const toast = screen.getAllByRole("alert").find((each) => each.textContent?.includes("The administrator was not removed"))!;
+    expect(toast.textContent).toContain("Reference 4BF92F35");
+  });
+
+  it("says why the organisations did not load, and tries again", async () => {
+    const { client } = installationClient();
+    const organisations = client.organisations;
+    client.organisations = () => rejected(new ApiError(500, trace, "boom"));
+    render(<OrganisationsPage client={client} locale="de" />);
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("Die Organisationen wurden nicht geladen");
+    expect(failed.textContent).toContain("4BF92F35");
+    client.organisations = organisations;
+    fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    await screen.findByRole("grid", { name: "Organisationen" });
   });
 
   it("keeps a deleted organisation 30 days: restores it, or removes its data once the short name is typed (AWK-39)", async () => {

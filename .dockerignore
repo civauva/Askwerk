@@ -12,4 +12,6 @@ docs/*
 # The Developers hub (AWK-34) bundles the API guides, the public contract and the example project.
 !docs/api
 !docs/integrations
+# Help (AWK-128) bundles the help entries and the user guide.
+!docs/user
 agents

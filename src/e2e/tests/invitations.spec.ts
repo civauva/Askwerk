@@ -47,7 +47,10 @@ test("an owner invites with personal links, the answer shows with the person, an
   await page.screenshot({ path: info.outputPath("add-people.png") });
   await dialog.getByRole("button", { name: "Add 1 person" }).click();
   // The e2e instance has no SMTP: the people are added with their links, to be sent later.
-  await expect(dialog.getByRole("alert")).toContainText("Email is not set up yet");
+  // The refusal says why in a toast; the sheet keeps the people.
+  const refused = page.getByRole("alert").filter({ hasText: "The people were not added" });
+  await expect(refused).toContainText("Email is not set up yet");
+  await refused.getByRole("button", { name: "Close" }).click();
   await dialog.getByRole("radio", { name: "Add them, send later" }).check();
   await dialog.getByRole("button", { name: "Add 1 person" }).click();
   await expect(dialog).toHaveCount(0);

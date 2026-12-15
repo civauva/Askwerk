@@ -11906,6 +11906,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/installation/diagnostics/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent errors (W71, AWK-129): requests refused or failed in the last 30 days, newest first, at most 200. The
+         *     search finds a reference (the start of the trace id), a code, what was done, a person, a key or an organisation.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description What to look for; empty for all. */
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RequestErrorsView"];
+                        "application/json": components["schemas"]["RequestErrorsView"];
+                        "text/json": components["schemas"]["RequestErrorsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/developers": {
         parameters: {
             query?: never;
@@ -20186,6 +20241,44 @@ export interface components {
         RenameSurveyRequest: {
             /** @description The internal title. */
             title: null | string;
+        };
+        /** @description One refused or failed request (W71). */
+        RequestErrorItem: {
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+            /** @description user, api-key, oauth-client or anonymous. */
+            actorKind: string;
+            /** @description The person's name, or the key's or client's; null when anonymous or since removed. */
+            actor: null | string;
+            /** @description The organisation the caller worked in, if any. */
+            organisation: null | string;
+            /** @description The HTTP method. */
+            method: string;
+            /** @description The route template, e.g. api/app/surveys/{surveyId}/invitations. */
+            route: string;
+            /** @description The controller and action, e.g. Participants.Invite; empty outside a controller. */
+            action: string;
+            /** @description The survey's title when the call was about one. */
+            subject: null | string;
+            /**
+             * Format: int32
+             * @description The HTTP status.
+             */
+            status: number | string;
+            /** @description The refusal's stable code, e.g. not-published; null for server errors. */
+            code: null | string;
+            /** @description The trace id; its first 8 characters are the reference people see. */
+            traceId: string;
+            /** @description For a server error: the exception line from the log of this instance, if still there. */
+            detail: null | string;
+        };
+        /** @description Recent errors (W71): requests refused or failed in the last 30 days. */
+        RequestErrorsView: {
+            /** @description Newest first, at most 200. */
+            items: components["schemas"]["RequestErrorItem"][];
         };
         /** @description A question as a column of the response list. */
         ResponseColumn: {

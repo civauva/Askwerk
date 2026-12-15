@@ -4,6 +4,7 @@ import type { Translate } from "@askwerk/schema";
 import { useEffect, useId, useRef, useState } from "react";
 import type { BridgeMessageKey } from "./bridgeMessages";
 import { readRecipeFile, starter } from "./bridgeSteps";
+import { useFailure } from "../shell/failure";
 
 type T = Translate<BridgeMessageKey>;
 type Start = Exclude<BridgeRecipeKind, "own">;
@@ -47,6 +48,7 @@ export function RecipeChooser({
   const [chosen, setChosen] = useState<Start | BridgeRecipe>("one-table");
   const [own, setOwn] = useState<BridgeRecipe[]>([]);
   const [error, setError] = useState<BridgeMessageKey | null>(null);
+  const { fail } = useFailure();
   const tables = bridge.connections.find((candidate) => candidate.name === connection)?.tables ?? [];
   const title = t("recipeTitle", { bridge: bridge.name, connection: connection || t("filesOnly") });
 
@@ -70,8 +72,9 @@ export function RecipeChooser({
       const saved = await client.createRecipe(read.name, read.settings);
       setOwn((old) => [saved, ...old]);
       setChosen(saved);
-    } catch {
-      setError("importInvalid");
+    } catch (caught) {
+      // A file the server refuses as a recipe keeps the page's own sentence (W71).
+      fail(t("recipeNotImported"), caught, { reasons: { "settings-required": t("importInvalid") } });
     }
   };
 

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { KitInfo, KitLink, SurveyLook as StoredLook } from "@askwerk/app-client";
-import { ApiError } from "@askwerk/app-client";
 import { checkTheme, contrastRatio, createTranslator, hasMotionChanges, motionEffectNames, motionEffects, motionPresets, themePresets, type Locale, type MotionEffectName, type MotionEffects, type SurveyDefinition, type ThemeIssue, type ThemeMotion, type ThemeMotionEffects, type ThemeTag, type ThemeTokens } from "@askwerk/schema";
 import { Dialog, DialogActions, Menu, MenuItem, Switch, Tabs, ComboBox } from "@askwerk/ui";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
@@ -11,6 +10,7 @@ import { lookMessages, type LookMessageKey } from "./messages";
 import "./look.css";
 import { BarNavigate } from "../../shell/PageBar";
 import { Locked } from "../../workspace/Locked";
+import { LoadFailed, useFailure } from "../../shell/failure";
 import { checkImage, imageAccept, oddBackground, pictureSize, uploadChecked, type UploadProblem } from "../uploads";
 
 export type LookText = (key: LookMessageKey, values?: Record<string, string | number>) => string;
@@ -281,7 +281,8 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "invalid" | "failed">("idle");
   const [saves, setSaves] = useState(0);
   const [themes, setThemes] = useState<readonly ThemeChoice[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const { fail, done } = useFailure();
   const frame = useRef<HTMLIFrameElement | null>(null);
 
   // The look and the organisation's themes together: where the look started may be one of them.
@@ -291,7 +292,8 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
       setStored(look);
       setTokens(look.tokens);
       setBase(baseOf(look, list, locale, t));
-    }, () => undefined);
+      setLoadError(null);
+    }, (error: unknown) => setLoadError(error ?? new Error("look")));
 
   useEffect(() => {
     onUnsaved?.(status === "invalid" || status === "failed");
@@ -393,7 +395,11 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
           setSaves((count) => count + 1);
           setStored((current) => (current === null ? current : { ...current, own: true, tokens }));
         },
-        () => setStatus("failed"),
+        (error: unknown) => {
+          // The note beside the checks stays; the toast says why (W71).
+          setStatus("failed");
+          fail(t("themeNotSaved"), error);
+        },
       );
     }, 500);
 
@@ -403,7 +409,13 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   }, [dirty]);
 
   if (tokens === null || stored === null || base === null) {
-    return <main className="sl" aria-label={t("look")} aria-busy="true" />;
+    return loadError !== null && stored === null ? (
+      <main className="sl" aria-label={t("look")}>
+        <LoadFailed title={t("themeNotLoaded")} caught={loadError} locale={locale} />
+      </main>
+    ) : (
+      <main className="sl" aria-label={t("look")} aria-busy="true" />
+    );
   }
 
   const change = (next: ThemeTokens) => {
@@ -421,11 +433,14 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   };
 
   const pickTheme = (themeId: string | null) => {
-    void api.setTheme(surveyId, themeId).then(() => {
-      setSaves((count) => count + 1);
-      void load();
-      setGalleryOpen(false);
-    });
+    void api.setTheme(surveyId, themeId).then(
+      () => {
+        setSaves((count) => count + 1);
+        void load();
+        setGalleryOpen(false);
+      },
+      (error: unknown) => fail(t("themeNotSaved"), error),
+    );
   };
 
   const sample = firstChoiceQuestion(definition, language) ?? { question: t("look"), choices: [] };
@@ -464,10 +479,13 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
           theme={followed}
           tokens={tokens}
           onOwn={() =>
-            void api.setLook(surveyId, tokens, followed === undefined ? null : `theme:${followed.id}`).then(() => {
-              setSaves((count) => count + 1);
-              void load();
-            })
+            void api.setLook(surveyId, tokens, followed === undefined ? null : `theme:${followed.id}`).then(
+              () => {
+                setSaves((count) => count + 1);
+                void load();
+              },
+              (error: unknown) => fail(t("themeNotSaved"), error),
+            )
           }
           onChoose={() => setGalleryOpen(true)}
         />
@@ -496,15 +514,14 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
         onGoto={(target) => post({ type: "askwerk:goto", target })}
         picked={picked}
         status={status}
-        notice={notice}
         onGallery={() => setGalleryOpen(true)}
         onSaveForOrg={(name) =>
           api.saveTheme(name, tokens).then(
             () => {
-              setNotice(t("savedForOrg", { name }));
+              done(t("savedForOrg", { name }));
               api.listThemes().then(setThemes, () => undefined);
             },
-            (error: unknown) => setNotice(error instanceof ApiError && error.status === 403 ? t("notAllowed") : t("failed")),
+            (error: unknown) => fail(t("orgThemeNotSaved"), error, { reasons: { "role-not-allowed": t("notAllowed") } }),
           )
         }
       />
@@ -611,7 +628,7 @@ function FollowSide({
   return (
     <aside className="sl-side sl-kit" aria-label={t("areas")}>
       <div className="sl-kit__body">
-        <div className="sl-side__current">
+        <div className="sl-side__current" data-help="survey-look-current">
           <span className="sl-swatch" aria-hidden="true" style={{ background: swatchOf(tokens) }} />
           <div className="sl-side__name">
             <b>{name}</b>
@@ -742,7 +759,6 @@ type SideProps = {
   language: string;
   api: LookApi;
   status: "idle" | "saving" | "saved" | "invalid" | "failed";
-  notice: string | null;
   onChange: (tokens: ThemeTokens) => void;
   onLayout: (layout: "classic" | "one-at-a-time") => void;
   onHeaderImage: (asset: string | null) => void;
@@ -761,7 +777,7 @@ const tabAreas: Record<Exclude<LookTab, "style">, readonly string[]> = { parts: 
  * The look's settings beside the preview (W33): what the look is and where it came from, the gallery and the rare
  * actions, then four tabs. Style holds the choices most people make, as tiles; the other tabs hold every detail.
  */
-function LookSide({ t, tokens, base, definition, language, api, status, notice, onChange, onLayout, onHeaderImage, onHeaderAlt, onGoto, onGallery, onSaveForOrg, picked = null }: SideProps) {
+function LookSide({ t, tokens, base, definition, language, api, status, onChange, onLayout, onHeaderImage, onHeaderAlt, onGoto, onGallery, onSaveForOrg, picked = null }: SideProps) {
   const [tab, setTab] = useState<LookTab>("style");
   const [open, setOpen] = useState<string | null>(null);
   const [openPart, setOpenPart] = useState<string | null>(null);
@@ -904,9 +920,9 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
   };
 
   return (
-    <aside className="sl-side" aria-label={t("areas")}>
+    <aside className="sl-side" aria-label={t("areas")} data-help="survey-look-side">
       <div className="sl-side__head">
-        <div className="sl-side__current">
+        <div className="sl-side__current" data-help="survey-look-current">
           <span className="sl-swatch" aria-hidden="true" style={{ background: `linear-gradient(135deg, ${shown.accent} 0 40%, ${shown.background} 40% 70%, ${shown.text} 70%)` }} />
           <div className="sl-side__name">
             <b>{name}</b>
@@ -914,7 +930,7 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
           </div>
         </div>
         <div className="sl-side__actions">
-          <button type="button" className="designer-button sl-small sl-side__gallery" onClick={onGallery}>
+          <button type="button" className="designer-button sl-small sl-side__gallery" data-help="survey-look-gallery" onClick={onGallery}>
             <span aria-hidden="true">▦ </span>
             {t("chooseFromGallery")}
           </button>
@@ -925,6 +941,7 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
                 type="button"
                 className="designer-button sl-small"
                 aria-label={t("moreActions")}
+                data-help="survey-look-more"
                 ref={(element) => {
                   moreButton.current = element;
                   setRef(ref, element);
@@ -962,21 +979,21 @@ function LookSide({ t, tokens, base, definition, language, api, status, notice, 
       />
       <div className="sl-areas" ref={areasBox}>
         {tab === "style" ? (
-          <div className="sl-tab">
+          <div className="sl-tab" data-help="survey-look-style">
             <StyleTab t={t} tokens={tokens} baseAccent={shownColours(base.tokens).accent} api={api} onChange={onChange} picked={picked?.area === "background" ? picked.at : null} />
-            <Checks t={t} tokens={tokens} status={status} notice={notice} />
+            <Checks t={t} tokens={tokens} status={status} />
           </div>
         ) : tab === "mail" ? (
           <div className="sl-tab">
             {fieldsOf(areas.find((area) => area.id === "mail-pdf")!.fields!)}
             {!["none", "mountains"].includes(tokens.decoration?.pattern ?? "none") && <p className="sl-note">{t("pdfPattern")}</p>}
-            <Checks t={t} tokens={tokens} status={status} notice={notice} />
+            <Checks t={t} tokens={tokens} status={status} />
           </div>
         ) : (
           <>
             {areas.filter((area) => tabAreas[tab].includes(area.id)).map(folded)}
             <div className="sl-tab">
-              <Checks t={t} tokens={tokens} status={status} notice={notice} />
+              <Checks t={t} tokens={tokens} status={status} />
             </div>
           </>
         )}
@@ -1351,7 +1368,7 @@ function StyleTab({ t, tokens, baseAccent, api, onChange, picked = null }: { t: 
  * Readable or not (W26, W32), the last item of the settings: a green box with the contrast of text and buttons, or
  * what is hard to read. Saving is told to screen readers only; a save that did not happen is shown.
  */
-function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeTokens; status: "idle" | "saving" | "saved" | "invalid" | "failed"; notice: string | null }) {
+function Checks({ t, tokens, status }: { t: LookText; tokens: ThemeTokens; status: "idle" | "saving" | "saved" | "invalid" | "failed" }) {
   const errors = checkTheme(tokens).filter((issue) => issue.severity === "error");
   const hexRgb = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255) as unknown as [number, number, number];
   const ratio = (a: string, b: string) => (Math.floor(contrastRatio(hexRgb(a), hexRgb(b)) * 10) / 10).toFixed(1);
@@ -1361,7 +1378,7 @@ function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeToken
 
   return (
     <>
-      <div className={errors.length === 0 ? "sl-readable" : "sl-readable sl-readable--bad"}>
+      <div className={errors.length === 0 ? "sl-readable" : "sl-readable sl-readable--bad"} data-help="survey-look-checks">
         {errors.length === 0 ? (
           <p>
             <span aria-hidden="true">✓ </span>
@@ -1385,11 +1402,6 @@ function Checks({ t, tokens, status, notice }: { t: LookText; tokens: ThemeToken
       <p className={failed ? "sl-note sl-bad" : "designer-visually-hidden"} role="status">
         {status === "saving" ? t("saving") : status === "saved" ? t("saved") : status === "invalid" ? t("notSaved") : status === "failed" ? t("failed") : ""}
       </p>
-      {notice !== null && (
-        <p className="sl-note" role="status">
-          {notice}
-        </p>
-      )}
     </>
   );
 }
@@ -1448,7 +1460,7 @@ function NameDialog({ t, initial, onCancel, onSave }: { t: LookText; initial: st
   );
 }
 
-type FieldProps = Omit<SideProps, "base" | "onGoto" | "onGallery" | "onSaveForOrg" | "status" | "notice"> & { field: Field };
+type FieldProps = Omit<SideProps, "base" | "onGoto" | "onGallery" | "onSaveForOrg" | "status"> & { field: Field };
 
 function FieldControl({ t, field, tokens, definition, language, api, onChange, onLayout, onHeaderImage, onHeaderAlt }: FieldProps) {
   const id = useId();

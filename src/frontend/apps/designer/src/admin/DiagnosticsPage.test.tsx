@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Diagnostics, DiagnosticsClient } from "@askwerk/app-client";
+import type { Diagnostics, DiagnosticsClient, RequestError } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,10 +41,26 @@ const sample: Diagnostics = {
   errors: [{ at: "2026-12-09T09:12:30Z", where: "POST /api/app/surveys/{id}/publish", what: "Unhandled error", detail: "System.InvalidOperationException · Sequence contains no elements", traceId: "b7ad6b7169203331" }],
 };
 
-function client(data: Diagnostics = sample) {
-  const get = vi.fn(() => Promise.resolve(data));
+const refused: RequestError = {
+  at: "2026-12-15T11:04:00Z",
+  actorKind: "user",
+  actor: "Max Huber",
+  organisation: "Acme GmbH",
+  method: "POST",
+  route: "api/app/surveys/{surveyId}/invitations",
+  action: "Participants.Invite",
+  subject: "Customer survey 2027",
+  status: 409,
+  code: "not-published",
+  traceId: "588b5aecb0ee17007702156e83a0a7b6",
+  detail: null,
+};
 
-  return { client: { get } satisfies DiagnosticsClient, get };
+function client(data: Diagnostics = sample, found: readonly RequestError[] = [refused]) {
+  const get = vi.fn(() => Promise.resolve(data));
+  const errors = vi.fn((search?: string) => Promise.resolve({ items: search === undefined || search === "" || search.toLowerCase() === "588b5aec" ? found : [] }));
+
+  return { client: { get, errors } satisfies DiagnosticsClient, get, errors };
 }
 
 describe("Diagnostics (W66, AWK-119)", () => {
@@ -71,7 +87,7 @@ describe("Diagnostics (W66, AWK-119)", () => {
     expect(work.getByRole("row", { name: /Invitations and reminders/ }).textContent).toContain("14");
     expect(work.getByText(/Mailbox unavailable/)).toBeTruthy();
     expect(work.getByRole("rowheader", { name: "Nightly: retention, audit check, backup" })).toBeTruthy();
-    const errors = within(screen.getByRole("table", { name: "Recent errors" }));
+    const errors = within(screen.getByRole("table", { name: "Errors in the log" }));
     expect(errors.getByText("POST /api/app/surveys/{id}/publish")).toBeTruthy();
     await expectNoAxeViolations(container);
 
@@ -84,11 +100,35 @@ describe("Diagnostics (W66, AWK-119)", () => {
 
   it("says everything is working, in German, with no errors", async () => {
     const quiet: Diagnostics = { ...sample, issues: 0, errors: [], parts: { ...sample.parts, email: { state: "off", configured: false, total: 0, failed: 0 }, monitoring: { state: "ok", endpoint: "http://collector:4317" } } };
-    render(<DiagnosticsPage client={client(quiet).client} locale="de" />);
+    render(<DiagnosticsPage client={client(quiet, []).client} locale="de" />);
 
     expect((await screen.findByRole("status")).textContent).toBe("Alles läuft");
     expect(screen.getByText("Nicht eingerichtet")).toBeTruthy();
     expect(screen.getByText("Sendet an http://collector:4317")).toBeTruthy();
     expect(screen.getByText("Keine Fehler seit dem Start von Askwerk.")).toBeTruthy();
+    expect(await screen.findByText("In den letzten 30 Tagen wurde nichts abgelehnt und nichts ist fehlgeschlagen.")).toBeTruthy();
+  });
+
+  it("finds a refusal by the reference from an error toast, with who, what and why (W71)", async () => {
+    const { client: diagnostics, errors: search } = client();
+    const copy = vi.fn(() => Promise.resolve());
+    const { container } = render(<DiagnosticsPage client={diagnostics} locale="en" copy={copy} />);
+
+    const recent = within(await screen.findByRole("table", { name: "Recent errors" }));
+    const row = within(recent.getAllByRole("row")[1]!);
+    expect(row.getByText("Max Huber")).toBeTruthy();
+    expect(row.getByText("Acme GmbH")).toBeTruthy();
+    expect(row.getByText("Participants · Invite · Customer survey 2027")).toBeTruthy();
+    expect(row.getByText("This survey is still a draft. Publish it first (Settings → Status), then try again. (not-published)")).toBeTruthy();
+    expect(row.getByText("588B5AEC")).toBeTruthy();
+    await expectNoAxeViolations(container);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "nobody" } });
+    expect(await screen.findByText("Nothing found for “nobody”.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), { target: { value: "588B5AEC" } });
+    expect(await screen.findByRole("table", { name: "Recent errors" })).toBeTruthy();
+    expect(search).toHaveBeenLastCalledWith("588B5AEC");
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference 588B5AEC" }));
+    expect(copy).toHaveBeenCalledWith("588B5AEC");
   });
 });

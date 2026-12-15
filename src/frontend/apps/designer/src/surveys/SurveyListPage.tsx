@@ -306,7 +306,7 @@ export function SurveyListPage({
         title={t("surveys")}
         actions={
           canCreate && !empty ? (
-            <button type="button" className="surveys__button surveys__button--primary" onClick={() => setCreating(true)}>
+            <button type="button" className="surveys__button surveys__button--primary" data-help="new-survey" onClick={() => setCreating(true)}>
               {t("newSurvey")}
             </button>
           ) : undefined
@@ -338,12 +338,13 @@ export function SurveyListPage({
             <input
               type="search"
               className="surveys__search"
+              data-help="find-survey"
               aria-label={t("searchSurveys")}
               placeholder={t("searchSurveys")}
               value={search}
               onChange={(event) => changeSearch(event.target.value)}
             />
-            <span className="surveys__chips" role="group" aria-label={t("filters")}>
+            <span className="surveys__chips" role="group" aria-label={t("filters")} data-help="survey-filters">
               {filters.filter(([key]) => key !== "archived" || archivedCount > 0 || filter === "archived").map(([key, label]) => (
                 <button
                   key={key}
@@ -361,7 +362,7 @@ export function SurveyListPage({
             {/* At the right end, also when the row wraps (W38): the demo switch (W48 A), what the cards show, then List or Cards. */}
             <span className="view-end">
               {(list.demos ?? 0) > 0 && (
-                <span className="surveys__demos">
+                <span className="surveys__demos" data-help="demo-surveys">
                   <Switch label={t("demoSurveys")} checked={showDemos} onChange={changeDemos} />
                 </span>
               )}
@@ -378,7 +379,7 @@ export function SurveyListPage({
                   </span>
                 </span>
               )}
-              <span className="view-switch view-switch--inline" role="group" aria-label={t("view")}>
+              <span className="view-switch view-switch--inline" role="group" aria-label={t("view")} data-help="survey-view">
                 <button type="button" aria-pressed={view === "list"} onClick={() => changeView("list")}>
                   {t("viewList")}
                 </button>
@@ -388,11 +389,13 @@ export function SurveyListPage({
               </span>
             </span>
           </div>
-          {view === "list" ? (
-            grid
-          ) : (
-            <SurveyCards t={t} locale={locale} now={now()} show={show} list={list} organisation={organisation?.name ?? ""} count={count} page={page} size={size} onPage={setPage} onOpen={onOpen} />
-          )}
+          <div className="surveys__list" data-help="survey-list">
+            {view === "list" ? (
+              grid
+            ) : (
+              <SurveyCards t={t} locale={locale} now={now()} show={show} list={list} organisation={organisation?.name ?? ""} count={count} page={page} size={size} onPage={setPage} onOpen={onOpen} />
+            )}
+          </div>
         </>
       )}
 

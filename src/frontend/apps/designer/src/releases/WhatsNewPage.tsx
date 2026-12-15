@@ -35,7 +35,7 @@ export function WhatsNewPage({ releases, locale, onOpened }: WhatsNewPageProps) 
     <main className="releases-page" lang={locale}>
       <PageBar title={t("whatsNew")} />
       {releases !== null && releases.versions.length > 0 && (
-        <nav className="releases-page__list" aria-label={t("versions")}>
+        <nav className="releases-page__list" aria-label={t("versions")} data-help="versions-list">
           <h2>{t("versions")}</h2>
           {releases.versions.map((release) => (
             <a key={release.version} href={`#version-${release.version}`} aria-current={release.version === releases.current.version ? "true" : undefined}>
@@ -74,9 +74,9 @@ function VersionCard({ release, running, t, locale, onOpen }: { release: Release
   const shots = release.points.flatMap((point, at) => point.images.map((_, index) => ({ key: `${at}-${index}`, name: point.lead ?? release.title, images: point.images, index })));
 
   return (
-    <article id={`version-${release.version}`} className={open ? "releases-card" : "releases-card releases-card--folded"} aria-label={release.version}>
+    <article data-help="release-card" id={`version-${release.version}`} className={open ? "releases-card" : "releases-card releases-card--folded"} aria-label={release.version}>
       {release.fixesOnly ? (
-        <button type="button" className="releases-card__head releases-card__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="releases-card__head releases-card__toggle" data-help="release-fixes" aria-expanded={open} onClick={() => setOpen(!open)}>
           {head}
           <span className="releases-card__fixes">{fixes === 1 ? t("fixesOne") : t("fixesMany", { count: fixes })}</span>
           <span className="releases-card__marker" aria-hidden="true" />

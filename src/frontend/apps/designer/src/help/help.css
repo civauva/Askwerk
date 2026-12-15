@@ -1,0 +1,566 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Help (AWK-128, W72): the "? Help" button in every bar, the panel on the right, Show me and the parts' marks. */
+
+.help-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px 0 7px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 18px;
+  background: var(--aw-surface);
+  color: var(--aw-graphite);
+  font: 600 14px/1 var(--aw-font);
+  cursor: pointer;
+}
+
+.help-toggle:hover {
+  border-color: var(--aw-ink);
+  color: var(--aw-ink);
+}
+
+.help-toggle:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.help-toggle--on,
+.help-toggle--on:hover {
+  border-color: var(--aw-ink);
+  background: var(--aw-ink);
+  color: var(--aw-surface);
+}
+
+.help-toggle__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.6px solid currentColor;
+  border-radius: 50%;
+  font-size: 13px;
+}
+
+/* The panel: a third column of the shell, as tall as the window, scrolling on its own. */
+.help-panel {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+  border-left: 1px solid var(--aw-line-strong);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 14px/1.45 var(--aw-font);
+}
+
+.help-panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: var(--aw-bar-height, 56px);
+  box-sizing: border-box;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.help-panel__head h2 {
+  flex: 1;
+  margin: 0;
+  font: 600 17px/1.2 var(--aw-font-display);
+}
+
+.help-panel__key,
+.help-keys kbd {
+  padding: 0 5px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 3px;
+  color: var(--aw-muted);
+  font: 500 11px/18px var(--aw-font-mono);
+}
+
+.help-panel__close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--aw-radius-control);
+  background: none;
+  color: var(--aw-graphite);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.help-panel__close:hover {
+  background: var(--aw-paper);
+}
+
+.help-panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
+
+.help-panel__foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--aw-line);
+}
+
+.help-foot {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--aw-graphite);
+  font: 12.5px/1.4 var(--aw-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.help-foot:hover,
+.help-foot--on {
+  color: var(--aw-signal-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.help-section {
+  margin-bottom: 18px;
+}
+
+.help-over {
+  margin: 0 0 7px;
+  color: var(--aw-muted);
+  font: 500 11px/1.3 var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.help-here__path {
+  margin: 0 0 4px;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.help-here__path b {
+  color: var(--aw-ink);
+}
+
+.help-here__what {
+  margin: 0 0 8px;
+}
+
+.help-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-chips li {
+  padding: 1px 9px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 12px;
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+  font-size: 12px;
+}
+
+.help-next {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-signal-2);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-signal-soft);
+}
+
+.help-next p {
+  margin: 0 0 6px;
+  color: var(--aw-signal-ink);
+}
+
+.help-next__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+}
+
+.help-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--aw-signal-ink);
+  font: 600 14px/1.4 var(--aw-font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.help-link--plain {
+  text-decoration: none;
+}
+
+.help-tasks {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--aw-line);
+  list-style: none;
+}
+
+/* Rows keep space above and below their buttons (controls never touch the row lines). */
+.help-tasks__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.help-tasks__item--on {
+  margin: 0 -20px;
+  padding: 5px 20px;
+  background: var(--aw-signal-soft);
+}
+
+.help-tasks__label {
+  flex: 1;
+}
+
+.help-tasks__missing {
+  display: block;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.help-show {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  color: var(--aw-muted);
+  font: 12.5px/1.5 var(--aw-font);
+  cursor: pointer;
+}
+
+.help-show:hover {
+  border-color: var(--aw-ink);
+  color: var(--aw-ink);
+}
+
+.help-tasks__item--on .help-show {
+  border-color: var(--aw-signal);
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+}
+
+.help-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1.5px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+}
+
+.help-ask:focus-within {
+  border-color: var(--aw-ink);
+}
+
+.help-ask input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: 14px var(--aw-font);
+}
+
+.help-ask__lens {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.6px solid var(--aw-muted);
+  border-radius: 50%;
+}
+
+.help-questions {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-question,
+.help-result {
+  display: block;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--aw-graphite);
+  font: 14px/1.4 var(--aw-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-question span {
+  color: var(--aw-signal);
+  font-weight: 600;
+}
+
+.help-question:hover,
+.help-result:hover {
+  color: var(--aw-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.help-result small {
+  display: block;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.help-back-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.help-muted {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.help-gap {
+  margin-top: 16px;
+}
+
+.help-title {
+  margin: 0 0 6px;
+  font: 600 16px/1.3 var(--aw-font);
+}
+
+.help-title:focus {
+  outline: none;
+}
+
+.help-answer {
+  margin-top: 14px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+}
+
+.help-answer__body p,
+.help-answer__body ul,
+.help-answer__body ol {
+  margin: 0 0 8px;
+}
+
+.help-answer__body ul,
+.help-answer__body ol {
+  padding-left: 20px;
+}
+
+.help-answer__body h2,
+.help-answer__body h3 {
+  margin: 10px 0 4px;
+  font-size: 14px;
+}
+
+.help-answer__body code {
+  font: 12.5px var(--aw-font-mono);
+}
+
+.help-answer__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.help-go {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--aw-ink);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 600 13px var(--aw-font);
+  cursor: pointer;
+}
+
+.help-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-parts__item {
+  display: flex;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.help-parts__item--lit {
+  background: var(--aw-signal-soft);
+}
+
+.help-parts__item p {
+  margin: 0;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.help-parts__number,
+.help-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 600 12px/1 var(--aw-font);
+}
+
+.help-keys {
+  margin: 0;
+}
+
+.help-keys div {
+  display: flex;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.help-keys dt {
+  flex: none;
+  width: 72px;
+}
+
+.help-keys dd {
+  margin: 0;
+  color: var(--aw-graphite);
+}
+
+.help-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Show me and the parts' marks lie over the page. */
+.help-ring {
+  position: fixed;
+  z-index: 60;
+  border: 2.5px solid var(--aw-signal);
+  border-radius: 6px;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--aw-signal) 18%, transparent);
+  pointer-events: none;
+}
+
+.help-tip {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 300px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-ink);
+  color: var(--aw-surface);
+  font: 13px/1.45 var(--aw-font);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+}
+
+.help-tip::before {
+  position: absolute;
+  left: var(--arrow, 28px);
+  width: 12px;
+  height: 12px;
+  background: var(--aw-ink);
+  transform: rotate(45deg);
+  content: "";
+}
+
+.help-tip--below::before {
+  top: -6px;
+}
+
+.help-tip--above::before {
+  bottom: -6px;
+}
+
+.help-tip__row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.help-tip__row button {
+  padding: 2px 10px;
+  border: 0;
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 600 13px var(--aw-font);
+  cursor: pointer;
+}
+
+.help-zone {
+  position: fixed;
+  z-index: 60;
+  border: 2px dashed var(--aw-signal);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.help-zone--lit {
+  border-style: solid;
+  background: color-mix(in srgb, var(--aw-signal) 8%, transparent);
+}
+
+.help-mark {
+  position: fixed;
+  z-index: 61;
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+  box-shadow: 0 0 0 3px var(--aw-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-toggle {
+    transition: none;
+  }
+}

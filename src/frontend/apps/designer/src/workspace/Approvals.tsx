@@ -2,6 +2,7 @@
 import type { SurveyApproval, SurveyApprovals, SurveysClient } from "@askwerk/app-client";
 import { Dialog, DialogActions, useDismiss } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useFailure } from "../shell/failure";
 import type { WorkspaceText } from "./SurveyBar";
 
 /** What approving needs from the App API (AWK-28). */
@@ -61,6 +62,7 @@ type SlotProps = Clock & {
 /** Approve… in the Preview header (W16 A), or that the draft is approved, with Withdraw for one's own approval. */
 export function ApprovalSlot({ t, approvals, title, languages, onApprove, onWithdraw, ...clock }: SlotProps) {
   const [approving, setApproving] = useState(false);
+  const { fail } = useFailure();
 
   if (approvals === null) {
     return null;
@@ -77,7 +79,7 @@ export function ApprovalSlot({ t, approvals, title, languages, onApprove, onWith
         </span>
       )}
       {mine !== undefined ? (
-        <button type="button" className="designer-link-button" onClick={() => void onWithdraw(mine.id)}>
+        <button type="button" className="designer-link-button" onClick={() => void onWithdraw(mine.id).catch((error: unknown) => fail(t("approvalNotWithdrawn"), error))}>
           {t("withdraw")}
         </button>
       ) : (
@@ -94,7 +96,7 @@ function ApproveDialog({ t, title, languages, onCancel, onApprove }: { t: Worksp
   const id = useId();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { fail } = useFailure();
 
   return (
     <Dialog title={t("approveTitle")} onClose={onCancel}>
@@ -103,10 +105,9 @@ function ApproveDialog({ t, title, languages, onCancel, onApprove }: { t: Worksp
         onSubmit={(event) => {
           event.preventDefault();
           setBusy(true);
-          setFailed(false);
-          onApprove(note.trim() === "" ? null : note.trim()).catch(() => {
+          onApprove(note.trim() === "" ? null : note.trim()).catch((error: unknown) => {
             setBusy(false);
-            setFailed(true);
+            fail(t("notApproved"), error);
           });
         }}
       >
@@ -120,7 +121,6 @@ function ApproveDialog({ t, title, languages, onCancel, onApprove }: { t: Worksp
           {t("approveNote")}
         </label>
         <textarea id={`${id}-note`} className="designer-input" rows={2} maxLength={500} placeholder={t("approveNoteHint")} value={note} onChange={(event) => setNote(event.target.value)} />
-        {failed && <p className="designer-error">{t("failed")}</p>}
         <DialogActions>
           <button type="button" className="designer-button designer-button--quiet" onClick={onCancel}>
             {t("cancel")}

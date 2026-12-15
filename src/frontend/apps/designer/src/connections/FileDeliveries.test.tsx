@@ -2,10 +2,15 @@
 import { ApiError, type ConnectionsClient, type FileDeliveriesClient, type FileDeliveryItem, type FileDeliveryRequest, type FileDeliveryRun, type ParticipantList, type PeopleTable, type SurveyList } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConnectionsPage } from "./ConnectionsPage";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
+
+// The shell's toasts (W71) around every page.
+const Toasted = ({ children }: { children: ReactNode }) => <FailureProvider locale="en">{children}</FailureProvider>;
 
 const daily: FileDeliveryItem = {
   id: "d1",
@@ -73,6 +78,10 @@ class FakeDeliveries implements FileDeliveriesClient {
       return Promise.reject(new ApiError(400, undefined, "file-type", { code: "file-type" } as never));
     }
 
+    if (file.name === "while-paused.csv") {
+      return Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "paused" }));
+    }
+
     this.runs = [{ at: "2026-12-14T16:40:00Z", status: "ok", test: false, rows: 2, fileName: file.name, message: "2 people from 1 list." }, ...this.runs];
 
     return Promise.resolve({ status: "ok" as const, people: 2, message: "2 people from 1 list." });
@@ -85,7 +94,7 @@ const surveys = { list: () => Promise.resolve({ items: [{ id: "s1", title: "Spri
 const participants = { list: () => Promise.resolve({ items: [], total: 2, counts: {}, reminderAt: null, fieldKeys: ["client_no", "contact_no"] } as ParticipantList) };
 
 function show(deliveries = new FakeDeliveries()) {
-  render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={participants} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />);
+  render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={participants} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />, { wrapper: Toasted });
 
   return deliveries;
 }
@@ -182,7 +191,7 @@ describe("Connections → File deliveries (W49, AWK-105)", () => {
     };
     const read: File[] = [];
     const withTable = { ...participants, table: (_survey: string, file: File | string) => (read.push(file as File), Promise.resolve(sample)) };
-    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={withTable} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />);
+    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={withTable} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />, { wrapper: Toasted });
     fireEvent.click(await screen.findByRole("button", { name: "+ New file delivery" }));
     const form = within(screen.getByRole("form", { name: "New file delivery" }));
     fireEvent.click(form.getByText("Fetch people"));
@@ -224,7 +233,7 @@ describe("Connections → File deliveries (W49, AWK-105)", () => {
   it("takes lists by upload only: no server, no time, an upload button and the API address (W70, AWK-127)", async () => {
     const deliveries = new FakeDeliveries();
     const copied: string[] = [];
-    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={participants} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={(text) => (copied.push(text), Promise.resolve())} baseUrl="https://surveys.example.org" />);
+    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} participants={participants} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={(text) => (copied.push(text), Promise.resolve())} baseUrl="https://surveys.example.org" />, { wrapper: Toasted });
     fireEvent.click(await screen.findByRole("button", { name: "+ New file delivery" }));
     const form = within(screen.getByRole("form", { name: "New file delivery" }));
     fireEvent.click(form.getByText("Fetch people"));
@@ -243,10 +252,22 @@ describe("Connections → File deliveries (W49, AWK-105)", () => {
     const panel = within(await screen.findByRole("region", { name: deliveries.created[0]!.name }));
     expect(panel.queryByRole("button", { name: "Run now" })).toBeNull();
     fireEvent.change(panel.getByLabelText("Upload a list…"), { target: { files: [new File(["x"], "people-2027-01.csv")] } });
-    expect(await panel.findByText("people-2027-01.csv: 2 people from 1 list.")).toBeTruthy();
+    // Taken in: a short toast that goes away (W71).
+    expect(within(await screen.findByRole("status")).getByText("people-2027-01.csv: 2 people from 1 list.")).toBeTruthy();
     expect(deliveries.uploaded).toEqual(["people-2027-01.csv"]);
+    // Refused: a toast says what failed and why, with the page's own sentence for the code.
     fireEvent.change(panel.getByLabelText("Upload a list…"), { target: { files: [new File(["x"], "people.pdf")] } });
-    expect((await panel.findByRole("alert")).textContent).toBe("Upload a CSV or Excel file (.csv, .txt or .xlsx).");
+    const refused = within(await screen.findByRole("alert"));
+    expect(refused.getByText("The list was not uploaded")).toBeTruthy();
+    expect(refused.getByText("Upload a CSV or Excel file (.csv, .txt or .xlsx).")).toBeTruthy();
+    fireEvent.click(refused.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    // With the reference people give their administrator: the start of the request's trace.
+    fireEvent.change(panel.getByLabelText("Upload a list…"), { target: { files: [new File(["x"], "while-paused.csv")] } });
+    const paused = within(await screen.findByRole("alert"));
+    expect(paused.getByText("Paused: lists are not taken in until it runs again.")).toBeTruthy();
+    expect(paused.getByText("0AF76519")).toBeTruthy();
+    fireEvent.click(paused.getByRole("button", { name: "Close" }));
 
     expect(panel.getByText("POST https://surveys.example.org/api/v1/file-deliveries/d2/lists")).toBeTruthy();
     fireEvent.click(panel.getByRole("button", { name: "Copy address" }));
@@ -269,7 +290,7 @@ describe("Connections → File deliveries (W49, AWK-105)", () => {
 
   it("opens a delivery: its server key, next run, a test and the activity", async () => {
     const deliveries = new FakeDeliveries();
-    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />);
+    render(<ConnectionsPage client={connections} fileDeliveries={deliveries} surveys={surveys} initialTab="files" locale="en" onNavigate={() => undefined} writeClipboard={() => Promise.resolve()} />, { wrapper: Toasted });
     fireEvent.click(await screen.findByRole("button", { name: "Open: Answers to the fundraising office" }));
     const panel = within(await screen.findByRole("region", { name: "Answers to the fundraising office" }));
 

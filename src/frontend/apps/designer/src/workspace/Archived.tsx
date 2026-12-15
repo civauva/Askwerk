@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { SurveySummary } from "@askwerk/app-client";
 import { useState } from "react";
+import { useFailure } from "../shell/failure";
 import { TitleDialog, type WorkspaceText } from "./SurveyBar";
 
 /** An archived survey is read-only (AWK-95): it is read, its results stay, a duplicate is where changes go. */
@@ -25,12 +26,13 @@ export function ArchivedNote({
   onRestore?: (() => Promise<unknown>) | undefined;
 }) {
   const [asking, setAsking] = useState(false);
+  const { fail } = useFailure();
 
   return (
     <div className="survey-archived" role="note">
       <span>{t("archivedReadOnly")}</span>
       {onRestore !== undefined && (
-        <button type="button" className="designer-button designer-button--quiet" onClick={() => void onRestore().catch(() => undefined)}>
+        <button type="button" className="designer-button designer-button--quiet" onClick={() => void onRestore().catch((error: unknown) => fail(t("notRestored"), error))}>
           {t("restore")}
         </button>
       )}
@@ -40,7 +42,15 @@ export function ArchivedNote({
         </button>
       )}
       {asking && onDuplicate !== undefined && (
-        <TitleDialog t={t} heading={t("duplicate")} confirm={t("duplicate")} initial={t("copyOf", { title })} onCancel={() => setAsking(false)} onConfirm={(copy) => onDuplicate(copy).then(() => setAsking(false))} />
+        <TitleDialog t={t} heading={t("duplicate")} confirm={t("duplicate")} initial={t("copyOf", { title })} onCancel={() => setAsking(false)} onConfirm={(copy) =>
+            onDuplicate(copy).then(
+              () => setAsking(false),
+              (error: unknown) => {
+                fail(t("notDuplicated"), error);
+                throw error;
+              },
+            )
+          } />
       )}
     </div>
   );

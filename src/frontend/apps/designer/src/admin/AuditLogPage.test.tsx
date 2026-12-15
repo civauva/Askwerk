@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { AuditCheck, AuditClient, AuditFilter, AuditItem, AuditPage } from "@askwerk/app-client";
+import { ApiError, type AuditCheck, type AuditClient, type AuditFilter, type AuditItem, type AuditPage } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuditLogPage, details } from "./AuditLogPage";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -60,7 +61,11 @@ function auditClient(page: Partial<AuditPage> = {}, verified: AuditCheck = intac
 }
 
 const renderPage = (client: AuditClient, scope: "organisation" | "installation" = "organisation", onNavigate = vi.fn()) =>
-  render(<AuditLogPage client={client} locale="en" scope={scope} onNavigate={onNavigate} now={() => now} />);
+  render(
+    <FailureProvider locale="en">
+      <AuditLogPage client={client} locale="en" scope={scope} onNavigate={onNavigate} now={() => now} />
+    </FailureProvider>,
+  );
 
 describe("AuditLogPage (W64, AWK-112)", () => {
   it("says what the log is, lists entries newest first with who, what and item, and tags jobs and API keys (W64 A)", async () => {
@@ -137,6 +142,32 @@ describe("AuditLogPage (W64, AWK-112)", () => {
     expect(screen.getByRole("status").textContent).toContain("Broken");
     expect(screen.getByText("changed afterwards").closest("tr")?.textContent).toContain("Changed a member's role");
     expect(screen.getByText(/Everything about this Askwerk as a whole/)).toBeTruthy();
+  });
+});
+
+describe("AuditLogPage failures (W71)", () => {
+  it("says why the check did not run, with the reference", async () => {
+    const { client } = auditClient();
+    client.verify = () => Promise.reject(new ApiError(403, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "role-not-allowed" }));
+    renderPage(client);
+    await screen.findByRole("grid", { name: "Audit log" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify now" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The log was not checked");
+    expect(toast.textContent).toContain("Your role does not allow this.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+  });
+
+  it("says why the log did not load, in place of the list", async () => {
+    const { client } = auditClient();
+    client.page = () => Promise.reject(new ApiError(500, "0af7651916cd43dd8448eb211c80319c", "msg"));
+    renderPage(client);
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("The audit log did not load");
+    expect(failed.textContent).toContain("0AF76519");
   });
 });
 

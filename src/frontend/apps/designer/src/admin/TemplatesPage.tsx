@@ -10,6 +10,8 @@ import { ContentCard } from "../surveys/ContentCard";
 import { viewKey, type ListView } from "../surveys/SurveyListPage";
 import { adminMessages } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { useFailure } from "../shell/failure";
+import { ListFailed } from "./AdminPages";
 
 /** partner: a partner's offered kit (W52), read-only here. */
 type From = "askwerk" | "organisation" | "sample" | "partner";
@@ -67,8 +69,9 @@ export function TemplatesPage({
   storage?: PreferenceStorage;
 }) {
   const t = useMemo(() => createTranslator(adminMessages, locale), [locale]);
+  const { fail } = useFailure();
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [removing, setRemoving] = useState<Row | null>(null);
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
@@ -107,7 +110,7 @@ export function TemplatesPage({
             changedAt: null,
           })),
         ]),
-      () => setFailed(true),
+      (caught: unknown) => setFailed({ caught }),
     );
     // text depends on locale only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,9 +119,9 @@ export function TemplatesPage({
   useEffect(load, [load]);
 
   const use = (row: Row) =>
-    void (row.from === "sample" ? client.createSample(row.id, row.name) : client.create({ title: row.name, languages: [], defaultLanguage: "", templateId: row.id })).then(onOpen);
+    void (row.from === "sample" ? client.createSample(row.id, row.name) : client.create({ title: row.name, languages: [], defaultLanguage: "", templateId: row.id })).then(onOpen, (caught: unknown) => fail(t("surveyNotMade"), caught));
   // Askwerk's and the samples are edited as a copy in Ours (W42, AWK-60); ours in place.
-  const edit = (row: Row) => void (row.from === "organisation" ? client.editTemplate(row.id) : client.copyTemplate(row.id, locale)).then((opened) => onOpen(opened.surveyId));
+  const edit = (row: Row) => void (row.from === "organisation" ? client.editTemplate(row.id) : client.copyTemplate(row.id, locale)).then((opened) => onOpen(opened.surveyId), (caught: unknown) => fail(t("templateNotOpened"), caught));
   const changeView = (next: ListView) => {
     setView(next);
     storage.set(viewKey(userId, "templates"), next);
@@ -147,9 +150,9 @@ export function TemplatesPage({
       : [];
 
     return (
-      <span className="kits__actions">
+      <span className="kits__actions" data-help="kit-actions">
         {canEdit && (
-          <button type="button" className="admin__button admin__button--small" aria-label={t("useTemplate", { name: row.name })} onClick={() => use(row)}>
+          <button type="button" className="admin__button admin__button--small" data-help="use-kit" aria-label={t("useTemplate", { name: row.name })} onClick={() => use(row)}>
             {t("useKit")}
           </button>
         )}
@@ -183,7 +186,7 @@ export function TemplatesPage({
             header: t("colOffer"),
             cell: (row: Row) =>
               row.offered == null ? null : (
-                <Switch label={<span className="admin__hidden">{t("offerKit", { name: row.name })}</span>} checked={row.offered} onChange={(on) => void client.offerTemplate!(row.id, on).then(load)} />
+                <Switch label={<span className="admin__hidden">{t("offerKit", { name: row.name })}</span>} checked={row.offered} onChange={(on) => void client.offerTemplate!(row.id, on).then(load, (caught: unknown) => fail(t("offerNotChanged"), caught))} />
               ),
           },
         ]
@@ -211,7 +214,7 @@ export function TemplatesPage({
         title={t("templates")}
         actions={
           canEdit ? (
-            <button type="button" className="admin__button" onClick={() => setCreating(true)}>
+            <button type="button" className="admin__button" data-help="new-kit" onClick={() => setCreating(true)}>
               {t("newTemplate")}
             </button>
           ) : undefined
@@ -219,15 +222,15 @@ export function TemplatesPage({
       />
       <p className="admin__lead">{t("templatesLead")}</p>
       <div className="admin__tools">
-        <input type="search" className="admin__search" aria-label={t("searchTemplates")} placeholder={t("searchTemplates")} value={search} onChange={(event) => setSearch(event.target.value)} />
-        <span className="admin__chips" role="group" aria-label={t("colFrom")}>
+        <input type="search" className="admin__search" data-help="kits-search" aria-label={t("searchTemplates")} placeholder={t("searchTemplates")} value={search} onChange={(event) => setSearch(event.target.value)} />
+        <span className="admin__chips" role="group" aria-label={t("colFrom")} data-help="kits-filters">
           {filters.map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {t(label, { count: counts(key), partner: partnerName })}
             </button>
           ))}
         </span>
-        <span className="view-switch" role="group" aria-label={t("view")}>
+        <span className="view-switch" role="group" aria-label={t("view")} data-help="kits-view">
           <button type="button" aria-pressed={view === "list"} onClick={() => changeView("list")}>
             {t("viewList")}
           </button>
@@ -236,8 +239,10 @@ export function TemplatesPage({
           </button>
         </span>
       </div>
-      {view === "list" || rows === null ? (
-        <DataGrid label={t("templates")} columns={columns} rows={rows === null ? null : shown} rowKey={(row) => `${row.from}:${row.id}`} empty={empty} error={failed} onRetry={load} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      {failed !== null && rows === null ? (
+        <ListFailed title={t("templatesNotLoaded")} caught={failed.caught} locale={locale} onRetry={load} />
+      ) : view === "list" || rows === null ? (
+        <DataGrid label={t("templates")} columns={columns} rows={rows === null ? null : shown} rowKey={(row) => `${row.from}:${row.id}`} empty={empty} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       ) : shown.length === 0 ? (
         empty
       ) : (
@@ -256,7 +261,7 @@ export function TemplatesPage({
                   <span>{row.questions === 1 ? t("questionOne") : t("questionsCount", { count: row.questions })}</span>
                   <span className="grow" />
                   {canEdit && (
-                    <button type="button" className="admin__button admin__button--small" aria-label={mainLabel(row)} onClick={main(row)}>
+                    <button type="button" className="admin__button admin__button--small" data-help={row.from === "organisation" ? "edit-kit" : "use-kit"} aria-label={mainLabel(row)} onClick={main(row)}>
                       {row.from === "organisation" ? t("editTemplate") : t("use")}
                     </button>
                   )}
@@ -274,7 +279,7 @@ export function TemplatesPage({
           confirm={t("deleteTemplate")}
           cancel={t("cancel")}
           onCancel={() => setRemoving(null)}
-          onConfirm={() => void client.deleteTemplate(removing.id).then(() => (setRemoving(null), load()))}
+          onConfirm={() => void client.deleteTemplate(removing.id).then(() => (setRemoving(null), load()), (caught: unknown) => (setRemoving(null), fail(t("templateNotDeleted"), caught)))}
         />
       )}
     </main>
@@ -296,7 +301,8 @@ function NewTemplateDialog({ client, locale, onCancel, onCreated }: { client: Te
   const t = createTranslator(adminMessages, locale);
   const id = useId();
   const [name, setName] = useState("");
-  const [error, setError] = useState<"nameRequired" | "somethingWrong" | null>(null);
+  const { fail } = useFailure();
+  const [error, setError] = useState<"nameRequired" | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = (event: FormEvent) => {
@@ -310,8 +316,8 @@ function NewTemplateDialog({ client, locale, onCancel, onCreated }: { client: Te
     setBusy(true);
     client.newTemplate(name.trim(), locale).then(
       (made) => onCreated(made.surveyId),
-      () => {
-        setError("somethingWrong");
+      (caught: unknown) => {
+        fail(t("templateNotCreated"), caught);
         setBusy(false);
       },
     );

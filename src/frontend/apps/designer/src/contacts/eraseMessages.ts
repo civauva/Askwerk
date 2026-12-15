@@ -25,7 +25,8 @@ const en = {
   eraseContact: "Remove the contact",
   erasedOne: "Erased. 1 response is gone.",
   erased: "Erased. {count} responses are gone.",
-  failed: "Could not erase. Try again.",
+  notLookedUp: "Nothing was looked up",
+  notErased: "The data was not erased",
   cancel: "Cancel",
 } as const;
 
@@ -56,7 +57,8 @@ export const eraseMessages: Catalogs<EraseMessageKey> = {
     eraseContact: "Kontakt entfernen",
     erasedOne: "Gelöscht. 1 Antwort ist entfernt.",
     erased: "Gelöscht. {count} Antworten sind entfernt.",
-    failed: "Konnte nicht gelöscht werden. Bitte erneut versuchen.",
+    notLookedUp: "Es wurde nichts nachgeschlagen",
+    notErased: "Die Daten wurden nicht gelöscht",
     cancel: "Abbrechen",
   },
 };

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { BridgeItem, BridgeMappingDetail, BridgeMappingItem, BridgeMappingRequest, BridgePreview, BridgeRecipe, BridgeSettings, BridgesClient, ConnectionsClient, SurveyList } from "@askwerk/app-client";
+import { ApiError, type BridgeItem, type BridgeMappingDetail, type BridgeMappingItem, type BridgeMappingRequest, type BridgePreview, type BridgeRecipe, type BridgeSettings, type BridgesClient, type ConnectionsClient, type SurveyList } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ConnectionsPage } from "./ConnectionsPage";
+import { FailureProvider } from "../shell/failure";
 import { diffLines, guessSource, readRecipeFile, starter, stepLines } from "./bridgeSteps";
 
 afterEach(cleanup);
@@ -182,17 +183,19 @@ const surveys = { list: () => Promise.resolve({ items: [{ id: "s1", title: "Spri
 
 function show(bridges = new FakeBridges(), saved: [string, string][] = []) {
   render(
-    <ConnectionsPage
-      client={connections}
-      bridges={bridges}
-      surveys={surveys}
-      initialTab="bridges"
-      locale="en"
-      onNavigate={() => undefined}
-      writeClipboard={() => Promise.resolve()}
-      now={() => new Date("2026-11-27T09:00:00Z")}
-      saveFile={(name, text) => saved.push([name, text])}
-    />,
+    <FailureProvider locale="en">
+      <ConnectionsPage
+        client={connections}
+        bridges={bridges}
+        surveys={surveys}
+        initialTab="bridges"
+        locale="en"
+        onNavigate={() => undefined}
+        writeClipboard={() => Promise.resolve()}
+        now={() => new Date("2026-11-27T09:00:00Z")}
+        saveFile={(name, text) => saved.push([name, text])}
+      />
+    </FailureProvider>,
   );
 
   return bridges;
@@ -236,6 +239,26 @@ describe("Connections → Bridges (W50, W51)", () => {
 
     await waitFor(() => expect(bridges.paired).toEqual([["K7Q-4WX-9P", "Branch"]]));
     expect(await screen.findByText(/Waiting for the bridge to report/)).toBeTruthy();
+  });
+
+  it("says in a toast why a bridge was not paired, in the page's own words (W71)", async () => {
+    const bridges = new FakeBridges();
+    bridges.pair = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "bridges-too-many" }));
+    show(bridges);
+    await screen.findByRole("table", { name: "Bridges" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Pair a bridge" }));
+    const form = await screen.findByRole("form", { name: "Pair a bridge" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Code, part 1" }), { target: { value: "k7q-4wx-9p" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "Branch" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Pair" }));
+
+    const toast = within(await screen.findByRole("alert"));
+    expect(toast.getByText("The bridge was not paired")).toBeTruthy();
+    expect(toast.getByText("An organisation can have at most 10 bridges.")).toBeTruthy();
+    expect(toast.getByText("0AF76519")).toBeTruthy();
+    // The form stays as it was, to try again.
+    expect((within(form).getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Branch");
   });
 
   it("starts from a recipe, guesses columns, flags a required one, adds a step and saves version 1", async () => {

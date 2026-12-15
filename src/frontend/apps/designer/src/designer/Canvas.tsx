@@ -107,7 +107,7 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
 
   return (
     <main ref={main} className={`designer-canvas${grid ? " designer-canvas--grid" : ""}`} aria-label={t("canvas")}>
-      <div className="designer-canvas__scroll" data-drag-scroll>
+      <div className="designer-canvas__scroll" data-drag-scroll data-help="canvas">
         {!state.settings && state.edge === "welcome" && <WelcomePage t={t} state={state} dispatch={dispatch} />}
         {!state.settings && state.edge === "end" && <ThankYouPage t={t} state={state} dispatch={dispatch} />}
         {!state.settings && (state.edge === "welcome" || state.edge === "end") ? null : (
@@ -232,7 +232,7 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
                   </div>
                 ))}
                 <div className="designer-page__add">
-                  <button type="button" className="designer-button designer-button--quiet" onClick={() => setTarget({ pageId: page.id, afterQuestionId: last })}>
+                  <button type="button" className="designer-button designer-button--quiet" data-help="add-question" onClick={() => setTarget({ pageId: page.id, afterQuestionId: last })}>
                     {t("addQuestion")}
                   </button>
                   {isTarget(page.id, last) && menu}

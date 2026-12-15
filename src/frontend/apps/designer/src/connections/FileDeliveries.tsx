@@ -5,6 +5,7 @@ import { ComboBox, ConfirmDialog, TimeField } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { deliveryMessages, type DeliveryMessageKey } from "./deliveryMessages";
 import { PeopleColumns } from "./PeopleColumns";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = Translate<DeliveryMessageKey>;
 
@@ -38,11 +39,11 @@ const kindKey: Record<FileDeliveryKind, DeliveryMessageKey> = { answers: "kindAn
 export function FileDeliveriesTab({ client, surveys, participants, locale, guideUrl = guideOf(locale), pollMs = 1500, writeClipboard = (text) => navigator.clipboard.writeText(text), baseUrl = location.origin }: FileDeliveriesTabProps) {
   const t = useMemo(() => createTranslator(deliveryMessages, locale), [locale]);
   const [items, setItems] = useState<FileDeliveryItem[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const [side, setSide] = useState<Side>({ kind: "none" });
   const [surveyList, setSurveyList] = useState<{ id: string; title: string }[]>([]);
 
-  const reload = useCallback(() => client.list().then(setItems, () => setFailed(true)), [client]);
+  const reload = useCallback(() => client.list().then((next) => (setItems(next), setFailed(null)), (caught: unknown) => setFailed(caught ?? new Error())), [client]);
 
   useEffect(() => {
     void reload();
@@ -62,11 +63,7 @@ export function FileDeliveriesTab({ client, surveys, participants, locale, guide
           {t("guide")}
         </a>
       </p>
-      {failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
+      {failed !== null && <LoadFailed title={t("notLoaded")} caught={failed} locale={locale} />}
       <div className="fd__split">
         <div className="fd__list">
           <div className="fd__toolbar">
@@ -251,7 +248,7 @@ function DeliveryForm({ t, client, surveys, participants, delivery, onSaved, onC
   }));
   const [errors, setErrors] = useState<Record<string, DeliveryMessageKey>>({});
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<DeliveryMessageKey | null>(null);
+  const { fail } = useFailure();
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((old) => ({ ...old, [key]: value }));
   const people = draft.kind === "people";
   // Fetch people comes from an SFTP folder or by upload only (W70); the other kinds go to SFTP or email.
@@ -338,17 +335,17 @@ function DeliveryForm({ t, client, surveys, participants, delivery, onSaved, onC
     };
 
     setBusy(true);
-    setFailed(null);
 
     try {
       onSaved(delivery === undefined ? await client.create(request) : await client.change(delivery.id, request));
     } catch (error) {
-      const fields = error instanceof ApiError ? Object.keys(error.problem.errors ?? {}) : [];
+      // A field the server refuses is said at the field; anything else in a toast (W71).
+      const fields = (error instanceof ApiError ? Object.keys(error.problem.errors ?? {}) : []).filter((field) => fieldErrors[field] !== undefined);
 
       if (fields.length > 0) {
-        setErrors(Object.fromEntries(fields.map((field) => [field, fieldErrors[field] ?? "failed"])));
+        setErrors(Object.fromEntries(fields.map((field) => [field, fieldErrors[field]!])));
       } else {
-        setFailed(error instanceof ApiError && error.status === 409 ? "errTooMany" : "failed");
+        fail(t("notSaved"), error, { reasons: { "deliveries-too-many": t("errTooMany") } });
       }
     } finally {
       setBusy(false);
@@ -523,11 +520,6 @@ function DeliveryForm({ t, client, surveys, participants, delivery, onSaved, onC
         <input className="designer-input" value={draft.name} placeholder={suggestedName} onChange={(event) => set("name", event.target.value)} />
       </label>
 
-      {failed !== null && (
-        <p role="alert" className="designer-error">
-          {t(failed)}
-        </p>
-      )}
       <div className="fd-actions">
         <button type="submit" className="designer-button designer-button--primary" disabled={busy}>
           {busy ? t("saving") : t("save")}
@@ -613,11 +605,12 @@ function Segment<V extends string>({ label, value, options, onChange }: { label:
 function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl, onEdit, onChanged, onClosed }: { t: T; client: FileDeliveriesClient; id: string; locale: Locale; pollMs: number; writeClipboard: (text: string) => Promise<void>; baseUrl: string; onEdit: (delivery: FileDeliveryItem) => void; onChanged: () => void; onClosed: (removed: boolean) => void }) {
   const [detail, setDetail] = useState<{ delivery: FileDeliveryItem; runs: FileDeliveryRun[] } | null>(null);
   const [busy, setBusy] = useState<"test" | "run" | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const { fail } = useFailure();
   const [removing, setRemoving] = useState(false);
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
 
-  const load = useCallback(() => client.get(id).then(setDetail, () => setFailed(true)), [client, id]);
+  const load = useCallback(() => client.get(id).then(setDetail, (caught: unknown) => setFailed(caught ?? new Error())), [client, id]);
 
   useEffect(() => {
     void load();
@@ -627,7 +620,6 @@ function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl,
   const start = async (what: "test" | "run") => {
     const before = detail?.runs.length ?? 0;
     setBusy(what);
-    setFailed(false);
 
     try {
       await (what === "test" ? client.test(id) : client.run(id));
@@ -643,28 +635,27 @@ function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl,
       }
 
       onChanged();
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      fail(what === "test" ? t("testNotStarted") : t("runNotStarted"), caught);
     } finally {
       setBusy(null);
     }
   };
 
-  const act = async (action: () => Promise<FileDeliveryItem>) => {
+  // What failed is the toast's title (W71).
+  const act = async (title: string, action: () => Promise<FileDeliveryItem>) => {
     try {
       const delivery = await action();
       setDetail((old) => (old === null ? old : { ...old, delivery }));
       onChanged();
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      fail(title, caught);
     }
   };
 
   if (detail === null) {
-    return failed ? (
-      <p role="alert" className="designer-error">
-        {t("failed")}
-      </p>
+    return failed !== null ? (
+      <LoadFailed title={t("deliveryNotLoaded")} caught={failed} locale={locale} />
     ) : (
       <p role="status" aria-busy="true" className="connection-muted">
         …
@@ -717,7 +708,7 @@ function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl,
             </button>
           </>
         )}
-        <button type="button" className="designer-button" onClick={() => void act(() => client.pause(delivery.id, !delivery.paused))}>
+        <button type="button" className="designer-button" onClick={() => void act(delivery.paused ? t("notResumed") : t("notPaused"), () => client.pause(delivery.id, !delivery.paused))}>
           {delivery.paused ? t("resume") : t("pause")}
         </button>
         <button type="button" className="designer-button" onClick={() => onEdit(delivery)}>
@@ -727,16 +718,11 @@ function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl,
           {t("remove")}
         </button>
         {keyChanged && (
-          <button type="button" className="designer-button" onClick={() => void act(() => client.trustNewKey(delivery.id))}>
+          <button type="button" className="designer-button" onClick={() => void act(t("keyNotTrusted"), () => client.trustNewKey(delivery.id))}>
             {t("trustKey")}
           </button>
         )}
       </div>
-      {failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
       {delivery.kind === "people" && <ByApi t={t} id={delivery.id} locale={locale} baseUrl={baseUrl} writeClipboard={writeClipboard} />}
       <h3 className="fd-card__sub">{t("activity")}</h3>
       {runs.length === 0 ? (
@@ -763,9 +749,9 @@ function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl,
           onConfirm={() =>
             void client.remove(delivery.id).then(
               () => onClosed(true),
-              () => {
+              (caught: unknown) => {
                 setRemoving(false);
-                setFailed(true);
+                fail(t("notRemoved"), caught);
               },
             )
           }
@@ -786,19 +772,21 @@ const uploadProblems: Record<string, DeliveryMessageKey> = {
 /** Upload a list… (W70): a list read with the delivery's columns and invited, like one fetched from its folder. */
 function UploadList({ t, client, delivery, onDone }: { t: T; client: FileDeliveriesClient; delivery: FileDeliveryItem; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // A list taken in with warnings says so here, like a run; taken in well or refused is a toast (W71).
+  const [warning, setWarning] = useState<string | null>(null);
+  const { fail, done } = useFailure();
 
   const send = async (file: File) => {
     setBusy(true);
-    setResult(null);
+    setWarning(null);
 
     try {
-      const done = await client.uploadList(delivery.id, file);
-      setResult({ ok: done.status === "ok", text: `${file.name}: ${done.message}` });
+      const taken = await client.uploadList(delivery.id, file);
+      const text = `${file.name}: ${taken.message}`;
+      taken.status === "ok" ? done(text) : setWarning(text);
       onDone();
     } catch (error) {
-      const code = error instanceof ApiError ? (error.problem as { code?: string }).code : undefined;
-      setResult({ ok: false, text: t(code !== undefined && code in uploadProblems ? uploadProblems[code]! : "failed") });
+      fail(t("listNotUploaded"), error, { reasons: Object.fromEntries(Object.entries(uploadProblems).map(([code, key]) => [code, t(key)])) });
     } finally {
       setBusy(false);
     }
@@ -821,9 +809,9 @@ function UploadList({ t, client, delivery, onDone }: { t: T; client: FileDeliver
         />
       </label>
       <span className="fd-upload__hint">{delivery.paused ? t("uploadPaused") : t("uploadHint")}</span>
-      {result !== null && (
-        <p role={result.ok ? "status" : "alert"} className={result.ok ? "fd-upload__ok" : "designer-error"}>
-          {result.text}
+      {warning !== null && (
+        <p role="alert" className="designer-error">
+          {warning}
         </p>
       )}
     </div>

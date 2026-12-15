@@ -3,6 +3,7 @@ import type { ContactsClient, ErasePreview } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { Dialog, DialogActions } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
+import { LoadFailed, useFailure } from "../shell/failure";
 import { eraseMessages } from "./eraseMessages";
 
 /**
@@ -15,14 +16,16 @@ export function EraseDialog({ client, locale, onClose }: { client: Pick<Contacts
   const [who, setWho] = useState("");
   const [found, setFound] = useState<ErasePreview | null>(null);
   const [removePerson, setRemovePerson] = useState(true);
-  const [failed, setFailed] = useState(false);
+  // The look-up could not be made: said in place of what it found (W71); a failed erase is a toast.
+  const [failed, setFailed] = useState<unknown>(null);
+  const { fail } = useFailure();
   const [busy, setBusy] = useState(false);
 
   // Looks the person up as the address is typed; a late answer for an older text is dropped.
   useEffect(() => {
     const text = who.trim();
     setFound(null);
-    setFailed(false);
+    setFailed(null);
 
     if (text.length < 3) {
       return;
@@ -32,7 +35,7 @@ export function EraseDialog({ client, locale, onClose }: { client: Pick<Contacts
     const timer = setTimeout(() => {
       client.erasePreview(text).then(
         (preview) => current && setFound(preview),
-        () => current && setFailed(true),
+        (caught: unknown) => current && setFailed(caught ?? new Error()),
       );
     }, 300);
 
@@ -53,7 +56,7 @@ export function EraseDialog({ client, locale, onClose }: { client: Pick<Contacts
     setBusy(true);
     client.erase(who.trim(), removePerson).then(
       (erased) => onClose(Number(erased.responses) === 1 ? t("erasedOne") : t("erased", { count: erased.responses })),
-      () => (setBusy(false), setFailed(true)),
+      (caught: unknown) => (setBusy(false), fail(t("notErased"), caught)),
     );
   };
 
@@ -100,7 +103,7 @@ export function EraseDialog({ client, locale, onClose }: { client: Pick<Contacts
         </label>
       )}
       <p className="erase__note">{t("note")}</p>
-      {failed && <p className="designer-error" role="alert">{t("failed")}</p>}
+      {failed !== null && <LoadFailed title={t("notLookedUp")} caught={failed} locale={locale} />}
       <DialogActions>
         <button type="button" className="participants__button" onClick={() => onClose(null)}>
           {t("cancel")}

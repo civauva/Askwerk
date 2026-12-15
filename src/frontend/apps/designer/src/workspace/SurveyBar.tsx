@@ -3,9 +3,11 @@ import "./workspace.css";
 import type { SurveysClient, SurveySummary } from "@askwerk/app-client";
 import { createTranslator, type Translate } from "@askwerk/schema";
 import { Dialog, DialogActions, LanguageMenu } from "@askwerk/ui";
-import { useId, useState, type ReactNode } from "react";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { Logo } from "../designer/Logo";
 import { PreviewMenu } from "../designer/Preview";
+import { HelpButton, HelpContext, useHelpFacts } from "../help/HelpContext";
+import { surveyHelpFacts } from "../help/surveyFacts";
 import { useShellTemplate } from "../shell/AppShell";
 import { workspaceMessages, type WorkspaceMessageKey } from "./messages";
 
@@ -165,6 +167,9 @@ export function SurveyBar({
   const primary = templateId === null ? primaryAction(summary, canEdit) : null;
   const action = primary === "share" && !showShare ? null : primary;
   const [using, setUsing] = useState(false);
+  // Help (AWK-128, W72 B): where you are, the survey's state in plain words, and a next step its status gives.
+  const helpLocale = useContext(HelpContext)?.locale ?? "en";
+  useHelpFacts("bar", summary === null ? null : surveyHelpFacts(helpLocale, summary, { surveys: t("surveys"), templates: t("templates"), place, status: statusText(t, summary), canEdit }));
   const useTemplate = () => {
     if (templateId === null || surveys.create === undefined) {
       return;
@@ -280,21 +285,25 @@ export function SurveyBar({
       <span className="survey-bar__grow" />
       {templateId !== null && <span className="survey-bar__hint">{t("templateHint")}</span>}
       {onSearch !== undefined && (
-        <button type="button" className="survey-bar__search" aria-label={t("search")} aria-keyshortcuts="Control+K" onClick={onSearch}>
+        <button type="button" className="survey-bar__search" data-help="search" aria-label={t("search")} aria-keyshortcuts="Control+K" onClick={onSearch}>
           <span aria-hidden="true">{t("searchHint")}</span>
           <kbd aria-hidden="true">Ctrl K</kbd>
         </button>
       )}
       {languages !== undefined && languages.length > 1 && onLanguage !== undefined && (
-        <LanguageMenu label={t("language")} languages={languages} value={language ?? languages[0]!} onChange={onLanguage} />
+        <span className="survey-bar__language" data-help="language">
+          <LanguageMenu label={t("language")} languages={languages} value={language ?? languages[0]!} onChange={onLanguage} />
+        </span>
       )}
       {languageNote}
-      <PreviewMenu t={t} onSidePanel={() => onPreview("panel")} onNewTab={() => onPreview("tab")} onPdf={() => onPreview("pdf")} />
+      <span className="survey-bar__preview" data-help="preview">
+        <PreviewMenu t={t} onSidePanel={() => onPreview("panel")} onNewTab={() => onPreview("tab")} onPdf={() => onPreview("pdf")} />
+      </span>
       {actions}
       {/* A template is never published, so it needs no approval (W32). */}
       {templateId === null && approval}
       {action !== null && (
-        <button type="button" className="designer-button designer-button--primary survey-bar__primary" onClick={() => onPrimary(action)}>
+        <button type="button" className="designer-button designer-button--primary survey-bar__primary" data-help={action === "share" ? "share" : "publish"} onClick={() => onPrimary(action)}>
           {t(action)}
         </button>
       )}
@@ -303,6 +312,7 @@ export function SurveyBar({
           {t("useTemplate")}
         </button>
       )}
+      <HelpButton />
       {profile !== undefined && (
         <>
           <span className="survey-bar__divider" aria-hidden="true" />
@@ -316,13 +326,18 @@ export function SurveyBar({
 /** The bar's status (W57): a link to Settings → Status with a dot in the status's colour, its text unchanged. */
 function StatusChip({ t, surveyId, summary, onStatus, children }: { t: WorkspaceText; surveyId: string; summary: SurveySummary | null; onStatus: (() => void) | undefined; children: ReactNode }) {
   if (onStatus === undefined || summary === null) {
-    return <span className="survey-bar__status">{children}</span>;
+    return (
+      <span className="survey-bar__status" data-help="survey-status">
+        {children}
+      </span>
+    );
   }
 
   return (
     <a
       href={`/surveys/${encodeURIComponent(surveyId)}/survey-settings#status`}
       className="survey-bar__status survey-bar__status--link"
+      data-help="survey-status"
       title={t("statusChipHint")}
       onClick={(event) => {
         event.preventDefault();
@@ -408,7 +423,6 @@ export function TitleDialog({ t, heading, confirm, initial, onCancel, onConfirm 
   const id = useId();
   const [title, setTitle] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
 
   return (
     <Dialog title={heading} onClose={onCancel}>
@@ -417,18 +431,14 @@ export function TitleDialog({ t, heading, confirm, initial, onCancel, onConfirm 
         onSubmit={(event) => {
           event.preventDefault();
           setBusy(true);
-          setFailed(false);
-          onConfirm(title.trim()).catch(() => {
-            setBusy(false);
-            setFailed(true);
-          });
+          // The caller's toast says why (W71).
+          onConfirm(title.trim()).catch(() => setBusy(false));
         }}
       >
         <label className="aw-label" htmlFor={`${id}-name`}>
           {t("titleLabel")}
         </label>
         <input id={`${id}-name`} className="designer-input" autoFocus maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
-        {failed && <p className="designer-error">{t("failed")}</p>}
         <DialogActions>
           <button type="button" className="designer-button designer-button--quiet" onClick={onCancel}>
             {t("cancel")}

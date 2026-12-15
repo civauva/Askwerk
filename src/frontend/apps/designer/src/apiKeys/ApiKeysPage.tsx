@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { apiKeysMessages, type ApiKeysMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
 import { formatTag } from "../shell/dates";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
 
@@ -42,8 +43,9 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
  */
 export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnection, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), initialTab, onTab }: ApiKeysPageProps) {
   const t: T = useMemo(() => createTranslator(apiKeysMessages, locale), [locale]);
+  const { fail } = useFailure();
   const [keys, setKeys] = useState<ApiKeyItem[] | null>(null);
-  const [state, setState] = useState<"loaded" | "failed" | "refused">("loaded");
+  const [state, setState] = useState<"loaded" | "refused" | { failed: unknown }>("loaded");
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKeyItem | null>(null);
   const [tab, setTab] = useState<"keys" | "oauth" | "webhooks">(() => (initialTab === "oauth" && oauthClients !== undefined ? "oauth" : initialTab === "webhooks" && webhooks !== undefined ? "webhooks" : "keys"));
@@ -55,7 +57,7 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
         setKeys(items);
         setState("loaded");
       },
-      (error: unknown) => setState(error instanceof ApiError && error.status === 403 ? "refused" : "failed"),
+      (error: unknown) => setState(error instanceof ApiError && error.status === 403 ? "refused" : { failed: error }),
     );
 
   // Loads once per client; reload is recreated on every render.
@@ -93,7 +95,7 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
         title={t("title")}
         actions={
           state !== "refused" && tab === "keys" ? (
-            <button type="button" className="designer-button api-keys__primary api-keys__create" onClick={() => setCreating(true)}>
+            <button type="button" className="designer-button api-keys__primary api-keys__create" onClick={() => setCreating(true)} data-help="api-keys-create">
               {t("createKey")}
             </button>
           ) : undefined
@@ -103,15 +105,15 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
       {tab === "keys" && (
         <div className="api-keys__head">
           <div>
-            <p className="api-keys__lead">{t("lead")}</p>
-            <a className="api-keys__docs" href="/api/v1/openapi.json">
+            <p className="api-keys__lead" data-help="api-keys-lead">{t("lead")}</p>
+            <a className="api-keys__docs" href="/api/v1/openapi.json" data-help="api-keys-docs">
               {t("documentation")}
             </a>
           </div>
         </div>
       )}
       {(webhooks !== undefined || oauthClients !== undefined) && state !== "refused" && (
-        <div className="api-keys__tabs">
+        <div className="api-keys__tabs" data-help="api-keys-tabs">
           <Tabs
             label={t("sections")}
             tabs={[["keys", t("tabKeys")], ...(oauthClients === undefined ? [] : [["oauth", t("tabOAuth")] as const]), ...(webhooks === undefined ? [] : [["webhooks", t("tabWebhooks")] as const])]}
@@ -129,17 +131,15 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
         <OAuthClientsPanel t={t} client={oauthClients} locale={locale} writeClipboard={writeClipboard} timeZone={timeZone} dialog={Dialog} makeConnection={makeConnection} />
       ) : tab === "webhooks" && webhooks !== undefined ? (
         <WebhooksPanel t={t} client={webhooks} locale={locale} writeClipboard={writeClipboard} timeZone={timeZone} dialog={Dialog} makeConnection={makeConnection} />
+      ) : typeof state === "object" && keys === null ? (
+        <div className="api-keys__failed">
+          <LoadFailed title={t("keysNotLoaded")} caught={state.failed} locale={locale === "de" ? "de" : "en"} />
+          <button type="button" className="designer-button designer-button--quiet" onClick={() => void reload()}>
+            {dataGridTexts(locale === "de" ? "de" : "en").retry}
+          </button>
+        </div>
       ) : (
-        <DataGrid
-          label={t("keys")}
-          columns={columns}
-          rows={keys}
-          rowKey={(key) => key.id}
-          empty={<p>{t("empty")}</p>}
-          error={state === "failed"}
-          onRetry={() => void reload()}
-          texts={dataGridTexts(locale === "de" ? "de" : "en")}
-        />
+        <DataGrid label={t("keys")} columns={columns} rows={keys} rowKey={(key) => key.id} empty={<p>{t("empty")}</p>} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       )}
       {creating && (
         <CreateKeyDialog
@@ -165,7 +165,7 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
               onClick={() => {
                 const key = revoking;
                 setRevoking(null);
-                client.revoke(key.id).then(() => void reload(), () => setState("failed"));
+                client.revoke(key.id).then(() => void reload(), (caught: unknown) => fail(t("keyNotRevoked"), caught));
               }}
             >
               {t("revoke")}
@@ -189,13 +189,14 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 /** Create key (W14 D): name, a preset, details under More; then the secret once, to copy. */
 function CreateKeyDialog({ t, client, writeClipboard, onDone }: { t: T; client: ApiKeysClient; writeClipboard: (text: string) => Promise<void>; onDone: () => void }) {
   const id = useId();
+  const { fail } = useFailure();
   const nameField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [preset, setPreset] = useState<Preset>("readResults");
   const [scopes, setScopes] = useState<readonly string[]>(apiKeyPresets.readResults);
   const [expiry, setExpiry] = useState<"30" | "90" | "365" | "never">("90");
   const [more, setMore] = useState(false);
-  const [error, setError] = useState<ApiKeysMessageKey | null>(null);
+  const [error, setError] = useState<"nameRequired" | "nameTooLong" | null>(null);
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -219,7 +220,8 @@ function CreateKeyDialog({ t, client, writeClipboard, onDone }: { t: T; client: 
       setSecret((await client.create(key)).secret);
     } catch (caught) {
       const code = caught instanceof ApiError ? caught.problem.errors?.name?.[0] : undefined;
-      setError(code === "name-required" ? "nameRequired" : code === "name-too-long" ? "nameTooLong" : "failed");
+      // A problem with the name stays at the field; anything else says why in a toast (W71).
+      code === "name-required" ? setError("nameRequired") : code === "name-too-long" ? setError("nameTooLong") : fail(t("keyNotCreated"), caught);
     } finally {
       setBusy(false);
     }
@@ -258,7 +260,7 @@ function CreateKeyDialog({ t, client, writeClipboard, onDone }: { t: T; client: 
           className="aw-field"
           maxLength={100}
           value={name}
-          aria-invalid={error === "nameRequired" || error === "nameTooLong"}
+          aria-invalid={error !== null}
           aria-describedby={error !== null ? `${id}-error` : undefined}
           onChange={(event) => setName(event.target.value)}
         />

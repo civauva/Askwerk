@@ -2,6 +2,7 @@
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@askwerk/app-client";
 import { JoinPage } from "./JoinPage";
 import { FakeMembersClient, sampleInvitation } from "./testing";
 
@@ -74,5 +75,31 @@ describe("Joining from the link (AWK-30, W18 C)", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "This invitation no longer works" })).toBeTruthy();
     expect(screen.getByText("A link works once, for 7 days. Ask whoever invited you for a new one.")).toBeTruthy();
+  });
+
+  it("says why the invitation did not open, with the reference (W71)", async () => {
+    const members = new FakeMembersClient();
+    members.invitation = () => Promise.reject(new ApiError(500, "0af7651916cd43dd8448eb211c80319c", "msg"));
+    shown(members);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "The invitation did not open" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Askwerk had a problem and saved nothing.");
+    expect(screen.getByRole("alert").textContent).toContain("Reference 0AF76519");
+  });
+
+  it("says why joining did not work, with the reference", async () => {
+    const members = new FakeMembersClient();
+    members.join = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "account-exists" }));
+    shown(members);
+
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Ben Huber" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a long enough password" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join Acme GmbH" }));
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("You were not added to the organisation");
+    expect(failed.textContent).toContain("There is already an account with this email address.");
+    expect(failed.textContent).toContain("0AF76519");
   });
 });

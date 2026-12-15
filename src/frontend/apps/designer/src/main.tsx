@@ -12,8 +12,10 @@ import { AuditLogPage } from "./admin/AuditLogPage";
 import { BackupsPage } from "./admin/BackupsPage";
 import { DiagnosticsPage } from "./admin/DiagnosticsPage";
 import { TemplatesPage } from "./admin/TemplatesPage";
+import { FailureProvider } from "./shell/failure";
 import { AppShell, placeOf } from "./shell/AppShell";
 import { NotFoundPage, SurveyGate } from "./shell/NotFound";
+import { helpPageOf } from "./help/pages";
 import { designerApi } from "./designer/api";
 import { Designer } from "./designer/Designer";
 import { canEditSurveys } from "./account/roles";
@@ -125,6 +127,7 @@ function Home(props: HomeProps) {
     }
   }, [me, path, onNavigate]);
   const shell = (page: ReactNode, survey?: { onBack: () => void }) => (
+    <FailureProvider locale={locale}>
     <PlayOpens.Provider value={me.playOpens === "panel" ? "panel" : "tab"}>
     <AppShell
       client={authClient}
@@ -139,10 +142,12 @@ function Home(props: HomeProps) {
       {...(survey !== undefined && { survey })}
       {...(contactsCount === null ? {} : { counts: { contacts: contactsCount } })}
       {...(versions.line !== null && { version: versions.line })}
+      help={{ page: helpPageOf(path), surveyId: /^\/surveys\/([^/?]+)/.exec(path)?.[1] === undefined ? null : decodeURIComponent(/^\/surveys\/([^/?]+)/.exec(path)![1]!) }}
     >
       {page}
     </AppShell>
     </PlayOpens.Provider>
+    </FailureProvider>
   );
 
   return (

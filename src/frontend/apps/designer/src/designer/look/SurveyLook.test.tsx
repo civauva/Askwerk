@@ -4,6 +4,7 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Designer } from "../Designer";
+import { FailureProvider } from "../../shell/failure";
 import { FakeDesignerApi, sequentialIds } from "../testing";
 import { changesBetween, darkColoursFor, setAt, withAccent, withBackground } from "./lookEditing";
 import { accentSwatches } from "./SurveyLook";
@@ -17,7 +18,11 @@ const gallery = () => within(screen.getByRole("dialog", { name: "Choose from gal
 const saved = { timeout: 3000 };
 
 async function openLook(api = new FakeDesignerApi()) {
-  const view = render(<Designer api={api} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} previewEmail={() => Promise.resolve("<p>Hello</p>")} />);
+  const view = render(
+    <FailureProvider locale="en">
+      <Designer api={api} surveyId="s1" initialLocale="en" newId={sequentialIds()} autosaveDelayMs={0} previewEmail={() => Promise.resolve("<p>Hello</p>")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("navigation", { name: "Outline" });
   fireEvent.click(tabs().getByRole("link", { name: "Theme" }));
   await screen.findByRole("complementary", { name: "Theme settings" });
@@ -231,14 +236,30 @@ describe("Create → Look: make it yours (W26 B)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Save as our organisation's theme" }));
     fireEvent.change(within(screen.getByRole("dialog")).getByRole("textbox", { name: "Name" }), { target: { value: "Acme Summer" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved as Acme Summer for the whole organisation.")).toBeTruthy();
+    expect((await screen.findByText("Saved as Acme Summer for the whole organisation.")).closest('[role="status"]')).toBeTruthy();
 
-    api.saveThemeOutcome = new ApiError(403, "4bf92f35", "role-not-allowed");
+    api.saveThemeOutcome = new ApiError(403, "4bf92f3577b34da6a3ce929d0e0e4736", "role-not-allowed", { code: "role-not-allowed" });
     fireEvent.click(areas().getByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Save as our organisation's theme" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Only owners and admins save themes for the organisation.")).toBeTruthy();
+    const toast = await screen.findByRole("alert");
+    expect(toast.textContent).toContain("The theme was not saved for the organisation");
+    expect(toast.textContent).toContain("Only owners and admins save themes for the organisation.");
+    expect(toast.textContent).toContain("4BF92F35");
     expect(api.savedThemes).toEqual(["Acme Summer"]);
+  });
+
+  it("says why a change of the theme was not saved, with the reference (W71)", async () => {
+    const api = new FakeDesignerApi();
+    api.setLook = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "archived" }));
+    await openLook(api);
+    await pick("Klar");
+
+    const toast = await screen.findByRole("alert", {}, saved);
+    expect(toast.textContent).toContain("The theme was not saved");
+    expect(toast.textContent).toContain("The survey is archived and can only be read. Restore it first.");
+    expect(toast.textContent).toContain("0AF76519");
+    expect(screen.getByText("Not saved. Try again.")).toBeTruthy();
   });
 
   it("shows the invitation email and the PDF in the same Preview", async () => {

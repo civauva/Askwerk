@@ -3,7 +3,10 @@
 // bold and links. Small on purpose; the guides use nothing else. Text is never inserted as HTML.
 import type { ReactNode } from "react";
 
-function inline(text: string, key: string): ReactNode[] {
+/** A link that is not a web address, e.g. to another section of the guide; without it such a link is plain text. */
+export type OnLink = (href: string) => void;
+
+export function inline(text: string, key: string, onLink?: OnLink): ReactNode[] {
   const parts: ReactNode[] = [];
   const pattern = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)]+\))/g;
   let last = 0;
@@ -28,6 +31,17 @@ function inline(text: string, key: string): ReactNode[] {
           <a key={id} href={href} target="_blank" rel="noreferrer">
             {label}
           </a>
+        ) : onLink !== undefined ? (
+          <a
+            key={id}
+            href={href}
+            onClick={(event) => {
+              event.preventDefault();
+              onLink(href);
+            }}
+          >
+            {label}
+          </a>
         ) : (
           <span key={id}>{label}</span>
         ),
@@ -45,7 +59,7 @@ function inline(text: string, key: string): ReactNode[] {
 }
 
 /** The Markdown as elements; the first heading becomes level 2, the page's own h1 names the guide. */
-export function Markdown({ source }: { source: string }) {
+export function Markdown({ source, onLink, className = "dev-doc" }: { source: string; onLink?: OnLink; className?: string }) {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -91,11 +105,11 @@ export function Markdown({ source }: { source: string }) {
       blocks.push(
         <table key={key} className="dev-table">
           <thead>
-            <tr>{head?.map((cell, index) => <th key={index}>{inline(cell, `${key}h${index}`)}</th>)}</tr>
+            <tr>{head?.map((cell, index) => <th key={index}>{inline(cell, `${key}h${index}`, onLink)}</th>)}</tr>
           </thead>
           <tbody>
             {body.map((row, rowIndex) => (
-              <tr key={rowIndex}>{row.map((cell, index) => <td key={index}>{inline(cell, `${key}r${rowIndex}c${index}`)}</td>)}</tr>
+              <tr key={rowIndex}>{row.map((cell, index) => <td key={index}>{inline(cell, `${key}r${rowIndex}c${index}`, onLink)}</td>)}</tr>
             ))}
           </tbody>
         </table>,
@@ -116,7 +130,7 @@ export function Markdown({ source }: { source: string }) {
         items.push(item);
       }
 
-      const children = items.map((item, index) => <li key={index}>{inline(item, `${key}i${index}`)}</li>);
+      const children = items.map((item, index) => <li key={index}>{inline(item, `${key}i${index}`, onLink)}</li>);
       blocks.push(ordered ? <ol key={key}>{children}</ol> : <ul key={key}>{children}</ul>);
     } else {
       const paragraph: string[] = [];
@@ -126,9 +140,9 @@ export function Markdown({ source }: { source: string }) {
         i++;
       }
 
-      blocks.push(<p key={key}>{inline(paragraph.join(" "), key)}</p>);
+      blocks.push(<p key={key}>{inline(paragraph.join(" "), key, onLink)}</p>);
     }
   }
 
-  return <div className="dev-doc">{blocks}</div>;
+  return <div className={className}>{blocks}</div>;
 }

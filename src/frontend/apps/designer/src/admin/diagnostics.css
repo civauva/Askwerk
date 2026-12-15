@@ -218,3 +218,12 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Recent errors (W71, AWK-129): one search box above the table. */
+.diag__search {
+  margin: 0 0 12px;
+}
+
+.diag__search input {
+  width: min(360px, 100%);
+}

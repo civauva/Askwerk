@@ -3,6 +3,7 @@ import type { PeopleColumn, PeopleColumnRole, PeopleTable } from "@askwerk/app-c
 import type { Translate } from "@askwerk/schema";
 import { useId, useState } from "react";
 import type { DeliveryMessageKey } from "./deliveryMessages";
+import { useFailure } from "../shell/failure";
 
 type T = Translate<DeliveryMessageKey>;
 
@@ -36,6 +37,7 @@ export function PeopleColumns({ t, value, onChange, readSample }: { t: T; value:
   const id = useId();
   const [sample, setSample] = useState<{ name: string; table: PeopleTable } | null>(null);
   const [failed, setFailed] = useState(false);
+  const { fail } = useFailure();
   const label = (role: PeopleColumnRole) => t(roleKey[role]);
   const setOf = (header: string) => value.find((column) => same(column.header, header));
 
@@ -46,8 +48,9 @@ export function PeopleColumns({ t, value, onChange, readSample }: { t: T; value:
       const table = await readSample!(file);
       setSample(table.columns.length === 0 ? null : { name: file.name, table });
       setFailed(table.columns.length === 0);
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      // The server could not read it: a toast says why (W71); a file read without columns is said here.
+      fail(t("sampleNotRead"), caught, { reasons: { "not-a-list": t("sampleFailed"), "no-rows": t("sampleFailed") } });
     }
   };
 

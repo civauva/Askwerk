@@ -62,7 +62,7 @@ export function MessagesPage({ client, surveys, locale, saveDelayMs = 600 }: Mes
         </p>
       ) : (
         <div className="look-work messages-work">
-          <nav className="look-list" aria-label={t("title")}>
+          <nav className="look-list" aria-label={t("title")} data-help="message-kinds">
             {kinds.map(([each, label, when]) => (
               <button key={each} type="button" className="look-list__theme messages-kind" aria-label={t(label)} aria-describedby={`messages-${each}-when`} aria-current={each === kind ? "true" : undefined} onClick={() => setKind(each)}>
                 <span>{t(label)}</span>
@@ -146,8 +146,8 @@ function Editor({ t, locale, client, message, placeholders, surveys, saveDelayMs
 
   return (
     <>
-      <section className="look-editor" aria-label={t("message")}>
-        <span className="look-row">
+      <section className="look-editor" aria-label={t("message")} data-help="message-editor">
+        <span className="look-row" data-help="message-language">
           <LanguageMenu label={t("language")} languages={languages} value={language} onChange={(each) => setLanguage(each as (typeof languages)[number])} />
         </span>
         {message.isDefault && status === "saved" && <p className="look-note">{t("askwerkText")}</p>}
@@ -155,12 +155,12 @@ function Editor({ t, locale, client, message, placeholders, surveys, saveDelayMs
           <label htmlFor={`${id}-subject`}>{t("subject")}</label>
           <input id={`${id}-subject`} className="look-input" value={subject[language] ?? ""} onChange={(event) => setSubject({ ...subject, [language]: event.target.value })} />
         </div>
-        <div className="look-field">
+        <div className="look-field" data-help="message-text">
           <label htmlFor={`${id}-body`}>{t("text")}</label>
           <textarea id={`${id}-body`} className="look-input messages-body" rows={10} value={body[language] ?? ""} onChange={(event) => setBody({ ...body, [language]: event.target.value })} />
         </div>
         {groups.map((group) => (
-          <div key={group.key} className="look-field">
+          <div key={group.key} className="look-field" data-help="message-placeholders">
             <span className="look-label" id={`${id}-${group.key}`}>
               {group.label}
             </span>
@@ -179,7 +179,7 @@ function Editor({ t, locale, client, message, placeholders, surveys, saveDelayMs
           </p>
         )}
         {asks && (
-          <label className="messages-switch">
+          <label className="messages-switch" data-help="message-answer-in-email">
             <input type="checkbox" checked={answerInEmail} onChange={(event) => setAnswerInEmail(event.target.checked)} />
             {t("answerInEmail")}
           </label>
@@ -241,7 +241,7 @@ function Preview({ t, client, kind, surveys, language, subject, body, answerInEm
   }
 
   return (
-    <section className="look-preview-region messages-preview" aria-label={t("preview")}>
+    <section className="look-preview-region messages-preview" aria-label={t("preview")} data-help="message-preview">
       {surveyId === null ? (
         <p className="look-note">{t("noSurvey")}</p>
       ) : (
@@ -271,7 +271,7 @@ function Preview({ t, client, kind, surveys, language, subject, body, answerInEm
               </ZoomBox>
             </>
           )}
-          <button type="button" className="look-button" onClick={() => void sendTest()}>
+          <button type="button" className="look-button" data-help="message-send-test" onClick={() => void sendTest()}>
             {t("sendTest")}
           </button>
           {sent !== null && (

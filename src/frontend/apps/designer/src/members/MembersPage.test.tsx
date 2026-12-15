@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { dataGridTexts } from "@askwerk/ui";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MembersPage } from "./MembersPage";
-import type { PartnerTeam } from "@askwerk/app-client";
+import { ApiError, type PartnerTeam } from "@askwerk/app-client";
+import { FailureProvider } from "../shell/failure";
 import { FakePartnerClient } from "../partners/testing";
 import { FakeMembersClient, sampleMembers } from "./testing";
 
 afterEach(cleanup);
 
 async function shown(client = new FakeMembersClient(), locale: "de" | "en" = "en", writeClipboard = vi.fn(() => Promise.resolve())) {
-  const view = render(<MembersPage client={client} locale={locale} organisation="Acme GmbH" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T12:00:00Z")} />);
+  const view = render(
+    <FailureProvider locale={locale}>
+      <MembersPage client={client} locale={locale} organisation="Acme GmbH" writeClipboard={writeClipboard} timeZone="UTC" now={() => new Date("2026-10-15T12:00:00Z")} />
+    </FailureProvider>,
+  );
   await screen.findByRole("grid", { name: locale === "de" ? "Mitglieder" : "Members" });
   await act(async () => {});
 
   return { client, writeClipboard, ...view };
 }
 
+const dataGridRetry = dataGridTexts("de").retry;
 const row = (name: string) => within(screen.getByRole("row", { name: new RegExp(name) }));
 
 describe("Members (AWK-30, W18 A)", () => {
@@ -77,6 +84,38 @@ describe("Members (AWK-30, W18 A)", () => {
     await waitFor(() => expect(client.calls).toContainEqual(["remove", "u3"]));
   });
 
+  it("says why a member was not removed, with the reference (W71)", async () => {
+    const client = new FakeMembersClient();
+    client.remove = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "last-owner" }));
+    await shown(client);
+
+    fireEvent.click(row("Ben Huber").getByRole("button", { name: "Remove Ben Huber…" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Remove member" })).getByRole("button", { name: "Remove" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The member was not removed");
+    expect(toast.textContent).toContain("There must always be an owner. Make someone else owner first.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
+  });
+
+  it("says why the members did not load, and loads them again", async () => {
+    const client = new FakeMembersClient();
+    const list = client.list;
+    client.list = () => Promise.reject(new ApiError(500, "0af7651916cd43dd8448eb211c80319c", "msg"));
+    render(
+      <FailureProvider locale="de">
+        <MembersPage client={client} locale="de" organisation="Acme GmbH" />
+      </FailureProvider>,
+    );
+
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("Die Mitglieder wurden nicht geladen");
+    expect(failed.textContent).toContain("0AF76519");
+    client.list = list;
+    fireEvent.click(screen.getByRole("button", { name: dataGridRetry }));
+    await screen.findByRole("grid", { name: "Mitglieder" });
+  });
+
   it("copies an invitation's link and revokes one", async () => {
     const { client, writeClipboard } = await shown();
     const invitations = within(screen.getByRole("region", { name: "Invitations open" }));
@@ -129,7 +168,7 @@ describe("Invite members (AWK-30, W18 B)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Email addresses, one per line" }), { target: { value: "eva@acme.at" } });
     fireEvent.click(screen.getByRole("button", { name: "Invite 1" }));
 
-    expect(await screen.findByText("1 invitation sent.")).toBeTruthy();
+    expect((await screen.findByText("1 invitation sent.")).closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

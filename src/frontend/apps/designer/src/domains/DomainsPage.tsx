@@ -7,6 +7,7 @@ import { RadioGroup, Skeleton } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { domainsMessages, type DomainsMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: DomainsMessageKey, values?: Record<string, string | number>) => string;
 
@@ -31,19 +32,18 @@ const addErrors: Record<string, DomainsMessageKey> = {
  */
 export function DomainsPage({ client, locale, writeClipboard = (text) => navigator.clipboard.writeText(text), now = () => new Date() }: DomainsPageProps) {
   const t: T = useMemo(() => createTranslator(domainsMessages, locale), [locale]);
-  const [list, setList] = useState<DomainList | null | "failed">(null);
-  const [error, setError] = useState<string | null>(null);
+  const { fail } = useFailure();
+  const [list, setList] = useState<DomainList | null | { failed: unknown }>(null);
 
-  const reload = () => client.list().then(setList, () => setList("failed"));
+  const reload = () => client.list().then(setList, (caught: unknown) => setList({ failed: caught }));
 
   // Loads once per client; reload is recreated on every render.
   useEffect(() => {
     void reload();
   }, [client]);
 
-  const act = (work: Promise<unknown>) => {
-    setError(null);
-    work.then(reload, () => setError(t("actionFailed")));
+  const act = (work: Promise<unknown>, title: string) => {
+    work.then(reload, (caught: unknown) => fail(title, caught));
   };
 
   return (
@@ -57,11 +57,10 @@ export function DomainsPage({ client, locale, writeClipboard = (text) => navigat
           <Skeleton width="100%" height="64px" />
         </div>
       )}
-      {list === "failed" && <p role="alert">{t("failedToLoad")}</p>}
-      {list !== null && list !== "failed" && (
+      {list !== null && "failed" in list && <LoadFailed title={t("failedToLoad")} caught={list.failed} locale={locale} />}
+      {list !== null && !("failed" in list) && (
         <>
-          {error !== null && <p role="alert">{error}</p>}
-          <section className="domains-row" aria-label={list.system.hostname}>
+          <section className="domains-row" aria-label={list.system.hostname} data-help="domains-system">
             <div className="domains-row__head">
               <h2>{list.system.hostname}</h2>
               <span className="domains-pill">{t("system")}</span>
@@ -69,7 +68,7 @@ export function DomainsPage({ client, locale, writeClipboard = (text) => navigat
               {list.system.isPrimary && <span className="domains-pill domains-pill--strong">{t("primary")}</span>}
               <span className="domains-grow" />
               {!list.system.isPrimary && (
-                <button type="button" className="designer-button designer-button--quiet" onClick={() => act(client.setPrimary(null))}>
+                <button type="button" className="designer-button designer-button--quiet" data-help="domains-make-primary" onClick={() => act(client.setPrimary(null), t("primaryNotChanged"))}>
                   {t("makePrimary")}
                 </button>
               )}
@@ -80,8 +79,8 @@ export function DomainsPage({ client, locale, writeClipboard = (text) => navigat
             <DomainRow key={domain.id} t={t} domain={domain} client={client} writeClipboard={writeClipboard} now={now} onChanged={reload} onAct={act} />
           ))}
           <AddDomain t={t} client={client} onAdded={reload} />
-          <Embedding t={t} client={client} />
-          <DesignerEmbedding t={t} client={client} />
+          <Embedding t={t} client={client} locale={locale} />
+          <DesignerEmbedding t={t} client={client} locale={locale} />
         </>
       )}
     </main>
@@ -109,25 +108,24 @@ function DomainRow({
   writeClipboard: (text: string) => Promise<void>;
   now: () => Date;
   onChanged: () => void;
-  onAct: (work: Promise<unknown>) => void;
+  onAct: (work: Promise<unknown>, title: string) => void;
 }) {
+  const { fail } = useFailure();
   const [checking, setChecking] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const status = domain.status === "verified" ? t("verified") : domain.status === "pending" ? t("pending") : t("failed");
 
   const verify = () => {
     setChecking(true);
-    setCheckFailed(false);
     client.verify(domain.id).then(
       () => {
         setChecking(false);
         onChanged();
       },
-      () => {
+      (caught: unknown) => {
         setChecking(false);
-        setCheckFailed(true);
+        fail(t("checkNotDone"), caught);
       },
     );
   };
@@ -144,7 +142,7 @@ function DomainRow({
         <span className="domains-pill">{status}</span>
         <span className="domains-grow" />
         {domain.status === "verified" && !domain.isPrimary && (
-          <button type="button" className="designer-button designer-button--quiet" onClick={() => onAct(client.setPrimary(domain.id))}>
+          <button type="button" className="designer-button designer-button--quiet" data-help="domains-make-primary" onClick={() => onAct(client.setPrimary(domain.id), t("primaryNotChanged"))}>
             {t("makePrimary")}
           </button>
         )}
@@ -160,7 +158,7 @@ function DomainRow({
           <button type="button" className="designer-button designer-button--quiet" onClick={() => setRemoving(false)}>
             {t("cancel")}
           </button>
-          <button type="button" className="designer-button domains-danger" onClick={() => onAct(client.remove(domain.id))}>
+          <button type="button" className="designer-button domains-danger" onClick={() => onAct(client.remove(domain.id), t("notRemoved"))}>
             {t("removeDomain")}
           </button>
         </div>
@@ -169,7 +167,7 @@ function DomainRow({
       {domain.status !== "verified" && (
         <>
           <p className="domains-hint">{domain.status === "pending" ? t("pendingHint") : t("failedHint")}</p>
-          <table className="domains-records" aria-label={t("records")}>
+          <table className="domains-records" aria-label={t("records")} data-help="domains-records">
             <thead>
               <tr>
                 <th scope="col">{t("type")}</th>
@@ -204,13 +202,11 @@ function DomainRow({
           <p className="domains-check" role="status">
             {checking
               ? t("checkingDns")
-              : checkFailed
-                ? t("checkFailed")
-                : domain.checkedAt === null
-                  ? t("notChecked")
-                  : t("lastCheck", { when: ago(t, domain.checkedAt, now()), cname: domain.cnameFound ? t("found") : t("notFound"), txt: domain.txtFound ? t("found") : t("notFound") })}
+              : domain.checkedAt === null
+                ? t("notChecked")
+                : t("lastCheck", { when: ago(t, domain.checkedAt, now()), cname: domain.cnameFound ? t("found") : t("notFound"), txt: domain.txtFound ? t("found") : t("notFound") })}
           </p>
-          <button type="button" className="designer-button domains-primary" disabled={checking} onClick={verify}>
+          <button type="button" className="designer-button domains-primary" disabled={checking} onClick={verify} data-help="domains-verify">
             {checking ? t("checking") : domain.status === "failed" ? t("verifyAgain") : t("verify")}
           </button>
         </>
@@ -220,6 +216,7 @@ function DomainRow({
 }
 
 function AddDomain({ t, client, onAdded }: { t: T; client: DomainsClient; onAdded: () => void }) {
+  const { fail } = useFailure();
   const id = useId();
   const [hostname, setHostname] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +234,10 @@ function AddDomain({ t, client, onAdded }: { t: T; client: DomainsClient; onAdde
       (failure: unknown) => {
         setAdding(false);
         const code = failure instanceof ApiError ? (failure.problem.errors?.["hostname"]?.[0] ?? failure.problem.code) : undefined;
-        setError(t(addErrors[code ?? ""] ?? "actionFailed"));
+        const field = addErrors[code ?? ""];
+
+        // What is wrong with the name stays at the field; anything else says why in a toast (W71).
+        field === undefined ? fail(t("notAdded"), failure) : setError(t(field));
       },
     );
   };
@@ -245,6 +245,7 @@ function AddDomain({ t, client, onAdded }: { t: T; client: DomainsClient; onAdde
   return (
     <form
       className="domains-add"
+      data-help="domains-add"
       onSubmit={(event) => {
         event.preventDefault();
         add();
@@ -277,17 +278,24 @@ function AddDomain({ t, client, onAdded }: { t: T; client: DomainsClient; onAdde
 }
 
 /** The websites that may show the surveys in a frame (AWK-7, W12 B note 5); none switches embedding off. */
-function Embedding({ t, client }: { t: T; client: DomainsClient }) {
+function Embedding({ t, client, locale }: { t: T; client: DomainsClient; locale: Locale }) {
+  const { fail, done } = useFailure();
   const id = useId();
   const [text, setText] = useState<string | null>(null);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "invalid" | "failed">("idle");
+  // Not loaded: says why in place of the websites, so nothing is saved over them by mistake (W71).
+  const [notLoaded, setNotLoaded] = useState<{ caught: unknown } | null>(null);
+  const [state, setState] = useState<"idle" | "saving" | "invalid">("idle");
 
   useEffect(() => {
     client.embedding().then(
       (origins) => setText(origins.join("\n")),
-      () => setText(""),
+      (caught: unknown) => setNotLoaded({ caught }),
     );
   }, [client]);
+
+  if (notLoaded !== null) {
+    return <LoadFailed title={t("websitesNotLoaded")} caught={notLoaded.caught} locale={locale} />;
+  }
 
   if (text === null) {
     return null;
@@ -297,13 +305,13 @@ function Embedding({ t, client }: { t: T; client: DomainsClient }) {
     setState("saving");
     const origins = text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
     client.setEmbedding(origins).then(
-      () => setState("saved"),
-      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 400 ? "invalid" : "failed"),
+      () => (setState("idle"), done(t("websitesSaved"))),
+      (failure: unknown) => (failure instanceof ApiError && failure.status === 400 ? setState("invalid") : (setState("idle"), fail(t("websitesNotSaved"), failure))),
     );
   };
 
   return (
-    <div className="domains-embed">
+    <div className="domains-embed" data-help="domains-embed">
       <h2 id={`${id}-title`}>{t("embedTitle")}</h2>
       <p className="domains-hint">{t("embedLead")}</p>
       <label htmlFor={id} className="domains-hidden">
@@ -325,10 +333,8 @@ function Embedding({ t, client }: { t: T; client: DomainsClient }) {
         <button type="button" className="designer-button designer-button--quiet" disabled={state === "saving"} onClick={save}>
           {t("embedSave")}
         </button>
-        {state === "saved" && <span className="domains-check">{t("embedSaved")}</span>}
       </div>
       {state === "invalid" && <p role="alert">{t("embedInvalid")}</p>}
-      {state === "failed" && <p role="alert">{t("actionFailed")}</p>}
     </div>
   );
 }
@@ -337,11 +343,14 @@ function Embedding({ t, client }: { t: T; client: DomainsClient }) {
  * Embedding of the designer and Results in a host product (AWK-13, W21): off by default; on, only on the websites
  * listed. The host signs people in with the hand-over of Organisation → Sign-in.
  */
-function DesignerEmbedding({ t, client }: { t: T; client: DomainsClient }) {
+function DesignerEmbedding({ t, client, locale }: { t: T; client: DomainsClient; locale: Locale }) {
+  const { fail, done } = useFailure();
   const id = useId();
   const [text, setText] = useState<string | null>(null);
+  // Not loaded: says why in place of the websites, so nothing is saved over them by mistake (W71).
+  const [notLoaded, setNotLoaded] = useState<{ caught: unknown } | null>(null);
   const [on, setOn] = useState(false);
-  const [state, setState] = useState<"idle" | "saving" | "saved" | "invalid" | "failed">("idle");
+  const [state, setState] = useState<"idle" | "saving" | "invalid">("idle");
 
   useEffect(() => {
     client.designerEmbedding().then(
@@ -349,9 +358,13 @@ function DesignerEmbedding({ t, client }: { t: T; client: DomainsClient }) {
         setText(origins.join("\n"));
         setOn(origins.length > 0);
       },
-      () => setText(""),
+      (caught: unknown) => setNotLoaded({ caught }),
     );
   }, [client]);
+
+  if (notLoaded !== null) {
+    return <LoadFailed title={t("websitesNotLoaded")} caught={notLoaded.caught} locale={locale} />;
+  }
 
   if (text === null) {
     return null;
@@ -361,13 +374,13 @@ function DesignerEmbedding({ t, client }: { t: T; client: DomainsClient }) {
     setState("saving");
     const origins = on ? text.split("\n").map((line) => line.trim()).filter((line) => line !== "") : [];
     client.setDesignerEmbedding(origins).then(
-      () => setState("saved"),
-      (failure: unknown) => setState(failure instanceof ApiError && failure.status === 400 ? "invalid" : "failed"),
+      () => (setState("idle"), done(t("designerWebsitesSaved"))),
+      (failure: unknown) => (failure instanceof ApiError && failure.status === 400 ? setState("invalid") : (setState("idle"), fail(t("designerWebsitesNotSaved"), failure))),
     );
   };
 
   return (
-    <div className="domains-embed">
+    <div className="domains-embed" data-help="domains-designer-embed">
       <h2>{t("designerEmbedTitle")}</h2>
       <p className="domains-hint">{t("designerEmbedLead")}</p>
       <RadioGroup
@@ -406,10 +419,8 @@ function DesignerEmbedding({ t, client }: { t: T; client: DomainsClient }) {
         <button type="button" className="designer-button designer-button--quiet" disabled={state === "saving"} onClick={save}>
           {t("designerEmbedSave")}
         </button>
-        {state === "saved" && <span className="domains-check">{t("embedSaved")}</span>}
       </div>
       {state === "invalid" && <p role="alert">{t("embedInvalid")}</p>}
-      {state === "failed" && <p role="alert">{t("actionFailed")}</p>}
     </div>
   );
 }

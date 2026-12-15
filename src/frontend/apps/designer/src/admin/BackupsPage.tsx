@@ -6,6 +6,7 @@ import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, TimeField, type DataGridColumn } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { PageBar } from "../shell/PageBar";
+import { LoadFailed, useFailure } from "../shell/failure";
 import { backupsMessages, type BackupsMessageKey } from "./backupsMessages";
 
 type T = (key: BackupsMessageKey, values?: Record<string, string | number>) => string;
@@ -27,7 +28,7 @@ type Form = {
   removePassword: boolean;
 };
 
-type Errors = Partial<Record<"keep" | "at" | "sftpHost" | "sftpPort" | "sftpUser" | "sftpSecret" | "password" | "form", string>>;
+type Errors = Partial<Record<"keep" | "at" | "sftpHost" | "sftpPort" | "sftpUser" | "sftpSecret" | "password", string>>;
 
 const formOf = (data: BackupsData): Form => ({
   frequency: data.schedule.frequency,
@@ -105,11 +106,10 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
   const id = useId();
   const [data, setData] = useState<BackupsData | null>(null);
   const [form, setForm] = useState<Form | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { fail, done } = useFailure();
+  const [failed, setFailed] = useState<{ caught: unknown } | null>(null);
   const [errors, setErrors] = useState<Errors>({});
-  const [saved, setSaved] = useState<"saved" | "passwordRemoved" | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [test, setTest] = useState<{ ok: true } | { ok: false; code: string } | null>(null);
+  const [connected, setConnected] = useState(false);
   const [deleting, setDeleting] = useState<BackupItem | null>(null);
   const days = useMemo(() => weekdays(locale), [locale]);
 
@@ -118,13 +118,13 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
       client.get().then(
         (loaded) => {
           setData(loaded);
-          setFailed(false);
+          setFailed(null);
 
           if (resetForm) {
             setForm(formOf(loaded));
           }
         },
-        () => setFailed(true),
+        (caught: unknown) => setFailed({ caught }),
       ),
     [client],
   );
@@ -145,10 +145,9 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
   }, [running, load]);
 
   const backUpNow = () => {
-    setProblem(null);
     client.now().then(
       () => load(false),
-      (error: unknown) => setProblem(error instanceof ApiError && error.status === 409 ? t("alreadyRunning") : t("startFailed")),
+      (error: unknown) => fail(t("startFailed"), error, { reasons: { "already-running": t("alreadyRunning") } }),
     );
   };
 
@@ -157,7 +156,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
       path={[{ place: "thisAskwerk" }]}
       title={t("backups")}
       actions={
-        <button type="button" className="admin__button admin__button--primary" disabled={running} onClick={backUpNow}>
+        <button type="button" className="admin__button admin__button--primary" disabled={running} onClick={backUpNow} data-help="backups-now">
           {t("backUpNow")}
         </button>
       }
@@ -166,20 +165,19 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
 
   if (data === null || form === null) {
     return (
-      <main className="admin backups" lang={locale} aria-busy={!failed}>
+      <main className="admin backups" lang={locale} aria-busy={failed === null}>
         {bar}
-        {failed && <p role="alert">{t("failed")}</p>}
+        {failed !== null && <LoadFailed title={t("failed")} caught={failed.caught} locale={locale} />}
       </main>
     );
   }
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => (setForm({ ...form, [key]: value }), setSaved(null), setTest(null));
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => (setForm({ ...form, [key]: value }), setConnected(false));
   const sftp = form.target === "sftp";
   const port = Number.parseInt(form.sftpPort, 10);
   const sftpDetails = { sftpHost: form.sftpHost.trim(), sftpPort: Number.isNaN(port) ? 22 : port, sftpUser: form.sftpUser.trim(), sftpFolder: form.sftpFolder.trim() || "/", sftpSecret: form.sftpSecret === "" ? null : form.sftpSecret };
 
   const save = () => {
-    setSaved(null);
     setErrors({});
     const keep = Number.parseInt(form.keep, 10);
     const password = form.removePassword ? "" : form.password === "" ? null : form.password;
@@ -187,7 +185,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
     client
       .saveSchedule({ frequency: form.frequency, at: form.at, weekday: form.weekday, keep: Number.isNaN(keep) ? 0 : keep, target: form.target, ...sftpDetails, password })
       .then(
-        () => (setSaved(form.removePassword ? "passwordRemoved" : "saved"), load(true)),
+        () => (done(t("saved"), form.removePassword ? t("passwordRemoved") : undefined), load(true)),
         (error: unknown) => {
           const found: Errors = {
             ...(fieldCode(error, "keep") !== undefined && { keep: t("keepInvalid") }),
@@ -198,12 +196,16 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
             ...(fieldCode(error, "sftpSecret") !== undefined && { sftpSecret: t("secretRequired") }),
             ...(fieldCode(error, "password") !== undefined && { password: t("passwordTooShort") }),
           };
-          setErrors(Object.keys(found).length > 0 ? found : { form: t("saveFailed") });
+          setErrors(found);
+          // Not about a field: says why in a toast (W71).
+          Object.keys(found).length === 0 && fail(t("saveFailed"), error);
         },
       );
   };
 
   const reason = (code: string | null) => t(`error.${code ?? "failed"}` as BackupsMessageKey);
+  // What the SFTP server said, in the page's own words (W71).
+  const sftpReasons = Object.fromEntries(["sign-in-failed", "host-unreachable", "host-key-changed", "folder-missing", "not-allowed"].map((code) => [code, reason(code)]));
   const last = data.items.find((item) => item.status === "done");
   const latest = data.items[0];
   const keep = data.schedule.keep;
@@ -238,7 +240,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
       cell: (row) =>
         row.status === "done" ? (
           <span className="backups__tools">
-            <a className="admin__button" href={client.downloadUrl(row.id)} download={row.fileName}>
+            <a className="admin__button" href={client.downloadUrl(row.id)} download={row.fileName} data-help="backups-download">
               {t("download")}
             </a>
             <button type="button" className="backups__link" onClick={() => setDeleting(row)}>
@@ -256,13 +258,8 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
   return (
     <main className="admin admin--wide backups" lang={locale}>
       {bar}
-      {problem !== null && (
-        <p className="admin__problem" role="alert">
-          {problem}
-        </p>
-      )}
 
-      <section className="backups__summary" aria-live="polite">
+      <section className="backups__summary" aria-live="polite" data-help="backups-summary">
         <span className={`backups__dot backups__dot--${last === undefined || latest?.status === "failed" ? "warn" : "ok"}`} aria-hidden="true" />
         <div>
           <b>
@@ -279,7 +276,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
       </h2>
       <section className="backups__card" aria-labelledby={`${id}-schedule`}>
         <div className="backups__when">
-          <span className="backups__seg" role="group" aria-label={t("schedule")}>
+          <span className="backups__seg" role="group" aria-label={t("schedule")} data-help="backups-schedule">
             {(["off", "daily", "weekly"] as const).map((frequency) => (
               <button key={frequency} type="button" aria-pressed={form.frequency === frequency} onClick={() => set("frequency", frequency)}>
                 {t(frequency)}
@@ -317,7 +314,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
         )}
 
         <div className={sftp ? "backups__grid" : "backups__half"}>
-          <div className="backups__field">
+          <div className="backups__field" data-help="backups-where">
             <span className="backups__label" id={`${id}-where`}>
               {t("where")}
             </span>
@@ -367,23 +364,18 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
                   className="admin__button"
                   disabled={sftpDetails.sftpHost === "" || sftpDetails.sftpUser === ""}
                   onClick={() => {
-                    setTest(null);
+                    setConnected(false);
                     client.testSftp(sftpDetails).then(
-                      () => setTest({ ok: true }),
-                      (error: unknown) => setTest({ ok: false, code: error instanceof ApiError && typeof error.problem.code === "string" ? error.problem.code : "failed" }),
+                      () => setConnected(true),
+                      (error: unknown) => fail(t("notConnected"), error, { reasons: sftpReasons }),
                     );
                   }}
                 >
                   {t("testConnection")}
                 </button>
-                {test?.ok === true && (
+                {connected && (
                   <span className="admin__ok" role="status">
                     ✓ {t("connected")}
-                  </span>
-                )}
-                {test?.ok === false && (
-                  <span className="admin__problem" role="alert">
-                    {reason(test.code)}
                   </span>
                 )}
               </div>
@@ -392,7 +384,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
         </div>
         {!sftp && <p className="backups__warn">{t("serverWarning")}</p>}
 
-        <div className="backups__half backups__field">
+        <div className="backups__half backups__field" data-help="backups-password">
           <span className="backups__label" id={`${id}-password`}>
             {t("password")} {!data.schedule.hasPassword && <span className="backups__muted">{t("recommended")}</span>}
           </span>
@@ -417,23 +409,17 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
         <p className={data.schedule.hasPassword || (form.password ?? "") !== "" ? "backups__note" : "backups__warn"}>{data.schedule.hasPassword || (form.password ?? "") !== "" ? t("passwordText") : t("noPasswordText")}</p>
 
         <div className="admin__row">
-          {errors.form !== undefined && (
-            <span className="admin__problem" role="alert">
-              {errors.form}
-            </span>
-          )}
           <span className="admin__grow" />
-          {saved !== null && <span role="status">{saved === "passwordRemoved" ? t("passwordRemoved") : t("saved")}</span>}
-          <button type="button" className="admin__button admin__button--primary" onClick={save}>
+          <button type="button" className="admin__button admin__button--primary" onClick={save} data-help="backups-save">
             {t("save")}
           </button>
         </div>
       </section>
 
-      <h2 className="backups__kicker" id={`${id}-list`}>
+      <h2 className="backups__kicker" id={`${id}-list`} data-help="backups-list">
         {t("list")}
       </h2>
-      <DataGrid label={t("list")} columns={columns} rows={data.items} rowKey={(row) => row.id} empty={null} error={failed} onRetry={() => void load(false)} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
+      <DataGrid label={t("list")} columns={columns} rows={data.items} rowKey={(row) => row.id} empty={null} texts={dataGridTexts(locale === "de" ? "de" : "en")} />
       <p className="backups__note">{t("auditNote")}</p>
 
       {deleting !== null && (
@@ -446,8 +432,7 @@ export function BackupsPage({ client, locale }: { client: BackupsClient; locale:
           onConfirm={() => {
             const row = deleting;
             setDeleting(null);
-            setProblem(null);
-            client.remove(row.id).then(() => load(false), () => setProblem(t("deleteFailed")));
+            client.remove(row.id).then(() => load(false), (caught: unknown) => fail(t("deleteFailed"), caught));
           }}
         />
       )}

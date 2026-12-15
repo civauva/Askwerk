@@ -5,6 +5,7 @@ import { ConfirmDialog } from "@askwerk/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bridgeMessages, type BridgeMessageKey } from "./bridgeMessages";
 import { diffLines, recipeFile, stepLines } from "./bridgeSteps";
+import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = Translate<BridgeMessageKey>;
 
@@ -53,15 +54,15 @@ export function MappingPage({
 }) {
   const [detail, setDetail] = useState<BridgeMappingDetail | null>(null);
   const [tab, setTab] = useState<"activity" | "versions">("activity");
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const { fail, done } = useFailure();
   const [removing, setRemoving] = useState(false);
   const [recipeName, setRecipeName] = useState<string | null>(null);
-  const [savedRecipe, setSavedRecipe] = useState(false);
   const [restoring, setRestoring] = useState<BridgeVersion | null>(null);
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }), [locale]);
   const times = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: "short" }), [locale]);
 
-  const load = useCallback(() => client.mapping(id).then(setDetail, () => setFailed(true)), [client, id]);
+  const load = useCallback(() => client.mapping(id).then(setDetail, (caught: unknown) => setFailed(caught ?? new Error())), [client, id]);
 
   useEffect(() => {
     void load();
@@ -80,22 +81,20 @@ export function MappingPage({
     return () => clearInterval(timer);
   }, [waiting, load, pollMs]);
 
-  const act = async (action: () => Promise<unknown>) => {
+  // What failed is the toast's title (W71).
+  const act = async (title: string, action: () => Promise<unknown>) => {
     try {
-      setFailed(false);
       await action();
       await load();
       onChanged();
-    } catch {
-      setFailed(true);
+    } catch (caught) {
+      fail(title, caught);
     }
   };
 
   if (detail === null) {
-    return failed ? (
-      <p role="alert" className="designer-error">
-        {t("failed")}
-      </p>
+    return failed !== null ? (
+      <LoadFailed title={t("mappingNotLoaded")} caught={failed} locale={locale} />
     ) : (
       <p role="status" aria-busy="true" className="connection-muted">
         …
@@ -119,15 +118,15 @@ export function MappingPage({
           › <b>{mapping.name}</b> {mapping.paused ? <span className="fd-pill">{t("paused")}</span> : <span className={`fd-pill ${bridge?.running === true ? "fd-pill--ok" : "fd-pill--failed"}`}>{bridge?.running === true ? t("running") : t("notSeen")}</span>}
         </p>
         <div className="fd-actions">
-          <button type="button" className="designer-button" disabled={mapping.testWaiting} onClick={() => void act(() => client.testMapping(mapping.id))}>
+          <button type="button" className="designer-button" disabled={mapping.testWaiting} onClick={() => void act(t("testNotStarted"), () => client.testMapping(mapping.id))}>
             {mapping.testWaiting ? t("testing") : people ? t("peopleTest") : t("testLast")}
           </button>
           {people && (
-            <button type="button" className="designer-button" disabled={mapping.runWaiting} onClick={() => void act(() => client.runMapping(mapping.id))}>
+            <button type="button" className="designer-button" disabled={mapping.runWaiting} onClick={() => void act(t("runNotStarted"), () => client.runMapping(mapping.id))}>
               {mapping.runWaiting ? t("peopleRunning") : t("peopleRunNow")}
             </button>
           )}
-          <button type="button" className="designer-button" onClick={() => void act(() => client.pauseMapping(mapping.id, !mapping.paused))}>
+          <button type="button" className="designer-button" onClick={() => void act(mapping.paused ? t("mappingNotResumed") : t("mappingNotPaused"), () => client.pauseMapping(mapping.id, !mapping.paused))}>
             {mapping.paused ? t("resume") : t("pause")}
           </button>
           <button type="button" className="designer-button designer-button--primary" onClick={() => onEdit(mapping)}>
@@ -138,11 +137,6 @@ export function MappingPage({
       {mapping.testWaiting && <p className="fd-form__note">{t("testWaiting")}</p>}
       {mapping.replayWaiting && <p className="fd-form__note">{t("replayWaiting")}</p>}
       {mapping.runWaiting && <p className="fd-form__note">{t("peopleRunWaiting")}</p>}
-      {failed && (
-        <p role="alert" className="designer-error">
-          {t("failed")}
-        </p>
-      )}
 
       <div className="bridge-tabs" role="tablist" aria-label={mapping.name}>
         <button type="button" role="tab" aria-selected={tab === "activity"} className="bridge-tabs__tab" onClick={() => setTab("activity")}>
@@ -213,7 +207,7 @@ export function MappingPage({
               )}
               {again > 0 && (
                 <div className="fd-actions">
-                  <button type="button" className="designer-button" disabled={mapping.replayWaiting} onClick={() => void act(() => client.replayMapping(mapping.id))}>
+                  <button type="button" className="designer-button" disabled={mapping.replayWaiting} onClick={() => void act(t("replayNotStarted"), () => client.replayMapping(mapping.id))}>
                     {t("writeAgain", { count: String(again) })}
                   </button>
                 </div>
@@ -252,10 +246,10 @@ export function MappingPage({
             className="fd-row"
             onSubmit={(event) => {
               event.preventDefault();
-              void act(async () => {
+              void act(t("recipeNotSaved"), async () => {
                 await client.createRecipe(recipeName.trim() || mapping.name, mapping.settings);
                 setRecipeName(null);
-                setSavedRecipe(true);
+                done(t("recipeSaved"));
               });
             }}
           >
@@ -274,7 +268,6 @@ export function MappingPage({
           {t("remove")}
         </button>
       </div>
-      {savedRecipe && <p className="fd-form__note">{t("recipeSaved")}</p>}
 
       {restoring !== null && (
         <ConfirmDialog
@@ -286,7 +279,7 @@ export function MappingPage({
           onConfirm={() => {
             const number = restoring.number;
             setRestoring(null);
-            void act(() => client.restoreVersion(mapping.id, number));
+            void act(t("versionNotRestored"), () => client.restoreVersion(mapping.id, number));
           }}
         />
       )}
@@ -300,9 +293,9 @@ export function MappingPage({
           onConfirm={() =>
             void client.removeMapping(mapping.id).then(
               () => onClosed(mapping.bridgeId, true),
-              () => {
+              (caught: unknown) => {
                 setRemoving(false);
-                setFailed(true);
+                fail(t("mappingNotRemoved"), caught);
               },
             )
           }

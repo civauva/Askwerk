@@ -4,6 +4,7 @@ import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SignInPage } from "./SignInPage";
+import { FailureProvider } from "../shell/failure";
 
 afterEach(cleanup);
 
@@ -26,7 +27,11 @@ class FakeClient implements SignInSettingsClient {
 }
 
 async function shown(client = new FakeClient(), locale: "de" | "en" = "en") {
-  const view = render(<SignInPage client={client} locale={locale} writeClipboard={() => Promise.resolve()} origin="https://surveys.acme.at" />);
+  const view = render(
+    <FailureProvider locale={locale}>
+      <SignInPage client={client} locale={locale} writeClipboard={() => Promise.resolve()} origin="https://surveys.acme.at" />
+    </FailureProvider>,
+  );
   await screen.findByRole("heading", { name: locale === "de" ? "Anmeldung" : "Sign-in" });
   await act(async () => {});
 
@@ -55,7 +60,7 @@ describe("Organisation → Sign-in (AWK-12, W22)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Group of rule 1" }), { target: { value: "HR-Admins" } });
     await expectNoAxeViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Saved.");
+    await screen.findByText("The sign-in settings were saved");
 
     expect(client.saved[0]).toMatchObject({ handoverEnabled: true, issuer: "https://hr.example.org", keys: ["-----BEGIN PUBLIC KEY-----"], roleRules: [{ group: "HR-Admins", role: "viewer" }], defaultRole: "viewer" });
   });
@@ -72,7 +77,7 @@ describe("Organisation → Sign-in (AWK-12, W22)", () => {
     expect(screen.getByRole("heading", { name: "Roles from your system" })).toBeTruthy();
     await expectNoAxeViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Saved.");
+    await screen.findByText("The sign-in settings were saved");
 
     expect(client.saved[0]).toMatchObject({ oidcEnabled: true, oidcAuthority: "https://login.example.org", oidcClientId: "askwerk", oidcClientSecret: "s3cret" });
     expect(screen.getByText("A secret is stored. Type a new one to replace it.")).toBeTruthy();
@@ -89,7 +94,7 @@ describe("Organisation → Sign-in (AWK-12, W22)", () => {
     fireEvent.change(screen.getByLabelText("Where people are (base DN)"), { target: { value: "dc=acme,dc=local" } });
     await expectNoAxeViolations(container);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Saved.");
+    await screen.findByText("The sign-in settings were saved");
 
     expect(client.saved[0]).toMatchObject({ ldapEnabled: true, ldapHost: "dc1.acme.local", ldapLoginAttribute: "sAMAccountName", ldapObjectClass: "user", ldapBindPassword: "secret" });
     fireEvent.change(screen.getByRole("textbox", { name: "User name" }), { target: { value: "clara" } });
@@ -106,6 +111,18 @@ describe("Organisation → Sign-in (AWK-12, W22)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
     expect((await screen.findByRole("alert")).textContent).toBe("Das ist kein öffentlicher RSA- oder EC-Schlüssel im PEM-Format.");
+  });
+
+  it("says why the settings were not saved, with the reference (W71)", async () => {
+    const { client } = await shown();
+    client.save = () => Promise.reject(new ApiError(409, "0af7651916cd43dd8448eb211c80319c", "msg", { code: "managed-externally" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const toast = await screen.findByRole("alert");
+    expect(toast.querySelector("strong")?.textContent).toBe("The sign-in settings were not saved");
+    expect(toast.textContent).toContain("This is managed in your sign-in system and cannot be changed here.");
+    expect(toast.textContent).toContain("Reference 0AF76519");
   });
 
   it("tells admins that only owners change it", async () => {

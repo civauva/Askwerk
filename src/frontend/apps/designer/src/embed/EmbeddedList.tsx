@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { frontText } from "../surveys/ContentCard";
 import { keyShare, keySummary } from "./keys";
 import { embedMessages } from "./messages";
+import { LoadFailed } from "../shell/failure";
 
 type EmbeddedListProps = {
   surveys: Pick<SurveysClient, "list">;
@@ -21,15 +22,15 @@ export function EmbeddedList({ surveys, locale, post }: EmbeddedListProps) {
   const t = useMemo(() => createTranslator(embedMessages, locale), [locale]);
   const [status, setStatus] = useState<SurveyStatus | null>(null);
   const [list, setList] = useState<SurveyList | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
 
   useEffect(() => {
-    surveys.list({ cards: true, limit: 50, ...(status === null ? {} : { status }) }).then(setList, () => setFailed(true));
+    surveys.list({ cards: true, limit: 50, ...(status === null ? {} : { status }) }).then(setList, (error: unknown) => setFailed(error ?? new Error("list")));
   }, [surveys, status]);
 
-  if (failed) {
-    return <p role="alert">{t("failed")}</p>;
+  if (failed !== null) {
+    return <LoadFailed title={t("surveysNotLoaded")} caught={failed} locale={locale} />;
   }
 
   if (list === null) {
