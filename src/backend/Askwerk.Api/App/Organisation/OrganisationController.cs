@@ -50,8 +50,84 @@ public sealed class OrganisationController(AskwerkDbContext context, ITenantRepo
             await PartnerLibrary.ContactsOnAsync(context, cancellationToken),
             tenant.PartnerId is null ? null : (await PartnerLibrary.PartnersOfMyOrganisationsAsync(context, cancellationToken)).FirstOrDefault(row => row.TenantId == tenant.Id)?.PartnerName ?? "",
             tenant.IsPartner,
-            tenant.LogoAssetId));
+            tenant.LogoAssetId,
+            tenant.KeepResponsesMonths));
     }
+
+    /// <summary>
+    /// What a retention period would delete tonight (W65, AWK-113): responses older than it, in how many surveys, with how
+    /// many files; owners.
+    /// </summary>
+    /// <param name="request">The period in months; null keeps responses.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The counts; 400 keep-months-invalid; 403 for other roles.</returns>
+    [HttpPost("privacy/preview")]
+    [ProducesResponseType<RetentionPreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> PreviewRetention(RetentionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (await OwnerTenantAsync(cancellationToken) is not { } tenant)
+        {
+            return Forbid();
+        }
+
+        if (request.KeepMonths is { } months && !Tenant.KeepResponsesChoices.Contains(months))
+        {
+            ModelState.AddModelError("keepMonths", "keep-months-invalid");
+
+            return ValidationProblem(ModelState);
+        }
+
+        if (request.KeepMonths is not { } keep)
+        {
+            return Ok(new RetentionPreview(0, 0, 0));
+        }
+
+        var older = Askwerk.Api.App.Privacy.ResponseEraser.Older(context, tenant.Id, keep, time.GetUtcNow());
+
+        return Ok(new RetentionPreview(
+            await older.CountAsync(cancellationToken),
+            await older.Select(response => response.SurveyId).Distinct().CountAsync(cancellationToken),
+            await context.ResponseFiles.CountAsync(file => older.Any(response => response.Id == file.ResponseId), cancellationToken)));
+    }
+
+    /// <summary>Sets how long responses are kept (W65, AWK-113); owners. Older ones are deleted the next night.</summary>
+    /// <param name="request">The period in months: 6, 12, 24 or 36; null keeps responses as long as their survey exists.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 keep-months-invalid; 403 for other roles.</returns>
+    [HttpPut("privacy")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> SetRetention(RetentionRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (await OwnerTenantAsync(cancellationToken) is not { } tenant)
+        {
+            return Forbid();
+        }
+
+        if (request.KeepMonths is { } months && !Tenant.KeepResponsesChoices.Contains(months))
+        {
+            ModelState.AddModelError("keepMonths", "keep-months-invalid");
+
+            return ValidationProblem(ModelState);
+        }
+
+        var before = tenant.KeepResponsesMonths;
+        tenant.KeepResponses(request.KeepMonths);
+        await AuditAsync(tenant.Id, "organisation.retention-changed", cancellationToken, new { from = before, to = request.KeepMonths });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
+    private async Task<Tenant?> OwnerTenantAsync(CancellationToken cancellationToken) =>
+        await TenantAsync(cancellationToken) is { } tenant && await RoleAsync(tenant.Id, cancellationToken) == TenantRole.Owner ? tenant : null;
 
     /// <summary>Sets the organisation's logo (AWK-102) to one of its uploaded images; owners and admins.</summary>
     /// <param name="request">The image.</param>
@@ -331,7 +407,18 @@ public sealed class OrganisationController(AskwerkDbContext context, ITenantRepo
 /// <param name="ContactsSetBy">For a customer of a partner: the partner's name, which decides Contacts; null otherwise.</param>
 /// <param name="IsPartner">The organisation is a partner (W52): its Contacts choice counts for its customers too.</param>
 /// <param name="Logo">The organisation's logo, an uploaded image (AWK-102); null for none.</param>
-public sealed record OrganisationDetails(Guid Id, string Name, string Slug, DateTimeOffset CreatedAt, int Members, int Surveys, string Role, string TimeZone, bool ContactsOn = true, string? ContactsSetBy = null, bool IsPartner = false, Guid? Logo = null);
+/// <param name="KeepResponsesMonths">How many months responses are kept (W65, AWK-113); null keeps them.</param>
+public sealed record OrganisationDetails(Guid Id, string Name, string Slug, DateTimeOffset CreatedAt, int Members, int Surveys, string Role, string TimeZone, bool ContactsOn = true, string? ContactsSetBy = null, bool IsPartner = false, Guid? Logo = null, int? KeepResponsesMonths = null);
+
+/// <summary>How long responses are kept (W65, AWK-113).</summary>
+/// <param name="KeepMonths">6, 12, 24 or 36 months; null keeps them as long as their survey exists.</param>
+public sealed record RetentionRequest(int? KeepMonths);
+
+/// <summary>What a retention period deletes tonight.</summary>
+/// <param name="Responses">Responses older than it.</param>
+/// <param name="Surveys">Surveys they belong to.</param>
+/// <param name="Files">Files uploaded with them.</param>
+public sealed record RetentionPreview(int Responses, int Surveys, int Files);
 
 /// <summary>The image that becomes the organisation's logo (AWK-102).</summary>
 /// <param name="AssetId">One of the organisation's uploaded images.</param>

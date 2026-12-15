@@ -84,6 +84,25 @@ public sealed class RecipePlannerTests
     }
 
     [Fact]
+    public void ParticipantFields_AreValues_SoASecondKeyFindsThePerson()
+    {
+        // A lead system that knows a person by several keys (AWK-110): the External ID and a field find the person,
+        // another field goes into a column. A field the person lacks is empty.
+        var withFields = Erika with { Participant = new BridgeParticipant(null, "100200", new Dictionary<string, string> { ["client"] = "3", ["contact"] = "880112" }) };
+        var settings = new MappingSettings(RecipeKinds.Crm, [
+            new MappingStep(StepKinds.Find, "person", Table: "person", Where: [new("number", Sources.ExternalId), new("mailing_id", "field:client")], Missing: Missing.Skip, Key: "id"),
+            new MappingStep(StepKinds.Create, "contact", Table: "contact", Key: "id", Columns: [new("person_id", "step:person.id"), new("type", Sources.Fixed, "19"), new("memo", Sources.Fixed, "{field:contact}/{field:missing}")]),
+        ]);
+
+        Assert.Empty(RecipePlanner.Check(settings, new BridgeReach([Person, Contact])));
+        var steps = RecipePlanner.Plan(settings, withFields, Survey, Codebook);
+
+        Assert.Equal(["100200", "3"], Assert.Single(steps.OfType<FindRow>()).Where.Select(where => where.Value));
+        Assert.Equal("880112/", steps.OfType<InsertRow>().Single().Values[2].Value);
+        Assert.Contains(new RecipeProblem("person.number", "source-invalid"), RecipePlanner.Check(settings with { Steps = [settings.Steps[0] with { Where = [new("number", "field:")] }, settings.Steps[1]] }, new BridgeReach([Person, Contact])));
+    }
+
+    [Fact]
     public void Crm_FindsThePerson_AndItsKeyFlowsIntoTheContact_TheHeadAndTheRows()
     {
         Assert.Empty(RecipePlanner.Check(Crm(), new BridgeReach([Person, Contact, Head, Row])));

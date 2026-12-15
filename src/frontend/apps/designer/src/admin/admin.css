@@ -617,3 +617,36 @@
   color: var(--aw-muted);
   font-size: 12.5px;
 }
+
+/* A shorter retention period asks before it deletes (W65, AWK-113). */
+.admin__ask {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--aw-warning) 45%, var(--aw-line));
+  border-left-width: 4px;
+  border-radius: var(--aw-radius-card);
+  background: color-mix(in srgb, var(--aw-warning) 8%, var(--aw-surface));
+}
+
+.admin__ask p {
+  margin: 4px 0 10px;
+}
+
+.admin__button--danger {
+  border-color: var(--aw-error);
+  background: var(--aw-error);
+  color: #fff;
+}
+
+.admin__keep {
+  align-items: center;
+}
+
+.admin__keep > b {
+  font-size: 13.5px;
+}
+
+.admin__keep .aw-combo {
+  width: 260px;
+  flex: none;
+}

@@ -770,3 +770,23 @@
   color: var(--aw-error);
   font-weight: 500;
 }
+
+/* Privacy: what anonymous responses leave out (W65, AWK-113). */
+.survey-settings__points {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--aw-graphite);
+  font-size: 13.5px;
+}
+
+.survey-settings__points li {
+  margin: 3px 0;
+}
+
+.survey-settings__warn {
+  padding: 8px 12px;
+  border-left: 3px solid var(--aw-warning);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--aw-warning) 10%, var(--aw-surface));
+  color: var(--aw-ink);
+}

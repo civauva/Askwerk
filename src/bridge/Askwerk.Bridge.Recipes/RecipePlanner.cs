@@ -106,6 +106,12 @@ public static partial class RecipePlanner
     {
         ArgumentNullException.ThrowIfNull(settings);
         reach ??= new BridgeReach(null);
+
+        if (settings.Recipe == RecipeKinds.People)
+        {
+            return PeoplePlanner.Check(settings.People, reach);
+        }
+
         var problems = new List<RecipeProblem>();
         var steps = settings.Steps ?? [];
 
@@ -677,7 +683,9 @@ public static partial class RecipePlanner
     // Whether a source is known at this point: Askwerk's words, an earlier step's result, or one question's answer.
     private static bool Known(string from, IReadOnlyList<MappingStep> earlier, bool answerScoped)
     {
-        if (Sources.OfResponse.Contains(from) || from.StartsWith(Sources.QuestionPrefix, StringComparison.Ordinal) && from.Length > Sources.QuestionPrefix.Length)
+        if (Sources.OfResponse.Contains(from)
+            || from.StartsWith(Sources.QuestionPrefix, StringComparison.Ordinal) && from.Length > Sources.QuestionPrefix.Length
+            || from.StartsWith(Sources.FieldPrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(from[Sources.FieldPrefix.Length..]))
         {
             return true;
         }
@@ -801,6 +809,7 @@ public static partial class RecipePlanner
             Sources.Text => answer?.Text,
             Sources.Fixed => text ?? "",
             _ when from.StartsWith(Sources.QuestionPrefix, StringComparison.Ordinal) => QuestionValue(from[Sources.QuestionPrefix.Length..]),
+            _ when from.StartsWith(Sources.FieldPrefix, StringComparison.Ordinal) => response.Participant?.Fields?.GetValueOrDefault(from[Sources.FieldPrefix.Length..]),
             _ when Reference(from) is { } reference => Step(steps, reference.Step) is { Kind: StepKinds.Translate } translate
                 ? Translated(translate, answer)
                 : new StepValue(reference.Step, reference.Column),

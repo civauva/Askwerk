@@ -25,7 +25,14 @@ The type URIs are names; they need not open in a browser.
 | `rate-limited` | 429 | Too many calls; wait as long as `Retry-After` says. |
 | `survey-not-found` | 404 | No such survey in the key's organisation. |
 | `unknown-format` | 400 | Not one of `excel`, `csv`, `spss`, `stata`, `json`. |
-| `not-published` | 409 | The survey has no published version to export. |
+| `not-published` | 409 | The survey has no published version to export, or is not taking responses and cannot close. |
+| `invalid-definition` | 400 | A survey in Askwerk JSON is not valid; `errors` names each place (`title`, `definition.pages[0].questions[2].text`) with its codes (see [surveys.md](surveys.md)). |
+| `version-not-found` | 404 | No such version of the survey: use `draft`, `published` or a published version's number. |
+| `stale` | 412 | The survey changed since it was read; read it again and send the new ETag as `If-Match`. |
+| `if-match-required` | 428 | Replacing a draft needs its ETag as `If-Match`. |
+| `publish-checks-failed` | 409 | The survey cannot be published yet; `issues` lists what blocks it. |
+| `template-not-publishable` | 409 | A survey kit's survey is used, never published. |
+| `survey-archived` | 409 | An archived survey is not changed. |
 | `too-many-exports` | 429 | Three exports of the organisation are already being prepared. |
 | `export-not-found` | 404 | No such export in the key's organisation. |
 | `export-not-ready` | 409 | The file is not there yet; poll the export. |

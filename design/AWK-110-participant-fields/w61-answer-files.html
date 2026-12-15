@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W61 answer files with the person's fields</title>
+<link rel="stylesheet" href="../sketch.css">
+<style>
+body { width: 1180px; }
+.seg { display: inline-flex; border: 1px solid #999; border-radius: 3px; overflow: hidden; margin-right: 8px; }
+.seg span { padding: 3px 10px; font-size: 12px; border-right: 1px solid #ccc; background: #fff; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #555; color: #fff; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; font-size: 12.5px; }
+.check i { width: 14px; height: 14px; border: 1px solid #555; border-radius: 2px; background: #fff; margin-top: 2px; flex: none; text-align: center; font: 700 11px/13px "Segoe UI"; font-style: normal; }
+.new { outline: 2px dashed #555; outline-offset: 4px; border-radius: 3px; }
+.hint { color: #666; font-size: 11.5px; margin: 2px 0 0 22px; }
+</style>
+</head>
+<body>
+<h1>W61 · Answer files: the person's External ID and fields as columns (AWK-110)</h1>
+<p class="lead">One new check box in <b>Connections → File deliveries → Answers</b>, under the three format choices. Off by default, so files that a lead system already imports keep their columns. Everything else in the form stays as it is.</p>
+
+<div class="grid2">
+  <div class="box">
+    <h2>English</h2>
+    <div class="label">Format</div>
+    <div style="margin:6px 0">
+      <span class="seg"><span class="on">Excel</span><span>CSV</span></span>
+      <span class="seg"><span class="on">One row per response</span><span>One row per answer</span></span>
+      <span class="seg"><span class="on">Labels</span><span>Codes</span><span>Both</span></span>
+    </div>
+    <div class="new">
+      <div class="check"><i>✓</i><span>Add the person's External ID and fields as columns</span></div>
+      <p class="hint">For lead systems that find a person by more than one key. Anonymous responses leave them empty.</p>
+    </div>
+  </div>
+  <div class="box">
+    <h2>Deutsch</h2>
+    <div class="label">Format</div>
+    <div style="margin:6px 0">
+      <span class="seg"><span class="on">Excel</span><span>CSV</span></span>
+      <span class="seg"><span class="on">Eine Zeile je Antwortbogen</span><span>Eine Zeile je Antwort</span></span>
+      <span class="seg"><span class="on">Texte</span><span>Codes</span><span>Beides</span></span>
+    </div>
+    <div class="new">
+      <div class="check"><i>✓</i><span>External ID und Felder der Person als Spalten anfügen</span></div>
+      <p class="hint">Für Leitsysteme, die eine Person über mehrere Schlüssel finden. Bei anonymen Bögen bleiben sie leer.</p>
+    </div>
+  </div>
+</div>
+
+<div class="box" style="margin-top:18px">
+  <h2>What the file gets (one row per response, labels)</h2>
+  <p class="muted">The new columns come right after the response's own columns: <code>external_id</code>, then one column per field, named as the field, in alphabetical order. A field whose name is already a column of the file gets the prefix <code>field_</code>.</p>
+  <pre>response_id,status,version,language,started_at,completed_at,duration_seconds,<b>external_id,client,contact</b>,SAT,SOURCE_1,SOURCE_2
+0199f1c2-…-aa,complete,1,de,2026-12-09T08:14:25Z,2026-12-09T08:16:02Z,97,<b>100482,3,880112</b>,Zufrieden,Werbung,
+0199f1c2-…-ab,complete,1,de,2026-12-09T09:01:10Z,2026-12-09T09:02:40Z,90,<b>,,</b>,Sehr zufrieden,,Freunde</pre>
+  <p class="muted">One row per answer: the same columns, repeated on each answer's row.</p>
+</div>
+
+<div class="notes">
+  <p class="open">Open for Dražan</p>
+  <p>1. Check box off by default (files stay as they are), or on for new deliveries?</p>
+  <p>2. Field columns named as the field (<code>client</code>), or always with a prefix (<code>field_client</code>)?</p>
+</div>
+</body>
+</html>

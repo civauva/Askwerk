@@ -9,6 +9,8 @@ import { ImportDialog } from "../participants/ImportDialog";
 import { dayText, fieldLabel } from "../participants/peopleFormat";
 import { peopleMessages, type PeopleMessageKey } from "../participants/peopleMessages";
 import { PageBar } from "../shell/PageBar";
+import { EraseDialog } from "./EraseDialog";
+import { eraseMessages } from "./eraseMessages";
 
 type ContactsPageProps = {
   client: ContactsClient;
@@ -17,6 +19,8 @@ type ContactsPageProps = {
   surveys: Pick<SurveysClient, "list">;
   locale: Locale;
   canEdit: boolean;
+  /** Owners and admins may erase a person's data (W65, AWK-113). */
+  canErase?: boolean;
   /** How many contacts there are, for the count in the sidebar (W35). */
   onCount?: (count: number) => void;
   /** Saves a file, e.g. the chosen contacts as CSV. */
@@ -46,7 +50,7 @@ export function ContactsOff({ locale, partner = null }: { locale: Locale; partne
   );
 }
 
-export function ContactsPage({ client, participants, surveys, locale, canEdit, onCount, saveFile = download }: ContactsPageProps) {
+export function ContactsPage({ client, participants, surveys, locale, canEdit, canErase = false, onCount, saveFile = download }: ContactsPageProps) {
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const [list, setList] = useState<ContactList | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,6 +66,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
   const [grouping, setGrouping] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
+  const [erasing, setErasing] = useState(false);
   const size = 50;
 
   const reload = useCallback(() => {
@@ -148,6 +153,11 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
         title={t("contacts")}
         actions={
           <>
+        {canErase && (
+          <button type="button" className="participants__button" onClick={() => setErasing(true)}>
+            {createTranslator(eraseMessages, locale)("open")}
+          </button>
+        )}
         <a className="participants__button" href={client.exportUrl(group ?? undefined)} download>
           {t("export")}
         </a>
@@ -332,6 +342,7 @@ export function ContactsPage({ client, participants, surveys, locale, canEdit, o
           }}
         />
       )}
+      {erasing && <EraseDialog client={client} locale={locale} onClose={(erased) => (setErasing(false), erased !== null && (setNotice(erased), void reload()))} />}
       {importing && (
         <ImportDialog
           locale={locale}

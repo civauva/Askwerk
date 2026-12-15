@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Askwerk.Api.Integrations;
 using Askwerk.Application.Setup;
 using Askwerk.Domain.Surveys;
@@ -17,7 +19,7 @@ namespace Askwerk.Api.App.Surveys;
 [Authorize(Policy = PublicApi.SurveysRead)]
 [Route("api/v1/surveys")]
 [Produces("application/json")]
-public sealed class PublicSurveysController(AskwerkDbContext context, IInstanceSettingsRepository settings) : ControllerBase
+public sealed class PublicSurveysController(AskwerkDbContext context, IInstanceSettingsRepository settings, TimeProvider time, Askwerk.Api.App.Jobs.JobRunner runner) : ControllerBase
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 100;
@@ -57,13 +59,14 @@ public sealed class PublicSurveysController(AskwerkDbContext context, IInstanceS
             .OrderByDescending(survey => survey.UpdatedAt)
             .ThenByDescending(survey => survey.Id)
             .Take(size + 1)
-            .Select(survey => new { survey, Responses = context.Responses.Count(response => response.SurveyId == survey.Id) })
             .ToListAsync(cancellationToken);
         var page = rows.Take(size).ToList();
-        var last = rows.Count > size ? page[^1].survey : null;
+        var last = rows.Count > size ? page[^1] : null;
+        // A large survey's count comes from its stored overview (AWK-122).
+        var ready = await Askwerk.Api.App.Results.ReadySurveys.LoadAsync(context, [.. page.Select(survey => (survey.Id, survey.TenantId))], time, runner, cancellationToken);
 
         return new PublicSurveyPage(
-            [.. page.Select(row => Item(row.survey, row.Responses))],
+            [.. page.Select(survey => Item(survey, ready[survey.Id].Responses))],
             last is null ? null : WriteCursor(last.UpdatedAt, last.Id));
     }
 
@@ -72,7 +75,7 @@ public sealed class PublicSurveysController(AskwerkDbContext context, IInstanceS
     /// <param name="surveyId">The survey.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The survey.</returns>
-    /// <response code="200">The survey.</response>
+    /// <response code="200">The survey, with its draft's ETag.</response>
     /// <response code="401">unauthorized: no valid API key.</response>
     /// <response code="403">scope-missing: the key lacks surveys:read.</response>
     /// <response code="404">survey-not-found: no such survey in the key's organisation.</response>
@@ -90,16 +93,83 @@ public sealed class PublicSurveysController(AskwerkDbContext context, IInstanceS
             return PublicApi.Problem(HttpContext, StatusCodes.Status404NotFound, "survey-not-found");
         }
 
-        var responses = await context.Responses.CountAsync(response => response.SurveyId == surveyId, cancellationToken);
+        var described = await DescribeAsync(survey, cancellationToken);
+
+        return PublicApi.WithETag(Ok(described), described.Etag!);
+    }
+
+    /// <summary>Exports a survey's definition as Askwerk JSON, the format survey creation takes (AWK-125).</summary>
+    /// <remarks>
+    /// Scope surveys:read. The answer names its schema as $schema and can be sent unchanged to create a survey or to
+    /// replace a draft. The ETag of the draft is the If-Match for replacing it, publishing and closing.
+    /// </remarks>
+    /// <param name="surveyId">The survey.</param>
+    /// <param name="version">draft (when empty), published (the newest published version) or a version number.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The definition.</returns>
+    /// <response code="200">The definition, with its ETag.</response>
+    /// <response code="401">unauthorized: no valid API key.</response>
+    /// <response code="403">scope-missing: the key lacks surveys:read.</response>
+    /// <response code="404">survey-not-found, or version-not-found: no such version.</response>
+    /// <response code="429">rate-limited: too many calls; see Retry-After.</response>
+    [HttpGet("{surveyId:guid}/definition")]
+    [ProducesResponseType<JsonElement>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests, "application/problem+json")]
+    public async Task<IActionResult> Definition(Guid surveyId, string? version, CancellationToken cancellationToken)
+    {
+        if (await context.Surveys.FirstOrDefaultAsync(survey => survey.Id == surveyId && survey.DeletedAt == null, cancellationToken) is not { } survey)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status404NotFound, "survey-not-found");
+        }
+
+        var versions = context.SurveyVersions.AsNoTracking().Where(row => row.SurveyId == surveyId);
+        var found = (version ?? "draft").Trim().ToLowerInvariant() switch
+        {
+            "" or "draft" => await versions.FirstOrDefaultAsync(row => row.State == SurveyVersionState.Draft, cancellationToken),
+            "published" => survey.PublishedVersion is { } latest ? await versions.FirstOrDefaultAsync(row => row.Number == latest && row.State == SurveyVersionState.Published, cancellationToken) : null,
+            var number when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var wanted) =>
+                await versions.FirstOrDefaultAsync(row => row.Number == wanted && row.State == SurveyVersionState.Published, cancellationToken),
+            _ => null,
+        };
+
+        if (found is null)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status404NotFound, "version-not-found");
+        }
+
+        var json = JsonNode.Parse(found.Definition)!.AsObject();
+        json.Insert(0, "$schema", SurveyDefinitionJson.SchemaId);
+
+        return PublicApi.WithETag(new ContentResult { Content = json.ToJsonString(), ContentType = "application/json", StatusCode = StatusCodes.Status200OK }, SurveyOperations.ETagOf(found));
+    }
+
+    /// <summary>The draft's ETag (AWK-125).</summary>
+    /// <param name="surveyId">The survey.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The ETag.</returns>
+    internal async Task<string> ETagAsync(Guid surveyId, CancellationToken cancellationToken) =>
+        SurveyOperations.ETagOf(await context.SurveyVersions.AsNoTracking().SingleAsync(version => version.SurveyId == surveyId && version.State == SurveyVersionState.Draft, cancellationToken));
+
+    /// <summary>One survey as the Public API shows it.</summary>
+    /// <param name="survey">The survey.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The survey.</returns>
+    internal async Task<PublicSurvey> DescribeAsync(Survey survey, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(survey);
+        var responses = (await Askwerk.Api.App.Results.ReadySurveys.LoadAsync(context, [(survey.Id, survey.TenantId)], time, runner, cancellationToken))[survey.Id].Responses;
         var versions = await context.SurveyVersions
-            .Where(version => version.SurveyId == surveyId && version.State != SurveyVersionState.Draft)
+            .Where(version => version.SurveyId == survey.Id && version.State != SurveyVersionState.Draft)
             .OrderBy(version => version.Number)
             .Select(version => new PublicSurveyVersion(version.Number, version.PublishedAt))
             .ToListAsync(cancellationToken);
         var links = survey.PublishedVersion is null ? [] : (await SurveyLinks.OfAsync(context, settings, Request, survey, cancellationToken)).Select(link => link.Url).ToList();
         var item = Item(survey, responses);
 
-        return Ok(new PublicSurvey(item.Id, item.Code, item.Title, item.Status, item.PublishedVersion, item.Languages, item.Responses, item.UpdatedAt, survey.DefaultLanguage, versions, links));
+        return new PublicSurvey(item.Id, item.Code, item.Title, item.Status, item.PublishedVersion, item.Languages, item.Responses, item.UpdatedAt, survey.DefaultLanguage, versions, links, await ETagAsync(survey.Id, cancellationToken));
     }
 
     private static PublicSurveyItem Item(Survey survey, int responses) =>
@@ -162,4 +232,5 @@ public sealed record PublicSurveyVersion(int Number, DateTimeOffset? PublishedAt
 /// <param name="DefaultLanguage">The language a respondent starts in.</param>
 /// <param name="Versions">The published versions, oldest first.</param>
 /// <param name="Links">Where respondents open it, primary first; empty before publishing.</param>
-public sealed record PublicSurvey(Guid Id, string Code, string Title, string Status, int? PublishedVersion, IReadOnlyList<string> Languages, int Responses, DateTimeOffset UpdatedAt, string DefaultLanguage, IReadOnlyList<PublicSurveyVersion> Versions, IReadOnlyList<string> Links);
+/// <param name="Etag">The draft's ETag, as in the ETag header: the If-Match for replacing the draft, publishing and closing (AWK-125).</param>
+public sealed record PublicSurvey(Guid Id, string Code, string Title, string Status, int? PublishedVersion, IReadOnlyList<string> Languages, int Responses, DateTimeOffset UpdatedAt, string DefaultLanguage, IReadOnlyList<PublicSurveyVersion> Versions, IReadOnlyList<string> Links, string? Etag = null);

@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W62 Fetch people on a bridge</title>
+<link rel="stylesheet" href="../sketch.css">
+<style>
+body { width: 1380px; }
+.seg { display: inline-flex; border: 1px solid #999; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.seg span { padding: 3px 10px; font-size: 12px; border-right: 1px solid #ccc; background: #fff; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #555; color: #fff; }
+.sel { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 150px; font-size: 12px; }
+.sel::after { content: " ▾"; float: right; color: #666; }
+.in { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 90px; font-size: 12px; }
+.step { border-top: 1px solid #ddd; padding: 10px 0 8px; }
+.step:first-of-type { border-top: 0; }
+.step h4 { margin: 0 0 6px; font-size: 13px; }
+.line { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 12px; }
+.line .k { width: 110px; color: #444; }
+.hint { color: #666; font-size: 11.5px; margin: 2px 0 4px; }
+.cols { display: grid; grid-template-columns: 22px 150px 20px 150px; gap: 4px 6px; align-items: center; font-size: 12px; }
+.box1 { display: inline-block; width: 13px; height: 13px; border: 1px solid #555; border-radius: 2px; background: #fff; text-align: center; font: 700 10px/12px "Segoe UI"; }
+.tag { display: inline-block; border: 1px solid #aaa; border-radius: 3px; padding: 0 6px; font: 11px Consolas, monospace; background: #f4f4f4; }
+.callout { border: 1px dashed #777; border-radius: 4px; padding: 8px 10px; background: #fff; font-size: 12px; }
+.letter { display: inline-block; width: 16px; height: 16px; border-radius: 8px; background: #222; color: #fff; text-align: center; font: 700 10px/16px "Segoe UI"; margin-right: 6px; }
+</style>
+</head>
+<body>
+<h1>W62 · Fetch people from a table on a bridge (AWK-111)</h1>
+<p class="lead">A bridge gets a second job: it reads people from a table or view in the lead system and invites them to a survey. You set it up once; for the next mailing you change the values and press <b>Run now</b>. Askwerk makes the links; a <b>Personal links</b> file delivery (W63) sends the list on.</p>
+
+<div class="grid2" style="grid-template-columns: 430px 1fr">
+  <div>
+    <div class="box">
+      <h2><span class="letter">A</span>The bridge's panel</h2>
+      <p class="muted" style="margin:0 0 8px">Connections → Bridges → Head office</p>
+      <h3>What it writes</h3>
+      <div class="row"><span>Donor answers · CRM style</span><span class="pill">running</span></div>
+      <h3>Whom it fetches (new)</h3>
+      <div class="row"><span>Donor survey 2026 · contacts</span><span class="muted">last run 09.12. 14:02 · 410 people</span></div>
+      <div style="margin-top:8px"><span class="btn">+ New mapping</span> <span class="btn">+ Fetch people</span></div>
+    </div>
+
+    <div class="box" style="margin-top:18px">
+      <h2><span class="letter">C</span>Test (reads, invites no one)</h2>
+      <p style="margin:0 0 6px"><b>412 rows match.</b> 410 are new, 2 are already in the survey and keep their link. 0 can't be invited.</p>
+      <table>
+        <tr><th>External ID</th><th>client_no</th><th>contact_no</th><th>Name</th></tr>
+        <tr><td>100482</td><td>3</td><td>880112</td><td>Anna Berger</td></tr>
+        <tr><td>100517</td><td>3</td><td>880113</td><td>Josef Huber</td></tr>
+        <tr><td>100533</td><td>3</td><td>880114</td><td>Maria Lang</td></tr>
+      </table>
+      <p class="hint">The first 5 rows, so you can check the columns. Nothing else leaves the bridge in a test.</p>
+    </div>
+
+    <div class="box" style="margin-top:18px">
+      <h2><span class="letter">D</span>After a run (activity)</h2>
+      <div class="row"><span>09.12. 14:02 · Run now</span><span>410 invited · 2 updated · 0 refused</span></div>
+      <div class="row"><span>09.12. 14:05 · Personal links</span><span>410 links mailed to mailing@example.org</span></div>
+      <p class="hint">A refused row names why, e.g. "row 17: no External ID".</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2><span class="letter">B</span>Fetch people · Head office</h2>
+    <p class="muted" style="margin:0 0 4px">Name <span class="in" style="min-width:260px">Donor survey 2026 · contacts</span></p>
+
+    <div class="step">
+      <h4>1 · From</h4>
+      <div class="line"><span class="k">Database</span><span class="sel">crm</span><span class="k" style="width:auto;margin-left:14px">Table or view</span><span class="sel" style="min-width:200px">dbo.contacts</span></div>
+      <p class="hint">Only the tables the bridge reported. A view keeps the selection in the lead system's hands.</p>
+    </div>
+
+    <div class="step">
+      <h4>2 · Which rows</h4>
+      <div class="line"><span class="sel">client_no</span> is <span class="in">3</span></div>
+      <div class="line"><span class="sel">campaign_no</span> is <span class="in">2026-07</span></div>
+      <div class="line"><span class="sel">wave_no</span> is <span class="in">1</span></div>
+      <div class="line"><span class="sel">list_no</span> is <span class="in">4, 5</span> <span class="hint" style="margin:0">several values: separated by commas</span></div>
+      <div class="line"><span class="btn">+ Condition</span></div>
+      <p class="hint">Without a condition every row of the table is fetched; Save asks once to confirm that.</p>
+    </div>
+
+    <div class="step">
+      <h4>3 · Into the survey</h4>
+      <div class="line"><span class="sel" style="min-width:260px">Donor survey 2026</span></div>
+    </div>
+
+    <div class="step">
+      <h4>4 · Who is who</h4>
+      <div class="line"><span class="k">External ID</span><span class="sel">person_no</span><span class="hint" style="margin:0">required; finds the person again on the next run</span></div>
+      <div class="line"><span class="k">First name</span><span class="sel">first_name</span><span class="k" style="width:auto;margin-left:14px">Last name</span><span class="sel">last_name</span></div>
+      <div class="line"><span class="k">Email</span><span class="sel">– none –</span><span class="hint" style="margin:0">without an email the person is invited by letter: link only</span></div>
+      <div class="line"><span class="k"></span><span class="muted">More: language, salutation, the link's token from a column</span></div>
+    </div>
+
+    <div class="step">
+      <h4>5 · Fields that travel with the person</h4>
+      <p class="hint">They come back with every response (API, bridge), so the answers can be matched by more than one key.</p>
+      <div class="cols">
+        <span class="box1">✓</span><span class="tag">client_no</span><span>→</span><span class="in" style="min-width:0">client_no</span>
+        <span class="box1">✓</span><span class="tag">contact_no</span><span>→</span><span class="in" style="min-width:0">contact_no</span>
+        <span class="box1"></span><span class="tag">campaign_no</span><span></span><span></span>
+        <span class="box1"></span><span class="tag">postcode</span><span></span><span></span>
+      </div>
+    </div>
+
+    <div class="step">
+      <h4>6 · Invitations</h4>
+      <div class="line"><span class="seg"><span class="on">Links only (letter, print shop)</span><span>Send invitation emails</span></span></div>
+    </div>
+
+    <div class="step">
+      <h4>7 · When</h4>
+      <div class="line"><span class="seg"><span class="on">Only with Run now</span><span>Every hour</span><span>Every day at 06:00</span></span></div>
+    </div>
+
+    <div style="margin-top:10px"><span class="btn primary">Save</span> <span class="btn">Test</span> <span class="btn">Run now</span> <span class="btn">Cancel</span></div>
+
+    <div class="callout" style="margin-top:12px">To send the list of people with their links on: add a <b>Personal links</b> file delivery for this survey, “Soon after something new” (W63). Nothing else to connect.</div>
+  </div>
+</div>
+
+<div class="box" style="margin-top:18px">
+  <h2>German texts</h2>
+  <p class="muted" style="margin:0">Wen er holt · + Personen holen · Personen holen · Von · Datenbank · Tabelle oder Sicht · Welche Zeilen · ist · + Bedingung · In die Umfrage · Wer ist wer · External ID · Vorname · Nachname · E-Mail · – keine – · ohne E-Mail wird die Person per Brief eingeladen: nur Link · Felder, die mit der Person reisen · Einladungen: Nur Links (Brief, Druckerei) | Einladungen per E-Mail senden · Wann: Nur mit „Jetzt ausführen“ | Stündlich | Täglich um 06:00 · Speichern · Testen · Jetzt ausführen · 412 Zeilen passen. 410 sind neu, 2 sind schon in der Umfrage und behalten ihren Link.</p>
+</div>
+
+<div class="notes">
+  <p class="open">Open for Dražan</p>
+  <p>1. Test shows the first 5 rows (names included) in Askwerk. OK, or counts only?</p>
+  <p>2. A person who is no longer in the selection on the next run: stays invited (proposed), or is removed?</p>
+  <p>3. Schedule default "Only with Run now" (push the button), or every day?</p>
+</div>
+</body>
+</html>

@@ -208,7 +208,7 @@ public sealed class ParticipantPeopleController(
             ModelState.AddModelError("email", "email-taken");
         }
 
-        if (details.ExternalId is { } externalId && await context.Participants.AnyAsync(row => row.SurveyId == surveyId && row.Id != person.Id && row.ExternalId == externalId, cancellationToken))
+        if (details.ExternalId is { } externalId && await context.Participants.AnyAsync(row => row.SurveyId == surveyId && row.Id != person.Id && row.ExternalId == externalId && row.CustomerId == details.CustomerId, cancellationToken))
         {
             ModelState.AddModelError("externalId", "external-id-taken");
         }

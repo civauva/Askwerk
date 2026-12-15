@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./surveys.css";
-import { ApiError, type Me, type SampleSurvey, type SurveyList, type SurveyListItem, type SurveysClient, type SurveyStatus, type SurveyTemplate } from "@askwerk/app-client";
+import { ApiError, type Me, type SampleSurvey, type SurveyImportPreview, type SurveyList, type SurveyListItem, type SurveysClient, type SurveyStatus, type SurveyTemplate } from "@askwerk/app-client";
 import { createTranslator, themePresets, type Locale, type ThemeTokens, type Translate } from "@askwerk/schema";
 import { ContentCard } from "./ContentCard";
 import { LookThumb } from "../designer/look/LookThumb";
@@ -8,6 +8,7 @@ import { ComboBox, DataGrid, dataGridTexts, pageSizes, sortFromParam, sortToPara
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { browserStorage, type PreferenceStorage } from "../account/AccountApp";
 import { surveysMessages, type SurveysMessageKey } from "./messages";
+import { importErrors, importText, type ImportError } from "./importText";
 import { PageBar } from "../shell/PageBar";
 
 type SurveyListPageProps = {
@@ -522,6 +523,9 @@ const languages = [
 ] as const;
 
 /** New survey (W6 B): internal title, languages and the default language. */
+/** The largest survey file read (AWK-123): as SurveyImporter.MaxBytes. */
+const maxImportBytes = 10 * 1024 * 1024;
+
 function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: SurveysClient; locale: Locale; onCancel: () => void; onCreated: (id: string) => void }) {
   const t = createTranslator(surveysMessages, locale);
   const id = useId();
@@ -532,7 +536,7 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
   const [error, setError] = useState<SurveysMessageKey | null>(null);
   const [busy, setBusy] = useState(false);
   // From a template (AWK-17, W10 C): the template brings its languages, so only the title is asked for.
-  const [start, setStart] = useState<"blank" | "template" | "sample">("blank");
+  const [start, setStart] = useState<"blank" | "template" | "sample" | "file">("blank");
   const fromTemplate = start === "template";
   const setFromTemplate = (on: boolean) => setStart(on ? "template" : "blank");
   // Or a sample (W26): a complete survey with its own look and sample answers.
@@ -540,6 +544,43 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
   const [sampleId, setSampleId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<SurveyTemplate[] | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
+  // Or a LimeSurvey or Qualtrics export (AWK-123, W67): read first, then made into a draft.
+  const it = importText(locale);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<SurveyImportPreview | null>(null);
+  const [fileError, setFileError] = useState<ImportError | null>(null);
+
+  function readFile(chosenFile: File | undefined) {
+    if (chosenFile === undefined) {
+      return;
+    }
+
+    setFile(chosenFile);
+    setPreview(null);
+    setFileError(null);
+
+    if (chosenFile.size > maxImportBytes) {
+      setFileError("file-too-large");
+      return;
+    }
+
+    client.checkImport(chosenFile).then(
+      (read) => {
+        setPreview(read);
+        setName((current) => (current.trim() === "" ? read.title : current));
+      },
+      (caught: unknown) => {
+        const code = caught instanceof ApiError ? caught.problem.errors?.file?.[0] : undefined;
+        setFileError(importErrors.find((each) => each === code) ?? "unknown");
+      },
+    );
+  }
+
+  function otherFile() {
+    setFile(null);
+    setPreview(null);
+    setFileError(null);
+  }
 
   useEffect(() => {
     if (fromTemplate && templates === null) {
@@ -583,6 +624,19 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
 
     event.preventDefault();
 
+    if (start === "file") {
+      if (file === null || preview === null) {
+        return;
+      }
+
+      setBusy(true);
+      client.importSurvey(file, name).then(onCreated, () => {
+        setError("somethingWrong");
+        setBusy(false);
+      });
+      return;
+    }
+
     if (start === "sample") {
       const sample = samples?.find((each) => each.id === sampleId);
 
@@ -625,7 +679,7 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
   }
 
   return (
-    <Dialog title={t("newSurvey")} onClose={onCancel} className={start === "sample" ? "surveys__dialog surveys__dialog--wide" : "surveys__dialog"}>
+    <Dialog title={t("newSurvey")} onClose={onCancel} className={start === "sample" ? "surveys__dialog surveys__dialog--wide" : start === "file" ? "surveys__dialog surveys__dialog--file" : "surveys__dialog"}>
         <form className="surveys__form" onSubmit={(event) => void submit(event)} noValidate>
           <fieldset className="surveys__field">
             <legend className="surveys__label">{t("startWith")}</legend>
@@ -642,8 +696,88 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
                 <input type="radio" name={`${id}-start`} checked={start === "sample"} onChange={() => setStart("sample")} />
                 {t("fromSample")}
               </label>
+              <label className="surveys__check">
+                <input type="radio" name={`${id}-start`} checked={start === "file"} onChange={() => setStart("file")} />
+                {it.t("fromFile")}
+              </label>
             </span>
           </fieldset>
+          {start === "file" &&
+            (file === null ? (
+              <>
+                <div
+                  className="surveys__drop"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    readFile(event.dataTransfer.files[0]);
+                  }}
+                >
+                  <b>{it.t("dropHere")}</b>
+                  <label className="surveys__drop-choose">
+                    <input type="file" className="surveys__file-input" accept=".lss,.qsf,.xml,.json" onChange={(event) => readFile(event.target.files?.[0])} />
+                    {it.t("chooseFile")}
+                  </label>
+                </div>
+                <p className="surveys__muted surveys__hint">{it.t("fileHint")}</p>
+              </>
+            ) : (
+              <>
+                <div className="surveys__file">
+                  <span className="surveys__file-icon" aria-hidden="true">
+                    {(file.name.split(".").pop() ?? "").slice(0, 4).toUpperCase()}
+                  </span>
+                  <span className="surveys__file-name">
+                    <b>{file.name}</b>
+                    <small>
+                      {preview !== null
+                        ? it.t(preview.pages === 1 ? "fileMetaOnePage" : "fileMeta", { source: it.source(preview.source, preview.version), pages: preview.pages, questions: preview.questions, languages: it.languages(preview.languages) })
+                        : fileError === null
+                          ? it.t("reading")
+                          : `${Math.max(1, Math.round(file.size / 1024))} KB`}
+                    </small>
+                  </span>
+                  <button type="button" className="surveys__button surveys__button--small" onClick={otherFile}>
+                    {it.t("otherFile")}
+                  </button>
+                </div>
+                {fileError !== null && (
+                  <div className="surveys__file-error" role="alert">
+                    <b>{it.error(fileError).title}</b>
+                    <span>{it.error(fileError).text}</span>
+                  </div>
+                )}
+                {preview !== null && (
+                  <>
+                    <div className="surveys__import-counts">
+                      <div className="surveys__import-count">
+                        <b>{preview.taken}</b>
+                        <span>{it.t("taken")}</span>
+                      </div>
+                      <div className="surveys__import-count surveys__import-count--simplified">
+                        <b>{preview.simplified}</b>
+                        <span>{it.t("simplified")}</span>
+                      </div>
+                      <div className="surveys__import-count surveys__import-count--left-out">
+                        <b>{preview.leftOut}</b>
+                        <span>{it.t("leftOut")}</span>
+                      </div>
+                    </div>
+                    {preview.lines.length > 0 && (
+                      <ul className="surveys__import-lines" aria-label={it.t("lines")} tabIndex={0}>
+                        {preview.lines.map((line, index) => (
+                          <li key={index}>
+                            <code>{line.question ?? it.t("survey")}</code>
+                            <span className={`surveys__tag surveys__tag--${line.kind}`}>{it.t(line.kind === "simplified" ? "simplified" : "leftOut")}</span>
+                            <span>{it.line(line)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </>
+            ))}
           {fromTemplate &&
             (templates === null ? (
               <p role="status" aria-busy="true" className="surveys__muted">
@@ -704,6 +838,7 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
                 </div>
               </>
             ))}
+          {(start !== "file" || preview !== null) && (
           <div className="surveys__field">
             <label className="surveys__label" htmlFor={`${id}-name`}>
               {t("titleLabel")}
@@ -718,7 +853,9 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
               aria-describedby={error !== null ? `${id}-error` : undefined}
               onChange={(event) => setName(event.target.value)}
             />
+            {start === "file" && <span className="surveys__muted surveys__hint">{it.t("titleHint")}</span>}
           </div>
+          )}
           {start === "blank" && (
           <fieldset className="surveys__field">
             <legend className="surveys__label">{t("languagesLabel")}</legend>
@@ -757,7 +894,7 @@ function NewSurveyDialog({ client, locale, onCancel, onCreated }: { client: Surv
             <button type="button" className="surveys__button" onClick={onCancel}>
               {t("cancel")}
             </button>
-            <button type="submit" className="surveys__button surveys__button--primary" disabled={busy}>
+            <button type="submit" className="surveys__button surveys__button--primary" disabled={busy || (start === "file" && preview === null)}>
               {t("create")}
             </button>
           </div>

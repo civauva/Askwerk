@@ -105,6 +105,57 @@ public sealed class Survey
     /// </summary>
     public string? MadeFromTemplate { get; private set; }
 
+    /// <summary>
+    /// Gets what the import from another tool said about the survey (AWK-123, W67 C), as JSON, until someone closes it;
+    /// null for surveys not imported or once closed.
+    /// </summary>
+    public string? ImportNote { get; private set; }
+
+    /// <summary>
+    /// Gets the caller and Idempotency-Key a survey was created with through the Public API (AWK-125), as
+    /// "&lt;key or client id&gt;:&lt;Idempotency-Key&gt;"; the same pair within 24 hours gives this survey again.
+    /// </summary>
+    public string? IdempotencyKey { get; private set; }
+
+    /// <summary>Notes the caller and Idempotency-Key of a create through the Public API (AWK-125).</summary>
+    /// <param name="caller">The API key or OAuth client.</param>
+    /// <param name="key">The Idempotency-Key header, at most 200 characters.</param>
+    public void CreatedWith(string caller, string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caller);
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+
+        if (key.Length > 200)
+        {
+            throw new DomainValidationException("Idempotency-Key", "too-long");
+        }
+
+        IdempotencyKey = $"{caller}:{key}";
+    }
+
+    /// <summary>Keeps the import report for the designer (AWK-123).</summary>
+    /// <param name="note">The note as JSON.</param>
+    public void Imported(string note)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(note);
+        ImportNote = note;
+    }
+
+    /// <summary>Closes the import note: it is not shown again, for anyone.</summary>
+    /// <param name="now">When.</param>
+    /// <returns>Whether there was a note.</returns>
+    public bool CloseImportNote(DateTimeOffset now)
+    {
+        if (ImportNote is null)
+        {
+            return false;
+        }
+
+        ImportNote = null;
+        UpdatedAt = now;
+        return true;
+    }
+
     /// <summary>Remembers the kit the survey was made from (W49c).</summary>
     /// <param name="templateId">The template id.</param>
     public void MadeFrom(string templateId)
@@ -219,6 +270,27 @@ public sealed class Survey
 
     /// <summary>Gets a value indicating whether a browser that finished may not answer again (AWK-29, W24); on by default.</summary>
     public bool OneResponsePerPerson { get; private set; } = true;
+
+    /// <summary>
+    /// Gets whether responses are anonymous (W65, AWK-113): no response is linked to an invited person or to an identity
+    /// a host app hands over; invited people are only marked as having answered.
+    /// </summary>
+    public bool Anonymous => AnonymityMode == AnonymousMode;
+
+    /// <summary>Gets the stored anonymity mode: "anonymous", or null for none.</summary>
+    public string? AnonymityMode { get; private set; }
+
+    /// <summary>The anonymity mode that keeps no identity.</summary>
+    public const string AnonymousMode = "anonymous";
+
+    /// <summary>Makes responses anonymous or not; the caller checks that no response is in yet.</summary>
+    /// <param name="on">On or off.</param>
+    /// <param name="now">The time.</param>
+    public void MakeAnonymous(bool on, DateTimeOffset now)
+    {
+        AnonymityMode = on ? AnonymousMode : null;
+        UpdatedAt = now;
+    }
 
     /// <summary>Gets whether participants who have not answered are reminded by themselves (W35).</summary>
     public bool AutoReminders { get; private set; }

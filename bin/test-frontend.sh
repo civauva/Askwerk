@@ -10,7 +10,9 @@ export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 corepack pnpm install --frozen-lockfile
 corepack pnpm -r --filter "./frontend/**" typecheck
-corepack pnpm -r --filter "./frontend/**" test
+# pnpm runs up to four packages at once and bin/test-all.sh runs the backend beside them: each Vitest gets a
+# quarter of the cores (its own default is half), so jsdom tests are not starved into their timeouts.
+corepack pnpm -r --filter "./frontend/**" test -- --maxWorkers=25%
 
 # The runner's first-page budget: 120 kB gzipped (coding-standards.md).
 corepack pnpm --filter @askwerk/runner build >/dev/null

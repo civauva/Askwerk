@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./admin.css";
-import { ApiError, organisationLogoUrl, type CreatedOrganisation, type InstallationAdministrator, type InstallationClient, type InstallationInfo, type InstallationOrganisations, type MembersClient, type OrganisationClient, type OrganisationDetails, type RemovalCounts } from "@askwerk/app-client";
+import { ApiError, organisationLogoUrl, type CreatedOrganisation, type InstallationAdministrator, type InstallationClient, type InstallationInfo, type InstallationOrganisations, type MembersClient, type OrganisationClient, type OrganisationDetails, type RemovalCounts, type RetentionPreview, keepResponsesChoices } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog, DialogActions, Field, RowTools, Switch, type DataGridColumn, type RowTool } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
@@ -22,6 +22,88 @@ const fieldCode = (error: unknown, field: string) => (error instanceof ApiError 
  * The organisation's logo (AWK-102): shown beside its name in the sidebar, and the logo of its surveys, emails and PDFs
  * whose theme has none. Owners and admins upload, replace and remove it; everyone else sees it.
  */
+/** Keep responses (W65, AWK-113): owners choose a period; a shorter one first says what goes tonight. */
+function PrivacySection({ t, details, client, onChanged }: { t: T; details: OrganisationDetails; client: Pick<OrganisationClient, "previewRetention" | "setRetention">; onChanged: () => void }) {
+  const id = useId();
+  const [asking, setAsking] = useState<{ months: number; preview: RetentionPreview } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const current = details.keepResponsesMonths == null ? null : Number(details.keepResponsesMonths);
+  const label = (months: number | null) => (months === null ? t("keepAlways") : t(`keep${months}` as AdminMessageKey));
+  const options = [{ value: "", label: t("keepAlways") }, ...keepResponsesChoices.map((months) => ({ value: String(months), label: label(months) }))];
+  const save = (months: number | null) => {
+    setAsking(null);
+    setFailed(false);
+    client.setRetention(months).then(
+      () => (setSaved(true), onChanged()),
+      () => setFailed(true),
+    );
+  };
+  const choose = (value: string) => {
+    const months = value === "" ? null : Number(value);
+    setSaved(false);
+
+    if (months === current) {
+      return;
+    }
+
+    // Longer than before, or always: nothing goes that would not have gone anyway.
+    if (months === null || (current !== null && months > current)) {
+      save(months);
+
+      return;
+    }
+
+    client.previewRetention(months).then(
+      (preview) => (Number(preview.responses) > 0 ? setAsking({ months, preview }) : save(months)),
+      () => setFailed(true),
+    );
+  };
+
+  return (
+    <section className="admin__section" aria-labelledby={`${id}-privacy`}>
+      <div>
+        <h2 id={`${id}-privacy`}>{t("privacy")}</h2>
+        <p>{t("privacyText")}</p>
+      </div>
+      <div className="admin__form">
+        {details.role === "owner" ? (
+          <div className="admin__row admin__keep">
+            <b id={`${id}-keep`}>{t("keepResponses")}</b>
+            <ComboBox labelledBy={`${id}-keep`} options={options} value={asking === null ? (current === null ? "" : String(current)) : String(asking.months)} onChange={choose} texts={{ choose: t("keepResponses") }} />
+            {saved && <span role="status">{t("saved")}</span>}
+          </div>
+        ) : (
+          <p className="admin__value">
+            <b id={`${id}-keep`}>{t("keepResponses")}</b> {label(current)}
+          </p>
+        )}
+        {failed && <p role="alert">{t("saveFailed")}</p>}
+        {asking !== null && (
+          <div className="admin__ask" role="group" aria-labelledby={`${id}-ask`}>
+            <b id={`${id}-ask`}>{Number(asking.preview.responses) === 1 ? t("retentionAskOne") : t("retentionAsk", { count: asking.preview.responses })}</b>
+            <p>
+              {t(Number(asking.preview.files) > 0 ? "retentionAskText" : "retentionAskTextNoFiles", {
+                surveys: Number(asking.preview.surveys) === 1 ? t("oneSurvey") : t("manySurveys", { count: asking.preview.surveys }),
+                period: label(asking.months),
+                files: asking.preview.files,
+              })}
+            </p>
+            <div className="admin__row">
+              <button type="button" className="admin__button admin__button--danger" onClick={() => save(asking.months)}>
+                {t("retentionConfirm", { period: label(asking.months) })}
+              </button>
+              <button type="button" className="admin__button" onClick={() => setAsking(null)}>
+                {t("cancel")}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function LogoSection({ t, details, manager, client, onChanged }: { t: T; details: OrganisationDetails; manager: boolean; client: Pick<OrganisationClient, "uploadLogo" | "removeLogo">; onChanged: () => void }) {
   const id = useId();
   const [problem, setProblem] = useState<AdminMessageKey | null>(null);
@@ -216,6 +298,7 @@ export function OrganisationPage({
           </label>
         </div>
       </section>
+      <PrivacySection t={t} details={details} client={client} onChanged={load} />
       {details.role === "owner" && (
         <section className="admin__section" aria-labelledby={`${id}-owner`}>
           <div>

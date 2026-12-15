@@ -64,7 +64,7 @@ export function uploadWithProgress<T>(options: AppClientOptions, path: string, f
 
       const problem = (typeof body === "object" && body !== null ? body : {}) as Problem & { traceId?: unknown };
       const serverTraceId = typeof problem.traceId === "string" ? problem.traceId : traceId;
-      options.telemetry.error("api.failed", `POST ${path} ${xhr.status}`, serverTraceId);
+      options.telemetry[xhr.status >= 500 ? "error" : "warn"]("api.failed", `POST ${path} ${xhr.status}`, serverTraceId);
       reject(new ApiError(xhr.status, serverTraceId, `POST ${path} failed with ${xhr.status}.`, problem));
     };
 

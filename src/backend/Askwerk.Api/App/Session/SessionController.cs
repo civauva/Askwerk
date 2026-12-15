@@ -20,7 +20,8 @@ public sealed class SessionController(
     SessionService sessions,
     AccountAudit audit,
     EmailSettingsProvider email,
-    Askwerk.Application.Email.IEmailSender sender) : ControllerBase
+    Askwerk.Application.Email.IEmailSender sender,
+    Askwerk.Api.App.Diagnostics.AskwerkMetrics metrics) : ControllerBase
 {
     /// <summary>Checks email and password. Never reveals whether an email has an account.</summary>
     /// <param name="request">Email and password.</param>
@@ -50,6 +51,7 @@ public sealed class SessionController(
             {
                 // This attempt caused the pause: tell the account owner, in case it was not them.
                 await audit.WriteAsync(user, "user.locked-out", cancellationToken);
+                metrics.LockedOut();
 
                 if (await email.FindAsync(cancellationToken) is { } settings)
                 {
@@ -215,6 +217,7 @@ public sealed class SessionController(
         if (!result.Succeeded)
         {
             await audit.WriteAsync(user, "user.two-factor-failed", cancellationToken);
+            metrics.SignInFailed();
             ModelState.AddModelError("code", "code-invalid");
             return ValidationProblem(ModelState);
         }
@@ -225,8 +228,15 @@ public sealed class SessionController(
         return await sessions.SignInAsync(user, preferredTenant: null, cancellationToken);
     }
 
-    private ObjectResult Refused(int status, string code, int? triesLeft, DateTimeOffset? lockedUntil) =>
-        StatusCode(status, new SignInProblem(code, triesLeft, lockedUntil, Activity.Current?.TraceId.ToHexString()));
+    private ObjectResult Refused(int status, string code, int? triesLeft, DateTimeOffset? lockedUntil)
+    {
+        if (code == "invalid-credentials")
+        {
+            metrics.SignInFailed();
+        }
+
+        return StatusCode(status, new SignInProblem(code, triesLeft, lockedUntil, Activity.Current?.TraceId.ToHexString()));
+    }
 }
 
 /// <summary>A WebAuthn credential as the browser's PublicKeyCredential.toJSON() produces it.</summary>

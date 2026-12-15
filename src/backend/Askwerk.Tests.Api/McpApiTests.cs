@@ -55,7 +55,7 @@ public sealed class McpApiTests(PostgresServer server)
         Assert.Equal(("2025-06-18", "askwerk"), (initialized.GetProperty("protocolVersion").GetString(), initialized.GetProperty("serverInfo").GetProperty("name").GetString()));
         Assert.True(initialized.GetProperty("capabilities").TryGetProperty("tools", out _));
         Assert.Equal(HttpStatusCode.Accepted, notified.StatusCode);
-        Assert.Equal(["get_export", "get_survey", "list_surveys", "start_export"], tools.EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).Order());
+        Assert.Equal(["create_survey", "get_export", "get_survey", "list_responses", "list_surveys", "publish_survey", "start_export"], tools.EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).Order());
         Assert.Equal("object", tools[0].GetProperty("inputSchema").GetProperty("type").GetString());
     }
 
@@ -76,6 +76,29 @@ public sealed class McpApiTests(PostgresServer server)
         Assert.False(one.GetProperty("result").GetProperty("isError").GetBoolean());
         Assert.True(missing.GetProperty("result").GetProperty("isError").GetBoolean());
         Assert.Contains("survey-not-found", missing.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CreatePublishAndListResponses_WorkAsThePublicApiDoes()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        using var caller = await CallerAsync(factory, owner, ["surveys:read", "surveys:write", "responses:read"]);
+        var invalid = PublicSurveysWriteApiTests.Definition();
+        invalid.Remove("pages");
+
+        var created = TextOf(await CallAsync(caller, "create_survey", new { title = "Feedback by MCP", definition = PublicSurveysWriteApiTests.Definition() }));
+        var refused = await CallAsync(caller, "create_survey", new { title = "Feedback by MCP", definition = invalid });
+        var id = created.GetProperty("id").GetString();
+        var published = TextOf(await CallAsync(caller, "publish_survey", new { surveyId = id }));
+        var responses = TextOf(await CallAsync(caller, "list_responses", new { surveyId = id, limit = 10 }));
+
+        Assert.Equal(("Feedback by MCP", "draft"), (created.GetProperty("title").GetString(), created.GetProperty("status").GetString()));
+        Assert.True(refused.GetProperty("result").GetProperty("isError").GetBoolean());
+        Assert.Contains("definition.pages", refused.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Equal(1, published.GetProperty("version").GetInt32());
+        Assert.Equal(0, responses.GetProperty("items").GetArrayLength());
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM audit_log WHERE action = 'survey.published' AND actor_kind = 'ApiKey' AND entity_id = '{id}'"));
     }
 
     [Fact]
@@ -124,6 +147,6 @@ public sealed class McpApiTests(PostgresServer server)
 
         var tools = await RpcAsync(caller, "tools/list");
 
-        Assert.Equal(4, tools.GetProperty("result").GetProperty("tools").GetArrayLength());
+        Assert.Equal(7, tools.GetProperty("result").GetProperty("tools").GetArrayLength());
     }
 }

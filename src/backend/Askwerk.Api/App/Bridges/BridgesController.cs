@@ -210,7 +210,7 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
 
         return Ok(new BridgeMappingDetail(
             (await MappingViewsAsync([mapping], cancellationToken))[0],
-            [.. runs.Select(run => new BridgeRunView(run.At, run.Status, run.Test, run.Written, run.Failed, run.Message, run.Version))],
+            [.. runs.Select(run => new BridgeRunView(run.At, run.Status, run.Test, run.Written, run.Failed, run.Message, run.Version, run.People is null ? null : JsonSerializer.Deserialize<BridgePeopleSummary>(run.People, JsonSerializerOptions.Web)))],
             await WritesAsync(mapping, cancellationToken),
             await StatsAsync(mapping, cancellationToken),
             [.. versions.Select(row => new BridgeVersionView(row.Number, row.Name, row.Connection, Settings(row.Settings), row.SurveyIds, row.Note, names.GetValueOrDefault(row.SavedBy), row.SavedAt))]));
@@ -381,6 +381,17 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
     public Task<IActionResult> TestMapping(Guid id, CancellationToken cancellationToken) =>
         AskAsync(id, "bridge.mapping-tested", (mapping, now) => mapping.RequestTest(now), cancellationToken);
 
+    /// <summary>Asks the bridge to fetch people now (W62, AWK-111).</summary>
+    /// <param name="id">The mapping.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>202; the result shows in the activity once the bridge called; 403; 404.</returns>
+    [HttpPost("mappings/{id:guid}/run")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<BridgeProblem>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<BridgeProblem>(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> RunMapping(Guid id, CancellationToken cancellationToken) =>
+        AskAsync(id, "bridge.mapping-run", (mapping, now) => mapping.RequestRun(now), cancellationToken);
+
     /// <summary>Asks the bridge to write the skipped and failed responses again, after a fix.</summary>
     /// <param name="id">The mapping.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -468,13 +479,15 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
             Steps = [.. settings.Steps.Where(step => StepKinds.All.Contains(step.Kind) && !problems.Any(problem => problem.Field == step.Name && problem.Code is "table-required" or "of-invalid" or "folder-required" or "step-kind-invalid" or "sql-required"))],
         };
 
+        var fields = await FieldsOfAsync(survey.Id, cancellationToken);
+
         if (completed.Count == 0)
         {
-            return Ok(new BridgePreview(null, total, [], [.. problems], unmapped, QuestionsOf(codebook)));
+            return Ok(new BridgePreview(null, total, [], [.. problems], unmapped, QuestionsOf(codebook), fields));
         }
 
         var item = (await PublicResponsesController.ItemsAsync(context, completed, null, cancellationToken))[0];
-        var response = new BridgeResponse(item.Id, item.Status, item.Version, item.Language, item.CompletedAt, item.ChangeSequence, new BridgeParticipant(item.Participant.Email, item.Participant.ExternalId), [.. item.Answers.Select(answer => new BridgeAnswer(answer.Variable, answer.Value, answer.Label))]);
+        var response = new BridgeResponse(item.Id, item.Status, item.Version, item.Language, item.CompletedAt, item.ChangeSequence, new BridgeParticipant(item.Participant.Email, item.Participant.ExternalId, item.Participant.Fields), [.. item.Answers.Select(answer => new BridgeAnswer(answer.Variable, answer.Value, answer.Label))]);
         List<BridgePreviewTable> tables;
 
         try
@@ -488,8 +501,15 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
             tables = [];
         }
 
-        return Ok(new BridgePreview(new BridgePreviewResponse(item.Id, item.Participant.ExternalId, item.Participant.Email, item.CompletedAt), total, tables, [.. problems], unmapped, QuestionsOf(codebook)));
+        return Ok(new BridgePreview(new BridgePreviewResponse(item.Id, item.Participant.ExternalId, item.Participant.Email, item.CompletedAt), total, tables, [.. problems], unmapped, QuestionsOf(codebook), fields));
     }
+
+    // The names of the fields the survey's people came with (AWK-110), for the editor's "Field · name" values. The
+    // newest 1,000 people are enough to know a list's columns; jsonb_object_keys keeps the work in the database.
+    private async Task<IReadOnlyList<string>> FieldsOfAsync(Guid surveyId, CancellationToken cancellationToken) =>
+        await context.Database
+            .SqlQuery<string>($"SELECT DISTINCT key AS \"Value\" FROM (SELECT fields FROM participant WHERE survey_id = {surveyId} ORDER BY created_at DESC LIMIT 1000) AS people, jsonb_object_keys(people.fields) AS key ORDER BY key")
+            .ToListAsync(cancellationToken);
 
     /// <summary>The organisation's own recipes, saved from mappings or imported from a file.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -634,7 +654,8 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
             return Invalid("settings", "settings-too-large");
         }
 
-        var needsDatabase = request.Settings.Steps.Any(step => StepKinds.OfDatabase.Contains(step.Kind));
+        var people = request.Settings.Recipe == RecipeKinds.People;
+        var needsDatabase = people || (request.Settings.Steps ?? []).Any(step => StepKinds.OfDatabase.Contains(step.Kind));
 
         if (needsDatabase && (string.IsNullOrWhiteSpace(request.Connection) || TablesOf(bridge, request.Connection) is null))
         {
@@ -642,6 +663,12 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
         }
 
         var surveyIds = request.SurveyIds ?? [];
+
+        // People come into one survey.
+        if (people && surveyIds.Distinct().Count() != 1)
+        {
+            return Invalid("surveyIds", "one-survey");
+        }
 
         if (surveyIds.Count == 0 || await context.Surveys.CountAsync(row => surveyIds.Contains(row.Id) && row.DeletedAt == null, cancellationToken) != surveyIds.Distinct().Count())
         {
@@ -841,7 +868,8 @@ public sealed class BridgesController(AskwerkDbContext context, ISecretProtector
             row.LastStatus,
             row.LastMessage,
             row.Version,
-            row.ReplayRequestedAt is not null))];
+            row.ReplayRequestedAt is not null,
+            row.RunRequestedAt is not null))];
     }
 
     private BadRequestObjectResult Invalid(string field, string code) =>
@@ -952,7 +980,8 @@ public sealed record BridgeMappingSurvey(Guid Id, string Title);
 /// <param name="LastMessage">What it did.</param>
 /// <param name="Version">The saved version.</param>
 /// <param name="ReplayWaiting">Writing the skipped and failed again was asked for and not yet done.</param>
-public sealed record BridgeMappingView(Guid Id, Guid BridgeId, string Name, string Connection, MappingSettings Settings, IReadOnlyList<BridgeMappingSurvey> Surveys, bool Paused, bool TestWaiting, DateTimeOffset? LastRunAt, string? LastStatus, string? LastMessage, int Version, bool ReplayWaiting);
+/// <param name="RunWaiting">Fetch people: Run now was pressed and the bridge has not run yet (W62, AWK-111).</param>
+public sealed record BridgeMappingView(Guid Id, Guid BridgeId, string Name, string Connection, MappingSettings Settings, IReadOnlyList<BridgeMappingSurvey> Surveys, bool Paused, bool TestWaiting, DateTimeOffset? LastRunAt, string? LastStatus, string? LastMessage, int Version, bool ReplayWaiting, bool RunWaiting = false);
 
 /// <summary>A run of a mapping.</summary>
 /// <param name="At">When (UTC).</param>
@@ -962,7 +991,8 @@ public sealed record BridgeMappingView(Guid Id, Guid BridgeId, string Name, stri
 /// <param name="Failed">Responses skipped or failed.</param>
 /// <param name="Message">What it did.</param>
 /// <param name="Version">The mapping's version it ran.</param>
-public sealed record BridgeRunView(DateTimeOffset At, string Status, bool Test, int Written, int Failed, string Message, int Version);
+/// <param name="People">Fetch people: what the run counted (W62, AWK-111).</param>
+public sealed record BridgeRunView(DateTimeOffset At, string Status, bool Test, int Written, int Failed, string Message, int Version, BridgePeopleSummary? People = null);
 
 /// <summary>What happened to a response.</summary>
 /// <param name="ResponseId">The response.</param>
@@ -1033,7 +1063,8 @@ public sealed record BridgePreviewTable(string Step, string Kind, string Table, 
 /// <param name="Problems">What is still wrong.</param>
 /// <param name="Unmapped">Per step, the questions it does not map yet.</param>
 /// <param name="Questions">The survey's questions, by their codes, to map.</param>
-public sealed record BridgePreview(BridgePreviewResponse? Response, int Completed, IReadOnlyList<BridgePreviewTable> Tables, IReadOnlyList<RecipeProblem> Problems, IReadOnlyDictionary<string, IReadOnlyList<string>> Unmapped, IReadOnlyList<string> Questions);
+/// <param name="Fields">The names of the fields the survey's people came with, for field:&lt;name&gt; values (AWK-110).</param>
+public sealed record BridgePreview(BridgePreviewResponse? Response, int Completed, IReadOnlyList<BridgePreviewTable> Tables, IReadOnlyList<RecipeProblem> Problems, IReadOnlyDictionary<string, IReadOnlyList<string>> Unmapped, IReadOnlyList<string> Questions, IReadOnlyList<string> Fields);
 
 /// <summary>Why a request was refused.</summary>
 /// <param name="Code">role-not-allowed, bridge-not-found, mapping-not-found, version-not-found, recipe-not-found, bridges-too-many, mappings-too-many or recipes-too-many.</param>

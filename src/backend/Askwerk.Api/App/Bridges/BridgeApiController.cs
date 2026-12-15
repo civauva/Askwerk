@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using System.Text.Json;
+using System.Globalization;
+using Askwerk.Api.App.Deliveries;
+using Askwerk.Api.App.Participants;
 using Askwerk.Api.App.Results;
+using Askwerk.Api.Identity;
+using Askwerk.Bridge.Recipes;
 using Askwerk.Api.Integrations;
 using Askwerk.Application.Persistence;
 using Askwerk.Application.Setup;
@@ -22,7 +27,7 @@ namespace Askwerk.Api.App.Bridges;
 [ApiExplorerSettings(GroupName = PublicApi.Group)]
 [Route("api/v1/bridge")]
 [Produces("application/json")]
-public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtector secrets, IUnitOfWork unitOfWork, TimeProvider time) : ControllerBase
+public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtector secrets, IUnitOfWork unitOfWork, TimeProvider time, IInstanceSettingsRepository settings, EmailSettingsProvider email) : ControllerBase
 {
     /// <summary>The header with the bridge program's version.</summary>
     public const string VersionHeader = "Askwerk-Bridge-Version";
@@ -32,6 +37,9 @@ public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtect
 
     /// <summary>Most responses asked about, or written again, at once.</summary>
     public const int MaxResponses = 500;
+
+    /// <summary>Most people in one call of Fetch people.</summary>
+    public const int MaxPeople = 1000;
 
     /// <summary>Starts pairing: a one-time code to show, and a secret to poll with.</summary>
     /// <param name="request">The program's version.</param>
@@ -118,6 +126,8 @@ public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtect
         var surveyIds = mappings.SelectMany(row => row.SurveyIds).Distinct().ToList();
         var surveys = await context.Surveys.AsNoTracking().Where(row => surveyIds.Contains(row.Id) && row.DeletedAt == null).ToDictionaryAsync(row => row.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+        var now = time.GetUtcNow();
+        var timeZone = mappings.Any(row => row.Recipe == RecipeKinds.People) ? FileDeliveryPlans.TimeZone((await settings.FindAsync(cancellationToken))?.TimeZone) : TimeZoneInfo.Utc;
 
         return Ok(new BridgeWork(
             bridge.Id,
@@ -133,7 +143,112 @@ public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtect
                 JsonSerializer.Deserialize<Dictionary<Guid, long>>(row.Positions) ?? [],
                 row.PausedAt is not null,
                 row.TestRequestedAt,
-                row.ReplayRequestedAt is not null))]));
+                row.ReplayRequestedAt is not null,
+                row.Recipe == RecipeKinds.People ? Jobs.People : Jobs.Answers,
+                row.Recipe == RecipeKinds.People ? RunAsked(row, now, timeZone) : null))]));
+    }
+
+    /// <summary>Invites the people a Fetch people run read (W62, AWK-111) into the mapping's survey; a test only counts.</summary>
+    /// <param name="request">The mapping, whether it is a test, and at most 1000 people.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The counts and the refused rows; 400 people-required or too-many-people; 403 not-a-bridge; 404 mapping-not-found; 409 not-published or email-not-set-up.</returns>
+    [HttpPost("people")]
+    [Authorize(Policy = PublicApi.Integration)]
+    [ProducesResponseType<BridgePeopleResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    public async Task<IActionResult> People(BridgePeopleRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (await BridgeAsync(cancellationToken) is not { } bridge)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status403Forbidden, "not-a-bridge");
+        }
+
+        if (await context.BridgeMappings.FirstOrDefaultAsync(row => row.Id == request.MappingId && row.BridgeId == bridge.Id && row.Recipe == RecipeKinds.People, cancellationToken) is not { } mapping
+            || await context.Surveys.FirstOrDefaultAsync(row => mapping.SurveyIds.Contains(row.Id) && row.DeletedAt == null, cancellationToken) is not { } survey)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status404NotFound, "mapping-not-found");
+        }
+
+        var rows = request.People ?? [];
+
+        if (rows.Count == 0 || rows.Count > MaxPeople)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status400BadRequest, rows.Count == 0 ? "people-required" : "too-many-people");
+        }
+
+        if (survey.PublishedVersion is null)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status409Conflict, "not-published");
+        }
+
+        var send = (JsonSerializer.Deserialize<MappingSettings>(mapping.Settings, JsonSerializerOptions.Web)?.People?.Send ?? false) && !request.Test;
+
+        if (send && await email.FindAsync(cancellationToken) is null)
+        {
+            return PublicApi.Problem(HttpContext, StatusCodes.Status409Conflict, "email-not-set-up");
+        }
+
+        // A row without an External ID could not be found again on the next run: it is refused here.
+        var refused = rows.Where(row => string.IsNullOrWhiteSpace(row.ExternalId)).Select(row => new BridgePeopleRefused(row.Row, "external-id-required")).ToList();
+        var people = rows.Where(row => !string.IsNullOrWhiteSpace(row.ExternalId)).ToList();
+        var now = time.GetUtcNow();
+        var outcome = await ParticipantInvites.InviteAsync(
+            context,
+            survey,
+            people.Select(row => new PublicPerson(row.Email, null, row.Language, row.ExternalId, row.Fields, row.FirstName, row.LastName, Token: row.Token)),
+            send,
+            null,
+            null,
+            true,
+            mapping.CreatedBy,
+            byExternalId: true,
+            now,
+            cancellationToken);
+        refused.AddRange(outcome.Refused.Select(person => new BridgePeopleRefused(people[person.Index].Row, person.Code)));
+
+        if (request.Test)
+        {
+            // A test counts and keeps nothing.
+            context.ChangeTracker.Clear();
+        }
+        else
+        {
+            bridge.Seen(Request.Headers[VersionHeader], now);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return Ok(new BridgePeopleResult(outcome.Added.Count, outcome.Updated, [.. refused.OrderBy(row => row.Row)]));
+    }
+
+    // Run now, or the schedule: hourly once each hour, daily once a day from the time set, in the organisation's zone.
+    private static DateTimeOffset? RunAsked(BridgeMapping mapping, DateTimeOffset now, TimeZoneInfo timeZone)
+    {
+        if (mapping.RunRequestedAt is { } asked)
+        {
+            return asked;
+        }
+
+        var people = JsonSerializer.Deserialize<MappingSettings>(mapping.Settings, JsonSerializerOptions.Web)?.People;
+        var last = mapping.LastRealRunAt ?? DateTimeOffset.MinValue;
+
+        switch (people?.Schedule)
+        {
+            case PeopleSchedules.Hourly:
+                var hour = new DateTimeOffset(now.UtcDateTime.Date.AddHours(now.UtcDateTime.Hour), TimeSpan.Zero);
+                return last < hour ? now : null;
+            case PeopleSchedules.Daily when TimeOnly.TryParseExact(people.At ?? "", "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at):
+                var local = TimeZoneInfo.ConvertTime(now, timeZone);
+                var today = local.Date + at.ToTimeSpan();
+                var due = new DateTimeOffset(today, timeZone.GetUtcOffset(today));
+                return now >= due && last < due ? now : null;
+            default:
+                return null;
+        }
     }
 
     /// <summary>The tables the bridge reaches, per connection: names and types, never data.</summary>
@@ -235,7 +350,7 @@ public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtect
         // A quiet run that wrote nothing is not worth a line in the activity.
         if (result.Test || status != "nothing")
         {
-            context.BridgeRuns.Add(BridgeRun.Record(Guid.CreateVersion7(now), mapping, status, result.Test, result.Written, result.Failed, message, now, result.Version));
+            context.BridgeRuns.Add(BridgeRun.Record(Guid.CreateVersion7(now), mapping, status, result.Test, result.Written, result.Failed, message, now, result.Version, result.People is null ? null : JsonSerializer.Serialize(Trimmed(result.People), JsonSerializerOptions.Web)));
             var old = await context.BridgeRuns.Where(row => row.MappingId == mapping.Id).OrderByDescending(row => row.At).Skip(BridgeRun.Kept - 1).ToListAsync(cancellationToken);
             context.BridgeRuns.RemoveRange(old);
         }
@@ -312,6 +427,10 @@ public sealed class BridgeApiController(AskwerkDbContext context, ISecretProtect
         return Ok(new BridgeReplayList([.. items.Select(item => new BridgeReplayItem(surveys[item.Id], item))]));
     }
 
+    // At most 100 refusals and 5 sample rows are kept with a run.
+    private static BridgePeopleSummary Trimmed(BridgePeopleSummary people) =>
+        people with { Refused = people.Refused is null ? null : [.. people.Refused.Take(100)], Sample = people.Sample is null ? null : [.. people.Sample.Take(5)] };
+
     private async Task<Askwerk.Domain.Integrations.Bridge?> BridgeAsync(CancellationToken cancellationToken) =>
         User.ApiKeyId() is { } keyId ? await context.Bridges.FirstOrDefaultAsync(row => row.ApiKeyId == keyId, cancellationToken) : null;
 }
@@ -354,7 +473,63 @@ public sealed record BridgeWorkSurvey(Guid Id, string Code, string Title, bool P
 /// <param name="Paused">Whether it is paused.</param>
 /// <param name="TestRequestedAt">A test asked for and not yet run.</param>
 /// <param name="Replay">The skipped and failed responses are to be written again.</param>
-public sealed record BridgeWorkMapping(Guid Id, int Revision, int Version, string Name, string Connection, JsonElement Settings, IReadOnlyList<BridgeWorkSurvey> Surveys, IReadOnlyDictionary<Guid, long> Positions, bool Paused, DateTimeOffset? TestRequestedAt, bool Replay);
+/// <param name="Job">answers or people (W62, AWK-111).</param>
+/// <param name="RunRequestedAt">People: run now, asked by Run now or due by the schedule; null when nothing is due.</param>
+public sealed record BridgeWorkMapping(Guid Id, int Revision, int Version, string Name, string Connection, JsonElement Settings, IReadOnlyList<BridgeWorkSurvey> Surveys, IReadOnlyDictionary<Guid, long> Positions, bool Paused, DateTimeOffset? TestRequestedAt, bool Replay, string Job = Jobs.Answers, DateTimeOffset? RunRequestedAt = null);
+
+/// <summary>What a bridge mapping does (W62, AWK-111).</summary>
+public static class Jobs
+{
+    /// <summary>Writes answers into the lead system.</summary>
+    public const string Answers = "answers";
+
+    /// <summary>Fetches people from the lead system into a survey.</summary>
+    public const string People = "people";
+}
+
+/// <summary>A person a Fetch people run read (W62, AWK-111).</summary>
+/// <param name="Row">The row's number in the run, from 1.</param>
+/// <param name="ExternalId">External ID; required.</param>
+/// <param name="FirstName">First name; a new person needs it.</param>
+/// <param name="LastName">Last name; a new person needs it.</param>
+/// <param name="Email">Email; without one the person is invited by letter, a link only.</param>
+/// <param name="Language">Language.</param>
+/// <param name="Token">A token for their link; Askwerk makes one when empty.</param>
+/// <param name="Fields">Fields that travel with the person.</param>
+public sealed record BridgePerson(int Row, string? ExternalId, string? FirstName = null, string? LastName = null, string? Email = null, string? Language = null, string? Token = null, IReadOnlyDictionary<string, string>? Fields = null);
+
+/// <summary>People a Fetch people run read, for the mapping's survey.</summary>
+/// <param name="MappingId">The people mapping.</param>
+/// <param name="Test">Only count; invite nobody.</param>
+/// <param name="People">At most 1000.</param>
+public sealed record BridgePeopleRequest(Guid MappingId, bool Test, IReadOnlyList<BridgePerson>? People);
+
+/// <summary>A row that was not invited, and why: external-id-required, email-invalid, unsubscribed, name-required, token-invalid or token-taken.</summary>
+/// <param name="Row">The row's number in the run.</param>
+/// <param name="Code">Why.</param>
+public sealed record BridgePeopleRefused(int Row, string Code);
+
+/// <summary>What Askwerk did with the people sent (or would do, for a test).</summary>
+/// <param name="Invited">New people.</param>
+/// <param name="Updated">Known people, who keep their link.</param>
+/// <param name="Refused">Rows not invited, with why.</param>
+public sealed record BridgePeopleResult(int Invited, int Updated, IReadOnlyList<BridgePeopleRefused> Refused);
+
+/// <summary>A row of a test, as it would be sent, to check the columns.</summary>
+/// <param name="ExternalId">External ID.</param>
+/// <param name="FirstName">First name.</param>
+/// <param name="LastName">Last name.</param>
+/// <param name="Email">Email.</param>
+/// <param name="Fields">Fields.</param>
+public sealed record BridgePeopleSample(string? ExternalId, string? FirstName, string? LastName, string? Email = null, IReadOnlyDictionary<string, string>? Fields = null);
+
+/// <summary>What a Fetch people run counted (W62, AWK-111).</summary>
+/// <param name="Matched">Rows that matched the conditions.</param>
+/// <param name="Invited">New people (a test: would be).</param>
+/// <param name="Updated">Known people (a test: would be).</param>
+/// <param name="Refused">Rows not invited, with why; at most 100 kept.</param>
+/// <param name="Sample">A test: the first 5 rows as sent.</param>
+public sealed record BridgePeopleSummary(int Matched, int Invited, int Updated, IReadOnlyList<BridgePeopleRefused>? Refused = null, IReadOnlyList<BridgePeopleSample>? Sample = null);
 
 /// <summary>The bridge's work.</summary>
 /// <param name="BridgeId">The bridge.</param>
@@ -404,7 +579,8 @@ public sealed record BridgeResponseResult(Guid Id, Guid SurveyId, string Status,
 /// <param name="Version">The mapping's version it ran.</param>
 /// <param name="Replay">It wrote the skipped and failed again, as asked.</param>
 /// <param name="Responses">What happened to each response (real runs).</param>
-public sealed record BridgeResult(Guid MappingId, bool Test, string Status, string? Message, int Written, int Failed, IReadOnlyDictionary<Guid, long>? Positions, int Version = 0, bool Replay = false, IReadOnlyList<BridgeResponseResult>? Responses = null);
+/// <param name="People">Fetch people: what the run counted (W62, AWK-111).</param>
+public sealed record BridgeResult(Guid MappingId, bool Test, string Status, string? Message, int Written, int Failed, IReadOnlyDictionary<Guid, long>? Positions = null, int Version = 0, bool Replay = false, IReadOnlyList<BridgeResponseResult>? Responses = null, BridgePeopleSummary? People = null);
 
 /// <summary>Asking which responses were written.</summary>
 /// <param name="MappingId">The mapping.</param>

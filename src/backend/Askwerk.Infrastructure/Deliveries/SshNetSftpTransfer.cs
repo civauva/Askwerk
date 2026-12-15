@@ -66,6 +66,29 @@ public sealed class SshNetSftpTransfer : ISftpTransfer
             return 0;
         }, cancellationToken);
 
+    /// <inheritdoc />
+    public Task DownloadToAsync(SftpPlace place, string fileName, Stream target, CancellationToken cancellationToken) =>
+        RunAsync(place, client =>
+        {
+            client.DownloadFile(Combine(place.Folder, Safe(fileName)), target);
+
+            return 0;
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    public Task DeleteAsync(SftpPlace place, string fileName, CancellationToken cancellationToken) =>
+        RunAsync(place, client =>
+        {
+            var path = Combine(place.Folder, Safe(fileName));
+
+            if (client.Exists(path))
+            {
+                client.DeleteFile(path);
+            }
+
+            return 0;
+        }, cancellationToken);
+
     private static async Task<(T Result, string HostKey)> RunAsync<T>(SftpPlace place, Func<SftpClient, T> work, CancellationToken cancellationToken)
     {
         string? seen = null;

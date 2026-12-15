@@ -9,6 +9,7 @@ using Askwerk.Domain.Auditing;
 using Askwerk.Domain.Identity;
 using Askwerk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,7 @@ namespace Askwerk.Api.App.Members;
 [ApiController]
 [ApiExplorerSettings(GroupName = "app")]
 [Route("api/app/sign-in")]
+[Authorize(Policy = Sessions.OrganisationOwner)]
 public sealed class SignInSettingsController(AskwerkDbContext context, IAuditWriter audit, IUnitOfWork unitOfWork, TimeProvider time, ITraceContext trace, ISecretProtector secrets, IOptionsMonitorCache<OpenIdConnectOptions> oidcOptions) : ControllerBase
 {
     /// <summary>The organisation's sign-in settings; owners only.</summary>
@@ -228,17 +230,8 @@ public sealed class SignInSettingsController(AskwerkDbContext context, IAuditWri
     private async Task<TenantSignIn> SettingsAsync(Guid tenantId, CancellationToken cancellationToken) =>
         await context.TenantSignIns.AsNoTracking().FirstOrDefaultAsync(row => row.TenantId == tenantId, cancellationToken) ?? TenantSignIn.Default(tenantId);
 
-    private async Task<Guid?> OwnerTenantAsync(CancellationToken cancellationToken)
-    {
-        if (User.TenantId() is not { } tenantId || User.UserId() is not { } userId)
-        {
-            return null;
-        }
-
-        var owner = await context.Memberships.AnyAsync(row => row.TenantId == tenantId && row.UserId == userId && row.Role == TenantRole.Owner, cancellationToken);
-
-        return owner ? tenantId : null;
-    }
+    // The policy OrganisationOwner has checked the role; this only names the organisation.
+    private Task<Guid?> OwnerTenantAsync(CancellationToken cancellationToken) => Task.FromResult(User.TenantId());
 }
 
 /// <summary>A role rule as sent and shown.</summary>

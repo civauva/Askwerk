@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, createAppClient } from "./client";
 
 function recordingTelemetry() {
-  const records: unknown[] = [];
+  const records: { kind: string; name: string; [key: string]: unknown }[] = [];
   const telemetry: Telemetry = {
     metric: (name, value) => records.push({ kind: "metric", name, value }),
     error: (name: string, message: string, traceId?: string) => records.push({ kind: "error", name, message, traceId }),
@@ -85,5 +85,16 @@ describe("createAppClient", () => {
     const sentTraceId = requests[0]?.headers.get("traceparent")?.slice(3, 35);
     expect(error).toMatchObject({ status: 0, traceId: sentTraceId });
     expect(records).toContainEqual({ kind: "error", name: "api.failed", message: "GET /api/app/status network error", traceId: sentTraceId });
+  });
+
+  it("reports a 4xx answer as a warning, not an error (AWK-119)", async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(new Response(null, { status: 404 })));
+    const { records, telemetry } = recordingTelemetry();
+    const client = createAppClient({ fetch, telemetry });
+
+    await client.getStatus().catch(() => undefined);
+
+    expect(records.map((record) => [record.kind, record.name])).toContainEqual(["warn", "api.failed"]);
+    expect(records.some((record) => record.kind === "error")).toBe(false);
   });
 });

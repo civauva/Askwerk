@@ -212,6 +212,38 @@ public sealed class BridgesApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task ThePersonsFields_AreValues_TheEditorOffers_AndThePreviewFillsIn()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        using var _ = owner;
+        var surveyId = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{surveyId}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{surveyId}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        // A lead system that knows a person by several keys (AWK-110) sends the others as fields.
+        var maria = new { email = "maria@acme.at", name = "Maria Huber", externalId = "100482", token = "AX-2026-100482", fields = new Dictionary<string, string> { ["contact"] = "880112", ["client"] = "3" } };
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{surveyId}/invitations"), new { participants = new[] { maria }, send = false }, Cancel)).EnsureSuccessStatusCode();
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{surveyId}/response"), new { language = "en", token = maria.token }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{surveyId}/response/pages/p1"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{surveyId}/response/pages/p2"), new { answers = new { q3 = new { option = "1" } } }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PostAsync(Url($"/api/app/run/{surveyId}/response/complete"), null, Cancel)).EnsureSuccessStatusCode();
+        var (bridge, bridgeId) = await PairedAsync(factory, owner);
+        using var __ = bridge;
+        Assert.Equal(HttpStatusCode.NoContent, (await bridge.PutAsJsonAsync(Url("/api/v1/bridge/report"), Report(), Cancel)).StatusCode);
+
+        var settings = new { recipe = "one-table", steps = new[] { new { kind = "each-answer", name = "answers", table = "dbo.answer", columns = new object[] { new { column = "response_id", from = "response.id" }, new { column = "person_nr", from = "field:contact" }, new { column = "question", from = "answer.question" }, new { column = "value", from = "answer.value" } } } } };
+        var preview = await (await owner.PostAsJsonAsync(Url("/api/app/bridges/mappings/preview"), new { bridgeId, connection = "crm", settings, surveyId }, Cancel)).Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        var work = (await bridge.GetFromJsonAsync<JsonElement>(Url($"/api/v1/surveys/{surveyId}/responses?since=0"), Cancel));
+
+        Assert.Empty(preview.GetProperty("problems").EnumerateArray());
+        Assert.Equal(["client", "contact"], preview.GetProperty("fields").EnumerateArray().Select(field => field.GetString()));
+        var rows = preview.GetProperty("tables")[0].GetProperty("rows").EnumerateArray().Select(row => row.EnumerateArray().Select(cell => cell.GetString()).ToList()).ToList();
+        Assert.All(rows, row => Assert.Equal("880112", row[1]));
+        Assert.Equal("3", work.GetProperty("items")[0].GetProperty("participant").GetProperty("fields").GetProperty("client").GetString());
+    }
+
+    [Fact]
     public async Task OtherKeys_AreNotBridges_AndAWrongCodeIsRefused()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./account.css";
-import { ApiError, type AuthClient, type SessionState, type SetupEmail } from "@askwerk/app-client";
+import { ApiError, type AuthClient, type RestoreClient, type SessionState, type SetupEmail } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, LanguageMenu } from "@askwerk/ui";
 import { useId, useState, type ReactNode } from "react";
 import { Logo } from "../designer/Logo";
 import { accountMessages, type AccountMessageKey } from "./messages";
+import { RestoreWizard } from "./RestoreWizard";
 
 type SetupWizardProps = {
   client: AuthClient;
@@ -14,17 +15,28 @@ type SetupWizardProps = {
   timeZone: string;
   onDone: (state: SessionState) => void;
   onLocaleChange?: (locale: Locale) => void;
+  /** Offers to restore a backup first (W61 B, AWK-108); without it the wizard starts with the account. */
+  restore?: RestoreClient;
+  /** After a restore Askwerk is back on the restored data: on to signing in. */
+  onRestored?: () => void;
 };
 
 const slugPattern = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*[a-z0-9]$/;
 
 type Errors = Partial<Record<"name" | "email" | "password" | "repeat" | "instanceName" | "organisationName" | "slug", AccountMessageKey>>;
 
-/** First-run setup (AWK-16 hi-fi M2): account, instance, organisation, optional email; everything is sent at the end. */
-export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onLocaleChange }: SetupWizardProps) {
+/**
+ * First-run setup (AWK-16 hi-fi M2): account, instance, organisation, optional email; everything is sent at the end.
+ * With a restore client it starts with a choice (W61 B, AWK-108): set up a new Askwerk, or restore a backup.
+ */
+export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onLocaleChange, restore, onRestored }: SetupWizardProps) {
   const t = createTranslator(accountMessages, locale);
   const id = useId();
   const [step, setStep] = useState(0);
+  const offersRestore = restore !== undefined;
+  const [started, setStarted] = useState(!offersRestore);
+  const [choice, setChoice] = useState<"new" | "restore">("new");
+  const [restoring, setRestoring] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [owner, setOwner] = useState({ name: "", email: "", password: "", repeat: "" });
@@ -151,12 +163,28 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
     />
   );
 
+  if (restoring && restore !== undefined) {
+    return (
+      <RestoreWizard
+        client={restore}
+        locale={locale}
+        onBack={() => (setRestoring(false), setStarted(false))}
+        onSignIn={() => onRestored?.()}
+        {...(onLocaleChange !== undefined && { onLocaleChange })}
+      />
+    );
+  }
+
   const steps: [AccountMessageKey, AccountMessageKey][] = [
+    ...(offersRestore ? [["stepStart", "stepStartSub"] as [AccountMessageKey, AccountMessageKey]] : []),
     ["stepAccount", "stepAccountSub"],
     ["stepInstance", "stepInstanceSub"],
     ["stepOrganisation", "stepOrganisationSub"],
     ["stepEmail", "stepEmailSub"],
   ];
+
+  // The step the list marks: the start screen first, when there is one.
+  const shown = offersRestore ? (started ? step + 1 : 0) : step;
 
   return (
     <div className="wizard" lang={locale}>
@@ -174,10 +202,10 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
           {steps.map(([title, subtitle], index) => (
             <li
               key={title}
-              className={index < step ? "wizard__step wizard__step--done" : index === step ? "wizard__step wizard__step--current" : "wizard__step"}
-              aria-current={index === step ? "step" : undefined}
+              className={index < shown ? "wizard__step wizard__step--done" : index === shown ? "wizard__step wizard__step--current" : "wizard__step"}
+              aria-current={index === shown ? "step" : undefined}
             >
-              <b aria-hidden="true">{index < step ? "✓" : index + 1}</b>
+              <b aria-hidden="true">{index < shown ? "✓" : index + 1}</b>
               <span>
                 {t(title)}
                 <small>{t(subtitle)}</small>
@@ -187,8 +215,28 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
         </ol>
         </nav>
         <main className="wizard__main">
-          <span className="auth__kicker">{t("stepOf", { number: step + 1 })}</span>
-          {step === 0 && (
+          <span className="auth__kicker">{t("stepOf", { number: shown + 1, total: steps.length })}</span>
+          {!started && (
+            <>
+              <h1>{t("startTitle")}</h1>
+              <p className="auth__lead">{t("startLead")}</p>
+              <div className="wizard__choices" role="radiogroup" aria-label={t("startHow")}>
+                {(["new", "restore"] as const).map((option) => (
+                  <label key={option} className="wizard__choice" data-on={choice === option ? "" : undefined}>
+                    <input type="radio" name={`${id}-start`} checked={choice === option} onChange={() => setChoice(option)} />
+                    <b>{t(option === "new" ? "startNew" : "startRestore")}</b>
+                    <small>{t(option === "new" ? "startNewText" : "startRestoreText")}</small>
+                  </label>
+                ))}
+              </div>
+              <div className="wizard__actions wizard__actions--start">
+                <button type="button" className="auth__button auth__button--primary" onClick={() => (choice === "new" ? setStarted(true) : setRestoring(true))}>
+                  {t("continue")}
+                </button>
+              </div>
+            </>
+          )}
+          {started && step === 0 && (
             <>
               <h1>{t("accountTitle")}</h1>
               <p className="auth__lead">{t("accountLead")}</p>
@@ -213,7 +261,7 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
               </div>
             </>
           )}
-          {step === 1 && (
+          {started && step === 1 && (
             <>
               <h1>{t("instanceTitle")}</h1>
               {field("instanceName", t("instanceName"), input(t("instanceName"), instance.name, (name) => setInstance({ ...instance, name }), { invalid: errors.instanceName !== undefined }))}
@@ -238,7 +286,7 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
               </div>
             </>
           )}
-          {step === 2 && (
+          {started && step === 2 && (
             <>
               <h1>{t("organisationTitle")}</h1>
               <p className="auth__lead">{t("organisationLead")}</p>
@@ -270,7 +318,7 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
               )}
             </>
           )}
-          {step === 3 && (
+          {started && step === 3 && (
             <>
               <h1>{t("emailTitle")}</h1>
               <p className="auth__lead">{t("emailLead")}</p>
@@ -300,9 +348,10 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
               </div>
             </>
           )}
+          {started && (
           <div className="wizard__actions">
-            {step > 0 ? (
-              <button type="button" className="auth__button" onClick={() => setStep(step - 1)}>
+            {step > 0 || offersRestore ? (
+              <button type="button" className="auth__button" onClick={() => (step > 0 ? setStep(step - 1) : setStarted(false))}>
                 {t("back")}
               </button>
             ) : (
@@ -323,6 +372,7 @@ export function SetupWizard({ client, locale, baseAddress, timeZone, onDone, onL
               </span>
             )}
           </div>
+          )}
         </main>
       </div>
     </div>

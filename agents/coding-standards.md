@@ -66,7 +66,7 @@ Askwerk is open source: AGPL-3.0 for the product, Apache-2.0 for the integration
 - Icons: Lucide (ISC) SVGs we actually use, copied as data into `packages/ui/src/icons/lucide.ts` with the licence notice next to it. No icon package.
 - i18n: our own layer in `packages/schema`: typed German and English catalogues (`de.ts`, `en.ts`) and the native `Intl` APIs (`PluralRules`, `NumberFormat`, `DateTimeFormat`, `RelativeTimeFormat`). The type-check fails when a key is missing in either language. Every string goes through it; no hard-coded text. No i18n framework.
 - Frontend telemetry: only through `packages/telemetry` (`observability.md`); no `console.*` in production code, no third-party analytics or error-tracking scripts.
-- Runner constraints: no admin imports, bundle budget 120 kB gzipped for the first page, no third-party fonts loaded from the network by default, CSP-compatible (no inline scripts).
+- Runner constraints: no admin imports, bundle budget 120 kB gzipped for the first page, no third-party fonts loaded from the network by default, fonts as woff2 only (`@askwerk/ui/fonts.mjs` drops the woff fallback), CSP-compatible (no inline scripts).
 - Data access: the apps call the App API only through `packages/app-client` (generated from the App API's OpenAPI document), wrapped in TanStack Query hooks; tests swap in an in-memory fake transport. The apps never use the public SDKs.
 - Tests: written first, per `testing.md`. Vitest + Testing Library for components, hooks and the evaluator; Playwright for flows; a `/dev/states` page in the designer's development build shows every `packages/ui` component in every state, both themes and both languages, and Playwright runs axe on it and on every app. No Storybook.
 

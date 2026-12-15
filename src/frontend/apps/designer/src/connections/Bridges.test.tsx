@@ -45,12 +45,45 @@ const headOffice: BridgeItem = {
             { name: "type", type: "number", required: true, generated: false },
           ],
         },
+        {
+          name: "dbo.contacts",
+          columns: [
+            { name: "person_no", type: "text", required: false, generated: false },
+            { name: "first_name", type: "text", required: false, generated: false },
+            { name: "last_name", type: "text", required: false, generated: false },
+            { name: "list_no", type: "number", required: true, generated: false },
+            { name: "contact_no", type: "number", required: false, generated: false },
+          ],
+        },
       ],
     },
   ],
 };
 
 const settingsOne = (from = "answer.value"): BridgeSettings => ({ recipe: "one-table", onChange: "replace", steps: [{ kind: "each-answer", name: "answers", table: "dbo.answer", columns: [{ column: "response_id", from: "response.id" }, { column: "value", from }] }] });
+
+const peopleRuns: BridgeMappingDetail["runs"] = [
+  { at: "2026-12-09T14:05:00Z", status: "warning", test: false, written: 412, failed: 1, message: "413 rows match: 410 invited, 2 updated, 1 refused.", version: 1, people: { matched: 413, invited: 410, updated: 2, refused: [{ row: 17, code: "external-id-required" }], sample: null } },
+  {
+    at: "2026-12-09T14:01:00Z",
+    status: "ok",
+    test: true,
+    written: 0,
+    failed: 0,
+    message: "Test: 412 rows match.",
+    version: 1,
+    people: {
+      matched: 412,
+      invited: 410,
+      updated: 2,
+      refused: [],
+      sample: [
+        { externalId: "100482", firstName: "Anna", lastName: "Berger", email: null, fields: { contact_no: "880112" } },
+        { externalId: "100517", firstName: "Josef", lastName: "Huber", email: null, fields: { contact_no: "880113" } },
+      ],
+    },
+  },
+];
 
 class FakeBridges implements BridgesClient {
   bridges: BridgeItem[] = [headOffice];
@@ -61,6 +94,7 @@ class FakeBridges implements BridgesClient {
   recipesKept: BridgeRecipe[] = [];
   tests = 0;
   replays = 0;
+  runs = 0;
   restored: number[] = [];
 
   list = () => Promise.resolve({ bridges: this.bridges, mappings: this.mappings });
@@ -76,7 +110,7 @@ class FakeBridges implements BridgesClient {
   mapping = (id: string): Promise<BridgeMappingDetail> =>
     Promise.resolve({
       mapping: this.mappings.find((mapping) => mapping.id === id)!,
-      runs: [{ at: "2026-11-27T09:00:00Z", status: "warning", test: false, written: 1, failed: 1, message: "1 response written, 1 skipped.", version: 2 }],
+      runs: this.mappings.find((mapping) => mapping.id === id)?.settings.recipe === "people" ? peopleRuns : [{ at: "2026-11-27T09:00:00Z", status: "warning", test: false, written: 1, failed: 1, message: "1 response written, 1 skipped.", version: 2 }],
       writes: [
         { responseId: "r1", surveyId: "s1", surveyTitle: "Spring donor survey", name: "Erika Muster", externalId: "100200", email: null, completedAt: "2026-11-27T09:00:00Z", status: "written", message: null, rows: 5, version: 2, at: "2026-11-27T09:00:00Z" },
         { responseId: "r2", surveyId: "s1", surveyTitle: "Spring donor survey", name: null, externalId: "999999", email: null, completedAt: "2026-11-27T08:52:00Z", status: "skipped", message: "no row in dbo.person with number 999999", rows: 0, version: 2, at: "2026-11-27T09:00:00Z" },
@@ -89,7 +123,7 @@ class FakeBridges implements BridgesClient {
     });
   createMapping = (request: BridgeMappingRequest) => {
     this.created.push(request);
-    const mapping: BridgeMappingItem = { id: "m1", bridgeId: request.bridgeId, name: request.name, connection: request.connection, settings: request.settings, surveys: [{ id: "s1", title: "Spring donor survey" }], paused: false, testWaiting: false, lastRunAt: null, lastStatus: null, lastMessage: null, version: 2, replayWaiting: false };
+    const mapping: BridgeMappingItem = { id: "m1", bridgeId: request.bridgeId, name: request.name, connection: request.connection, settings: request.settings, surveys: [{ id: "s1", title: "Spring donor survey" }], paused: false, testWaiting: false, lastRunAt: null, lastStatus: null, lastMessage: null, version: 2, replayWaiting: false, runWaiting: false };
     this.mappings = [mapping];
 
     return Promise.resolve(mapping);
@@ -111,6 +145,11 @@ class FakeBridges implements BridgesClient {
 
     return Promise.resolve();
   };
+  runMapping = () => {
+    this.runs++;
+
+    return Promise.resolve();
+  };
   removeMapping = () => Promise.resolve();
   preview = ({ settings }: { settings: BridgeSettings }) => {
     this.previews.push(settings);
@@ -123,6 +162,7 @@ class FakeBridges implements BridgesClient {
       problems: step.table === "dbo.answer" && !mapped.some((column) => column.column === "source") ? [{ field: "answers.source", code: "column-required" }] : [],
       unmapped: { answers: ["NEW_1"] },
       questions: ["SAT", "NEW_1"],
+      fields: ["client", "contact"],
     };
 
     return Promise.resolve(preview);
@@ -176,7 +216,7 @@ describe("Connections → Bridges (W50, W51)", () => {
     const row = within(list).getByRole("row", { name: /Head office/ });
 
     expect(within(row).getByText("v0.1.0 · seen 20 seconds ago")).toBeTruthy();
-    expect(within(row).getByText(/SQL Server · 3 tables/)).toBeTruthy();
+    expect(within(row).getByText(/SQL Server · 4 tables/)).toBeTruthy();
     expect(within(row).getByText("Running")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Bridges", selected: true })).toBeTruthy();
     await expectNoAxeViolations(document.body);
@@ -219,6 +259,12 @@ describe("Connections → Bridges (W50, W51)", () => {
     await waitFor(() => expect(within(preview).getAllByText("SAT").length).toBeGreaterThan(0));
     expect(within(preview).getByText(/1 questions are not mapped yet \(NEW_1\)/)).toBeTruthy();
     await waitFor(() => expect(within(step).getByText("1 not mapped")).toBeTruthy());
+
+    // The person's fields (AWK-110): a second key a lead system sent with them is a value, too.
+    const person = within(step).getByRole("combobox", { name: /person_nr/ });
+    expect(within(person).getByRole("group", { name: "The person's fields" })).toBeTruthy();
+    fireEvent.change(person, { target: { value: "field:contact" } });
+    expect((person as HTMLSelectElement).selectedOptions[0]!.textContent).toBe("Field · contact");
 
     // A Translate step, from the vocabulary; later steps see its value.
     fireEvent.click(screen.getByRole("button", { name: "+ Add step" }));
@@ -291,5 +337,74 @@ describe("Connections → Bridges (W50, W51)", () => {
 
     const changes = diffLines(stepLines(settingsOne()), stepLines(settingsOne("answer.label"))).filter((line) => line.kind !== "same");
     expect(changes.map((line) => line.kind)).toEqual(["removed", "added"]);
+  });
+
+  it("fetches people from a table into one survey (W62): conditions, who is who, fields, Run now", async () => {
+    const bridges = show();
+    await screen.findByRole("table", { name: "Bridges" });
+    fireEvent.click(screen.getByRole("button", { name: "Open: Head office" }));
+    expect(await screen.findByRole("heading", { name: "Whom it fetches" })).toBeTruthy();
+    expect(screen.getByText("No one is fetched yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "+ Fetch people" }));
+
+    const form = await screen.findByRole("form", { name: "Fetch people · Head office" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "Donor survey 2026 · contacts" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "Table or view" }), { target: { value: "dbo.contacts" } });
+    fireEvent.click(within(form).getByRole("button", { name: "+ Condition" }));
+    fireEvent.change(within(form).getByRole("combobox", { name: "Column of condition 1" }), { target: { value: "list_no" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Values of condition 1" }), { target: { value: "4, 5" } });
+    fireEvent.change(await within(form).findByRole("combobox", { name: "Survey" }), { target: { value: "s1" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "External ID" }), { target: { value: "person_no" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "First name" }), { target: { value: "first_name" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "Last name" }), { target: { value: "last_name" } });
+    fireEvent.click(within(form).getByRole("checkbox", { name: "contact_no" }));
+    expect(within(form).getByRole("button", { name: "Links only (letter, print shop)", pressed: true })).toBeTruthy();
+    expect(within(form).getByRole("button", { name: "Only with Run now", pressed: true })).toBeTruthy();
+    expect(within(form).getByText(/add a Personal links file delivery for this survey/)).toBeTruthy();
+    await expectNoAxeViolations(document.body);
+
+    fireEvent.click(within(form).getByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(bridges.runs).toBe(1));
+    expect(bridges.created[0]).toEqual({
+      bridgeId: "b1",
+      name: "Donor survey 2026 · contacts",
+      connection: "crm",
+      surveyIds: ["s1"],
+      settings: {
+        recipe: "people",
+        onChange: "replace",
+        steps: [],
+        people: { table: "dbo.contacts", where: [{ column: "list_no", values: ["4", "5"] }], externalId: "person_no", firstName: "first_name", lastName: "last_name", email: null, language: null, token: null, fields: [{ column: "contact_no", name: "contact_no" }], send: false, schedule: "manual", at: null },
+      },
+    });
+
+    // The mapping's page: the counts of a run, why a row was refused, and the test's first rows.
+    const page = await screen.findByRole("region", { name: "Donor survey 2026 · contacts" });
+    expect(within(page).getByText("410 invited · 2 updated · 1 refused")).toBeTruthy();
+    expect(within(page).getByText("row 17: no External ID")).toBeTruthy();
+    const sample = within(page).getByRole("table", { name: "First rows of the test" });
+    expect(within(sample).getByRole("row", { name: "100482 Anna Berger — 880112" })).toBeTruthy();
+    expect(within(sample).getByRole("columnheader", { name: "contact_no" })).toBeTruthy();
+    fireEvent.click(within(page).getByRole("button", { name: "Run now" }));
+    await waitFor(() => expect(bridges.runs).toBe(2));
+  });
+
+  it("asks once before fetching every row of a table", async () => {
+    const bridges = show();
+    await screen.findByRole("table", { name: "Bridges" });
+    fireEvent.click(screen.getByRole("button", { name: "Open: Head office" }));
+    fireEvent.click(await screen.findByRole("button", { name: "+ Fetch people" }));
+    const form = await screen.findByRole("form", { name: "Fetch people · Head office" });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "Everyone" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "Table or view" }), { target: { value: "dbo.contacts" } });
+    fireEvent.change(await within(form).findByRole("combobox", { name: "Survey" }), { target: { value: "s1" } });
+    fireEvent.change(within(form).getByRole("combobox", { name: "External ID" }), { target: { value: "person_no" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Every day at" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Fetch every row?" });
+    expect(bridges.created).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fetch every row" }));
+    await waitFor(() => expect(bridges.created[0]?.settings.people).toMatchObject({ where: [], schedule: "daily", at: "06:00" }));
   });
 });

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Askwerk.Api.App.Participants;
 
 /// <summary>
-/// Finds people in the organisation's address book (W35): by External ID first, then by email, so a person whose
+/// Finds people in the organisation's address book (W35): by External ID within the customer number first (AWK-127), then by email, so a person whose
 /// address changed is still the same contact.
 /// </summary>
 public sealed class ContactBook
@@ -42,7 +42,7 @@ public sealed class ContactBook
     {
         ArgumentNullException.ThrowIfNull(person);
 
-        return person.ExternalId is { } id && byExternalId.TryGetValue(id, out var known) ? known : byEmail.GetValueOrDefault(person.Email);
+        return PersonKey.Find(byExternalId.Values, person.ExternalId, person.CustomerId, contact => contact.ExternalId, contact => contact.CustomerId) ?? byEmail.GetValueOrDefault(person.Email);
     }
 
     /// <summary>Remembers a new contact, so the same person later in the list finds it.</summary>
@@ -51,9 +51,9 @@ public sealed class ContactBook
         ArgumentNullException.ThrowIfNull(contact);
         byEmail[contact.Email] = contact;
 
-        if (contact.ExternalId is { } id)
+        if (PersonKey.Of(contact.ExternalId, contact.CustomerId) is { } key)
         {
-            byExternalId[id] = contact;
+            byExternalId[key] = contact;
         }
     }
 }

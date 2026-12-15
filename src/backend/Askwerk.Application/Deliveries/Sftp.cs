@@ -62,4 +62,19 @@ public interface ISftpTransfer
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task.</returns>
     Task MoveAsync(SftpPlace place, string fileName, string subfolder, CancellationToken cancellationToken);
+
+    /// <summary>Copies a file of the folder into a stream, without holding it in memory (backups, AWK-108).</summary>
+    /// <param name="place">Server and folder.</param>
+    /// <param name="fileName">The file's name.</param>
+    /// <param name="target">Where the content goes.</param>
+    /// <param name="cancellationToken">Cancels the download.</param>
+    /// <returns>A task.</returns>
+    Task DownloadToAsync(SftpPlace place, string fileName, Stream target, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a file of the folder; a file that is not there is no error (backups, AWK-108).</summary>
+    /// <param name="place">Server and folder.</param>
+    /// <param name="fileName">The file's name.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task.</returns>
+    Task DeleteAsync(SftpPlace place, string fileName, CancellationToken cancellationToken);
 }

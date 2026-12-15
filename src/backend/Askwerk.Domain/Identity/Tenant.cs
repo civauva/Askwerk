@@ -86,6 +86,27 @@ public sealed partial class Tenant
     /// </summary>
     public bool ContactsOn { get; private set; } = true;
 
+    /// <summary>The periods an organisation may keep responses for, in months (W65, AWK-113); null keeps them.</summary>
+    public static IReadOnlyList<int> KeepResponsesChoices { get; } = [6, 12, 24, 36];
+
+    /// <summary>
+    /// Gets how many months responses are kept, counted from when one was finished (a started one from its last
+    /// change); a nightly job deletes older ones. Null keeps them as long as their survey exists (W65, AWK-113).
+    /// </summary>
+    public int? KeepResponsesMonths { get; private set; }
+
+    /// <summary>Sets how long responses are kept.</summary>
+    /// <param name="months">One of <see cref="KeepResponsesChoices"/>, or null to keep them.</param>
+    public void KeepResponses(int? months)
+    {
+        if (months is { } value && !KeepResponsesChoices.Contains(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(months), months, "Responses are kept 6, 12, 24 or 36 months, or always.");
+        }
+
+        KeepResponsesMonths = months;
+    }
+
     /// <summary>Switches Contacts on or off (W59); the contacts are kept either way.</summary>
     /// <param name="on">On or off.</param>
     public void SetContacts(bool on) => ContactsOn = on;

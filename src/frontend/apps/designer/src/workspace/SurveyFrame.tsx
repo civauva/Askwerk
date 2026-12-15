@@ -17,7 +17,7 @@ export type WorkspaceSurveys = SurveyActions &
   ApprovalClient &
   Pick<SurveysClient, "summary" | "links" | "setClosingDate" | "setOneResponse"> &
   // The draft's languages, added and the default chosen in Settings (AWK-99).
-  Partial<Pick<SurveysClient, "loadDraft" | "saveDraft">>;
+  Partial<Pick<SurveysClient, "loadDraft" | "saveDraft" | "setAnonymous">>;
 
 
 /** How a screen of a survey leads to the others. */

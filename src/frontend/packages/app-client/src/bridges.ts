@@ -2,7 +2,7 @@
 import { createRequest, type AppClientOptions } from "./client";
 
 /** The starts a mapping comes from (W51, AWK-107); every step can be changed afterwards. */
-export type BridgeRecipeKind = "one-table" | "head-rows" | "crm" | "wide" | "files" | "own";
+export type BridgeRecipeKind = "one-table" | "head-rows" | "crm" | "wide" | "files" | "own" | "people";
 
 /** The whole vocabulary of a mapping. */
 export type BridgeStepKind = "find" | "create" | "update" | "each-answer" | "translate" | "copy" | "file" | "sql";
@@ -92,11 +92,39 @@ export interface BridgeStep {
   sql?: string | null;
 }
 
+/** When a Fetch people mapping runs (W62, AWK-111): only with Run now, every hour, or every day at a time. */
+export type PeopleSchedule = "manual" | "hourly" | "daily";
+
+/** Fetch people (W62, AWK-111): which rows of a table or view become people of the mapping's one survey. */
+export interface PeopleSettings {
+  table: string;
+  /** Joined with AND; a column is one of its values. None reads every row. */
+  where: { column: string; values: string[] }[];
+  /** The column that finds a person again on the next run; required. */
+  externalId: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  /** Without one the person is invited by letter: a link only. */
+  email?: string | null;
+  language?: string | null;
+  /** A column with the link's token; Askwerk makes one when empty. */
+  token?: string | null;
+  /** Columns that travel with the person as fields, and come back with each response. */
+  fields: { column: string; name: string }[];
+  /** Send invitation emails to new people; otherwise links only. */
+  send: boolean;
+  schedule: PeopleSchedule;
+  /** Daily: HH:mm, in the organisation's time zone. */
+  at?: string | null;
+}
+
 export interface BridgeSettings {
   recipe: BridgeRecipeKind;
   steps: BridgeStep[];
   /** replace: a changed response replaces its rows; once: each response is written once. */
   onChange: "replace" | "once";
+  /** Fetch people only (recipe "people"). */
+  people?: PeopleSettings | null;
 }
 
 export interface BridgeMappingItem {
@@ -115,6 +143,20 @@ export interface BridgeMappingItem {
   readonly version: number;
   /** Writing the skipped and failed again was asked for and not yet done. */
   readonly replayWaiting: boolean;
+  /** Fetch people: Run now was pressed and the bridge has not run yet. */
+  readonly runWaiting: boolean;
+}
+
+/** What a Fetch people run counted (W62, AWK-111). */
+export interface BridgePeopleCounts {
+  readonly matched: number;
+  /** New people; a test: would be. */
+  readonly invited: number;
+  /** Already in the survey; they keep their link. */
+  readonly updated: number;
+  readonly refused: readonly { readonly row: number; readonly code: string }[] | null;
+  /** A test: the first 5 rows, so the columns can be checked. */
+  readonly sample: readonly { readonly externalId: string | null; readonly firstName: string | null; readonly lastName: string | null; readonly email: string | null; readonly fields: Readonly<Record<string, string>> | null }[] | null;
 }
 
 export interface BridgeRun {
@@ -125,6 +167,8 @@ export interface BridgeRun {
   readonly failed: number;
   readonly message: string;
   readonly version: number;
+  /** Fetch people runs only. */
+  readonly people?: BridgePeopleCounts | null;
 }
 
 /** What happened to one response. */
@@ -198,6 +242,8 @@ export interface BridgePreview {
   readonly unmapped: Readonly<Record<string, readonly string[]>>;
   /** The survey's questions, by their codes. */
   readonly questions: readonly string[];
+  /** The names of the fields the survey's people came with, for `field:<name>` values (AWK-110). */
+  readonly fields: readonly string[];
 }
 
 /** A recipe the organisation keeps, saved from a mapping or imported from a file. */
@@ -227,6 +273,8 @@ export interface BridgesClient {
   testMapping(id: string): Promise<void>;
   /** The bridge writes the skipped and failed responses again. */
   replayMapping(id: string): Promise<void>;
+  /** Fetch people: the bridge reads and invites now. */
+  runMapping(id: string): Promise<void>;
   removeMapping(id: string): Promise<void>;
   preview(request: { bridgeId: string; connection: string; settings: BridgeSettings; surveyId: string; skip?: number }): Promise<BridgePreview>;
   recipes(): Promise<BridgeRecipe[]>;
@@ -251,6 +299,7 @@ export function createBridgesClient(options: AppClientOptions): BridgesClient {
     pauseMapping: (id, paused) => request<BridgeMappingItem>("PUT", `${mapping(id)}/paused`, { paused }),
     testMapping: (id) => request("POST", `${mapping(id)}/test`),
     replayMapping: (id) => request("POST", `${mapping(id)}/replay`),
+    runMapping: (id) => request("POST", `${mapping(id)}/run`),
     removeMapping: (id) => request("DELETE", mapping(id)),
     preview: (body) => request<BridgePreview>("POST", "/api/app/bridges/mappings/preview", body),
     recipes: () => request<BridgeRecipe[]>("GET", "/api/app/bridges/recipes"),

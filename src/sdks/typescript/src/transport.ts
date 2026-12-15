@@ -25,7 +25,7 @@ export class AskwerkError extends Error {
   }
 }
 
-type Options = { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; idempotencyKey?: string; binary?: boolean };
+type Options = { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; idempotencyKey?: string; ifMatch?: string; binary?: boolean };
 
 const maxRetries = 3;
 
@@ -51,6 +51,7 @@ export class Transport {
       const headers: Record<string, string> = { Authorization: `Bearer ${await this.#bearer(attempt > 0)}`, Accept: "application/json" };
       if (options.body !== undefined) headers["Content-Type"] = "application/json";
       if (options.idempotencyKey !== undefined) headers["Idempotency-Key"] = options.idempotencyKey;
+      if (options.ifMatch !== undefined) headers["If-Match"] = options.ifMatch;
       const response = await this.#fetch(url, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
 
       if (response.status === 429 && attempt < maxRetries) {

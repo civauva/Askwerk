@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W69 Fetch people: columns set by hand</title>
+<link rel="stylesheet" href="../sketch.css">
+<style>
+body { width: 1380px; }
+.seg { display: inline-flex; border: 1px solid #999; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.seg span { padding: 3px 10px; font-size: 12px; border-right: 1px solid #ccc; background: #fff; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #555; color: #fff; }
+.sel { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 140px; font-size: 12px; }
+.sel::after { content: " ▾"; float: right; color: #666; }
+.in { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 130px; font-size: 12px; }
+.group { border-top: 1px solid #ddd; padding: 10px 0 8px; }
+.group h4 { margin: 0 0 6px; font-size: 13px; }
+.hint { color: #666; font-size: 11.5px; margin: 2px 0 4px; }
+.colgrid { display: grid; grid-template-columns: 130px 160px 150px 140px 34px; gap: 6px 10px; align-items: center; font-size: 12px; }
+.colgrid .h { font: 600 10.5px/1.3 "Segoe UI"; text-transform: uppercase; color: #666; }
+.colgrid code { font-size: 11.5px; }
+.sample { color: #555; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hand { justify-self: start; font-size: 10.5px; color: #555; border: 1px solid #999; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+.new { outline: 2px dashed #555; outline-offset: 4px; border-radius: 3px; }
+.btn.small { font-size: 12px; padding: 2px 8px; }
+</style>
+</head>
+<body>
+<h1>W69 · Fetch people: check and set the columns with a sample list (AWK-127)</h1>
+<p class="lead">In <b>Connections → File deliveries</b>, the <b>Fetch people</b> kind gets a <b>Columns</b> part. Askwerk still guesses every column from its header, as today. When a header is the lead system's own word, you open one sample list once and choose what the column is. Only the columns you change are saved; the sample list itself is not kept. The dashed part is new.</p>
+
+<div class="grid2" style="grid-template-columns: 700px 1fr">
+  <div class="box">
+    <h2>File delivery · Fetch people</h2>
+    <div class="group" style="border-top:0">
+      <div class="label">What</div>
+      <span class="seg"><span>Answers</span><span>Personal links</span><span class="on">Fetch people</span></span>
+      <div style="margin-top:8px"><span class="label">Survey</span><br><span class="sel" style="min-width:260px">Customer survey 2027</span></div>
+      <p style="margin:8px 0 0"><span class="box1" style="display:inline-block;width:13px;height:13px;border:1px solid #555;border-radius:2px"></span> Send invitation emails</p>
+    </div>
+
+    <div class="group new">
+      <h4>Columns</h4>
+      <p class="hint">Askwerk reads each column by its header. To check that, or to choose what a column is, open a sample list.</p>
+      <p style="margin:4px 0 10px"><span class="btn small">Open a sample list…</span> <span class="muted">people-2027-01.csv · 2 people</span></p>
+      <div class="colgrid">
+        <span class="h">Column in the file</span><span class="h">First row</span><span class="h">Read as</span><span class="h">Field name</span><span></span>
+        <code>briefanrede</code><span class="sample">Sehr geehrte Frau Müller</span><span class="sel">Field</span><span class="in">letter_salutation</span><span class="hand">set</span>
+        <code>firstname</code><span class="sample">Jördis</span><span class="sel">First name</span><span></span><span></span>
+        <code>lastname</code><span class="sample">Müller</span><span class="sel">Last name</span><span></span><span></span>
+        <code>gebdat</code><span class="sample">1980-04-01</span><span class="sel">Birthdate</span><span></span><span></span>
+        <code>email</code><span class="sample">joerdis@example.org</span><span class="sel">Email</span><span></span><span></span>
+        <code>personnr</code><span class="sample">4711</span><span class="sel">External ID</span><span></span><span></span>
+        <code>kdnr</code><span class="sample">1</span><span class="sel">Customer number</span><span></span><span class="hand">set</span>
+        <code>token</code><span class="sample">A1B2C3D4E5F601</span><span class="sel">Token</span><span></span><span></span>
+        <code>Straße</code><span class="sample">Hauptstraße 1</span><span class="sel">Street</span><span></span><span></span>
+        <code>PLZ</code><span class="sample">1010</span><span class="sel">ZIP</span><span></span><span></span>
+        <code>Ort</code><span class="sample">Wien</span><span class="sel">City</span><span></span><span></span>
+        <code>Telefon</code><span class="sample">01 234</span><span class="sel">Not read</span><span></span><span class="hand">set</span>
+      </div>
+      <p class="hint" style="margin-top:8px">LimeSurvey's <code>attribute_3 &lt;kdnr&gt;</code> shows as <code>kdnr</code>. "set" marks what you chose; everything else stays a guess, so new columns in later lists are still read. Without a sample list the part shows only the columns set so far, each with <span class="btn small">×</span>.</p>
+      <p class="hint">A person is the External ID within the customer number: 4711 under customer 1 and 4711 under customer 2 are two people.</p>
+    </div>
+
+    <div class="group">
+      <div class="label">Fetch from</div>
+      <span class="in" style="min-width:200px">sftp.example.org</span> <span class="in" style="min-width:40px">22</span> <span class="in">askwerk</span> <span class="in">/outbox</span>
+    </div>
+    <div class="group">
+      <div class="label">When</div>
+      <span class="seg"><span>Every hour</span><span>Every day at</span><span class="on">Soon after something new</span></span>
+    </div>
+    <div><span class="btn primary">Save</span> <span class="btn">Cancel</span></div>
+  </div>
+
+  <div>
+    <div class="box">
+      <h2>Read as: the choices</h2>
+      <p class="muted" style="margin:0">Email · First name · Last name · Name · Language · Birthdate · Street · ZIP · City · External ID · Customer number · Token · Field · Not read</p>
+      <p class="hint">Each choice but Field and Not read can be one column's only.</p>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h2>Back with the answers (responses API)</h2>
+      <pre>"participant": {
+  "email": "oemer@example.org",
+  "externalId": "4711",
+  "customerId": "2",
+  "fields": { "letter_salutation": "Sehr geehrter Herr Größ" }
+}</pre>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h2>German texts</h2>
+      <p class="muted" style="margin:0">Spalten · Askwerk liest jede Spalte anhand ihrer Überschrift. Um das zu prüfen oder festzulegen, was eine Spalte ist, öffnen Sie eine Beispielliste. · Beispielliste öffnen… · Spalte in der Datei · Erste Zeile · Lesen als · Feldname · festgelegt · E-Mail · Vorname · Nachname · Name · Sprache · Geburtsdatum · Straße · PLZ · Ort · Externe ID · Kundennummer · Token · Feld · Nicht lesen · Eine Person ist die External ID innerhalb der Kundennummer.</p>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <p class="open">Open for Dražan</p>
+  <p>1. Is this enough, or should the browser import also remember the columns per survey? (Today you choose them each time in the dialog.)</p>
+</div>
+</body>
+</html>

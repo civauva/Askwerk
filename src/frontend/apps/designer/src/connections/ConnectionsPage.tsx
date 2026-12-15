@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../admin/admin.css";
 import "./connections.css";
-import type { BridgesClient, ConnectionItem, ConnectionsClient, FileDeliveriesClient, SurveysClient } from "@askwerk/app-client";
+import type { BridgesClient, ConnectionItem, ConnectionsClient, FileDeliveriesClient, ParticipantsClient, SurveysClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { Tabs } from "@askwerk/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -25,6 +25,8 @@ type ConnectionsPageProps = {
   /** File deliveries (W49, AWK-105): a second tab when given. */
   fileDeliveries?: FileDeliveriesClient;
   surveys?: Pick<SurveysClient, "list">;
+  /** A survey's participants, for the fields a personal-links CSV can show (AWK-111). */
+  participants?: Pick<ParticipantsClient, "list"> & Partial<Pick<ParticipantsClient, "table">>;
   /** Bridges (W50, AWK-106): a tab between Systems and File deliveries when given. */
   bridges?: BridgesClient;
   /** Which tab opens: systems (default), bridges or files. */
@@ -37,7 +39,7 @@ type ConnectionsPageProps = {
  * Administration → Connections (W36, AWK-49): one row per system: what it does, how the two talk, and whether it
  * works, from deliveries and calls. Open shows the details, a test, new secrets, pause and remove.
  */
-export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, baseUrl = location.origin, now = () => new Date(), fileDeliveries, surveys, bridges, initialTab = "systems", saveFile }: ConnectionsPageProps) {
+export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, baseUrl = location.origin, now = () => new Date(), fileDeliveries, surveys, participants, bridges, initialTab = "systems", saveFile }: ConnectionsPageProps) {
   const t = useMemo(() => createTranslator(connectionsMessages, locale), [locale]);
   const d = useMemo(() => createTranslator(deliveryMessages, locale), [locale]);
   const b = useMemo(() => createTranslator(bridgeMessages, locale), [locale]);
@@ -93,7 +95,7 @@ export function ConnectionsPage({ client, locale, onNavigate, writeClipboard, ba
         />
       )}
       {tab === "bridges" && bridges !== undefined && surveys !== undefined && <BridgesTab client={bridges} surveys={surveys} locale={locale} pairRequests={pairRequests} now={now} {...(saveFile === undefined ? {} : { saveFile })} />}
-      {tab === "files" && fileDeliveries !== undefined && surveys !== undefined && <FileDeliveriesTab client={fileDeliveries} surveys={surveys} locale={locale} />}
+      {tab === "files" && fileDeliveries !== undefined && surveys !== undefined && <FileDeliveriesTab client={fileDeliveries} surveys={surveys} locale={locale} writeClipboard={writeClipboard} baseUrl={baseUrl} {...(participants === undefined ? {} : { participants })} />}
       {tab === "systems" && failed && (
         <p role="alert" className="designer-error">
           {t("failed")}

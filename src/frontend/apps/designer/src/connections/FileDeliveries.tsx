@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type FileDeliveriesClient, type FileDeliveryItem, type FileDeliveryKind, type FileDeliveryRequest, type FileDeliveryRun, type FileDeliverySchedule, type FileDeliveryStatus, type SurveysClient } from "@askwerk/app-client";
+import { ApiError, type FileDeliveriesClient, type FileDeliveryItem, type FileDeliveryKind, type FileDeliveryRequest, type FileDeliveryRun, type FileDeliverySchedule, type FileDeliveryStatus, type LinkColumn, type LinksFile, type ParticipantsClient, type PeopleColumn, type SurveysClient } from "@askwerk/app-client";
 import { createTranslator, type Locale, type Translate } from "@askwerk/schema";
 import { ComboBox, ConfirmDialog, TimeField } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { deliveryMessages, type DeliveryMessageKey } from "./deliveryMessages";
+import { PeopleColumns } from "./PeopleColumns";
 
 type T = Translate<DeliveryMessageKey>;
 
 type FileDeliveriesTabProps = {
   client: FileDeliveriesClient;
   surveys: Pick<SurveysClient, "list">;
+  /** The survey's participants, for the fields a personal-links CSV can show (AWK-111) and a sample list's columns (AWK-127). */
+  participants?: Pick<ParticipantsClient, "list"> & Partial<Pick<ParticipantsClient, "table">>;
   locale: Locale;
   /** Opens the documentation page for file deliveries. */
   guideUrl?: string;
   /** How long to wait before reading a test's result again. */
   pollMs?: number;
+  /** Copies the API address of a Fetch people delivery (W70). */
+  writeClipboard?: (text: string) => Promise<void>;
+  /** This Askwerk's address, for the API address of a Fetch people delivery. */
+  baseUrl?: string;
 };
 
 /** What the right-hand side shows. */
@@ -28,7 +35,7 @@ const kindKey: Record<FileDeliveryKind, DeliveryMessageKey> = { answers: "kindAn
  * them on an SFTP server or sends them by email, or fetches lists of people, on a schedule. Mockup:
  * design/AWK-104-bridge/w48b-files.png. A list on the left; the form or one delivery with its activity on the right.
  */
-export function FileDeliveriesTab({ client, surveys, locale, guideUrl = guideOf(locale), pollMs = 1500 }: FileDeliveriesTabProps) {
+export function FileDeliveriesTab({ client, surveys, participants, locale, guideUrl = guideOf(locale), pollMs = 1500, writeClipboard = (text) => navigator.clipboard.writeText(text), baseUrl = location.origin }: FileDeliveriesTabProps) {
   const t = useMemo(() => createTranslator(deliveryMessages, locale), [locale]);
   const [items, setItems] = useState<FileDeliveryItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -86,10 +93,10 @@ export function FileDeliveriesTab({ client, surveys, locale, guideUrl = guideOf(
                     <td>
                       <b>{delivery.name}</b>
                       <small>
-                        {t(kindKey[delivery.kind])} · {delivery.surveyTitle} · {delivery.target === "sftp" ? `SFTP ${delivery.sftpHost ?? ""}${delivery.sftpFolder ?? ""}` : delivery.emailTo}
+                        {t(kindKey[delivery.kind])} · {delivery.surveyTitle} · {delivery.target === "sftp" ? `SFTP ${delivery.sftpHost ?? ""}${delivery.sftpFolder ?? ""}` : delivery.target === "upload" ? t("targetUpload") : delivery.emailTo}
                       </small>
                     </td>
-                    <td>{delivery.paused ? t("pausedNote") : when(t, delivery.schedule, delivery.dailyAt)}</td>
+                    <td>{delivery.paused ? t("pausedNote") : delivery.target === "upload" ? t("byUpload") : when(t, delivery.schedule, delivery.dailyAt)}</td>
                     <td>
                       <Status t={t} status={delivery.lastStatus} />
                     </td>
@@ -105,8 +112,8 @@ export function FileDeliveriesTab({ client, surveys, locale, guideUrl = guideOf(
           )}
         </div>
         <div className="fd__side">
-          {side.kind === "new" && <DeliveryForm t={t} client={client} surveys={surveyList} onSaved={saved} onCancel={() => setSide({ kind: "none" })} />}
-          {side.kind === "edit" && <DeliveryForm t={t} client={client} surveys={surveyList} delivery={side.delivery} onSaved={saved} onCancel={() => setSide({ kind: "open", id: side.delivery.id })} />}
+          {side.kind === "new" && <DeliveryForm t={t} client={client} surveys={surveyList} participants={participants} onSaved={saved} onCancel={() => setSide({ kind: "none" })} />}
+          {side.kind === "edit" && <DeliveryForm t={t} client={client} surveys={surveyList} participants={participants} delivery={side.delivery} onSaved={saved} onCancel={() => setSide({ kind: "open", id: side.delivery.id })} />}
           {side.kind === "open" && (
             <DeliveryPanel
               key={side.id}
@@ -115,6 +122,8 @@ export function FileDeliveriesTab({ client, surveys, locale, guideUrl = guideOf(
               id={side.id}
               locale={locale}
               pollMs={pollMs}
+              writeClipboard={writeClipboard}
+              baseUrl={baseUrl}
               onEdit={(delivery) => setSide({ kind: "edit", delivery })}
               onChanged={() => void reload()}
               onClosed={(removed) => {
@@ -127,6 +136,11 @@ export function FileDeliveriesTab({ client, surveys, locale, guideUrl = guideOf(
       </div>
     </div>
   );
+}
+
+/** The API documentation's page on lists of people, in the reader's language. */
+function apiGuideOf(locale: Locale): string {
+  return `https://github.com/civauva/Askwerk/blob/main/docs/api/people-lists${locale === "de" ? ".de" : ""}.md`;
 }
 
 /** The documentation's Files page, in the reader's language. */
@@ -150,7 +164,7 @@ type Draft = {
   layout: "wide" | "long";
   values: "labels" | "codes" | "both";
   sendInvitations: boolean;
-  target: "sftp" | "email";
+  target: "sftp" | "email" | "upload";
   sftpHost: string;
   sftpPort: string;
   sftpUser: string;
@@ -159,7 +173,44 @@ type Draft = {
   emailTo: string;
   schedule: FileDeliverySchedule;
   dailyAt: string | null;
+  linksFile: LinksFile;
+  columns: DraftColumn[];
+  separator: string;
+  headingRow: boolean;
+  peopleColumns: PeopleColumn[];
 };
+
+/** A column of the personal-links CSV in the form: ticked or not, in the file's order. */
+type DraftColumn = { source: string; heading: string; on: boolean };
+
+const baseSources = ["externalId", "firstName", "lastName", "name", "email", "language", "link", "token"] as const;
+const sourceKey: Record<(typeof baseSources)[number], DeliveryMessageKey> = {
+  externalId: "colExternalId",
+  firstName: "colFirstName",
+  lastName: "colLastName",
+  name: "colName",
+  email: "colEmail",
+  language: "colLanguage",
+  link: "colLink",
+  token: "colToken",
+};
+const defaultHeading: Record<(typeof baseSources)[number], string> = { externalId: "external_id", firstName: "first_name", lastName: "last_name", name: "name", email: "email", language: "language", link: "link", token: "token" };
+const zipColumns = ["externalId", "name", "email", "link"];
+
+/** The columns to choose from: the saved ones first, in their order, then the rest, unticked. */
+function columnsOf(saved: readonly LinkColumn[], fields: readonly string[]): DraftColumn[] {
+  const chosen: DraftColumn[] = saved.length > 0 ? saved.map((column) => ({ ...column, on: true })) : zipColumns.map((source) => ({ source, heading: defaultHeading[source as (typeof baseSources)[number]], on: true }));
+  const rest = [...baseSources.map((source) => ({ source, heading: defaultHeading[source] })), ...fields.map((field) => ({ source: `field:${field}`, heading: field }))];
+
+  return [...chosen, ...rest.filter((column) => !chosen.some((each) => each.source === column.source)).map((column) => ({ ...column, on: false }))];
+}
+
+/** Adds fields that came later, unticked, keeping the order and choices made. */
+function withFields(columns: DraftColumn[], fields: readonly string[]): DraftColumn[] {
+  const missing = fields.filter((field) => !columns.some((column) => column.source === `field:${field}`));
+
+  return missing.length === 0 ? columns : [...columns, ...missing.map((field) => ({ source: `field:${field}`, heading: field, on: false }))];
+}
 
 const fieldErrors: Record<string, DeliveryMessageKey> = {
   name: "errName",
@@ -169,10 +220,11 @@ const fieldErrors: Record<string, DeliveryMessageKey> = {
   emailTo: "errEmail",
   dailyAt: "errTime",
   sftpFolder: "errFolder",
+  linkColumns: "errColumns",
 };
 
 /** New or changed: what, which survey, format, where and when (W49 mockup, right-hand side). */
-function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: T; client: FileDeliveriesClient; surveys: { id: string; title: string }[]; delivery?: FileDeliveryItem; onSaved: (delivery: FileDeliveryItem) => void; onCancel: () => void }) {
+function DeliveryForm({ t, client, surveys, participants, delivery, onSaved, onCancel }: { t: T; client: FileDeliveriesClient; surveys: { id: string; title: string }[]; participants?: Pick<ParticipantsClient, "list"> & Partial<Pick<ParticipantsClient, "table">> | undefined; delivery?: FileDeliveryItem; onSaved: (delivery: FileDeliveryItem) => void; onCancel: () => void }) {
   const id = useId();
   const [draft, setDraft] = useState<Draft>(() => ({
     name: delivery?.name ?? "",
@@ -191,15 +243,40 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
     emailTo: delivery?.emailTo ?? "",
     schedule: delivery?.schedule ?? "daily",
     dailyAt: delivery?.dailyAt ?? "06:00",
+    linksFile: delivery?.linksFile ?? "zip",
+    columns: columnsOf(delivery?.linkColumns ?? [], []),
+    separator: delivery?.separator ?? ";",
+    headingRow: delivery?.headingRow ?? true,
+    peopleColumns: [...(delivery?.peopleColumns ?? [])],
   }));
   const [errors, setErrors] = useState<Record<string, DeliveryMessageKey>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<DeliveryMessageKey | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((old) => ({ ...old, [key]: value }));
   const people = draft.kind === "people";
-  const target = people ? "sftp" : draft.target;
+  // Fetch people comes from an SFTP folder or by upload only (W70); the other kinds go to SFTP or email.
+  const target = people ? (draft.target === "upload" ? "upload" : "sftp") : draft.target === "upload" ? "sftp" : draft.target;
+  const upload = target === "upload";
   const surveyTitle = surveys.find((survey) => survey.id === draft.surveyId)?.title ?? "";
   const suggestedName = `${t(kindKey[draft.kind])}${surveyTitle ? ` · ${surveyTitle}` : ""}`;
+  const linksCsv = draft.kind === "links" && draft.linksFile === "csv";
+
+  // The fields the survey's people have, to offer as columns.
+  useEffect(() => {
+    if (!linksCsv || draft.surveyId === null || participants === undefined) {
+      return;
+    }
+
+    let current = true;
+    participants.list(draft.surveyId, { limit: 1 }).then(
+      (list) => current && setDraft((old) => ({ ...old, columns: withFields(old.columns, list.fieldKeys ?? []) })),
+      () => undefined,
+    );
+
+    return () => {
+      current = false;
+    };
+  }, [linksCsv, draft.surveyId, participants]);
 
   const save = async () => {
     const name = draft.name.trim() || suggestedName;
@@ -221,8 +298,15 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
       found.emailTo = "errEmail";
     }
 
-    if (draft.schedule === "daily" && draft.dailyAt === null) {
+    if (!upload && draft.schedule === "daily" && draft.dailyAt === null) {
       found.dailyAt = "errTime";
+    }
+
+    const chosen = draft.columns.filter((column) => column.on).map((column) => ({ source: column.source, heading: column.heading.trim() }));
+    const headings = chosen.map((column) => column.heading.toLowerCase());
+
+    if (linksCsv && (chosen.length === 0 || headings.some((heading, index) => heading === "" || headings.indexOf(heading) !== index))) {
+      found.linkColumns = "errColumns";
     }
 
     setErrors(found);
@@ -239,12 +323,18 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
       layout: draft.layout,
       values: draft.values,
       sendInvitations: people && draft.sendInvitations,
+      ...(people ? { peopleColumns: draft.peopleColumns } : {}),
+      ...(draft.kind === "links" ? { linksFile: draft.linksFile } : {}),
+      ...(linksCsv ? { linkColumns: chosen, separator: draft.separator, headingRow: draft.headingRow } : {}),
       target,
-      schedule: draft.schedule,
-      ...(draft.schedule === "daily" && draft.dailyAt !== null ? { dailyAt: draft.dailyAt } : {}),
+      // Upload only never runs on its own; its schedule is kept but unused.
+      schedule: upload ? "soon" : draft.schedule,
+      ...(!upload && draft.schedule === "daily" && draft.dailyAt !== null ? { dailyAt: draft.dailyAt } : {}),
       ...(target === "sftp"
         ? { sftpHost: draft.sftpHost.trim(), sftpPort: Number(draft.sftpPort) || 22, sftpUser: draft.sftpUser.trim(), sftpFolder: draft.sftpFolder.trim() || "/", ...(draft.secret.trim() === "" ? {} : { secret: draft.secret }) }
-        : { emailTo: draft.emailTo.trim() }),
+        : target === "email"
+          ? { emailTo: draft.emailTo.trim() }
+          : {}),
     };
 
     setBusy(true);
@@ -322,7 +412,27 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
             <Segment label={t("format")} value={draft.values} options={[["labels", t("valuesLabels")], ["codes", t("valuesCodes")], ["both", t("valuesBoth")]]} onChange={(value) => set("values", value)} />
           </div>
         )}
-        {draft.kind === "links" && <p className="fd-form__note">{t("linksFormat")}</p>}
+        {draft.kind === "links" && (
+          <>
+            <Segment label={t("linksFile")} value={draft.linksFile} options={[["zip", t("linksZip")], ["csv", t("linksCsv")]]} onChange={(value) => set("linksFile", value)} />
+            <p className="fd-form__note">{t(draft.linksFile === "csv" ? "linksCsvHint" : "linksFormat")}</p>
+          </>
+        )}
+        {linksCsv && (
+          <>
+            <LinkColumns t={t} columns={draft.columns} onChange={(columns) => set("columns", columns)} />
+            {error("linkColumns")}
+            <details className="fd-more">
+              <summary>{t("more")}</summary>
+              <div className="fd-row">
+                <Segment label={t("separator")} value={draft.separator} options={[[";", t("separatorSemicolon")], [",", ","], ["\t", t("separatorTab")]]} onChange={(value) => set("separator", value)} />
+                <label className="fd-check">
+                  <input type="checkbox" checked={draft.headingRow} onChange={(event) => set("headingRow", event.target.checked)} /> {t("headingRow")}
+                </label>
+              </div>
+            </details>
+          </>
+        )}
         {people && (
           <label className="fd-check">
             <input type="checkbox" checked={draft.sendInvitations} onChange={(event) => set("sendInvitations", event.target.checked)} /> {t("sendInvitations")}
@@ -330,10 +440,25 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
         )}
       </div>
 
+      {people && (
+        <PeopleColumns
+          t={t}
+          value={draft.peopleColumns}
+          onChange={(columns) => set("peopleColumns", columns)}
+          readSample={participants?.table === undefined || draft.surveyId === null ? undefined : (file) => participants.table!(draft.surveyId!, file)}
+        />
+      )}
+
       <div className="fd-form__group">
         <span className="fd-form__label">{people ? t("whereFetch") : t("where")}</span>
-        {!people && <Segment label={t("where")} value={target} options={[["sftp", t("targetSftp")], ["email", t("targetEmail")]]} onChange={(value) => set("target", value)} />}
-        {target === "sftp" ? (
+        {people ? (
+          <Segment label={t("whereFetch")} value={target as "sftp" | "upload"} options={[["sftp", t("targetFolder")], ["upload", t("targetUpload")]]} onChange={(value) => set("target", value)} />
+        ) : (
+          <Segment label={t("where")} value={target as "sftp" | "email"} options={[["sftp", t("targetSftp")], ["email", t("targetEmail")]]} onChange={(value) => set("target", value)} />
+        )}
+        {upload ? (
+          <p className="fd-form__note">{t("uploadOnlyHint")}</p>
+        ) : target === "sftp" ? (
           <div className="fd-grid">
             <label className="fd-field fd-field--wide">
               {t("host")}
@@ -369,25 +494,29 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
         )}
       </div>
 
-      <div className="fd-form__group">
-        <span className="fd-form__label">{t("when")}</span>
-        <div className="fd-row">
-          <Segment
-            label={t("when")}
-            value={draft.schedule}
-            options={[["daily", t("daily").replace(/ (um|at)$/, "")], ["hourly", t("hourly")], ["soon", t("soon")]]}
-            onChange={(value) => set("schedule", value)}
-          />
-          {draft.schedule === "daily" && (
-            <span className="fd-time">
-              <span id={`${id}-time`}>{t("daily")}</span>
-              <TimeField id={`${id}-time-field`} value={draft.dailyAt} onChange={(value) => set("dailyAt", value)} describedBy={`${id}-time`} texts={{ chooseTime: t("when"), invalid: t("errTime") }} />
-            </span>
-          )}
+      {!upload && (
+        <div className="fd-form__group">
+          <span className="fd-form__label">{t("when")}</span>
+          <div className="fd-row">
+            <Segment
+              label={t("when")}
+              value={draft.schedule}
+              options={[["daily", t("daily").replace(/ (um|at)$/, "")], ["hourly", t("hourly")], ["soon", t("soon")]]}
+              onChange={(value) => set("schedule", value)}
+            />
+            {draft.schedule === "daily" && (
+              <span className="fd-time">
+                <label id={`${id}-time`} htmlFor={`${id}-time-field`}>
+                  {t("daily")}
+                </label>
+                <TimeField id={`${id}-time-field`} value={draft.dailyAt} onChange={(value) => set("dailyAt", value)} describedBy={`${id}-time`} texts={{ chooseTime: t("when"), invalid: t("errTime") }} />
+              </span>
+            )}
+          </div>
+          {draft.schedule === "soon" && <p className="fd-form__note">{t("soonHint")}</p>}
+          {error("dailyAt")}
         </div>
-        {draft.schedule === "soon" && <p className="fd-form__note">{t("soonHint")}</p>}
-        {error("dailyAt")}
-      </div>
+      )}
 
       <label className="fd-field fd-form__group">
         {t("name")}
@@ -411,6 +540,63 @@ function DeliveryForm({ t, client, surveys, delivery, onSaved, onCancel }: { t: 
   );
 }
 
+/** The personal-links CSV's columns (W63): tick, rename and order them. */
+function LinkColumns({ t, columns, onChange }: { t: T; columns: DraftColumn[]; onChange: (columns: DraftColumn[]) => void }) {
+  const label = (source: string) => (source.startsWith("field:") ? t("colField", { name: source.slice(6) }) : t(sourceKey[source as (typeof baseSources)[number]]));
+  const change = (index: number, column: Partial<DraftColumn>) => onChange(columns.map((each, at) => (at === index ? { ...each, ...column } : each)));
+  // Ticked columns stay together at the top, in the file's order: a newly ticked one comes last among them.
+  const tick = (index: number, on: boolean) => {
+    const rest = columns.filter((_, at) => at !== index);
+    const place = rest.filter((column) => column.on).length;
+    onChange([...rest.slice(0, place), { ...columns[index]!, on }, ...rest.slice(place)]);
+  };
+  const move = (index: number, by: number) => {
+    const next = [...columns];
+    const [column] = next.splice(index, 1);
+    next.splice(index + by, 0, column!);
+    onChange(next);
+  };
+  const ticked = columns.filter((column) => column.on).length;
+
+  return (
+    <table className="fd-columns" aria-label={t("columns")}>
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="aw-visually-hidden">{t("columnUsed")}</span>
+          </th>
+          <th scope="col">{t("column")}</th>
+          <th scope="col">{t("heading")}</th>
+          <th scope="col">{t("order")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {columns.map((column, index) => (
+          <tr key={column.source} className={column.on ? undefined : "fd-columns__off"}>
+            <td>
+              <input type="checkbox" aria-label={label(column.source)} checked={column.on} onChange={(event) => tick(index, event.target.checked)} />
+            </td>
+            <td aria-hidden="true">{label(column.source)}</td>
+            <td>{column.on && <input className="designer-input" aria-label={t("headingOf", { name: label(column.source) })} value={column.heading} maxLength={100} onChange={(event) => change(index, { heading: event.target.value })} />}</td>
+            <td>
+              {column.on && (
+                <span className="fd-columns__order">
+                  <button type="button" className="designer-button" aria-label={t("moveUp", { name: label(column.source) })} disabled={index === 0} onClick={() => move(index, -1)}>
+                    ↑
+                  </button>
+                  <button type="button" className="designer-button" aria-label={t("moveDown", { name: label(column.source) })} disabled={index >= ticked - 1} onClick={() => move(index, 1)}>
+                    ↓
+                  </button>
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Segment<V extends string>({ label, value, options, onChange }: { label: string; value: V; options: readonly (readonly [V, string])[]; onChange: (value: V) => void }) {
   return (
     <span className="fd-seg" role="group" aria-label={label}>
@@ -424,7 +610,7 @@ function Segment<V extends string>({ label, value, options, onChange }: { label:
 }
 
 /** One delivery: where it goes, the next run, the actions, and the last runs. */
-function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClosed }: { t: T; client: FileDeliveriesClient; id: string; locale: Locale; pollMs: number; onEdit: (delivery: FileDeliveryItem) => void; onChanged: () => void; onClosed: (removed: boolean) => void }) {
+function DeliveryPanel({ t, client, id, locale, pollMs, writeClipboard, baseUrl, onEdit, onChanged, onClosed }: { t: T; client: FileDeliveriesClient; id: string; locale: Locale; pollMs: number; writeClipboard: (text: string) => Promise<void>; baseUrl: string; onEdit: (delivery: FileDeliveryItem) => void; onChanged: () => void; onClosed: (removed: boolean) => void }) {
   const [detail, setDetail] = useState<{ delivery: FileDeliveryItem; runs: FileDeliveryRun[] } | null>(null);
   const [busy, setBusy] = useState<"test" | "run" | null>(null);
   const [failed, setFailed] = useState(false);
@@ -488,6 +674,7 @@ function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClo
 
   const { delivery, runs } = detail;
   const keyChanged = delivery.lastStatus === "failed" && (delivery.lastMessage ?? "").includes("key changed");
+  const upload = delivery.target === "upload";
 
   return (
     <section className="fd-card" aria-label={delivery.name}>
@@ -498,9 +685,19 @@ function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClo
         </button>
       </div>
       <p className="fd-card__meta">
-        {t(kindKey[delivery.kind])} · {delivery.surveyTitle} · {delivery.target === "sftp" ? `SFTP ${delivery.sftpUser ?? ""}@${delivery.sftpHost ?? ""}:${delivery.sftpPort}${delivery.sftpFolder ?? ""}` : delivery.emailTo}
+        {t(kindKey[delivery.kind])} · {delivery.surveyTitle} · {delivery.target === "sftp" ? `SFTP ${delivery.sftpUser ?? ""}@${delivery.sftpHost ?? ""}:${delivery.sftpPort}${delivery.sftpFolder ?? ""}` : upload ? t("targetUpload") : delivery.emailTo}
         <br />
-        {delivery.paused ? t("pausedNote") : `${when(t, delivery.schedule, delivery.dailyAt)}${delivery.nextRunAt === null ? "" : ` · ${t("next", { date: dates.format(new Date(delivery.nextRunAt)) })}`}`}
+        {delivery.paused
+          ? t("pausedNote")
+          : upload
+            ? delivery.lastRunAt === null
+              ? t("byUpload")
+              : (
+                <>
+                  {t("last", { date: dates.format(new Date(delivery.lastRunAt)) })} <Status t={t} status={delivery.lastStatus} /> {delivery.lastMessage ?? ""}
+                </>
+              )
+            : `${when(t, delivery.schedule, delivery.dailyAt)}${delivery.nextRunAt === null ? "" : ` · ${t("next", { date: dates.format(new Date(delivery.nextRunAt)) })}`}`}
         {delivery.hostKey !== null && (
           <>
             <br />
@@ -508,13 +705,18 @@ function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClo
           </>
         )}
       </p>
+      {delivery.kind === "people" && <UploadList t={t} client={client} delivery={delivery} onDone={() => void load().then(onChanged)} />}
       <div className="fd-actions">
-        <button type="button" className="designer-button designer-button--primary" disabled={busy !== null} onClick={() => void start("test")}>
-          {busy === "test" ? t("testing") : delivery.kind === "people" ? t("testPeople") : t("test")}
-        </button>
-        <button type="button" className="designer-button" disabled={busy !== null} onClick={() => void start("run")}>
-          {t("run")}
-        </button>
+        {!upload && (
+          <>
+            <button type="button" className="designer-button designer-button--primary" disabled={busy !== null} onClick={() => void start("test")}>
+              {busy === "test" ? t("testing") : delivery.kind === "people" ? t("testPeople") : t("test")}
+            </button>
+            <button type="button" className="designer-button" disabled={busy !== null} onClick={() => void start("run")}>
+              {t("run")}
+            </button>
+          </>
+        )}
         <button type="button" className="designer-button" onClick={() => void act(() => client.pause(delivery.id, !delivery.paused))}>
           {delivery.paused ? t("resume") : t("pause")}
         </button>
@@ -535,6 +737,7 @@ function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClo
           {t("failed")}
         </p>
       )}
+      {delivery.kind === "people" && <ByApi t={t} id={delivery.id} locale={locale} baseUrl={baseUrl} writeClipboard={writeClipboard} />}
       <h3 className="fd-card__sub">{t("activity")}</h3>
       {runs.length === 0 ? (
         <p className="connection-muted">{t("noRuns")}</p>
@@ -569,5 +772,82 @@ function DeliveryPanel({ t, client, id, locale, pollMs, onEdit, onChanged, onClo
         />
       )}
     </section>
+  );
+}
+
+const uploadProblems: Record<string, DeliveryMessageKey> = {
+  "not-a-list": "uploadNotAList",
+  "file-type": "uploadFileType",
+  "file-too-large": "uploadTooLarge",
+  paused: "uploadPaused",
+  "not-published": "uploadNotPublished",
+};
+
+/** Upload a list… (W70): a list read with the delivery's columns and invited, like one fetched from its folder. */
+function UploadList({ t, client, delivery, onDone }: { t: T; client: FileDeliveriesClient; delivery: FileDeliveryItem; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const send = async (file: File) => {
+    setBusy(true);
+    setResult(null);
+
+    try {
+      const done = await client.uploadList(delivery.id, file);
+      setResult({ ok: done.status === "ok", text: `${file.name}: ${done.message}` });
+      onDone();
+    } catch (error) {
+      const code = error instanceof ApiError ? (error.problem as { code?: string }).code : undefined;
+      setResult({ ok: false, text: t(code !== undefined && code in uploadProblems ? uploadProblems[code]! : "failed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fd-upload">
+      <label className="designer-button designer-button--primary fd-upload__button" aria-disabled={busy || delivery.paused}>
+        {busy ? t("uploading") : t("uploadList")}
+        <input
+          type="file"
+          className="aw-visually-hidden"
+          accept=".csv,.txt,.xlsx"
+          disabled={busy || delivery.paused}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            file !== undefined && void send(file);
+          }}
+        />
+      </label>
+      <span className="fd-upload__hint">{delivery.paused ? t("uploadPaused") : t("uploadHint")}</span>
+      {result !== null && (
+        <p role={result.ok ? "status" : "alert"} className={result.ok ? "fd-upload__ok" : "designer-error"}>
+          {result.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** By API (W70): where the lead system sends its lists. */
+function ByApi({ t, id, locale, baseUrl, writeClipboard }: { t: T; id: string; locale: Locale; baseUrl: string; writeClipboard: (text: string) => Promise<void> }) {
+  const [copied, setCopied] = useState(false);
+  const address = `${baseUrl.replace(/\/$/, "")}/api/v1/file-deliveries/${id}/lists`;
+
+  return (
+    <div className="fd-api">
+      <h3 className="fd-card__sub">{t("byApi")}</h3>
+      <p className="fd-form__note">
+        {t("byApiHint")}{" "}
+        <a href={apiGuideOf(locale)} target="_blank" rel="noreferrer">
+          {t("byApiHow")}
+        </a>
+      </p>
+      <code className="fd-api__address">POST {address}</code>
+      <button type="button" className="designer-button" onClick={() => void writeClipboard(address).then(() => setCopied(true), () => undefined)}>
+        {copied ? t("copied") : t("copyAddress")}
+      </button>
+    </div>
   );
 }

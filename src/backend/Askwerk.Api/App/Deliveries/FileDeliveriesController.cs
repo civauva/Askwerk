@@ -202,6 +202,47 @@ public sealed class FileDeliveriesController(
     [ProducesResponseType<FileDeliveryProblem>(StatusCodes.Status404NotFound)]
     public Task<IActionResult> Run(Guid id, CancellationToken cancellationToken) => StartAsync(id, test: false, cancellationToken);
 
+    /// <summary>
+    /// Uploads a list of people to a Fetch people delivery (AWK-127): read with its columns and invited into its survey,
+    /// exactly like a list fetched from its folder; the run shows in its activity.
+    /// </summary>
+    /// <param name="id">The delivery.</param>
+    /// <param name="file">CSV or Excel, at most 10 MB.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>What it did; 400 file-required, file-too-large, file-type or not-a-list; 403; 404; 409 not-people-in, paused or not-published.</returns>
+    [HttpPost("{id:guid}/lists")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(PeopleUploads.MaxBytes + 64 * 1024)]
+    [ProducesResponseType<PeopleUploadResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<FileDeliveryProblem>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<FileDeliveryProblem>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<FileDeliveryProblem>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<FileDeliveryProblem>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Upload(Guid id, IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await context.FileDeliveries.FirstOrDefaultAsync(row => row.Id == id, cancellationToken) is not { } delivery)
+        {
+            return NotFound(new FileDeliveryProblem("delivery-not-found"));
+        }
+
+        var (result, problem, status) = await PeopleUploads.UploadAsync(context, delivery, file, time.GetUtcNow(), cancellationToken);
+
+        if (result is null)
+        {
+            return StatusCode(status, new FileDeliveryProblem(problem!));
+        }
+
+        await AuditAsync(delivery, "file-delivery.list-uploaded", $"{file!.FileName}: {result.Message}", cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Ok(result);
+    }
+
     /// <summary>Pauses the delivery, or lets it run again.</summary>
     /// <param name="id">The delivery.</param>
     /// <param name="request">Whether it is paused.</param>
@@ -335,7 +376,12 @@ public sealed class FileDeliveriesController(
             request.SftpFolder,
             request.EmailTo,
             request.Schedule ?? "",
-            dailyAt);
+            dailyAt,
+            request.LinksFile,
+            request.LinkColumns,
+            request.Separator,
+            request.HeadingRow ?? true,
+            request.PeopleColumns);
     }
 
     private async Task<List<FileDeliveryView>> ViewsAsync(List<FileDelivery> deliveries, CancellationToken cancellationToken)
@@ -370,7 +416,12 @@ public sealed class FileDeliveriesController(
             row.PausedAt is null ? row.NextRun(now, timeZone) : null,
             row.LastRunAt,
             row.LastStatus,
-            row.LastMessage))];
+            row.LastMessage,
+            row.LinksFile,
+            row.LinkColumns,
+            row.Separator,
+            row.HeadingRow,
+            row.PeopleColumns))];
     }
 
     private async Task<TimeZoneInfo> TimeZoneAsync(CancellationToken cancellationToken) =>
@@ -416,6 +467,11 @@ public sealed class FileDeliveriesController(
 /// <param name="EmailTo">Email address.</param>
 /// <param name="Schedule">hourly, daily or soon.</param>
 /// <param name="DailyAt">HH:mm for daily, in the installation's time zone.</param>
+/// <param name="LinksFile">Personal links: zip (default; the list and a QR code per person) or csv (AWK-111).</param>
+/// <param name="LinkColumns">Personal links as CSV: the columns in order (source and heading); the ZIP list's when empty.</param>
+/// <param name="Separator">Personal links as CSV: ";" (default), "," or a tab.</param>
+/// <param name="HeadingRow">Personal links as CSV: a heading row first (default true).</param>
+/// <param name="PeopleColumns">People in: columns read as set here (header, role, field name), not as guessed from the header (AWK-127).</param>
 public sealed record FileDeliveryRequest(
     string? Name,
     string? Kind,
@@ -433,7 +489,12 @@ public sealed record FileDeliveryRequest(
     string? Secret,
     string? EmailTo,
     string? Schedule,
-    string? DailyAt);
+    string? DailyAt,
+    string? LinksFile = null,
+    IReadOnlyList<LinkColumn>? LinkColumns = null,
+    string? Separator = null,
+    bool? HeadingRow = null,
+    IReadOnlyList<PeopleColumn>? PeopleColumns = null);
 
 /// <summary>Pausing a delivery.</summary>
 /// <param name="Paused">Whether it is paused.</param>
@@ -465,6 +526,11 @@ public sealed record FileDeliveryPauseRequest(bool Paused);
 /// <param name="LastRunAt">The last run (UTC).</param>
 /// <param name="LastStatus">ok, nothing, warning or failed.</param>
 /// <param name="LastMessage">What the last run did.</param>
+/// <param name="LinksFile">Personal links: zip or csv; null for other kinds.</param>
+/// <param name="LinkColumns">Personal links as CSV: the columns in order; empty otherwise.</param>
+/// <param name="Separator">Personal links as CSV: ";", "," or a tab; null otherwise.</param>
+/// <param name="HeadingRow">Personal links as CSV: whether a heading row comes first.</param>
+/// <param name="PeopleColumns">People in: the columns set by hand; every other column is guessed (AWK-127).</param>
 public sealed record FileDeliveryView(
     Guid Id,
     string Name,
@@ -490,7 +556,12 @@ public sealed record FileDeliveryView(
     DateTimeOffset? NextRunAt,
     DateTimeOffset? LastRunAt,
     string? LastStatus,
-    string? LastMessage);
+    string? LastMessage,
+    string? LinksFile,
+    IReadOnlyList<LinkColumn> LinkColumns,
+    string? Separator,
+    bool HeadingRow,
+    IReadOnlyList<PeopleColumn> PeopleColumns);
 
 /// <summary>A run of a delivery.</summary>
 /// <param name="At">When (UTC).</param>

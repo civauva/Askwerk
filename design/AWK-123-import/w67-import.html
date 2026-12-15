@@ -1,0 +1,164 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W67 import from LimeSurvey and Qualtrics</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --ok: #1f7a4d; --warn: #a86200; --bad: #9a2e10; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 24px; color: var(--muted); max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+.row { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+
+.scrim { background: rgba(29,27,25,.28); border-radius: 10px; padding: 34px; display: inline-block; }
+.dialog { width: 640px; background: var(--surface); border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.18); padding: 24px 28px 22px; }
+.dialog h2 { font: 600 20px/1.2 "IBM Plex Sans"; margin: 0 0 18px; display: flex; }
+.dialog h2 span { flex: 1; }
+.dialog h2 i { font-style: normal; color: var(--muted); font-weight: 400; }
+.field { margin: 0 0 16px; }
+.field > b { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.radios { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14.5px; }
+.radios span::before { content: ""; display: inline-block; width: 14px; height: 14px; border: 1.5px solid #8a847c; border-radius: 50%; margin-right: 7px; vertical-align: -2px; }
+.radios span.on::before { border: 4.5px solid var(--signal); }
+.drop { border: 1.5px dashed #b9b2a8; border-radius: 8px; padding: 26px; text-align: center; color: var(--muted); background: #faf9f7; }
+.drop b { color: var(--ink); display: block; font-size: 15.5px; margin-bottom: 4px; }
+.drop u { color: var(--ink); }
+.hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.input { height: 40px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; display: flex; align-items: center; font-size: 15px; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14.5px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.small { height: 30px; padding: 0 11px; font-size: 13px; }
+.btn.off { opacity: .45; }
+
+.file { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.file .ico { width: 34px; height: 40px; border: 1.5px solid #8a847c; border-radius: 4px; font: 600 10px/38px "IBM Plex Mono"; text-align: center; color: var(--muted); flex: none; }
+.file div { flex: 1; min-width: 0; }
+.file b { display: block; }
+.file small { color: var(--muted); font-size: 13px; }
+.counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+.count { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.count b { font: 600 22px/1.1 "IBM Plex Sans"; display: block; }
+.count span { font-size: 13px; color: var(--muted); }
+.count.warn b { color: var(--warn); }
+.count.bad b { color: var(--bad); }
+.lines { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0 0; max-height: 210px; overflow: hidden; }
+.lines div { display: grid; grid-template-columns: 70px 92px 1fr; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.lines div:first-child { border-top: 0; }
+.lines code { font: 500 12.5px/1.5 "IBM Plex Mono"; }
+.tag { font: 600 11px/18px "IBM Plex Mono"; padding: 0 7px; border-radius: 9px; height: 18px; display: inline-block; align-self: start; margin-top: 1px; }
+.tag.s { background: #f6ead6; color: var(--warn); }
+.tag.l { background: #f3e1da; color: var(--bad); }
+.err { border-left: 3px solid var(--bad); background: #fbf2ee; padding: 10px 14px; border-radius: 4px; font-size: 14px; }
+.err b { display: block; }
+
+.app { display: grid; grid-template-columns: 210px 1fr; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.12); width: 1180px; }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 18px 10px; font-size: 14.5px; }
+.side .brand { font: 700 18px/1 "IBM Plex Sans"; color: var(--signal); padding: 0 10px 16px; }
+.side a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.side a.on { background: #efece7; font-weight: 600; }
+.bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { font-size: 15.5px; color: #4a4540; }
+.crumbs b { color: var(--ink); }
+.grow { flex: 1; }
+.tabs { display: flex; gap: 22px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.tabs span { padding: 12px 0; }
+.tabs span.on { font-weight: 600; border-bottom: 2px solid var(--ink); }
+.canvas { padding: 22px 32px 30px; max-width: 860px; }
+.note { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; padding: 14px 16px 10px; margin-bottom: 18px; }
+.note .head { display: flex; align-items: center; gap: 10px; }
+.note .head b { flex: 1; }
+.note ul { margin: 8px 0 4px; padding: 0; list-style: none; font-size: 14px; }
+.note li { padding: 5px 0; border-top: 1px solid #eee9e2; display: flex; gap: 10px; }
+.note li a { color: var(--ink); font-weight: 600; min-width: 46px; }
+.pagecard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin-bottom: 12px; }
+.pagecard .ptitle { font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: #4a4540; margin-bottom: 10px; }
+.q { border: 1px solid #eee9e2; border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 14.5px; }
+.q small { color: var(--muted); font: 500 12px/1 "IBM Plex Mono"; display: block; margin-bottom: 4px; }
+.q.hl { outline: 2px solid var(--warn); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W67 · Import a survey from LimeSurvey or Qualtrics · AWK-123</h1>
+<p class="sheet">New survey gets a fourth start: From a file. Askwerk reads a LimeSurvey .lss or Qualtrics .qsf export, says what it found and what it changed, and makes a draft. The designer keeps the list of things to check until someone closes it. German texts in brackets where the wording matters.</p>
+
+<div class="label"><b>A</b> · New survey → From a file (Aus einer Datei)</div>
+<div class="scrim"><div class="dialog">
+  <h2><span>New survey</span><i>×</i></h2>
+  <div class="field"><b>Start with</b>
+    <div class="radios"><span>Blank</span><span>From a survey kit</span><span>From a sample</span><span class="on">From a file</span></div>
+  </div>
+  <div class="drop"><b>Drop a survey file here</b>or <u>choose a file</u></div>
+  <p class="hint">A LimeSurvey export (.lss) or a Qualtrics export (.qsf), at most 10 MB. Only the questions come along, no answers. (Ein Export aus LimeSurvey (.lss) oder Qualtrics (.qsf), höchstens 10 MB. Nur die Fragen kommen mit, keine Antworten.)</p>
+  <div class="actions"><span class="btn">Cancel</span><span class="btn primary off">Create survey</span></div>
+</div></div>
+
+<div class="label"><b>B</b> · The file is read: what was found and what changed</div>
+<div class="scrim"><div class="dialog">
+  <h2><span>New survey</span><i>×</i></h2>
+  <div class="field"><b>Start with</b>
+    <div class="radios"><span>Blank</span><span>From a survey kit</span><span>From a sample</span><span class="on">From a file</span></div>
+  </div>
+  <div class="file"><span class="ico">LSS</span><div><b>limesurvey_survey_482913.lss</b><small>LimeSurvey 6 · 4 pages · 23 questions · German, English</small></div><span class="btn small">Other file</span></div>
+  <div class="counts">
+    <div class="count"><b>19</b><span>taken over as they were</span></div>
+    <div class="count warn"><b>3</b><span>simplified</span></div>
+    <div class="count bad"><b>1</b><span>left out</span></div>
+  </div>
+  <div class="lines">
+    <div><code>Q7</code><span class="tag s">simplified</span><span>Array (dual scale) became a matrix with its first scale only.</span></div>
+    <div><code>Q12</code><span class="tag s">simplified</span><span>Multiple choice with comments: the comment fields are left out.</span></div>
+    <div><code>Q15</code><span class="tag s">simplified</span><span>Its condition uses an equation; it shows always. Set "Show when" again.</span></div>
+    <div><code>Q21</code><span class="tag l">left out</span><span>Equation (hidden calculation): Askwerk has no equations.</span></div>
+  </div>
+  <div class="field" style="margin-top:16px"><b>Title</b><div class="input">Kundenzufriedenheit 2025</div><p class="hint">Only you and your colleagues see this name. The languages come from the file.</p></div>
+  <div class="actions"><span class="btn">Cancel</span><span class="btn primary">Create survey</span></div>
+</div></div>
+
+<div class="label"><b>C</b> · In the designer: the things to check stay until someone closes them</div>
+<div class="app">
+  <div class="side"><div class="brand">askwerk</div><a class="on">Surveys</a><a>Survey kits</a><a>Themes</a><a>Contacts</a></div>
+  <div>
+    <div class="bar"><span class="crumbs">Surveys › <b>Kundenzufriedenheit 2025</b></span><span class="grow"></span><span class="btn">Preview</span><span class="btn primary">Publish</span></div>
+    <div class="tabs"><span class="on">Questions</span><span>Look</span><span>Messages</span><span>Participants</span><span>Results</span><span>Settings</span></div>
+    <div class="canvas">
+      <div class="note">
+        <div class="head"><b>Imported from LimeSurvey: 4 things to check (Aus LimeSurvey importiert: 4 Dinge zu prüfen)</b><span class="btn small">Done, close</span></div>
+        <ul>
+          <li><a>Q7</a><span>Array (dual scale) became a matrix with its first scale only.</span></li>
+          <li><a>Q12</a><span>Multiple choice with comments: the comment fields are left out.</span></li>
+          <li><a>Q15</a><span>Its condition uses an equation; it shows always. Set "Show when" again.</span></li>
+          <li><a>Q21</a><span>Left out: equation (hidden calculation).</span></li>
+        </ul>
+      </div>
+      <div class="pagecard"><div class="ptitle">Page 3 · Your last visit</div>
+        <div class="q"><small>Q14 · Single choice · required</small>How did you hear about us?</div>
+        <div class="q hl"><small>Q15 · Long text</small>What should we do better?</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>D</b> · Files that cannot be read: nothing is created</div>
+<div class="row">
+  <div class="scrim"><div class="dialog" style="width:520px">
+    <h2><span>New survey</span><i>×</i></h2>
+    <div class="file"><span class="ico">XML</span><div><b>responses_2025.xml</b><small>186 KB</small></div><span class="btn small">Other file</span></div>
+    <div class="err" style="margin-top:12px"><b>This is not a survey export.</b>Export the survey in LimeSurvey (Display/Export → .lss) or in Qualtrics (Tools → Import/Export → Export survey) and try again. (Das ist kein Umfrage-Export.)</div>
+    <div class="actions"><span class="btn">Cancel</span><span class="btn primary off">Create survey</span></div>
+  </div></div>
+  <div style="display:grid;gap:10px;max-width:460px;font-size:14px">
+    <div class="err"><b>The file is damaged.</b>It could not be read to the end. Export it again.</div>
+    <div class="err"><b>The file is bigger than 10 MB.</b>Survey exports are usually much smaller; check that it is the survey, not its answers.</div>
+    <div class="err"><b>This LimeSurvey export is too old.</b>Files from LimeSurvey 3 or newer can be read. Open it in a newer LimeSurvey and export it again.</div>
+    <div class="err"><b>No questions in this file.</b>The survey in it is empty.</div>
+  </div>
+</div>
+</body>
+</html>

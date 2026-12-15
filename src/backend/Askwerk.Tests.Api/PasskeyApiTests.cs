@@ -181,7 +181,7 @@ public sealed class PasskeyApiTests(PostgresServer server)
         await client.DeleteAsync(Url("/api/app/session"), Cancel);
         await SignInWithPasskeyAsync(client, authenticator);
 
-        var verify = await client.GetFromJsonAsync<JsonElement>(Url("/api/app/audit/verify"), Cancel);
+        var verify = await (await client.PostAsync(Url("/api/app/installation/audit/verify"), null, Cancel)).Content.ReadFromJsonAsync<JsonElement>(Cancel);
 
         // instance.initialized, setup.completed, user.created, passkey added, signed in with passkey.
         Assert.Equal(5, verify.GetProperty("entries").GetInt32());

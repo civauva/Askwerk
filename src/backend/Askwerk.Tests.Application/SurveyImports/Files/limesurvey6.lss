@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document>
+ <LimeSurveyDocType>Survey</LimeSurveyDocType>
+ <DBVersion>616</DBVersion>
+ <languages>
+  <language>de</language>
+  <language>en</language>
+ </languages>
+ <answers>
+  <rows>
+   <row><aid>1</aid><qid>1</qid><code>A1</code><sortorder>1</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>2</aid><qid>1</qid><code>A2</code><sortorder>2</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>3</aid><qid>1</qid><code>A3</code><sortorder>3</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>4</aid><qid>5</qid><code>A2</code><sortorder>2</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>5</aid><qid>5</qid><code>A1</code><sortorder>1</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>6</aid><qid>6</qid><code>1</code><sortorder>1</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>7</aid><qid>6</qid><code>2</code><sortorder>2</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>8</aid><qid>6</qid><code>X</code><sortorder>1</sortorder><assessment_value>0</assessment_value><scale_id>1</scale_id></row>
+   <row><aid>9</aid><qid>12</qid><code>R1</code><sortorder>1</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+   <row><aid>10</aid><qid>12</qid><code>R2</code><sortorder>2</sortorder><assessment_value>0</assessment_value><scale_id>0</scale_id></row>
+  </rows>
+ </answers>
+ <answer_l10ns>
+  <rows>
+   <row><id>1</id><aid>1</aid><answer>Sehr gut</answer><language>de</language></row>
+   <row><id>2</id><aid>1</aid><answer>Very good</answer><language>en</language></row>
+   <row><id>3</id><aid>2</aid><answer>Gut</answer><language>de</language></row>
+   <row><id>4</id><aid>2</aid><answer>Good</answer><language>en</language></row>
+   <row><id>5</id><aid>3</aid><answer>Schlecht</answer><language>de</language></row>
+   <row><id>6</id><aid>3</aid><answer>Bad</answer><language>en</language></row>
+   <row><id>7</id><aid>4</aid><answer>Nein</answer><language>de</language></row>
+   <row><id>8</id><aid>4</aid><answer>No</answer><language>en</language></row>
+   <row><id>9</id><aid>5</aid><answer>Ja</answer><language>de</language></row>
+   <row><id>10</id><aid>5</aid><answer>Yes</answer><language>en</language></row>
+   <row><id>11</id><aid>6</aid><answer>Wenig</answer><language>de</language></row>
+   <row><id>12</id><aid>6</aid><answer>Little</answer><language>en</language></row>
+   <row><id>13</id><aid>7</aid><answer>Viel</answer><language>de</language></row>
+   <row><id>14</id><aid>7</aid><answer>Much</answer><language>en</language></row>
+   <row><id>15</id><aid>8</aid><answer>X</answer><language>de</language></row>
+   <row><id>16</id><aid>9</aid><answer>Preis</answer><language>de</language></row>
+   <row><id>17</id><aid>9</aid><answer>Price</answer><language>en</language></row>
+   <row><id>18</id><aid>10</aid><answer>Service</answer><language>de</language></row>
+   <row><id>19</id><aid>10</aid><answer>Service</answer><language>en</language></row>
+  </rows>
+ </answer_l10ns>
+ <groups>
+  <rows>
+   <row><gid>20</gid><sid>482913</sid><group_order>2</group_order><randomization_group/><grelevance>1</grelevance></row>
+   <row><gid>10</gid><sid>482913</sid><group_order>1</group_order><randomization_group/><grelevance/></row>
+  </rows>
+ </groups>
+ <group_l10ns>
+  <rows>
+   <row><id>1</id><gid>10</gid><group_name>Über Sie</group_name><description/><language>de</language></row>
+   <row><id>2</id><gid>10</gid><group_name>About you</group_name><description/><language>en</language></row>
+   <row><id>3</id><gid>20</gid><group_name>Ihr letzter Besuch</group_name><description/><language>de</language></row>
+   <row><id>4</id><gid>20</gid><group_name>Your last visit</group_name><description/><language>en</language></row>
+  </rows>
+ </group_l10ns>
+ <questions>
+  <rows>
+   <row><qid>1</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>10</gid><type>L</type><title>Q1</title><other>Y</other><mandatory>Y</mandatory><question_order>1</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>2</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>10</gid><type>M</type><title>Q2</title><other>N</other><mandatory>N</mandatory><question_order>2</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>3</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>10</gid><type>Y</type><title>Q3</title><other>N</other><mandatory>N</mandatory><question_order>3</question_order><scale_id>0</scale_id><relevance/></row>
+   <row><qid>4</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>10</gid><type>S</type><title>email-address</title><other>N</other><mandatory>N</mandatory><question_order>4</question_order><scale_id>0</scale_id><relevance>Q3 == "Y"</relevance></row>
+   <row><qid>5</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>F</type><title>Q5</title><other>N</other><mandatory>N</mandatory><question_order>1</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>6</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>1</type><title>Q6</title><other>N</other><mandatory>N</mandatory><question_order>2</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>7</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>P</type><title>Q7</title><other>N</other><mandatory>N</mandatory><question_order>3</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>8</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>*</type><title>Q8</title><other>N</other><mandatory>N</mandatory><question_order>4</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>9</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>Q9</title><other>N</other><mandatory>N</mandatory><question_order>5</question_order><scale_id>0</scale_id><relevance>(Q1 == "A1" and Q3 == "Y") or Q5_SQ001 == "A2"</relevance></row>
+   <row><qid>10</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>X</type><title>Q10</title><other>N</other><mandatory>N</mandatory><question_order>6</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>11</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>N</type><title>Q11</title><other>N</other><mandatory>N</mandatory><question_order>7</question_order><scale_id>0</scale_id><relevance>Q1.NAOK == "A2" || Q1.NAOK == "A3"</relevance></row>
+   <row><qid>12</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>R</type><title>Q12</title><other>N</other><mandatory>N</mandatory><question_order>8</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>13</qid><parent_qid>0</parent_qid><sid>482913</sid><gid>20</gid><type>K</type><title>Q13</title><other>N</other><mandatory>N</mandatory><question_order>9</question_order><scale_id>0</scale_id><relevance>1</relevance></row>
+  </rows>
+ </questions>
+ <subquestions>
+  <rows>
+   <row><qid>21</qid><parent_qid>2</parent_qid><sid>482913</sid><gid>10</gid><type>T</type><title>SQ001</title><question_order>1</question_order><scale_id>0</scale_id></row>
+   <row><qid>22</qid><parent_qid>2</parent_qid><sid>482913</sid><gid>10</gid><type>T</type><title>SQ002</title><question_order>2</question_order><scale_id>0</scale_id></row>
+   <row><qid>51</qid><parent_qid>5</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>SQ001</title><question_order>1</question_order><scale_id>0</scale_id></row>
+   <row><qid>52</qid><parent_qid>5</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>SQ002</title><question_order>2</question_order><scale_id>0</scale_id></row>
+   <row><qid>61</qid><parent_qid>6</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>SQ001</title><question_order>1</question_order><scale_id>0</scale_id></row>
+   <row><qid>71</qid><parent_qid>7</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>SQ001</title><question_order>1</question_order><scale_id>0</scale_id></row>
+   <row><qid>131</qid><parent_qid>13</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>ADULTS</title><question_order>1</question_order><scale_id>0</scale_id></row>
+   <row><qid>132</qid><parent_qid>13</parent_qid><sid>482913</sid><gid>20</gid><type>T</type><title>KIDS</title><question_order>2</question_order><scale_id>0</scale_id></row>
+  </rows>
+ </subquestions>
+ <question_l10ns>
+  <rows>
+   <row><id>1</id><qid>1</qid><question>&lt;p&gt;Wie zufrieden sind Sie?&lt;/p&gt;</question><help>Bitte eine Antwort.</help><language>de</language></row>
+   <row><id>2</id><qid>1</qid><question>&lt;p&gt;How satisfied are you?&lt;/p&gt;</question><help>One answer, please.</help><language>en</language></row>
+   <row><id>3</id><qid>2</qid><question>Was nutzen Sie?</question><help/><language>de</language></row>
+   <row><id>4</id><qid>2</qid><question>What do you use?</question><help/><language>en</language></row>
+   <row><id>5</id><qid>3</qid><question>Dürfen wir Sie kontaktieren?</question><help/><language>de</language></row>
+   <row><id>6</id><qid>3</qid><question>May we contact you?</question><help/><language>en</language></row>
+   <row><id>7</id><qid>4</qid><question>Ihre E-Mail-Adresse</question><help/><language>de</language></row>
+   <row><id>8</id><qid>4</qid><question>Your email address</question><help/><language>en</language></row>
+   <row><id>9</id><qid>5</qid><question>Stimmen Sie zu?</question><help/><language>de</language></row>
+   <row><id>10</id><qid>5</qid><question>Do you agree?</question><help/><language>en</language></row>
+   <row><id>11</id><qid>6</qid><question>Wie wichtig und wie zufrieden?</question><help/><language>de</language></row>
+   <row><id>12</id><qid>6</qid><question>How important and how satisfied?</question><help/><language>en</language></row>
+   <row><id>13</id><qid>7</qid><question>Was hat gefehlt?</question><help/><language>de</language></row>
+   <row><id>14</id><qid>7</qid><question>What was missing?</question><help/><language>en</language></row>
+   <row><id>15</id><qid>8</qid><question>{Q1}</question><help/><language>de</language></row>
+   <row><id>16</id><qid>9</qid><question>Was sollen wir besser machen?</question><help/><language>de</language></row>
+   <row><id>17</id><qid>9</qid><question>What should we do better?</question><help/><language>en</language></row>
+   <row><id>18</id><qid>10</qid><question>&lt;p&gt;Danke, {TOKEN:FIRSTNAME}!&lt;br /&gt;Fast geschafft &amp;amp; gleich fertig.&lt;/p&gt;&lt;img src="https://example.org/a.png" /&gt;</question><help/><language>de</language></row>
+   <row><id>19</id><qid>10</qid><question>&lt;p&gt;Thanks, {TOKEN:FIRSTNAME}!&lt;br /&gt;Almost done.&lt;/p&gt;</question><help/><language>en</language></row>
+   <row><id>20</id><qid>11</qid><question>Wie oft im Jahr?</question><help/><language>de</language></row>
+   <row><id>21</id><qid>11</qid><question>How often a year?</question><help/><language>en</language></row>
+   <row><id>22</id><qid>12</qid><question>Was ist Ihnen wichtig?</question><help/><language>de</language></row>
+   <row><id>23</id><qid>12</qid><question>What matters to you?</question><help/><language>en</language></row>
+   <row><id>24</id><qid>13</qid><question>Wie viele Personen?</question><help/><language>de</language></row>
+   <row><id>25</id><qid>13</qid><question>How many people?</question><help/><language>en</language></row>
+   <row><id>26</id><qid>21</qid><question>App</question><language>de</language></row>
+   <row><id>27</id><qid>21</qid><question>App</question><language>en</language></row>
+   <row><id>28</id><qid>22</qid><question>Webseite</question><language>de</language></row>
+   <row><id>29</id><qid>22</qid><question>Website</question><language>en</language></row>
+   <row><id>30</id><qid>51</qid><question>Das Personal war freundlich</question><language>de</language></row>
+   <row><id>31</id><qid>51</qid><question>The staff were friendly</question><language>en</language></row>
+   <row><id>32</id><qid>52</qid><question>Es war sauber</question><language>de</language></row>
+   <row><id>33</id><qid>52</qid><question>It was clean</question><language>en</language></row>
+   <row><id>34</id><qid>61</qid><question>Preis</question><language>de</language></row>
+   <row><id>35</id><qid>61</qid><question>Price</question><language>en</language></row>
+   <row><id>36</id><qid>71</qid><question>Parkplätze</question><language>de</language></row>
+   <row><id>37</id><qid>71</qid><question>Parking</question><language>en</language></row>
+   <row><id>38</id><qid>131</qid><question>Erwachsene</question><language>de</language></row>
+   <row><id>39</id><qid>131</qid><question>Adults</question><language>en</language></row>
+   <row><id>40</id><qid>132</qid><question>Kinder</question><language>de</language></row>
+   <row><id>41</id><qid>132</qid><question>Children</question><language>en</language></row>
+  </rows>
+ </question_l10ns>
+ <question_attributes>
+  <rows>
+   <row><qid>2</qid><attribute>random_order</attribute><value>1</value><language/></row>
+  </rows>
+ </question_attributes>
+ <surveys>
+  <rows>
+   <row><sid>482913</sid><language>de</language><additional_languages>en</additional_languages></row>
+  </rows>
+ </surveys>
+ <surveys_languagesettings>
+  <rows>
+   <row><surveyls_survey_id>482913</surveyls_survey_id><surveyls_language>de</surveyls_language><surveyls_title>Kundenzufriedenheit 2025</surveyls_title><surveyls_welcometext>&lt;p&gt;Willkommen!&lt;/p&gt;</surveyls_welcometext><surveyls_endtext>Vielen Dank.</surveyls_endtext></row>
+   <row><surveyls_survey_id>482913</surveyls_survey_id><surveyls_language>en</surveyls_language><surveyls_title>Customer satisfaction 2025</surveyls_title><surveyls_welcometext>&lt;p&gt;Welcome!&lt;/p&gt;</surveyls_welcometext><surveyls_endtext>Thank you.</surveyls_endtext></row>
+  </rows>
+ </surveys_languagesettings>
+</document>

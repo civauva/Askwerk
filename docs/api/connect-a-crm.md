@@ -55,6 +55,9 @@ To have the CRM's people in Askwerk's address book as well, for invitations from
 `PUT /api/v1/contacts` (scope `contacts:write`). It finds the person by External ID, else email, and is safe to repeat;
 someone who unsubscribed stays unsubscribed. See [Contacts](contacts.md).
 
+A CRM that already writes a CSV of the people to invite can send that file as it is to a Fetch people delivery
+instead; see [Lists of people](people-lists.md).
+
 ```ts
 await askwerk.contacts.put({ email: "lena@example.org", name: "Lena Gruber", externalId: "CRM-10442", groups: ["Key accounts"] });
 ```

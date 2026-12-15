@@ -13,6 +13,7 @@ import { useAutosave } from "./autosave";
 import { useFocusBack } from "./focusBack";
 import { Canvas } from "./Canvas";
 import { Images } from "./images";
+import { ImportNote } from "./ImportNote";
 import type { UploadProblem } from "./uploads";
 import { Inspector } from "./Inspector";
 import { designerMessages, questionTypeNames, type DesignerMessageKey } from "./messages";
@@ -175,6 +176,8 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
   useFocusBack(savingTemplate);
 
   const [notice, setNotice] = useState<string | null>(null);
+  // The things to check after an import (AWK-123, W67 C) stay until someone closes them.
+  const [importNote, setImportNote] = useState(draft.importNote ?? null);
   const w = useMemo(() => workspaceText(locale), [locale]);
   const [summary, setSummary] = useState<SurveySummary | null>(null);
   // The definition as last published from here; edits after it are changes to publish (W17).
@@ -463,7 +466,33 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
         <div className="designer-work">
           <Outline t={t} state={state} dispatch={dispatch} newId={newId} readOnly={readOnly} />
           <Locked locked={readOnly}>
-            <Canvas t={t} typeNames={typeNames} state={state} dispatch={dispatch} newId={newId} grid={grid} onGridChange={setGrid} />
+            <Canvas
+              t={t}
+              typeNames={typeNames}
+              state={state}
+              dispatch={dispatch}
+              newId={newId}
+              grid={grid}
+              onGridChange={setGrid}
+              note={
+                importNote !== null && (
+                  <ImportNote
+                    note={importNote}
+                    locale={locale}
+                    questionIds={new Map(allQuestions(state.definition).map((question) => [question.variable, question.id]))}
+                    onGo={(questionId) => dispatch({ type: "select", questionId })}
+                    onClose={
+                      readOnly || api.closeImportNote === undefined
+                        ? undefined
+                        : () => {
+                            // Gone once stored, so a reload right after does not bring it back.
+                            void api.closeImportNote?.(draft.surveyId).then(() => setImportNote(null), () => setNotice(t("importNoteNotClosed")));
+                          }
+                    }
+                  />
+                )
+              }
+            />
             <Inspector t={t} typeNames={typeNames} state={state} dispatch={dispatch} locale={locale} />
           </Locked>
         </div>

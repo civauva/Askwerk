@@ -25,8 +25,8 @@ test("Administration folds and is remembered, This Askwerk sits at the foot, and
   const side = page.getByRole("complementary", { name: "Navigation" });
   const administration = side.getByRole("button", { name: /^Administration/ });
   await expect(administration).toHaveAttribute("aria-expanded", "false");
-  // This Askwerk folds with Administration and counts in it: 6 places and its 3.
-  await expect(administration).toHaveText(/Administration\s*9/);
+  // This Askwerk folds with Administration and counts in it: 7 places and its 6 (Backups since AWK-108, Audit log since AWK-112, Diagnostics since AWK-119).
+  await expect(administration).toHaveText(/Administration\s*13/);
   await expect(side.getByRole("link", { name: "Members" })).toHaveCount(0);
   const install = side.locator(".shell-install");
   await expect(install).toHaveCount(0);

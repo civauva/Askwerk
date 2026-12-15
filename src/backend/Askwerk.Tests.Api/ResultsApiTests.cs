@@ -2,7 +2,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Askwerk.Api.App.Jobs;
 using Askwerk.Tests.Integration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Askwerk.Tests.Api;
 
@@ -77,6 +79,145 @@ public sealed class ResultsApiTests(PostgresServer server)
         Assert.Equal(new Dictionary<string, int> { ["Search"] = 2, ["Ads"] = 0, ["Other:"] = 1 }, Counts(Question(results, "SOURCE").GetProperty("options")));
         Assert.Equal(new Dictionary<string, int> { ["Yes"] = 1, ["No"] = 1 }, Counts(Question(results, "BEFORE").GetProperty("options")));
         Assert.Equal(["anna@acme.at"], Question(results, "EMAIL").GetProperty("latest").EnumerateArray().Select(text => text.GetProperty("text").GetString()));
+    }
+
+    [Fact]
+    public async Task Overview_SmallSurvey_IsAlwaysCurrent_WithoutAnUpdatedTime()
+    {
+        // AWK-122: the overview is stored, and a survey under 10 000 responses is computed again as soon as it is behind.
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+
+        var first = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 3 } }, page2: null);
+        var second = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        Assert.Equal(3, first.GetProperty("totals").GetProperty("responses").GetInt32());
+        Assert.Equal(4, second.GetProperty("totals").GetProperty("responses").GetInt32());
+        Assert.Equal(JsonValueKind.Null, second.GetProperty("updatedAt").ValueKind);
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM results_summary WHERE survey_id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Overview_LargeSurveyBehind_ShowsTheStoredNumbersWithTheirTime_AndRefreshesInTheBackground()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+        await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        // Pretend the stored overview counts 50 000 responses and was computed five minutes ago; one more arrives.
+        await SurveysApiTests.ScalarAsync(factory, $"UPDATE results_summary SET responses = 50000, computed_at = now() - interval '5 minutes' WHERE survey_id = '{id}'");
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 3 } }, page2: null);
+
+        var behind = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        var queued = await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM job WHERE kind = 'refresh-results' AND done_at IS NULL AND payload::text LIKE '%{id}%'");
+        await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        var queuedOnce = await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM job WHERE kind = 'refresh-results' AND payload::text LIKE '%{id}%'");
+        await factory.Services.GetRequiredService<JobRunner>().RunDueAsync(Cancel);
+        var current = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        Assert.Equal(3, behind.GetProperty("totals").GetProperty("responses").GetInt32());
+        Assert.True(behind.GetProperty("updatedAt").GetDateTimeOffset() < DateTimeOffset.UtcNow.AddMinutes(-4));
+        Assert.Equal((1L, 1L), (queued, queuedOnce));
+        Assert.Equal(4, current.GetProperty("totals").GetProperty("responses").GetInt32());
+        Assert.Equal(JsonValueKind.Null, current.GetProperty("updatedAt").ValueKind);
+    }
+
+    [Fact]
+    public async Task SurveyListAndBar_LargeSurvey_ShowItsStoredNumbers_AndRefreshInTheBackground()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+        await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        // Pretend the stored overview of all responses counts 50 000 and was computed five minutes ago; one more arrives.
+        await SurveysApiTests.ScalarAsync(factory, $"UPDATE results_summary SET responses = 50000, computed_at = now() - interval '5 minutes' WHERE survey_id = '{id}' AND status = 'all'");
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 3 } }, page2: null);
+
+        var list = await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/surveys?cards=true"), Cancel);
+        var card = list.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetString() == id);
+        var bar = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/summary"), Cancel);
+        var queued = await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM job WHERE kind = 'refresh-results' AND done_at IS NULL AND payload::text LIKE '%{id}%'");
+        await factory.Services.GetRequiredService<JobRunner>().RunDueAsync(Cancel);
+        var after = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/summary"), Cancel);
+
+        Assert.Equal((50000, 50000), (card.GetProperty("responses").GetInt32(), bar.GetProperty("responses").GetInt32()));
+        Assert.Equal(2, card.GetProperty("front").GetProperty("answers").GetProperty("complete").GetInt32());
+        Assert.Equal(1L, queued);
+        Assert.Equal(4, after.GetProperty("responses").GetInt32());
+    }
+
+    [Fact]
+    public async Task Overview_AfterAResponseIsWithdrawn_NoLongerCountsIt()
+    {
+        // A removal leaves no newer change behind, so the stored overview is marked as behind (AWK-122).
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en" }, Cancel)).EnsureSuccessStatusCode();
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 3 } }, page2: null);
+        var before = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        (await respondent.DeleteAsync(Url($"/api/app/run/{id}/response"), Cancel)).EnsureSuccessStatusCode();
+        var after = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        Assert.Equal((5, 4), (before.GetProperty("totals").GetProperty("responses").GetInt32(), after.GetProperty("totals").GetProperty("responses").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Responses_TotalIsKept_UntilAResponseArrivesOrIsWithdrawn()
+    {
+        // AWK-122: the list's count is kept while nothing changed; a new response and a removal both count again.
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en" }, Cancel)).EnsureSuccessStatusCode();
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 3 } }, page2: null);
+        async Task<int> TotalAsync() => (await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses"), Cancel)).GetProperty("total").GetInt32();
+
+        var first = await TotalAsync();
+        var again = await TotalAsync();
+        (await respondent.DeleteAsync(Url($"/api/app/run/{id}/response"), Cancel)).EnsureSuccessStatusCode();
+        var afterRemoval = await TotalAsync();
+        await RespondAsync(factory, id, "en", new { q1 = new { number = 1 } }, page2: null);
+
+        Assert.Equal((5, 5, 4, 5), (first, again, afterRemoval, await TotalAsync()));
+    }
+
+    [Fact]
+    public async Task Overview_EachStatusIsKeptReady_TheDefaultCompleteToo()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+
+        var complete = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results?status=complete"), Cancel);
+        var partial = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results?status=partial"), Cancel);
+        await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+
+        Assert.Equal((2, 1), (Question(complete, "SAT").GetProperty("answered").GetInt32(), Question(partial, "SAT").GetProperty("answered").GetInt32()));
+        Assert.Equal(3, complete.GetProperty("totals").GetProperty("responses").GetInt32());
+        Assert.Equal("all,complete,partial", await SurveysApiTests.ScalarAsync(factory, $"SELECT string_agg(status, ',' ORDER BY status) FROM results_summary WHERE survey_id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task Overview_WithAPeriod_IsComputedOnRequest_WithoutAnUpdatedTime()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await AnsweredAsync(factory);
+        using var _ = owner;
+        await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results"), Cancel);
+        await SurveysApiTests.ScalarAsync(factory, $"UPDATE results_summary SET responses = 50000, change_seq = -1 WHERE survey_id = '{id}'");
+
+        var period = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/results?from=2000-01-01T00:00:00Z"), Cancel);
+
+        Assert.Equal(3, Question(period, "SAT").GetProperty("answered").GetInt32());
+        Assert.Equal(JsonValueKind.Null, period.GetProperty("updatedAt").ValueKind);
     }
 
     [Fact]

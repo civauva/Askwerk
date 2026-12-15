@@ -35,8 +35,22 @@ try:
 except AskwerkError as error:
     assert (error.status, error.type) == (404, "https://askwerk.org/problems/survey-not-found"), (error.status, error.type)
 
+# A survey made from Askwerk JSON: created, replaced with If-Match, published and closed (AWK-125).
+definition = askwerk.surveys.definition(survey, version="published")
+copy = askwerk.surveys.create({"title": "Copy by the Python SDK", "definition": definition})
+assert copy["status"] == "draft", copy["status"]
+askwerk.surveys.replace_definition(copy["id"], definition, if_match=copy.get("etag"))
+try:
+    askwerk.surveys.publish(copy["id"], if_match=copy.get("etag"))
+    raise AssertionError("a stale If-Match must raise")
+except AskwerkError as error:
+    assert error.status == 412, error.status
+current = askwerk.surveys.get(copy["id"])
+assert askwerk.surveys.publish(copy["id"], if_match=current.get("etag"))["version"] == 1
+askwerk.surveys.close(copy["id"])
+
 client = Askwerk(base_url, client_id=env["ASKWERK_CLIENT_ID"], client_secret=env["ASKWERK_CLIENT_SECRET"])
-assert len(client.surveys.list()["items"]) == 1
+assert len(client.surveys.list(status="published")["items"]) == 1
 
 assert verify_webhook("whsec_test", env["ASKWERK_SIGNATURE"], env["ASKWERK_SIGNED_BODY"])
 assert not verify_webhook("whsec_test", env["ASKWERK_SIGNATURE"], env["ASKWERK_SIGNED_BODY"] + " ")

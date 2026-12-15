@@ -1065,3 +1065,154 @@
 .auth__actions .auth__button--primary {
   flex: 1;
 }
+
+/* Setup, first screen (W61 B, AWK-108): set up a new Askwerk or restore a backup. */
+.wizard__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 640px;
+}
+
+.wizard__choice {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  cursor: pointer;
+}
+
+.wizard__choice[data-on] {
+  border: 2px solid var(--aw-ink);
+  padding: 15px 17px;
+}
+
+.wizard__choice:has(:focus-visible) {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.wizard__choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wizard__choice b {
+  font: 600 15px/1.3 var(--aw-font);
+}
+
+.wizard__choice small {
+  color: var(--aw-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.wizard__actions--start,
+.restore__actions {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+/* Restore (W61 C, D). */
+.restore__picker {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.restore__choose {
+  justify-self: start;
+}
+
+.restore__file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 640px;
+  padding: 12px 14px;
+  border: 1px dashed var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+}
+
+.restore__name {
+  overflow-wrap: anywhere;
+  font: 500 13px/1.4 var(--aw-font-mono);
+}
+
+.restore__password {
+  max-width: 400px;
+}
+
+.restore__row {
+  display: flex;
+  gap: 8px;
+}
+
+.restore__row .auth__input {
+  flex: 1;
+}
+
+.restore__facts {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 6px 16px;
+  max-width: 640px;
+  margin: 0;
+  font-size: 13.5px;
+}
+
+.restore__facts dt {
+  color: var(--aw-muted);
+}
+
+.restore__facts dd {
+  margin: 0;
+}
+
+.restore__refused {
+  display: grid;
+  gap: 4px;
+  max-width: 640px;
+  padding: 14px 16px;
+  border: 1px solid var(--aw-error);
+  border-left-width: 4px;
+  border-radius: var(--aw-radius-control);
+  background: color-mix(in srgb, var(--aw-error) 8%, var(--aw-surface));
+}
+
+.restore__refused b {
+  font: 600 16px/1.3 var(--aw-font);
+}
+
+.restore__bar {
+  height: 6px;
+  max-width: 400px;
+  border-radius: 3px;
+  background: var(--aw-line);
+  overflow: hidden;
+}
+
+.restore__bar span {
+  display: block;
+  height: 100%;
+  background: var(--aw-signal);
+  transition: width 400ms ease;
+}
+
+@media (width <= 720px) {
+  .wizard__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .restore__facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

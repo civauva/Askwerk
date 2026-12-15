@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "@askwerk/ui/tokens.css";
 import "./styles.css";
-import { createApiKeysClient, createAuthClient, createBridgesClient, createConnectionsClient, createContactsClient, type CreatedCustomer, createDevelopersClient, createDomainsClient, createFileDeliveriesClient, createInstallationClient, createMembersClient, createMessagesClient, createOAuthClientsClient, createOrganisationClient, createParticipantsClient, createPartnerClient, createReleasesClient, createResultsClient, createSignInSettingsClient, createSurveysClient, createThemesClient, createWebhooksClient, type SurveysClient } from "@askwerk/app-client";
+import { createApiKeysClient, createAuditClient, createAuthClient, createBackupsClient, createDiagnosticsClient, createInstallationAuditClient, createRestoreClient, createBridgesClient, createConnectionsClient, createContactsClient, type CreatedCustomer, createDevelopersClient, createDomainsClient, createFileDeliveriesClient, createInstallationClient, createMembersClient, createMessagesClient, createOAuthClientsClient, createOrganisationClient, createParticipantsClient, createPartnerClient, createReleasesClient, createResultsClient, createSignInSettingsClient, createSurveysClient, createThemesClient, createWebhooksClient, type SurveysClient } from "@askwerk/app-client";
 import { pickLocale } from "@askwerk/schema";
 import { beaconTransport, createTelemetry, installGlobalErrorHandlers, observeWebVitals } from "@askwerk/telemetry";
 import { StrictMode, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountApp, type HomeProps } from "./account/AccountApp";
 import { AdministratorsPage, InstallationPage, OrganisationPage, OrganisationsPage } from "./admin/AdminPages";
+import { AuditLogPage } from "./admin/AuditLogPage";
+import { BackupsPage } from "./admin/BackupsPage";
+import { DiagnosticsPage } from "./admin/DiagnosticsPage";
 import { TemplatesPage } from "./admin/TemplatesPage";
 import { AppShell, placeOf } from "./shell/AppShell";
 import { NotFoundPage, SurveyGate } from "./shell/NotFound";
@@ -59,6 +62,10 @@ const apiKeys = createApiKeysClient({ telemetry });
 const developers = createDevelopersClient({ telemetry });
 const organisation = createOrganisationClient({ telemetry });
 const installation = createInstallationClient({ telemetry });
+const backups = createBackupsClient({ telemetry });
+const diagnostics = createDiagnosticsClient({ telemetry });
+const audit = createAuditClient({ telemetry });
+const installationAudit = createInstallationAuditClient({ telemetry });
 // Share → Embed → "Only on these sites" (AWK-13).
 const embedSitesOf = (surveyId: string) => ({ load: () => domains.surveyEmbedding(surveyId), save: (origins: readonly string[]) => domains.setSurveyEmbedding(surveyId, origins) });
 const members = createMembersClient({ telemetry });
@@ -270,6 +277,22 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
     return shell(<AdministratorsPage client={installation} locale={locale} />);
   }
 
+  if (path === "/installation/audit") {
+    return shell(<AuditLogPage client={installationAudit} locale={locale} scope="installation" onNavigate={onNavigate} />);
+  }
+
+  if (path === "/audit") {
+    return shell(<AuditLogPage client={audit} locale={locale} scope="organisation" onNavigate={onNavigate} />);
+  }
+
+  if (path === "/installation/diagnostics") {
+    return shell(<DiagnosticsPage client={diagnostics} locale={locale} />);
+  }
+
+  if (path === "/installation/backups") {
+    return shell(<BackupsPage client={backups} locale={locale} />);
+  }
+
   if (path === "/installation") {
     return shell(<InstallationPage client={installation} locale={locale} />);
   }
@@ -309,7 +332,7 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
   }
 
   if (path === "/contacts") {
-    return shell(<ContactsPage client={contacts} participants={participants} surveys={surveys} locale={locale} canEdit={canEditSurveys(me)} onCount={onContactsCount} saveFile={saveFile} />);
+    return shell(<ContactsPage client={contacts} participants={participants} surveys={surveys} locale={locale} canEdit={canEditSurveys(me)} canErase={["owner", "admin"].includes(me.organisations.find((organisation) => organisation.id === me.currentOrganisationId)?.role ?? "")} onCount={onContactsCount} saveFile={saveFile} />);
   }
 
   if (path === "/connections") {
@@ -317,6 +340,7 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
       <ConnectionsPage
         client={connections}
         fileDeliveries={fileDeliveries}
+        participants={participants}
         bridges={bridges}
         surveys={surveys}
         initialTab={(["files", "bridges"] as const).find((tab) => tab === new URLSearchParams(location.search).get("tab")) ?? "systems"}
@@ -464,6 +488,7 @@ if (import.meta.env.DEV && location.pathname === "/dev/controls") {
         navigate={(path) => history.replaceState(null, "", path)}
         home={Home}
         members={members}
+        restore={createRestoreClient({ telemetry })}
         baseAddress={location.origin}
         timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
       />

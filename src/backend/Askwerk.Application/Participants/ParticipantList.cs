@@ -118,8 +118,8 @@ public static partial class ParticipantList
     public static string Guess(string header)
     {
         ArgumentNullException.ThrowIfNull(header);
-        var cell = header.Trim().ToLowerInvariant().Replace("_", " ", StringComparison.Ordinal);
-        var bare = cell.Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal);
+        var cell = Header(header).Trim().ToLowerInvariant().Replace("_", " ", StringComparison.Ordinal);
+        var bare = cell.Replace(" ", "", StringComparison.Ordinal).Replace("-", "", StringComparison.Ordinal).Replace(".", "", StringComparison.Ordinal);
         bool Is(params string[] names) => names.Contains(cell) || names.Contains(bare);
 
         return Is([.. EmailHeaders, "emailadresse"]) ? "email"
@@ -127,19 +127,42 @@ public static partial class ParticipantList
             : Is("last name", "lastname", "surname", "family name", "nachname", "familienname") ? "lastName"
             : Is(NameHeaders) ? "name"
             : Is(LanguageHeaders) ? "language"
-            : Is("birthdate", "birth date", "date of birth", "dob", "birthday", "geburtsdatum", "geburtstag") ? "birthdate"
+            : Is("birthdate", "birth date", "date of birth", "dob", "birthday", "geburtsdatum", "geburtstag", "gebdatum", "gebdat") ? "birthdate"
             : Is("street", "street and number", "street address", "strasse", "straße", "strasse und hausnummer", "straße und hausnummer") ? "street"
             : Is("zip", "zip code", "zipcode", "postal code", "postcode", "plz", "postleitzahl") ? "zip"
             : Is("city", "town", "ort", "stadt", "wohnort") ? "city"
             : Is("customer id", "customerid", "external customer id", "customer number", "customerno", "customer no", "kundennummer", "kundennr", "kunden id", "kundenid", "externe kundennummer") ? "customerId"
-            : Is("external id", "externalid", "external", "external person id", "person id", "crm id", "crmid", "externe id", "externeid", "personalnummer", "persnr", "personennummer", "employee id") ? "externalId"
+            : Is("external id", "externalid", "external", "external person id", "person id", "crm id", "crmid", "externe id", "externeid", "personalnummer", "persnr", "personnr", "personennummer", "employee id") ? "externalId"
             : Is("token", "link token", "linktoken", "access token") ? "token"
             : "field";
     }
 
-    /// <summary>Rows without the empty ones at the end.</summary>
-    private static List<IReadOnlyList<string>> Trimmed(List<List<string>> rows) =>
-        [.. rows.Select(row => (IReadOnlyList<string>)[.. row.Select(cell => cell.Trim())]).Where(row => row.Any(cell => cell.Length > 0))];
+    /// <summary>
+    /// A column's name (AWK-127): LimeSurvey's participant lists name extra columns "attribute_N &lt;name&gt;"; the
+    /// name in the brackets is what the column holds. Any other header stays as it is.
+    /// </summary>
+    /// <param name="header">The header as the file has it.</param>
+    /// <returns>The name.</returns>
+    public static string Header(string header)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        var attribute = AttributeHeader().Match(header);
+
+        return attribute.Success ? attribute.Groups["name"].Value.Trim() : header;
+    }
+
+    /// <summary>Rows without the empty ones at the end; the header's LimeSurvey attribute names unwrapped (AWK-127).</summary>
+    private static List<IReadOnlyList<string>> Trimmed(List<List<string>> rows)
+    {
+        List<IReadOnlyList<string>> trimmed = [.. rows.Select(row => (IReadOnlyList<string>)[.. row.Select(cell => cell.Trim())]).Where(row => row.Any(cell => cell.Length > 0))];
+
+        if (trimmed.Count > 0)
+        {
+            trimmed[0] = [.. trimmed[0].Select(Header)];
+        }
+
+        return trimmed;
+    }
 
     /// <summary>Whether a text is an email address worth sending to.</summary>
     public static bool IsAddress(string email) => email.Length <= 254 && Address().IsMatch(email);
@@ -175,7 +198,7 @@ public static partial class ParticipantList
     /// <summary>CSV with comma or semicolon (whichever the header uses), quotes as RFC 4180 writes them.</summary>
     private static List<List<string>> ReadCsv(byte[] content)
     {
-        var text = Encoding.UTF8.GetString(content).TrimStart('﻿');
+        var text = Decode(content).TrimStart('﻿');
         var firstLine = text.Split('\n')[0];
         var separator = firstLine.Count(character => character == ';') > firstLine.Count(character => character == ',') ? ';' : ',';
         var rows = new List<List<string>>();
@@ -234,6 +257,26 @@ public static partial class ParticipantList
         return rows;
     }
 
+    /// <summary>
+    /// The file's text (AWK-127): UTF-8 when its bytes are UTF-8, else Windows-1252, which Excel on Windows and many
+    /// older tools write, so umlauts and ß come through.
+    /// </summary>
+    private static string Decode(byte[] content)
+    {
+        try
+        {
+            return StrictUtf8.GetString(content);
+        }
+        catch (DecoderFallbackException)
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+            return Encoding.GetEncoding(1252).GetString(content);
+        }
+    }
+
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
     /// <summary>The first sheet of a workbook: shared strings, inline strings and numbers, by column letter.</summary>
     private static List<List<string>> ReadExcel(byte[] content)
     {
@@ -287,6 +330,9 @@ public static partial class ParticipantList
             return [];
         }
     }
+
+    [GeneratedRegex("^\\s*attribute_\\d+\\s*<(?<name>[^<>]+)>\\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex AttributeHeader();
 
     [GeneratedRegex("^(?<name>[^<>]*)<(?<email>[^<>]+)>$")]
     private static partial Regex NamedAddress();

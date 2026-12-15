@@ -264,7 +264,7 @@ public sealed record DeliveryPayload(Guid DeliveryId);
 /// Tries one delivery: POSTs the event with its signature and 10 seconds to answer. A 2xx delivers it; otherwise it is
 /// tried again after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h, and a webhook failing for 3 days is paused.
 /// </summary>
-public sealed class DeliverWebhookJob(AskwerkDbContext context, IHttpClientFactory clients, ISecretProtector secrets, TimeProvider time) : IJobHandler
+public sealed class DeliverWebhookJob(AskwerkDbContext context, IHttpClientFactory clients, ISecretProtector secrets, TimeProvider time, Askwerk.Api.App.Diagnostics.AskwerkMetrics metrics) : IJobHandler
 {
     /// <summary>The job kind.</summary>
     public const string JobKind = "webhook.deliver";
@@ -313,6 +313,7 @@ public sealed class DeliverWebhookJob(AskwerkDbContext context, IHttpClientFacto
         }
 
         delivery.Took((int)Math.Min(int.MaxValue, watch.ElapsedMilliseconds));
+        metrics.Webhook(status is >= 200 and < 300, watch.Elapsed.TotalMilliseconds, webhook.Url, status);
 
         if (status is >= 200 and < 300)
         {

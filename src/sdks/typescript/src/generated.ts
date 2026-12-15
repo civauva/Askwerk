@@ -50,6 +50,16 @@ export interface LastDeliveryView {
   responseStatus: number | null;
 }
 
+/** What an uploaded list did (AWK-127), as its run says it. */
+export interface PeopleUploadResult {
+  /** ok or warning (some lines not read). */
+  status: string;
+  /** People invited or updated. */
+  people: number;
+  /** What the run says, e.g. 2 people from 1 list. 1 line not read (no name). */
+  message: string;
+}
+
 /** ProblemDetails */
 export interface ProblemDetails {
   /** type */
@@ -99,7 +109,7 @@ export interface PublicContact {
   /** Their groups. */
   groups: string[];
   /** Further fields. */
-  fields: string;
+  fields: Record<string, string>;
   /** They asked for no more invitations; never changed by the API. */
   unsubscribed: boolean;
   /** An invitation to their address was refused. */
@@ -129,9 +139,17 @@ export interface PublicContactRequest {
   /** Their id in the other system; finds them first, also after an address change. */
   externalId?: string | null;
   /** Further fields, e.g. segment; replace the stored ones when sent. */
-  fields?: string | null;
+  fields?: Record<string, string> | null;
   /** Their groups; replace the stored ones when sent. */
   groups?: string[] | null;
+}
+
+/** A survey to create from Askwerk JSON. */
+export interface PublicCreateSurveyRequest {
+  /** Its internal title, at most 200 characters; respondents never see it. */
+  title: string | null;
+  /** Askwerk JSON (askwerk.org/schemas/survey.json). */
+  definition: Record<string, unknown>;
 }
 
 /** An export. */
@@ -252,6 +270,10 @@ export interface PublicParticipant {
   email: string | null;
   /** The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13). */
   externalId: string | null;
+  /** The invited person's fields, as sent with them (API, import or Fetch people); empty when there are none (AWK-110). */
+  fields: Record<string, string>;
+  /** The invited person's External Customer ID: with it, the External ID is unique (AWK-127); null when they have none. */
+  customerId?: string | null;
 }
 
 /** One page of participants. */
@@ -260,6 +282,18 @@ export interface PublicParticipantPage {
   items: PublicParticipant[];
   /** Pass as cursor for the next page; null on the last. */
   nextCursor: string | null;
+}
+
+/** A Fetch people delivery, to upload lists to. */
+export interface PublicPeopleDelivery {
+  /** Its id. */
+  id: string;
+  /** Its name. */
+  name: string;
+  /** The survey people are invited into. */
+  surveyId: string;
+  /** Whether people with an address get an invitation email; otherwise a link only. */
+  sendInvitations: boolean;
 }
 
 /** A person from the other system. */
@@ -273,7 +307,7 @@ export interface PublicPerson {
   /** Their id in the other system; finds them again when the address changes. */
   externalId?: string | null;
   /** Further fields, e.g. department; placeholders in messages. */
-  fields?: string | null;
+  fields?: Record<string, string> | null;
   /** First name; a new person needs it. */
   firstName?: string | null;
   /** Last name; a new person needs it. */
@@ -290,6 +324,14 @@ export interface PublicPerson {
   customerId?: string | null;
   /** A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs. */
   token?: string | null;
+}
+
+/** A published version. */
+export interface PublicPublishedSurvey {
+  /** The version's number: 1, 2, 3 … */
+  version: number;
+  /** Where respondents open it, primary first. */
+  links: string[];
 }
 
 /** A person left out. */
@@ -356,6 +398,8 @@ export interface PublicSurvey {
   versions: PublicSurveyVersion[];
   /** Where respondents open it, primary first; empty before publishing. */
   links: string[];
+  /** The draft's ETag, as in the ETag header: the If-Match for replacing the draft, publishing and closing (AWK-125). */
+  etag?: string | null;
 }
 
 /** A survey in the list. */
@@ -464,6 +508,22 @@ export interface PublicVariable {
   questionText: string;
 }
 
+/** ValidationProblemDetails */
+export interface ValidationProblemDetails {
+  /** type */
+  type?: string | null;
+  /** title */
+  title?: string | null;
+  /** status */
+  status?: number | null;
+  /** detail */
+  detail?: string | null;
+  /** instance */
+  instance?: string | null;
+  /** errors */
+  errors?: Record<string, string[]>;
+}
+
 /** A change to a webhook; what is left out stays. */
 export interface WebhookChange {
   /** A new https URL. */
@@ -528,9 +588,34 @@ export class SurveysApi {
     return this.#t.byCursor((cursor) => this.list({ ...options, cursor }));
   }
 
+  /** Creates a draft survey from Askwerk JSON. Scope surveys:write. The definition follows askwerk.org/schemas/survey.json (also at /api/v1/schemas/survey.json); what GET /surveys/{id}/definition returns can be sent unchanged. With an Idempotency-Key header, the same key within 24 hours gives the same survey. Nothing is published. */
+  create(body: PublicCreateSurveyRequest, options: { idempotencyKey?: string } = {}): Promise<PublicSurvey> {
+    return this.#t.request("POST", `/api/v1/surveys`, { body, idempotencyKey: options.idempotencyKey ?? crypto.randomUUID() }) as Promise<PublicSurvey>;
+  }
+
   /** Reads one survey, with its published versions and links. Scope surveys:read. */
   get(surveyId: string): Promise<PublicSurvey> {
     return this.#t.request("GET", `/api/v1/surveys/${encodeURIComponent(surveyId)}`, {  }) as Promise<PublicSurvey>;
+  }
+
+  /** Exports a survey's definition as Askwerk JSON, the format survey creation takes (AWK-125). Scope surveys:read. The answer names its schema as $schema and can be sent unchanged to create a survey or to replace a draft. The ETag of the draft is the If-Match for replacing it, publishing and closing. */
+  definition(surveyId: string, options: { version?: string } = {}): Promise<Record<string, unknown>> {
+    return this.#t.request("GET", `/api/v1/surveys/${encodeURIComponent(surveyId)}/definition`, { query: { version: options.version } }) as Promise<Record<string, unknown>>;
+  }
+
+  /** Replaces a survey's draft with Askwerk JSON. Scope surveys:write. If-Match must carry the ETag the draft was read with, so no one else's change is overwritten. Published versions never change; publish the draft to make it the next version. */
+  replaceDefinition(surveyId: string, body: Record<string, unknown>, options: { ifMatch?: string } = {}): Promise<void> {
+    return this.#t.request("PUT", `/api/v1/surveys/${encodeURIComponent(surveyId)}/definition`, { body, ifMatch: options.ifMatch }) as Promise<void>;
+  }
+
+  /** Publishes a survey's draft as its next version. Scope surveys:write. The same checks as in the designer run first. With If-Match, only the draft read with that ETag is published. Raises the webhook survey.published. */
+  publish(surveyId: string, options: { ifMatch?: string } = {}): Promise<PublicPublishedSurvey> {
+    return this.#t.request("POST", `/api/v1/surveys/${encodeURIComponent(surveyId)}/publish`, { ifMatch: options.ifMatch }) as Promise<PublicPublishedSurvey>;
+  }
+
+  /** Closes a published survey: it takes no more responses; the results stay. Scope surveys:write. With If-Match, only when the draft still has that ETag. Raises the webhook survey.closed. */
+  close(surveyId: string, options: { ifMatch?: string } = {}): Promise<void> {
+    return this.#t.request("POST", `/api/v1/surveys/${encodeURIComponent(surveyId)}/close`, { ifMatch: options.ifMatch }) as Promise<void>;
   }
 }
 

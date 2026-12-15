@@ -52,7 +52,7 @@ public sealed class StatusAndAuditTests(PostgresServer server)
         using var client = factory.CreateClient();
         await factory.WaitUntilReadyAsync(client);
 
-        var response = await client.GetAsync(new Uri("/api/app/audit/verify", UriKind.Relative), TestContext.Current.CancellationToken);
+        var response = await client.PostAsync(new Uri("/api/app/installation/audit/verify", UriKind.Relative), null, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

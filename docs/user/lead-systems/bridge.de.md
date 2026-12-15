@@ -174,6 +174,7 @@ aus ihrem Namen; ändern Sie, was nicht passt.
 | Abgeschlossen am | wann der Bogen abgeschlossen wurde, in UTC |
 | Sprache, Version der Umfrage, Kurzcode, Titel der Umfrage | des Bogens und seiner Umfrage |
 | External ID, E-Mail | der eingeladenen Person; leer bei anonymen Bögen |
+| Feld · *Name* | eines der Felder, mit denen die Person eingeladen wurde, z. B. ein zweiter Schlüssel, den Ihr System neben der External ID mitgeschickt hat; leer, wenn die Person es nicht hat. Der Editor bietet die Felder der Personen der Umfrage an. |
 | Variable | die Variable der Antwort, z. B. `SOURCE_2` für die zweite Option von `SOURCE` |
 | Fragecode | die Variable der Frage, z. B. `SOURCE`, oder der Code des führenden Systems, wo zugeordnet |
 | Fragetext | die Frage, wie gestellt, in der Hauptsprache der Umfrage |
@@ -243,6 +244,34 @@ response;completed;person;question;value;label
 Ein Bogen wird geschrieben, sobald er **abgeschlossen** ist; angefangene Bögen werden nicht geschrieben. Die Brücke
 merkt sich je Umfrage, wo sie steht: nach einer Pause oder einem Halt macht sie dort weiter.
 
+## Personen aus einer Tabelle holen
+
+Eine Brücke kann auch in die andere Richtung arbeiten: Sie liest Personen aus einer **Tabelle oder Sicht** Ihres
+Leitsystems und lädt sie zu einer Umfrage ein. Sie richten das einmal ein; für den nächsten Versand ändern Sie die Werte
+und drücken **Jetzt ausführen**. Askwerk erzeugt die persönlichen Links; eine [Dateilieferung](files.de.md)
+*Persönliche Links* gibt die Liste weiter, etwa als CSV per E-Mail.
+
+Öffnen Sie die Brücke und wählen Sie **+ Personen holen**:
+
+1. **Von:** die Datenbank und die Tabelle oder Sicht. Nur die Tabellen, die die Brücke gemeldet hat, sind wählbar. Mit
+   einer Sicht bleibt die Auswahl in der Hand des Leitsystems.
+2. **Welche Zeilen:** Bedingungen wie `list_no ist 4, 5`; mehrere Werte werden mit Kommas getrennt, mehrere Bedingungen
+   müssen alle zutreffen. Ohne Bedingung wird jede Zeile geholt; Speichern fragt einmal nach.
+3. **In die Umfrage:** eine Umfrage.
+4. **Wer ist wer:** die Spalte mit der **External ID** (Pflicht; sie findet die Person beim nächsten Lauf wieder), Vor-
+   und Nachname und die E-Mail. Ohne E-Mail wird die Person per Brief eingeladen: Sie bekommt einen Link, nie eine
+   E-Mail. Unter *Mehr* lesen Sie die Sprache und das Token des Links aus Spalten.
+5. **Felder, die mit der Person reisen:** Haken Sie die Spalten an, zum Beispiel `contact_no`. Sie kommen mit jeder
+   Antwort zurück (API, Brücke, Dateien), damit die Antworten über mehr als einen Schlüssel zugeordnet werden können.
+6. **Einladungen:** nur Links (Brief, Druckerei) oder Einladungen per E-Mail an Personen mit E-Mail.
+7. **Wann:** nur mit „Jetzt ausführen“, stündlich oder täglich zu einer Uhrzeit (in der Zeitzone der Organisation).
+
+**Testen** liest die Zeilen und lädt niemanden ein: Es zeigt, wie viele passen, wie viele neu und wie viele schon in der
+Umfrage sind, und die ersten 5 Zeilen, damit Sie die Spalten prüfen können. **Jetzt ausführen** lädt ein. Wer schon in
+der Umfrage ist, behält seinen Link; Name und Felder werden aktualisiert. Wer nicht mehr passt, bleibt eingeladen. Eine
+Zeile, die Askwerk nicht einladen kann, wird mit ihrer Nummer und dem Grund gelistet, etwa „Zeile 17: keine External ID“.
+Ein Lauf liest höchstens 50.000 Zeilen.
+
 ## Beobachten, beheben, zurückgehen
 
 Öffnen Sie eine Zuordnung, um zu sehen, was sie getan hat:
@@ -298,7 +327,13 @@ versucht es erneut, so geht nichts verloren.
 - Die Brücke ist Open Source (Apache-2.0) im Repository von Askwerk, `src/bridge`. Sie nutzt die
   [Public API](../../api/responses.md) (Englisch) mit einem gewöhnlichen API-Schlüssel, der Umfragen und Antworten liest
   und beim Verbinden entsteht, und einige eigene Aufrufe (`/api/v1/bridge/…`: Arbeit, Meldung, Ergebnisse je Bogen,
-  geschrieben, noch einmal).
+  geschrieben, noch einmal, Personen).
+- Personen holen ist eine Zuordnung mit `recipe` `people` und einem Objekt `people`: `table`, `where` (`column`,
+  `values`), `externalId`, `firstName`, `lastName`, `email`, `language`, `token`, `fields` (`column`, `name`), `send`,
+  `schedule` (`manual`, `hourly`, `daily`) und `at`. Die Arbeitsliste nennt `job` (`answers` oder `people`) und
+  `runRequestedAt`, wenn ein Lauf fällig ist; die Brücke schickt die Zeilen in Seiten zu 1.000 an
+  `POST /api/v1/bridge/people`. Dieser Aufruf lädt nur in die Umfrage der Zuordnung ein; der Schlüssel der Brücke
+  braucht also kein Recht, Teilnehmende zu ändern.
 - Die Schritte sind eine gemeinsame Bibliothek (`Askwerk.Bridge.Recipes`): Vorschau in Askwerk und Schreiben der Brücke
   planen einen Bogen mit demselben Code, so zeigt die Vorschau genau, was geschrieben wird. Eine Zuordnung liegt als
   JSON vor: `recipe`, `onChange` (`replace` oder `once`) und `steps`, jeder mit `kind` (`find`, `create`, `update`,

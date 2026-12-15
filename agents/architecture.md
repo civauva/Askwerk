@@ -55,7 +55,7 @@ The default install is two containers: **Askwerk** (one image: API, workers, app
 - `docker compose up -d` with the committed `deploy/docker-compose.yml` and a copied `.env.example` is the whole install. Defaults are production-safe: random secrets generated on first start if absent, PostgreSQL included, files on a volume, local accounts built in, Caddy for TLS unless the operator brings a proxy.
 - First start runs migrations and opens the setup wizard in the browser. Upgrades: pull new images, `docker compose up -d`; migrations run automatically and are always backward-compatible within a major version.
 - `deploy/` also holds a minimal single-container variant for trials (SQLite is NOT supported; PostgreSQL stays the only database) and the Helm chart once it exists.
-- Backup and restore are documented commands (`bin/backup.sh`, `bin/restore.sh`) that cover the database and the files volume (settings live in the database).
+- Backup and restore cover the database and the files volume (settings live in the database). They are done in the app (Backups page; the setup wizard of a fresh install restores) and by `bin/backup.sh` and `bin/restore.sh`, which run the same code inside the container (`dotnet Askwerk.Api.dll backup|restore`), so there is one archive format (AWK-108).
 
 ## App API and Public API (how the GUI and a stranger's system talk to Askwerk)
 Two surfaces, one application. The designer and runner call the App API (`/api/app`); integrators, the SDKs and the MCP server call the Public API (`/api/v1`), which exposes a deliberately chosen subset. Both are thin controllers over the same application handlers, so logic, authorisation and audit are never duplicated. The binding rules (what is public, shape, scopes, versioning, event catalogue) are in `public-api.md`; this section describes how it is built.
@@ -95,7 +95,7 @@ Every setting has a home in the GUI (instance → tenant → workspace → surve
 ## Cross-cutting
 - Observability and audit: OpenTelemetry for logs, metrics and traces on the backend (OTLP to any backend, JSON console logs without one), the own `packages/telemetry` module in the apps forwarding through `/api/app/telemetry`, `/health` endpoints, a Diagnostics screen, and the audit log in PostgreSQL. All of it in `observability.md`.
 - Security: tenant_id on every table with RLS; policy-based authorisation with a resource handler per entity; rate limits per tenant and token; HMAC-signed webhooks; CSP on the runner; uploads checked by type and size.
-- GDPR: anonymity mode per survey, retention policy per tenant, erasure job, DPA template in `/docs`.
+- GDPR (AWK-113, W65): anonymity mode per survey (`survey.anonymity_mode`, locked once a response exists), one retention period per tenant (`tenant.keep_responses_months`, purged nightly at 03:15 by `ResponseRetention` as the job actor `response-retention`), erasure of one person by email or External ID (`api/app/privacy/erase`); the audit log is kept and not subject to retention; DPA template in `/docs`.
 
 ## Test architecture
 Every layer is built test-first (`testing.md` holds the rules); this is where the tests live and how they run.

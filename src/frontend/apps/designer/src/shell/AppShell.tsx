@@ -13,7 +13,7 @@ import { shellMessages, type ShellMessageKey } from "./messages";
 import { BarLocale, BarNavigate, BarSlot } from "./PageBar";
 
 /** A place in the sidebar (AWK-38, W29). */
-export type Place = "surveys" | "templates" | "organisation" | "members" | "contacts" | "connections" | "sign-in" | "look" | "messages" | "domains" | "developers" | "organisations" | "administrators" | "installation" | "customers";
+export type Place = "surveys" | "templates" | "organisation" | "members" | "contacts" | "connections" | "sign-in" | "look" | "messages" | "domains" | "developers" | "organisations" | "administrators" | "installation" | "backups" | "diagnostics" | "audit" | "installationAudit" | "customers";
 
 /** Where each place lives. */
 export const placePaths: Record<Place, string> = {
@@ -31,6 +31,10 @@ export const placePaths: Record<Place, string> = {
   organisations: "/installation/organisations",
   administrators: "/installation/administrators",
   installation: "/installation",
+  backups: "/installation/backups",
+  diagnostics: "/installation/diagnostics",
+  audit: "/audit",
+  installationAudit: "/installation/audit",
   customers: "/customers",
 };
 
@@ -87,8 +91,8 @@ export function useRememberedOpen(key: string, fallback: boolean, given?: Prefer
 }
 
 /** The places in Administration, folded by default (W50). */
-const administrationPlaces: ReadonlySet<Place> = new Set<Place>(["organisation", "members", "connections", "sign-in", "domains", "developers"]);
-const installationPlaces: ReadonlySet<Place> = new Set<Place>(["organisations", "administrators", "installation"]);
+const administrationPlaces: ReadonlySet<Place> = new Set<Place>(["organisation", "members", "connections", "sign-in", "domains", "developers", "audit"]);
+const installationPlaces: ReadonlySet<Place> = new Set<Place>(["organisations", "administrators", "installation", "backups", "diagnostics", "installationAudit"]);
 
 /** Inside a kit (W32, W49c) the way back leads to Survey kits; the screen says when it shows one. */
 const ShellTemplate = createContext<(on: boolean) => void>(() => undefined);
@@ -127,6 +131,9 @@ const icons = {
   organisations: icon(<><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></>),
   administrators: icon(<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" />),
   installation: icon(<path d="M3 12h4l3-8 4 16 3-8h4" />),
+  audit: icon(<path d="M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17h7" />),
+  backups: icon(<><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>),
+  diagnostics: icon(<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5" />),
   back: icon(<path d="M15 5l-7 7 7 7" />),
 };
 
@@ -253,6 +260,7 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
     ...(current?.role === "owner" ? [{ place: "sign-in", label: "signIn", icon: icons.signIn } as Item] : []),
     ...(manager ? [{ place: "domains", label: "domains", icon: icons.domains } as Item] : []),
     { place: "developers", label: "developers", icon: icons.developers },
+    ...(manager ? [{ place: "audit", label: "auditLog", icon: icons.audit } as Item] : []),
   ];
   // This Askwerk is for installation administrators; it sits at the sidebar's foot when there is room (W50).
   const installation: Item[] =
@@ -261,6 +269,9 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
           { place: "organisations", label: "organisations", icon: icons.organisations },
           { place: "administrators", label: "administrators", icon: icons.administrators },
           { place: "installation", label: "installation", icon: icons.installation },
+          { place: "backups", label: "backups", icon: icons.backups },
+          { place: "diagnostics", label: "diagnostics", icon: icons.diagnostics },
+          { place: "installationAudit", label: "auditLog", icon: icons.audit },
         ]
       : [];
 

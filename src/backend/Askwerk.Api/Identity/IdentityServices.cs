@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Askwerk.Api.Identity;
@@ -122,9 +123,19 @@ public static class IdentityServices
             }
         });
 
+        // Every endpoint needs a fully signed-in person unless it says otherwise (AWK-109): one without an attribute is
+        // closed, not open. Anonymous endpoints carry [AllowAnonymous]; a test lists them (AnonymousEndpointsTests).
+        // A request that matched no endpoint is a built file of the app or a 404, so the fallback lets it through.
+        var signedIn = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(context => !context.User.HasClaim(claim => claim.Type == Sessions.PendingClaim)).Build();
         services.AddAuthorizationBuilder()
-            .AddPolicy(Sessions.SignedIn, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.HasClaim(claim => claim.Type == Sessions.PendingClaim)))
-            .AddPolicy(Sessions.SignedInPendingAllowed, policy => policy.RequireAuthenticatedUser());
+            .AddPolicy(Sessions.SignedIn, signedIn)
+            .AddPolicy(Sessions.SignedInPendingAllowed, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(Sessions.OrganisationOwner, policy => policy.Combine(signedIn).AddRequirements(new OrganisationOwnerRequirement()))
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
+                .RequireAssertion(context => (context.Resource as HttpContext)?.GetEndpoint() is null
+                    || (context.User.Identity?.IsAuthenticated == true && !context.User.HasClaim(claim => claim.Type == Sessions.PendingClaim)))
+                .Build());
+        services.AddScoped<IAuthorizationHandler, OrganisationOwnerHandler>();
 
         services.AddScoped<DbSessionContext>();
         services.AddScoped<IDataScope, DbDataScope>();
@@ -144,7 +155,8 @@ public static class IdentityServices
         services.AddScoped<AccountAudit>();
         services.AddScoped<ISecretProtector, DataProtectionSecrets>();
         services.AddScoped<EmailSettingsProvider>();
-        services.AddSingleton<Askwerk.Application.Email.IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<Askwerk.Application.Email.IEmailSender>(provider => new Askwerk.Api.App.Diagnostics.CountedEmailSender(provider.GetRequiredService<SmtpEmailSender>(), provider.GetRequiredService<Askwerk.Api.App.Diagnostics.AskwerkMetrics>()));
         services.AddScoped<CompleteSetupHandler>();
         services.AddExceptionHandler<DomainValidationExceptionHandler>();
 
@@ -185,5 +197,26 @@ public sealed class DomainValidationExceptionHandler(IProblemDetailsService prob
         problem.Extensions["traceId"] = Activity.Current?.TraceId.ToHexString();
 
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception });
+    }
+}
+
+/// <summary>Owner of the session's organisation (policy <see cref="Sessions.OrganisationOwner"/>).</summary>
+public sealed class OrganisationOwnerRequirement : IAuthorizationRequirement;
+
+/// <summary>Grants <see cref="OrganisationOwnerRequirement"/> when the person owns the session's organisation.</summary>
+/// <param name="services">The request's services: the database is resolved only when the policy runs, because every
+/// authorization creates every handler, also while the database is not ready.</param>
+public sealed class OrganisationOwnerHandler(IServiceProvider services) : AuthorizationHandler<OrganisationOwnerRequirement>
+{
+    /// <inheritdoc />
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, OrganisationOwnerRequirement requirement)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (context.User.TenantId() is { } tenantId && context.User.UserId() is { } userId
+            && await services.GetRequiredService<AskwerkDbContext>().Memberships.AnyAsync(row => row.TenantId == tenantId && row.UserId == userId && row.Role == TenantRole.Owner))
+        {
+            context.Succeed(requirement);
+        }
     }
 }

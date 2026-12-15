@@ -51,6 +51,7 @@ describe("AppShell: the sidebar (AWK-38, W29)", () => {
       "Sign-in",
       "Domains",
       "Developers & API",
+      "Audit log",
     ]);
     expect(side.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Library", "Administration"]);
     expect(side.getByRole("link", { name: "Themes" }).getAttribute("href")).toBe("/look");
@@ -161,7 +162,7 @@ describe("AppShell: one view for everyone, Administration folds, This Askwerk at
   it("folds Administration for someone who never opened it, with the count of its places, and keeps the daily places open", () => {
     const { side } = shown();
 
-    const administration = side.getByRole("button", { name: "Administration 6" });
+    const administration = side.getByRole("button", { name: "Administration 7" });
 
     expect(administration.getAttribute("aria-expanded")).toBe("false");
     expect(side.queryByRole("link", { name: "Members" })).toBeNull();
@@ -194,7 +195,7 @@ describe("AppShell: one view for everyone, Administration folds, This Askwerk at
   it("folds This Askwerk with Administration: hidden and counted while folded, at the foot while open (W50 follow-up)", () => {
     const { side } = shown({ me: { ...anna, installationAdmin: true } });
 
-    expect(side.getByRole("button", { name: "Administration 9" }).getAttribute("aria-expanded")).toBe("false");
+    expect(side.getByRole("button", { name: "Administration 13" }).getAttribute("aria-expanded")).toBe("false");
     expect(side.queryByRole("heading", { name: "This Askwerk" })).toBeNull();
     expect(side.queryByRole("link", { name: "Organisations" })).toBeNull();
 
@@ -202,8 +203,8 @@ describe("AppShell: one view for everyone, Administration folds, This Askwerk at
 
     expect(side.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "askwerk", "Surveys", "Contacts", "Survey kits", "Themes", "Messages",
-      "Organisation", "Members", "Connections", "Sign-in", "Domains", "Developers & API",
-      "Organisations", "Administrators", "Installation",
+      "Organisation", "Members", "Connections", "Sign-in", "Domains", "Developers & API", "Audit log",
+      "Organisations", "Administrators", "Installation", "Backups", "Diagnostics", "Audit log",
     ]);
     expect(side.getByRole("heading", { name: "This Askwerk" }).closest(".shell-install")).toBeTruthy();
     cleanup();

@@ -85,6 +85,22 @@ public sealed partial class BridgeEngine(AskwerkClient askwerk, BridgeOptions op
 
         foreach (var mapping in work.Mappings.OrderBy(row => row.TestRequestedAt is null))
         {
+            // Fetch people runs only when asked: a test, Run now or the schedule.
+            if (mapping.Job == WorkJobs.People)
+            {
+                if (mapping.TestRequestedAt is not null)
+                {
+                    await askwerk.ResultAsync(await PeopleAsync(mapping, test: true, cancellationToken), cancellationToken);
+                }
+
+                if (mapping.RunRequestedAt is not null && !mapping.Paused)
+                {
+                    await askwerk.ResultAsync(await PeopleAsync(mapping, test: false, cancellationToken), cancellationToken);
+                }
+
+                continue;
+            }
+
             if (mapping.TestRequestedAt is not null)
             {
                 await askwerk.ResultAsync(await RunAsync(mapping, Mode.Test, cancellationToken), cancellationToken);

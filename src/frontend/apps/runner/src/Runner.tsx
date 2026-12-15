@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./runner.css";
 import "./runner-motion.css";
-import { ApiError, type AnswerValue, type Answers, type RunClient, type RunResponse } from "@askwerk/app-client";
+import { ApiError, type AnswerValue, type Answers, type RunClient, type RunResponse, type RunSurvey } from "@askwerk/app-client";
 import { contactQuestionIds, createTranslator, privacyAgreedCode, privacyNoticeOf, route, surveyMinutes, surveyQuestions, type Question, type SurveyDefinition, type ThemeTokens, type TranslatedText } from "@askwerk/schema";
 import { hostLookVariables, type HostLook, LanguageMenu } from "@askwerk/ui";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
@@ -148,11 +148,12 @@ function RunnerScreens(props: Omit<RunnerProps, "preview">) {
 
 function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLook, personal = false, play, onTheme }: Omit<RunnerProps, "preview"> & { onTheme: (theme: ThemeTokens | undefined, own?: SurveyDefinition["headerImage"], host?: HostLook | null) => void }) {
   const preview = liveLook === true;
-  const [definition, setDefinition] = useState<SurveyDefinition | null>(null);
-  const [organisation, setOrganisation] = useState("");
-  // Collecting settings (W24): whether a browser that finished may answer again, and the time zone dates are shown in.
-  const [oneResponsePerPerson, setOneResponsePerPerson] = useState(true);
-  const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
+  // The survey as opened: its definition, organisation and collecting settings (W24: whether a browser that finished may answer
+  // again, the time zone dates are shown in; W65: anonymous). One state, to keep the runner within its budget.
+  const [info, setInfo] = useState<RunSurvey<SurveyDefinition>["survey"]>();
+  const definition = info?.definition ?? null;
+  const organisation = info?.organisation ?? "";
+  const timeZone = info?.timeZone;
   const [language, setLanguage] = useState(initialLocale);
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
   const [values, setValues] = useState<Record<string, AnswerValue>>({});
@@ -204,10 +205,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
       if (preview && window.parent !== window) {
         window.parent.postMessage({ type: "askwerk:preview-ready" }, window.location.origin);
       }
-      setDefinition(survey);
-      setOrganisation(opened.survey.organisation);
-      setOneResponsePerPerson(opened.survey.oneResponsePerPerson !== false);
-      setTimeZone(opened.survey.timeZone);
+      setInfo(opened.survey);
       setLanguage((current) => opened.response?.language ?? (survey.languages.includes(current) ? current : survey.defaultLanguage));
 
       const fromEmail = initialAnswer === undefined ? undefined : answerFromEmail(survey, initialAnswer);
@@ -695,7 +693,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
             <ThankYou />
             <EndText text={textOf(survey.endPage?.text, language, survey) || t("endDefault")} />
             <p className="run-muted">{t("endClose")}</p>
-            {!oneResponsePerPerson && (
+            {info?.oneResponsePerPerson === false && (
               <button type="button" className="run-button" onClick={answerAgain}>
                 {t("answerAgain")}
               </button>
@@ -724,7 +722,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
             photo={look?.photo}
             count={count}
             minutes={minutes}
-            anonymous={!personal && !asksWhoTheyAre}
+            anonymous={(info?.anonymous === true || !personal) && !asksWhoTheyAre}
             onStart={() => void start()}
           />
         </Frame>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document>
+ <LimeSurveyDocType>Survey</LimeSurveyDocType>
+ <DBVersion>359</DBVersion>
+ <languages>
+  <language>de-informal</language>
+ </languages>
+ <answers>
+  <rows>
+   <row><qid>2</qid><code>B</code><answer>Bus</answer><sortorder>2</sortorder><language>de-informal</language><scale_id>0</scale_id></row>
+   <row><qid>2</qid><code>A</code><answer>Auto</answer><sortorder>1</sortorder><language>de-informal</language><scale_id>0</scale_id></row>
+  </rows>
+ </answers>
+ <groups>
+  <rows>
+   <row><gid>1</gid><sid>11</sid><group_name>Anreise</group_name><group_order>0</group_order><description/><language>de-informal</language><grelevance/></row>
+  </rows>
+ </groups>
+ <questions>
+  <rows>
+   <row><qid>1</qid><parent_qid>0</parent_qid><sid>11</sid><gid>1</gid><type>5</type><title>q1</title><question>Wie war deine Anreise?</question><help/><other>N</other><mandatory>Y</mandatory><question_order>0</question_order><language>de-informal</language><scale_id>0</scale_id><relevance>1</relevance></row>
+   <row><qid>2</qid><parent_qid>0</parent_qid><sid>11</sid><gid>1</gid><type>!</type><title>2nd</title><question>Womit bist du gekommen?</question><help/><other>N</other><mandatory>N</mandatory><question_order>1</question_order><language>de-informal</language><scale_id>0</scale_id><relevance>1</relevance></row>
+  </rows>
+ </questions>
+ <surveys>
+  <rows>
+   <row><sid>11</sid><language>de-informal</language><additional_languages/></row>
+  </rows>
+ </surveys>
+ <surveys_languagesettings>
+  <rows>
+   <row><surveyls_survey_id>11</surveyls_survey_id><surveyls_language>de-informal</surveyls_language><surveyls_title>Anreise</surveyls_title><surveyls_welcometext/><surveyls_endtext/></row>
+  </rows>
+ </surveys_languagesettings>
+</document>

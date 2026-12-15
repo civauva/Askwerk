@@ -137,6 +137,19 @@ describe("Results: the privacy notice (AWK-101)", () => {
 });
 
 describe("Results (AWK-24, W11): overview per question", () => {
+  it("says when a large survey's numbers were computed, in both languages (AWK-122, W68)", async () => {
+    const client = new FakeResultsClient();
+    client.answer = { ...results, updatedAt: "2026-12-10T12:41:00Z" };
+    await shown(client);
+    expect(screen.getByText("2 complete · 1 partial · median 4 min · Updated 12:41")).toBeTruthy();
+    cleanup();
+
+    const german = new FakeResultsClient();
+    german.answer = { ...results, updatedAt: "2026-12-10T12:41:00Z" };
+    await shown(german, "de");
+    expect(screen.getByText("2 vollständig · 1 begonnen · Median 4 Min. · Aktualisiert 12:41")).toBeTruthy();
+  });
+
   it("shows the totals and a summary card per question, in the survey's order", async () => {
     const { container } = await shown();
 

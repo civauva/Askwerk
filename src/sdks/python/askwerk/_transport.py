@@ -37,7 +37,7 @@ class Transport:
         self._timeout = timeout
         self._token: tuple[str, float] | None = None
 
-    def request(self, method: str, path: str, *, query: dict[str, Any] | None = None, body: Any = None, idempotency_key: str | None = None, binary: bool = False) -> Any:
+    def request(self, method: str, path: str, *, query: dict[str, Any] | None = None, body: Any = None, idempotency_key: str | None = None, if_match: str | None = None, binary: bool = False) -> Any:
         url = self._base + path
         params = {name: _text(value) for name, value in (query or {}).items() if value is not None}
         if params:
@@ -50,6 +50,8 @@ class Transport:
                 headers["Content-Type"] = "application/json"
             if idempotency_key is not None:
                 headers["Idempotency-Key"] = idempotency_key
+            if if_match is not None:
+                headers["If-Match"] = if_match
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=self._timeout) as response:
                     content = response.read()

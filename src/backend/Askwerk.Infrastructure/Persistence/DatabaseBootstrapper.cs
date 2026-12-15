@@ -32,11 +32,37 @@ public static class DatabaseBootstrapper
             await context.Database.MigrateAsync(cancellationToken);
         }
 
+        return AppConnection(ownerConnectionString, password);
+    }
+
+    /// <summary>
+    /// The app's connection pool when ASKWERK_DB does not set one (AWK-122). PostgreSQL allows 100 connections by
+    /// default and keeps a few for superusers; Npgsql's own default of 100 let a burst of requests take them all, and
+    /// the next ones failed. With 50, requests beyond it wait for a free connection, and backups, migrations and
+    /// admin tools still get in.
+    /// </summary>
+    public const int DefaultMaxPoolSize = 50;
+
+    /// <summary>The connection string for the app role: the owner's, with the app role's name and password.</summary>
+    /// <param name="ownerConnectionString">ASKWERK_DB.</param>
+    /// <param name="password">The app role's password.</param>
+    /// <returns>The app connection string; Maximum Pool Size is <see cref="DefaultMaxPoolSize"/> unless ASKWERK_DB sets it.</returns>
+    public static string AppConnection(string ownerConnectionString, string password)
+    {
         var app = new NpgsqlConnectionStringBuilder(ownerConnectionString)
         {
             Username = AppRole,
             Password = password,
         };
+
+        // Npgsql's builder reports every known setting as present, so read the keys that were written.
+        var written = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = ownerConnectionString }.Keys.Cast<string>()
+            .Select(key => key.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant());
+
+        if (!written.Any(key => key is "MAXIMUMPOOLSIZE" or "MAXPOOLSIZE"))
+        {
+            app.MaxPoolSize = DefaultMaxPoolSize;
+        }
 
         return app.ConnectionString;
     }

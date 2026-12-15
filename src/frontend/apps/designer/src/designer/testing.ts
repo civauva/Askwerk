@@ -185,6 +185,13 @@ export class FakeDesignerApi implements DesignerApi {
     return Promise.resolve();
   }
 
+  readonly importNotesClosed: string[] = [];
+
+  closeImportNote(surveyId: string): Promise<void> {
+    this.importNotesClosed.push(surveyId);
+    return Promise.resolve();
+  }
+
   loadDraft(): Promise<SurveyDraft> {
     return settle(this.draft);
   }

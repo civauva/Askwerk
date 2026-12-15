@@ -8,6 +8,7 @@ namespace Askwerk.Api.App.Status;
 /// <summary>What the placeholder page shows: version and whether the database is ready (App API).</summary>
 [ApiController]
 [Route("api/app/status")]
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 [ApiExplorerSettings(GroupName = "app")]
 public sealed class StatusController(AskwerkSettings settings, DatabaseState state, IConfiguration configuration) : ControllerBase
 {

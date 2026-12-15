@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W63 Personal links as CSV with chosen columns</title>
+<link rel="stylesheet" href="../sketch.css">
+<style>
+body { width: 1380px; }
+.seg { display: inline-flex; border: 1px solid #999; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.seg span { padding: 3px 10px; font-size: 12px; border-right: 1px solid #ccc; background: #fff; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #555; color: #fff; }
+.sel { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 150px; font-size: 12px; }
+.sel::after { content: " ▾"; float: right; color: #666; }
+.in { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 140px; font-size: 12px; }
+.group { border-top: 1px solid #ddd; padding: 10px 0 8px; }
+.group h4 { margin: 0 0 6px; font-size: 13px; }
+.hint { color: #666; font-size: 11.5px; margin: 2px 0 4px; }
+.colgrid { display: grid; grid-template-columns: 22px 190px 170px 60px; gap: 6px 8px; align-items: center; font-size: 12px; }
+.colgrid .h { font: 600 10.5px/1.3 "Segoe UI"; text-transform: uppercase; color: #666; }
+.box1 { display: inline-block; width: 13px; height: 13px; border: 1px solid #555; border-radius: 2px; background: #fff; text-align: center; font: 700 10px/12px "Segoe UI"; }
+.off { color: #999; }
+.arrows { color: #555; letter-spacing: 4px; }
+.new { outline: 2px dashed #555; outline-offset: 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>W63 · Personal links as a CSV with the columns you choose (AWK-111)</h1>
+<p class="lead">In <b>Connections → File deliveries</b>, the <b>Personal links</b> kind gets a second file type: a plain CSV instead of the ZIP with QR codes, with the columns chosen, ordered and named once, so the lead system or the print shop can read it without changes. The dashed parts are new; everything else is the form as it is.</p>
+
+<div class="grid2" style="grid-template-columns: 640px 1fr">
+  <div class="box">
+    <h2>New file delivery · Personal links</h2>
+    <div class="group" style="border-top:0">
+      <div class="label">What</div>
+      <span class="seg"><span>Answers</span><span class="on">Personal links</span><span>Fetch people</span></span>
+      <div style="margin-top:8px"><span class="label">Survey</span><br><span class="sel" style="min-width:260px">Donor survey 2026</span></div>
+    </div>
+
+    <div class="group new">
+      <h4>File</h4>
+      <span class="seg"><span>ZIP with QR codes</span><span class="on">CSV</span></span>
+      <p class="hint">ZIP: links.csv and one QR code per person, as today. CSV: one file with the columns below.</p>
+      <div class="colgrid" style="margin-top:8px">
+        <span></span><span class="h">Column</span><span class="h">Heading in the file</span><span class="h">Order</span>
+        <span class="box1">✓</span><span>External ID</span><span class="in">person_no</span><span class="arrows">↑↓</span>
+        <span class="box1">✓</span><span>Field · client_no</span><span class="in">client_no</span><span class="arrows">↑↓</span>
+        <span class="box1">✓</span><span>Field · contact_no</span><span class="in">contact_no</span><span class="arrows">↑↓</span>
+        <span class="box1">✓</span><span>Link</span><span class="in">survey_url</span><span class="arrows">↑↓</span>
+        <span class="box1">✓</span><span>Token</span><span class="in">access_code</span><span class="arrows">↑↓</span>
+        <span class="box1"></span><span class="off">First name</span><span></span><span></span>
+        <span class="box1"></span><span class="off">Last name</span><span></span><span></span>
+        <span class="box1"></span><span class="off">Email</span><span></span><span></span>
+        <span class="box1"></span><span class="off">Language</span><span></span><span></span>
+      </div>
+      <p class="hint">Fields are the ones the survey's people have. Starts with External ID, name, email and link ticked, as the ZIP's list has today.</p>
+      <p class="muted" style="margin:6px 0 0">More: separator <span class="seg"><span class="on">; (Excel)</span><span>,</span><span>Tab</span></span> · <span class="box1">✓</span> heading row</p>
+    </div>
+
+    <div class="group">
+      <div class="label">Where</div>
+      <span class="seg"><span>SFTP</span><span class="on">Email</span></span>
+      <div style="margin-top:6px">To <span class="in" style="min-width:260px">mailing@example.org</span></div>
+    </div>
+
+    <div class="group">
+      <div class="label">When</div>
+      <span class="seg"><span>Every hour</span><span>Every day at</span><span class="on">Soon after something new</span></span>
+      <p class="hint">Askwerk looks every 5 minutes. Each file has only the people added since the last one.</p>
+    </div>
+    <div><span class="btn primary">Save</span> <span class="btn">Cancel</span></div>
+  </div>
+
+  <div>
+    <div class="box">
+      <h2>The file</h2>
+      <p class="muted" style="margin:0 0 4px"><code>donor-survey-2026-links-2026-12-09-1405.csv</code> · UTF-8</p>
+      <pre>person_no;client_no;contact_no;survey_url;access_code
+100482;3;880112;https://surveys.example.org/s/DS26?t=AX-2026-100482;AX-2026-100482
+100517;3;880113;https://surveys.example.org/s/DS26?t=K7Q2-M9TD;K7Q2-M9TD
+100533;3;880114;https://surveys.example.org/s/DS26?t=P4WX-3HNA;P4WX-3HNA</pre>
+      <p class="hint">Token: the code in the link, for letters that print it next to a short address.</p>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h2>The email</h2>
+      <div class="row"><span>Subject</span><span>Donor survey 2026: 410 personal links</span></div>
+      <div class="row"><span>Attachment</span><span>donor-survey-2026-links-2026-12-09-1405.csv</span></div>
+    </div>
+    <div class="box" style="margin-top:18px">
+      <h2>German texts</h2>
+      <p class="muted" style="margin:0">Datei: ZIP mit QR-Codes | CSV · Spalte · Überschrift in der Datei · Reihenfolge · External ID · Feld · client_no · Link · Token · Vorname · Nachname · E-Mail · Sprache · Mehr: Trennzeichen ; (Excel) | , | Tab · Überschriftenzeile · Jede Datei hat nur die Personen, die seit der letzten dazugekommen sind.</p>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <p class="open">Open for Dražan</p>
+  <p>1. Separator default ";" (opens directly in a German Excel), or ","?</p>
+  <p>2. Email has no size limit in Askwerk today; a list of 10,000 people is about 1 MB. Add a limit (and point to SFTP above it), or leave it?</p>
+</div>
+</body>
+</html>

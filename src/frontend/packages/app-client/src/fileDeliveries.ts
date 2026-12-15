@@ -4,12 +4,31 @@ import { createRequest, type AppClientOptions } from "./client";
 /** What a file delivery moves (W49, AWK-105). */
 export type FileDeliveryKind = "answers" | "links" | "people";
 
-export type FileDeliveryTarget = "sftp" | "email";
+export type FileDeliveryTarget = "sftp" | "email" | "upload";
 
 /** hourly; daily at a time; soon after something new (every few minutes). */
 export type FileDeliverySchedule = "hourly" | "daily" | "soon";
 
 export type FileDeliveryStatus = "ok" | "nothing" | "warning" | "failed";
+
+/** The file personal links come in (AWK-111): a ZIP with QR codes, or one CSV with chosen columns. */
+export type LinksFile = "zip" | "csv";
+
+/** A column of the personal-links CSV: what it shows (externalId, firstName, lastName, name, email, language, link, token or field:<name>) and its heading. */
+export interface LinkColumn {
+  readonly source: string;
+  readonly heading: string;
+}
+
+/** What a column of a fetched people list holds (AWK-127). */
+export type PeopleColumnRole = "email" | "name" | "firstName" | "lastName" | "language" | "birthdate" | "street" | "zip" | "city" | "externalId" | "customerId" | "token" | "field" | "skip";
+
+/** A column of a fetched people list set by hand (AWK-127): its header, what it holds, and for a field its name. */
+export interface PeopleColumn {
+  readonly header: string;
+  readonly role: PeopleColumnRole;
+  readonly field?: string | null;
+}
 
 /** A file delivery as Connections → File deliveries shows it; never its secret. */
 export interface FileDeliveryItem {
@@ -40,6 +59,15 @@ export interface FileDeliveryItem {
   readonly lastRunAt: string | null;
   readonly lastStatus: FileDeliveryStatus | null;
   readonly lastMessage: string | null;
+  /** Personal links: zip or csv; null for other kinds. */
+  readonly linksFile: LinksFile | null;
+  /** Personal links as CSV: the columns in order. */
+  readonly linkColumns: readonly LinkColumn[];
+  /** Personal links as CSV: ";", "," or a tab. */
+  readonly separator: string | null;
+  readonly headingRow: boolean;
+  /** Fetch people: the columns set by hand; every other column is guessed (AWK-127). */
+  readonly peopleColumns?: readonly PeopleColumn[];
 }
 
 /** A run of a delivery, for its activity. */
@@ -72,6 +100,11 @@ export interface FileDeliveryRequest {
   emailTo?: string;
   schedule: FileDeliverySchedule;
   dailyAt?: string;
+  linksFile?: LinksFile;
+  linkColumns?: readonly LinkColumn[];
+  separator?: string;
+  headingRow?: boolean;
+  peopleColumns?: readonly PeopleColumn[];
 }
 
 /** Connections → File deliveries (W49, AWK-105): owners and admins only; failures are ApiError (400 at the field, 403, 409 deliveries-too-many). */
@@ -88,6 +121,15 @@ export interface FileDeliveriesClient {
   /** Forgets the pinned SFTP key; the next connection pins the server's new one. */
   trustNewKey(id: string): Promise<FileDeliveryItem>;
   remove(id: string): Promise<void>;
+  /** Uploads a list to a Fetch people delivery (AWK-127): read with its columns and invited; 400 not-a-list, file-type, file-too-large; 409 paused, not-published. */
+  uploadList(id: string, file: File): Promise<PeopleUploadResult>;
+}
+
+/** What an uploaded list did, as its run says it. */
+export interface PeopleUploadResult {
+  readonly status: "ok" | "warning";
+  readonly people: number;
+  readonly message: string;
 }
 
 export function createFileDeliveriesClient(options: AppClientOptions): FileDeliveriesClient {
@@ -104,5 +146,10 @@ export function createFileDeliveriesClient(options: AppClientOptions): FileDeliv
     pause: (id, paused) => request<FileDeliveryItem>("PUT", `${at(id)}/paused`, { paused }),
     trustNewKey: (id) => request<FileDeliveryItem>("POST", `${at(id)}/trust-new-key`),
     remove: (id) => request("DELETE", at(id)),
+    uploadList: (id, file) => {
+      const form = new FormData();
+      form.append("file", file);
+      return request<PeopleUploadResult>("POST", `${at(id)}/lists`, form);
+    },
   };
 }

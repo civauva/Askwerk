@@ -13,6 +13,10 @@ export type InstallationEmail = Schemas["InstallationEmailRequest"];
 export type InstallationOrganisations = Omit<Schemas["InstallationOrganisationList"], "items"> & { items: InstallationOrganisation[] };
 export type CreatedOrganisation = Schemas["CreatedOrganisationResponse"];
 export type InstallationAdministrator = Schemas["InstallationAdministrator"];
+/** What a retention period deletes tonight (W65, AWK-113). */
+export type RetentionPreview = Schemas["RetentionPreview"];
+/** The periods responses may be kept for, in months (W65); null keeps them. */
+export const keepResponsesChoices = [6, 12, 24, 36] as const;
 
 /** Administration → Organisation (AWK-38): the organisation chosen in the session. */
 export interface OrganisationClient {
@@ -27,6 +31,10 @@ export interface OrganisationClient {
   uploadLogo(file: File): Promise<void>;
   /** Removes the organisation's logo (AWK-102). */
   removeLogo(): Promise<void>;
+  /** What keeping responses for these months deletes tonight (W65, AWK-113); owners. */
+  previewRetention(keepMonths: number | null): Promise<RetentionPreview>;
+  /** How long responses are kept: 6, 12, 24 or 36 months, or null for as long as the survey exists (W65); owners. */
+  setRetention(keepMonths: number | null): Promise<void>;
 }
 
 /** Where an organisation's logo is (AWK-102), for its members; the logo's id makes a new logo a new address. */
@@ -80,6 +88,8 @@ export function createOrganisationClient(options: AppClientOptions): Organisatio
       await request("PUT", "/api/app/organisation/logo", { assetId: stored.id });
     },
     removeLogo: () => request("DELETE", "/api/app/organisation/logo"),
+    previewRetention: (keepMonths) => request<RetentionPreview>("POST", "/api/app/organisation/privacy/preview", { keepMonths }),
+    setRetention: (keepMonths) => request("PUT", "/api/app/organisation/privacy", { keepMonths }),
   };
 }
 

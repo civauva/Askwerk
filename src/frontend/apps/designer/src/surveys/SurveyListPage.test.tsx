@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type Me, type NewSurvey, type SurveyList, type SurveyListQuery, type SurveysClient, type SurveyTemplate } from "@askwerk/app-client";
+import { ApiError, type Me, type NewSurvey, type SurveyImportPreview, type SurveyList, type SurveyListQuery, type SurveysClient, type SurveyTemplate } from "@askwerk/app-client";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { themePresets } from "@askwerk/schema";
@@ -96,6 +96,7 @@ class FakeSurveys implements SurveysClient {
   restore = () => Promise.reject(new Error("not used"));
   setClosingDate = () => Promise.reject(new Error("not used"));
   setOneResponse = () => Promise.reject(new Error("not used"));
+  setAnonymous = () => Promise.reject(new Error("not used"));
   links = () => Promise.reject(new Error("not used"));
   look = () => Promise.reject(new Error("not used"));
   setLook = () => Promise.reject(new Error("not used"));
@@ -132,6 +133,33 @@ class FakeSurveys implements SurveysClient {
     this.samplesCreated.push([sampleId, title]);
     return Promise.resolve("s7");
   };
+  /** What checking a survey file answers (AWK-123); an ApiError refuses it. */
+  importCheck: SurveyImportPreview | ApiError = {
+    source: "limesurvey",
+    version: "6",
+    title: "Kundenzufriedenheit 2025",
+    languages: ["de", "en"],
+    pages: 4,
+    questions: 23,
+    taken: 19,
+    simplified: 3,
+    leftOut: 1,
+    lines: [
+      { question: "Q7", kind: "simplified", code: "dual-scale-first-scale", detail: null },
+      { question: "Q21", kind: "left-out", code: "equation", detail: null },
+    ],
+  };
+  readonly checked: string[] = [];
+  readonly imported: [string, string][] = [];
+  checkImport = (file: File) => {
+    this.checked.push(file.name);
+    return this.importCheck instanceof ApiError ? Promise.reject(this.importCheck) : Promise.resolve(this.importCheck);
+  };
+  importSurvey = (file: File, title: string) => {
+    this.imported.push([file.name, title]);
+    return Promise.resolve("s8");
+  };
+  closeImportNote = () => Promise.reject(new Error("not used"));
 }
 
 /** Picks an option of a shared combo box (AWK-19): open it by its label, then click the option. */
@@ -163,6 +191,78 @@ describe("New survey from a sample (W26)", () => {
 
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith("s7"));
     expect(client.samplesCreated).toEqual([["cafe", "Café visit"]]);
+  });
+});
+
+describe("New survey from a file (AWK-123, W67)", () => {
+  const lss = () => new File(["<document/>"], "limesurvey_survey_482913.lss");
+
+  async function openFromFile(client: FakeSurveys) {
+    const view = renderList({ client });
+    fireEvent.click(await screen.findByRole("button", { name: "New survey" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New survey" }));
+    fireEvent.click(dialog.getByRole("radio", { name: "From a file" }));
+
+    return { ...view, dialog };
+  }
+
+  it("reads the file, says what it found and what changed, and creates the draft under the title", async () => {
+    const client = new FakeSurveys();
+    const { dialog, onOpen, container } = await openFromFile(client);
+
+    expect(dialog.getByText("A LimeSurvey export (.lss) or a Qualtrics export (.qsf), at most 10 MB. Only the questions come along, no answers.")).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Create" }).hasAttribute("disabled")).toBe(true);
+    expect(dialog.queryByLabelText(/^Title/)).toBeNull();
+    fireEvent.change(dialog.getByLabelText("or choose a file"), { target: { files: [lss()] } });
+
+    expect(await dialog.findByText("limesurvey_survey_482913.lss")).toBeTruthy();
+    expect(dialog.getByText("LimeSurvey 6 · 4 pages · 23 questions · German, English")).toBeTruthy();
+    expect(dialog.getByText("taken over as they were").previousSibling?.textContent).toBe("19");
+    expect(dialog.getByText("simplified", { selector: ".surveys__import-count span" }).previousSibling?.textContent).toBe("3");
+    expect(dialog.getByText("left out", { selector: ".surveys__import-count span" }).previousSibling?.textContent).toBe("1");
+    const lines = within(dialog.getByRole("list", { name: "What changed" })).getAllByRole("listitem");
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Q7simplifiedArray (dual scale) became a matrix with its first scale only.",
+      "Q21left outEquation (hidden calculation): Askwerk has no equations.",
+    ]);
+    expect((dialog.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Kundenzufriedenheit 2025");
+    expect(dialog.queryByText("German")).toBeNull();
+    await expectNoAxeViolations(container);
+
+    fireEvent.change(dialog.getByLabelText(/^Title/), { target: { value: "Kunden 2025" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(onOpen).toHaveBeenCalledWith("s8"));
+    expect(client.imported).toEqual([["limesurvey_survey_482913.lss", "Kunden 2025"]]);
+    expect(client.created).toEqual([]);
+  });
+
+  it("refuses a file that is not a survey export, and nothing is created", async () => {
+    const client = new FakeSurveys();
+    client.importCheck = new ApiError(400, "t", "failed", { errors: { file: ["not-a-survey-export"] } });
+    const { dialog } = await openFromFile(client);
+
+    fireEvent.change(dialog.getByLabelText("or choose a file"), { target: { files: [new File(["<x/>"], "responses_2025.xml")] } });
+
+    expect(await dialog.findByText("This is not a survey export.")).toBeTruthy();
+    expect(dialog.getByText("responses_2025.xml")).toBeTruthy();
+    expect(dialog.getByRole("button", { name: "Create" }).hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Other file" }));
+    expect(dialog.getByText("Drop a survey file here")).toBeTruthy();
+    expect(client.imported).toEqual([]);
+  });
+
+  it("refuses a file over 10 MB without sending it", async () => {
+    const client = new FakeSurveys();
+    const { dialog } = await openFromFile(client);
+    const big = new File(["x"], "big.lss");
+    Object.defineProperty(big, "size", { value: 10 * 1024 * 1024 + 1 });
+
+    fireEvent.change(dialog.getByLabelText("or choose a file"), { target: { files: [big] } });
+
+    expect(await dialog.findByText("The file is bigger than 10 MB.")).toBeTruthy();
+    expect(client.checked).toEqual([]);
   });
 });
 

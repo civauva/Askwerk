@@ -24,7 +24,7 @@ namespace Askwerk.Api.App.Run;
 [ApiExplorerSettings(GroupName = "app")]
 [AllowAnonymous]
 [Route("api/app/run/{surveyId:guid}")]
-public sealed partial class RunController(AskwerkDbContext context, DbSessionContext session, TimeProvider time, Askwerk.Api.Identity.HandoverKeys handoverKeys, IFileStorage storage, ILogger<RunController> logger) : ControllerBase
+public sealed partial class RunController(AskwerkDbContext context, DbSessionContext session, TimeProvider time, Askwerk.Api.Identity.HandoverKeys handoverKeys, IFileStorage storage, ILogger<RunController> logger, Askwerk.Api.App.Diagnostics.AskwerkMetrics metrics) : ControllerBase
 {
     /// <summary>The largest upload request: one file of 10 MB and the form around it.</summary>
     private const long UploadRequestLimit = FileUploads.MaxBytes + (256 * 1024);
@@ -70,7 +70,8 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
                 SurveyThemes.ToJson(await SurveyThemes.ShownAsync(context, survey, cancellationToken)),
                 survey.ClosesAt <= now ? survey.ClosesAt : null,
                 (await settings.FindAsync(cancellationToken))?.TimeZone ?? "UTC",
-                survey.OneResponsePerPerson),
+                survey.OneResponsePerPerson,
+                survey.Anonymous),
             response is null ? null : new RunResponse(Lower(response.Status), response.PageKey, response.Language, await AnswersOfAsync(response, definition, cancellationToken)),
             Askwerk.Api.App.Domains.HostLook.Read(hostLook));
     }
@@ -206,7 +207,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
             return StatusCode(StatusCodes.Status401Unauthorized, new RunProblem("identity-invalid", System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
         }
 
-        if (participant is not null && await context.Responses.AnyAsync(row => row.ParticipantId == participant.Id && row.Status == ResponseStatus.Complete, cancellationToken))
+        if (participant is not null && (participant.Answered || await context.Responses.AnyAsync(row => row.ParticipantId == participant.Id && row.Status == ResponseStatus.Complete, cancellationToken)))
         {
             return Refused("already-answered");
         }
@@ -224,13 +225,15 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var now = time.GetUtcNow();
         var response = SurveyResponse.Start(Guid.CreateVersion7(now), survey.TenantId, survey.Id, version.Id, language, definition.Pages[0].Id, Hash(token), now);
+        metrics.ResponseStarted();
 
-        if (participant is not null)
+        // An anonymous survey (W65, AWK-113) keeps no link to the invited person or to who a host app says it is.
+        if (participant is not null && !survey.Anonymous)
         {
             response.StartedBy(participant.Id);
         }
 
-        if (identified is not null)
+        if (identified is not null && !survey.Anonymous)
         {
             response.IdentifiedBy(identified.Subject, identified.Email);
         }
@@ -674,6 +677,14 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         }
 
         response.Complete(time.GetUtcNow());
+        metrics.ResponseFinished();
+
+        // An anonymous survey's invited person is only marked as having answered (W65, AWK-113), so reminders stop.
+        if (survey.Anonymous && await ParticipantAsync(surveyId, t, cancellationToken) is { } invited)
+        {
+            invited.MarkAnswered();
+        }
+
         await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, response.TenantId, "response.completed", new { surveyId, responseId = response.Id, version = version.Number, completedAt = time.GetUtcNow() }, time.GetUtcNow(), cancellationToken, surveyId);
         await context.SaveChangesAsync(cancellationToken);
 
@@ -714,6 +725,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         // The answers and the files' rows go with it (the foreign keys cascade); the files' bytes after it (AWK-102).
         var files = await context.ResponseFiles.Where(file => file.ResponseId == response.Id).Select(file => file.StorageKey).ToListAsync(cancellationToken);
         context.Responses.Remove(response);
+        await Askwerk.Api.App.Results.ResultsController.MarkBehindAsync(context, [surveyId], cancellationToken);
         await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, response.TenantId, "response.withdrawn", new { surveyId, responseId = response.Id, withdrawnAt = time.GetUtcNow() }, time.GetUtcNow(), cancellationToken, surveyId);
         await context.SaveChangesAsync(cancellationToken);
         DeleteStored(files);
@@ -896,7 +908,9 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
     /// </summary>
     private async Task<SurveyResponse?> CurrentResponseAsync(Guid surveyId, string? participantToken, CancellationToken cancellationToken)
     {
-        if (await ParticipantAsync(surveyId, participantToken, cancellationToken) is { } participant)
+        // An anonymous survey's responses have no person (W65, AWK-113): a personal link goes on with this browser's.
+        if (await ParticipantAsync(surveyId, participantToken, cancellationToken) is { } participant
+            && !await context.Surveys.AnyAsync(survey => survey.Id == surveyId && survey.AnonymityMode == Survey.AnonymousMode, cancellationToken))
         {
             return await ParticipantResponseAsync(participant.Id, cancellationToken);
         }
@@ -948,7 +962,8 @@ public sealed record RunSurveyResponse(RunSurvey Survey, RunResponse? Response, 
 /// <param name="ClosedAt">When it closed by its closing date (W24); null otherwise.</param>
 /// <param name="TimeZone">The instance's time zone, for showing that date.</param>
 /// <param name="OneResponsePerPerson">Whether a browser that finished may not answer again (W24).</param>
-public sealed record RunSurvey(Guid Id, string Organisation, string State, JsonElement Definition, JsonElement Theme, DateTimeOffset? ClosedAt = null, string TimeZone = "UTC", bool OneResponsePerPerson = true);
+/// <param name="Anonymous">Whether responses are anonymous (W65, AWK-113): the welcome page says so.</param>
+public sealed record RunSurvey(Guid Id, string Organisation, string State, JsonElement Definition, JsonElement Theme, DateTimeOffset? ClosedAt = null, string TimeZone = "UTC", bool OneResponsePerPerson = true, bool Anonymous = false);
 
 /// <summary>A response in progress or finished.</summary>
 /// <param name="Status">partial or complete.</param>

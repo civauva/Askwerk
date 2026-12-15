@@ -73,4 +73,33 @@ public sealed class FileDeliveryTests
         Assert.Equal("folder-invalid", Assert.Throws<DomainValidationException>(() => FileDelivery.Create(Guid.NewGuid(), Tenant, Settings() with { SftpFolder = "/inbox/../etc" }, Owner, Now)).Code);
         Assert.Equal("email-invalid", Assert.Throws<DomainValidationException>(() => FileDelivery.Create(Guid.NewGuid(), Tenant, Settings(target: "email") with { EmailTo = "nobody" }, Owner, Now)).Code);
     }
+
+    [Fact]
+    public void LinksAsCsv_KeepTheChosenColumns_InOrder_AndRefuseWhatCannotBeRead()
+    {
+        var zip = FileDelivery.Create(Guid.NewGuid(), Tenant, Settings(kind: "links"), Owner, Now);
+        var plain = FileDelivery.Create(Guid.NewGuid(), Tenant, Settings(kind: "links") with { LinksFile = "csv" }, Owner, Now);
+        LinkColumn[] chosen = [new("externalId", " person_no "), new("field:contact_no", "contact_no"), new("link", "survey_url"), new("token", "access_code")];
+        var chosenCsv = FileDelivery.Create(Guid.NewGuid(), Tenant, Settings(kind: "links") with { LinksFile = "csv", LinkColumns = chosen, Separator = "\t", HeadingRow = false }, Owner, Now);
+        var answers = FileDelivery.Create(Guid.NewGuid(), Tenant, Settings() with { LinksFile = "csv", LinkColumns = chosen }, Owner, Now);
+
+        // A ZIP stays as it is; a CSV without a choice starts with the ZIP list's columns, separated by ";".
+        Assert.Equal(("zip", 0), (zip.LinksFile, zip.LinkColumns.Count));
+        Assert.Equal(("csv", ";", true), (plain.LinksFile, plain.Separator, plain.HeadingRow));
+        Assert.Equal(["externalId:external_id", "name:name", "email:email", "link:link"], plain.LinkColumns.Select(column => $"{column.Source}:{column.Heading}"));
+        Assert.Equal(["externalId:person_no", "field:contact_no:contact_no", "link:survey_url", "token:access_code"], chosenCsv.LinkColumns.Select(column => $"{column.Source}:{column.Heading}"));
+        Assert.Equal(("\t", false), (chosenCsv.Separator, chosenCsv.HeadingRow));
+        // Only personal links have these settings.
+        Assert.Equal((null, 0), (answers.LinksFile, answers.LinkColumns.Count));
+
+        static string Refused(FileDeliverySettings settings) => Assert.Throws<DomainValidationException>(() => FileDelivery.Create(Guid.NewGuid(), Tenant, settings, Owner, Now)).Code;
+        var csv = Settings(kind: "links") with { LinksFile = "csv" };
+        Assert.Equal("links-file-invalid", Refused(Settings(kind: "links") with { LinksFile = "pdf" }));
+        Assert.Equal("separator-invalid", Refused(csv with { Separator = "|" }));
+        Assert.Equal("column-invalid", Refused(csv with { LinkColumns = [new("password", "pw")] }));
+        Assert.Equal("column-invalid", Refused(csv with { LinkColumns = [new("field:", "empty")] }));
+        Assert.Equal("heading-invalid", Refused(csv with { LinkColumns = [new("link", " ")] }));
+        Assert.Equal("heading-duplicate", Refused(csv with { LinkColumns = [new("link", "url"), new("token", "URL")] }));
+        Assert.Equal("too-many-columns", Refused(csv with { LinkColumns = [.. Enumerable.Range(0, 31).Select(index => new LinkColumn($"field:f{index}", $"f{index}"))] }));
+    }
 }

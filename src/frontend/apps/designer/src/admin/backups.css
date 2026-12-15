@@ -1,0 +1,284 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Administration → This Askwerk → Backups (W61, AWK-108). */
+.backups__summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+}
+
+.backups__summary b {
+  font: 600 15px/1.4 var(--aw-font);
+}
+
+.backups__summary p {
+  margin: 2px 0 0;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.backups__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+
+.backups__dot--ok {
+  background: var(--aw-success);
+}
+
+.backups__dot--warn {
+  background: var(--aw-warning);
+}
+
+.backups__kicker {
+  margin: 28px 0 10px;
+  font: 500 10.5px/1 var(--aw-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.backups__card {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+}
+
+.backups__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.backups__seg {
+  display: inline-flex;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  overflow: hidden;
+}
+
+.backups__seg button {
+  padding: 8px 14px;
+  border: 0;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 500 13px/1 var(--aw-font);
+  cursor: pointer;
+}
+
+.backups__seg button + button {
+  border-left: 1px solid var(--aw-line-strong);
+}
+
+.backups__seg button[aria-pressed="true"] {
+  background: var(--aw-ink);
+  color: var(--aw-paper);
+  font-weight: 600;
+}
+
+.backups__seg button:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: -2px;
+}
+
+.backups__inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--aw-graphite);
+}
+
+.backups__weekday {
+  min-width: 150px;
+}
+
+.backups__keep {
+  width: 64px;
+}
+
+.backups__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.backups__half {
+  max-width: calc(50% - 8px);
+}
+
+.backups__field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.backups__server {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  gap: 6px 8px;
+}
+
+.backups__wide {
+  grid-column: 1 / -1;
+}
+
+/* Labels as in W61: sentence case, bold, small. */
+.backups__label {
+  font: 600 12.5px/1.3 var(--aw-font);
+  color: var(--aw-ink);
+}
+
+.backups__secret {
+  height: 40px;
+  padding-top: 10px;
+  resize: vertical;
+  font-family: var(--aw-font-mono);
+}
+
+/* A stored secret: never shown, only replaced. */
+.backups__kept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  font-family: var(--aw-font-mono);
+  letter-spacing: 0.1em;
+}
+
+.backups__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--aw-graphite);
+  font: 500 13px var(--aw-font);
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+.backups__tools .backups__link {
+  color: var(--aw-ink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.backups__test {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: end;
+  min-height: 40px;
+}
+
+.backups__warn,
+.backups__note {
+  margin: -6px 0 0;
+  font-size: 12.5px;
+}
+
+.backups__warn {
+  color: var(--aw-warning);
+}
+
+.backups__note {
+  color: var(--aw-muted);
+}
+
+.backups > .backups__note {
+  margin-top: 10px;
+}
+
+.backups__muted {
+  font-weight: 400;
+  color: var(--aw-muted);
+}
+
+.backups__remove {
+  margin-top: -8px;
+}
+
+.backups__mono {
+  font-family: var(--aw-font-mono);
+  font-size: 12.5px;
+}
+
+.backups__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.backups__status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.backups__status--done {
+  color: var(--aw-success);
+}
+
+.backups__status--running {
+  color: var(--aw-warning);
+}
+
+.backups__status--failed {
+  color: var(--aw-error);
+}
+
+.backups__failed {
+  display: grid;
+  gap: 2px;
+}
+
+.backups__failed small {
+  max-width: 420px;
+  color: var(--aw-muted);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.backups__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Download is a link styled as a button: the browser streams the file. */
+.backups__tools .admin__button {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+@media (width <= 720px) {
+  .backups__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .backups__half {
+    max-width: none;
+  }
+}

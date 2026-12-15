@@ -60,6 +60,8 @@ public sealed partial class TenantRemoval(AskwerkSettings askwerk, IFileStorage 
         }
 
         var files = await owner.Assets.Where(row => row.TenantId == tenantId).Select(row => row.StorageKey).ToListAsync(cancellationToken);
+        // Files uploaded with responses go too (AWK-113); before, they stayed on the disk.
+        files.AddRange(await owner.ResponseFiles.Where(row => row.TenantId == tenantId).Select(row => row.StorageKey).ToListAsync(cancellationToken));
         files.AddRange(await owner.DataExports.Where(row => row.TenantId == tenantId && row.FileKey != null).Select(row => row.FileKey!).ToListAsync(cancellationToken));
         var counts = await CountAsync(tenantId, cancellationToken);
         var tables = await owner.Database
@@ -109,8 +111,8 @@ public sealed partial class TenantRemoval(AskwerkSettings askwerk, IFileStorage 
         // Recorded in its own transaction with the audit chain; should it fail, the next round finds the organisation
         // still unremoved, deletes nothing more and records it then.
         tenant.MarkPurged(now);
-        var actor = actorUserId is null ? AuditActorKind.System : AuditActorKind.User;
-        await new EfAuditWriter(owner).WriteAsync(new AuditContent(now, tenant.Id, actor, actorUserId?.ToString(), "organisation.removed", "Tenant", tenant.Id.ToString(), JsonSerializer.Serialize(new { name = tenant.Name, slug, counts }), traceId), cancellationToken);
+        var actor = actorUserId is null ? AuditActorKind.Job : AuditActorKind.User;
+        await new EfAuditWriter(owner).WriteAsync(new AuditContent(now, tenant.Id, actor, actorUserId?.ToString() ?? "organisation-removal", "organisation.removed", "Tenant", tenant.Id.ToString(), JsonSerializer.Serialize(new { name = tenant.Name, slug, counts }), traceId), cancellationToken);
         await new EfUnitOfWork(owner).SaveChangesAsync(cancellationToken);
 
         states.Changed(tenantId);

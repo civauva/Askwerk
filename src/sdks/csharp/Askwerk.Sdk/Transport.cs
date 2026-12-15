@@ -18,21 +18,21 @@ internal sealed class Transport(HttpClient http, Uri baseUrl, AskwerkAuth auth)
 
     private readonly string _base = baseUrl.ToString().TrimEnd('/');
 
-    public async Task<T> SendAsync<T>(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, CancellationToken cancellationToken)
+    public async Task<T> SendAsync<T>(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, string? ifMatch, CancellationToken cancellationToken)
     {
-        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, cancellationToken).ConfigureAwait(false);
+        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, ifMatch, cancellationToken).ConfigureAwait(false);
 
         return (await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken).ConfigureAwait(false))!;
     }
 
-    public async Task SendAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, CancellationToken cancellationToken)
+    public async Task SendAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, string? ifMatch, CancellationToken cancellationToken)
     {
-        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, cancellationToken).ConfigureAwait(false);
+        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, ifMatch, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<byte[]> SendForBytesAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, CancellationToken cancellationToken)
+    public async Task<byte[]> SendForBytesAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, string? ifMatch, CancellationToken cancellationToken)
     {
-        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, cancellationToken).ConfigureAwait(false);
+        using var response = await SendRawAsync(method, path, query, body, idempotencyKey, ifMatch, cancellationToken).ConfigureAwait(false);
 
         return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -77,7 +77,7 @@ internal sealed class Transport(HttpClient http, Uri baseUrl, AskwerkAuth auth)
         }
     }
 
-    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, (string Name, object? Value)[] query, object? body, string? idempotencyKey, string? ifMatch, CancellationToken cancellationToken)
     {
         var url = new Uri(_base + path + QueryString(query));
 
@@ -95,6 +95,11 @@ internal sealed class Transport(HttpClient http, Uri baseUrl, AskwerkAuth auth)
             if (idempotencyKey is not null)
             {
                 request.Headers.Add("Idempotency-Key", idempotencyKey);
+            }
+
+            if (ifMatch is not null)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
             }
 
             var response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);

@@ -29,7 +29,7 @@ Eigentümer und Administratoren öffnen **Verbindungen → Dateilieferungen** un
 1. **Was:** Antworten, Persönliche Links oder Personen abholen.
 2. **Umfrage:** die Umfrage, um deren Antworten oder Personen es geht.
 3. **Format** (Antworten): Excel oder CSV; eine Zeile pro Antwortbogen oder pro Antwort; Texte, Codes oder beides.
-   Persönliche Links sind immer ein ZIP (siehe unten).
+   Persönliche Links: ein ZIP mit QR-Codes oder eine CSV mit den Spalten, die Sie wählen (siehe unten).
 4. **Liefern an:**
    - **SFTP:** Name des Servers, Port (meist 22), Benutzername, Ordner, und Passwort oder privater Schlüssel (den ganzen
      Schlüssel einfügen, von `-----BEGIN` bis zum Ende). Passwort oder Schlüssel werden verschlüsselt gespeichert und
@@ -89,15 +89,44 @@ Das vollständige Beispiel ist [examples/links.csv](examples/links.csv). Persone
 Link, nie eine E-Mail; so kommen Personen über die API mit Externer ID ohne E-Mail in eine Umfrage, oder über
 *Personen abholen*.
 
+**Als CSV mit gewählten Spalten.** Wählen Sie **CSV** statt *ZIP mit QR-Codes*, wenn die Liste an ein Versandwerkzeug
+oder zurück in Ihr Leitsystem geht. Haken Sie die Spalten an, die Sie brauchen, geben Sie jeder die Überschrift, die
+der Empfänger erwartet, und bringen Sie sie in die richtige Reihenfolge: Externe ID, Vorname, Nachname, Name, E-Mail,
+Sprache, persönlicher Link, Token und jedes Feld, das mit den Personen reist (zum Beispiel `contact_no`). Unter
+**Mehr** wählen Sie das Trennzeichen (`;` als Vorgabe, `,` oder Tabulator) und ob die erste Zeile die Überschriften
+trägt. Die Datei ist UTF-8 und heißt etwa `donor-survey-links-20261209-140500.csv`:
+
+```csv
+person_no;contact_no;last;access_code;survey_url
+100482;880112;Berger;Qm9vR2lYb2xs;https://surveys.example.org/s/kz26b7mq?t=Qm9vR2lYb2xs
+```
+
 ### Personen abholen
 
 Jeder Lauf liest die CSV- und Excel-Dateien, die direkt im Ordner liegen (höchstens 20 pro Lauf):
 
 - **Spalten** werden wie im Import-Dialog erkannt: eine E-Mail-Spalte, ein Name (oder Vor- und Nachname), eine Sprache
   und die Nummer der Person als Externe ID (Überschriften wie *External ID*, *Personennummer*, *Personalnummer* oder
-  *CRM ID*). Andere Spalten werden Felder für Platzhalter in Nachrichten.
-- **Jede Person** wird über die Externe ID erkannt, sonst über die E-Mail; bekannte Personen bekommen die neuen Angaben
-  und behalten ihren Link. Wer eine Externe ID und keine E-Mail hat, wird per Brief eingeladen: ein persönlicher Link,
+  *CRM ID*). Geburtsdatum (*Geburtsdatum*, *gebdat*), Straße, PLZ, Ort und Kundennummer werden auch gelesen. Andere
+  Spalten werden Felder für Platzhalter in Nachrichten.
+- **Teilnehmerlisten aus LimeSurvey** gehen so, wie sie sind: eine Überschrift `attribute_3 <kdnr>` zählt als `kdnr`;
+  der Name in den spitzen Klammern ist der Name der Spalte und des Felds.
+- **Die Kodierung** darf UTF-8 oder Windows-1252 sein (was Excel unter Windows oft schreibt): Umlaute und ß kommen in
+  beiden Fällen richtig an.
+- **Von Hand festgelegte Spalten** gehen vor der Vermutung: wenn eine Überschrift ein Wort Ihres Systems ist, öffnen
+  Sie die Lieferung, wählen unter *Spalten* den Knopf *Spalten einer Beispieldatei zeigen…* und legen fest, was jede
+  Spalte ist — zum Beispiel `kdnr` als *Kundennummer*, `briefanrede` als Feld `letter_salutation` oder *Nicht lesen*.
+  Die Beispieldatei zeigt nur die Spalten: niemand wird eingeladen, und sie wird nicht aufbewahrt. Gespeichert wird nur,
+  was von der Vermutung abweicht (markiert mit *festgelegt*); jede andere Spalte bleibt eine Vermutung, damit neue
+  Spalten in späteren Listen auch gelesen werden. Per API tun die `peopleColumns` der Lieferung (`header`, `role` und für
+  ein Feld seinen Namen `field`) dasselbe.
+- **Eine Token-Spalte** (*Token*, *Link token*, *Access token*) gibt einer neuen Person das Token, das Ihr System
+  gemacht hat: Ihr Link ist dann `…/s/{code}?t={token}`, derselbe Link, den Ihr System gedruckt oder verschickt hat. Ein
+  Token hat 8 bis 100 Buchstaben, Ziffern, `-` und `_` und gilt einmal pro Umfrage; ohne eines macht Askwerk eines.
+  Bekannte Personen behalten ihren Link.
+- **Jede Person** wird über die Externe ID innerhalb ihrer Kundennummer erkannt, sonst über die E-Mail; bekannte
+  Personen bekommen die neuen Angaben und behalten ihren Link. Dieselbe Externe ID unter zwei Kundennummern sind zwei
+  Personen, weil viele Systeme Personen pro Kunde nummerieren. Wer eine Externe ID und keine E-Mail hat, wird per Brief eingeladen: ein persönlicher Link,
   nie eine E-Mail.
 - **Einladungs-E-Mails** gehen nur hinaus, wenn Sie *Jeder Person mit Adresse auch eine Einladung per E-Mail senden*
   angekreuzt haben.
@@ -105,7 +134,14 @@ Jeder Lauf liest die CSV- und Excel-Dateien, die direkt im Ordner liegen (höchs
   E-Mail oder Externe ID), wandert nach `failed`.
 
 Die Meldung des Laufs sagt, wie viele Personen aus wie vielen Listen kamen und wie viele Zeilen nicht gelesen werden
-konnten.
+konnten und warum.
+
+**Oder eine Liste hochladen.** Eine Liste muss nicht aus einem Ordner kommen. Öffnen Sie die Lieferung und wählen Sie
+*Liste hochladen…* (CSV oder Excel, höchstens 10 MB): Sie wird mit denselben Spalten gelesen, die Personen werden
+genauso eingeladen, und sie steht sofort in der Aktivität. Unter *Per API* steht die Adresse, an die Ihr System seine
+Listen schickt (Berechtigung `participants:write`; siehe [Personenlisten](../../api/people-lists.de.md)). Ohne Server
+stellen Sie *Listen kommen aus* auf *Nur hochladen*: Dann ist nichts geplant und nichts läuft von selbst. Eine
+pausierte Lieferung nimmt keine Listen an.
 
 ## Wenn etwas nicht klappt
 
@@ -124,6 +160,9 @@ Zeit wiederholt; nichts geht verloren, weil der nächste Lauf trotzdem alles sei
 | Too many rows for Excel; choose CSV. | Unter **Ändern** CSV wählen. |
 | Nichts Neues | Nichts zu tun: es gab nichts zu liefern. |
 | … lines not read (no email or External ID) | Diese Zeilen einer Liste hatten keins von beiden; die übrigen wurden eingeladen. |
+| … lines not read (token already used in this survey) | Eine andere Person der Umfrage hat dieses Token. Jeder Person ein eigenes Token geben. |
+| … lines not read (token not 8 to 100 letters, digits, - or _) | Das Token verlängern oder andere Zeichen weglassen. |
+| … lines not read (no name) | Eine neue Person braucht Vor- und Nachname oder einen Namen. |
 
 Die Meldungen im Verlauf sind derzeit Englisch.
 

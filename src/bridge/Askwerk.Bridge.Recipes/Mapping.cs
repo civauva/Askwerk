@@ -22,8 +22,11 @@ public static class RecipeKinds
     /// <summary>A recipe the organisation saved or imported.</summary>
     public const string Own = "own";
 
+    /// <summary>Fetch people (W62, AWK-111): rows of a table become a survey's participants; no steps.</summary>
+    public const string People = "people";
+
     /// <summary>Every start.</summary>
-    public static readonly IReadOnlyList<string> All = [OneTable, HeadAndRows, Crm, Wide, Files, Own];
+    public static readonly IReadOnlyList<string> All = [OneTable, HeadAndRows, Crm, Wide, Files, Own, People];
 }
 
 /// <summary>The step kinds: the whole vocabulary of a mapping.</summary>
@@ -150,6 +153,9 @@ public static class Sources
     /// <summary>One question's answer, for wide tables.</summary>
     public const string QuestionPrefix = "question:";
 
+    /// <summary>One of the person's fields, e.g. <c>field:contact</c>: the keys a lead system sent with them besides the External ID (AWK-110).</summary>
+    public const string FieldPrefix = "field:";
+
     /// <summary>Sources of a response.</summary>
     public static readonly IReadOnlyList<string> OfResponse = [ResponseId, CompletedAt, Language, Version, SurveyCode, SurveyTitle, ExternalId, Email, Fixed];
 
@@ -227,7 +233,8 @@ public sealed record MappingStep(
 /// <param name="Recipe">The start it came from, a <see cref="RecipeKinds"/> value.</param>
 /// <param name="Steps">The steps, in order.</param>
 /// <param name="OnChange">An <see cref="Recipes.OnChange"/> value.</param>
-public sealed record MappingSettings(string Recipe, IReadOnlyList<MappingStep> Steps, string OnChange = Recipes.OnChange.Replace);
+/// <param name="People">Fetch people (recipe people): which rows become participants; null for every other recipe.</param>
+public sealed record MappingSettings(string Recipe, IReadOnlyList<MappingStep> Steps, string OnChange = Recipes.OnChange.Replace, PeopleIn? People = null);
 
 /// <summary>What a bridge reads from Askwerk's API for a response (the responses endpoint).</summary>
 /// <param name="Id">Id.</param>
@@ -243,7 +250,8 @@ public sealed record BridgeResponse(Guid Id, string Status, int Version, string?
 /// <summary>The person who answered.</summary>
 /// <param name="Email">Email.</param>
 /// <param name="ExternalId">External ID.</param>
-public sealed record BridgeParticipant(string? Email, string? ExternalId);
+/// <param name="Fields">The person's fields; null from an Askwerk before AWK-110.</param>
+public sealed record BridgeParticipant(string? Email, string? ExternalId, IReadOnlyDictionary<string, string>? Fields = null);
 
 /// <summary>One answer.</summary>
 /// <param name="Variable">Variable.</param>

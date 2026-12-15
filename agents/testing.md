@@ -60,7 +60,7 @@ Testing never holds up the work (owner, 2026-10-14):
 | `packages/telemetry` | error capture, Web Vitals, batching, `traceparent` on every API call, nothing personal in the payload | Vitest; Playwright checks a runner error reaches `/api/app/telemetry` with a trace id |
 | User flows | create, edit, publish, respond, view results, configure a domain, import/export | Playwright against the real stack (API + PostgreSQL), phone and desktop viewports, DE and EN |
 | Accessibility | WCAG 2.2 AA | axe in component tests and in every Playwright flow; zero violations |
-| Performance | runner first paint < 1 s, 120 kB first-page budget, Lighthouse ≥ 95 | Lighthouse CI and a bundle-size check on every PR that touches the runner or `packages/ui` |
+| Performance | runner first paint < 1 s, 120 kB first-page budget, Lighthouse ≥ 95; API p95 < 200 ms reads and < 500 ms writes at 1 M responses | Lighthouse CI and a bundle-size check on every PR that touches the runner or `packages/ui`; `bin/perf.sh` (1 M responses, load and first paint; minutes, so before a release and after changes to the runner, results or response paths, not in `test-all.sh`) |
 | Visual | approved wireframe / mockup | reviewed by a human against the approved visual; screenshots of the result posted to the work item |
 
 ### SDKs, embed and MCP
@@ -72,7 +72,7 @@ Testing never holds up the work (owner, 2026-10-14):
 - Container smoke test on every PR that touches a Dockerfile or `deploy/`: `docker compose build`, `docker compose up -d`, wait for `/health`, setup wizard reachable. This is the failing test that drives a Dockerfile change.
 - Full smoke test on every release candidate: on a clean machine image, `docker compose build`, `docker compose up -d`, wait for `/health`, open the setup wizard, create the first admin, publish and answer a sample survey. The same run checks that the install works without Caddy and without SMTP.
 - Upgrade test: start the previous release with data, upgrade, verify migrations and data.
-- Backup and restore test: `bin/backup.sh`, wipe, `bin/restore.sh`, verify.
+- Backup and restore test (`deploy/tests/backup-restore.sh`): data and a file, a backup in the app and one by `bin/backup.sh`, wipe, restore in the setup wizard's API, sign in, data, file and audit chain are there; then `bin/restore.sh --yes` over it.
 
 ## CI gates (all required, on every PR)
 On every PR: build, lint, type-check, all unit and integration tests, Public API contract snapshot, Playwright flows, axe, SPDX header check, dependency audit. On PRs that touch the runner or `packages/ui`: Lighthouse and the bundle budget. On PRs that touch a Dockerfile or `deploy/`: the container smoke test. A red gate blocks the merge; there is no "skip".

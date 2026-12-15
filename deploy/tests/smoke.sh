@@ -68,14 +68,14 @@ body="$(curl -fsS "$base/")" && grep -q '<div id="root"></div>' <<<"$body" || fa
 body="$(curl -fsS "$base/api/app/status")" && grep -q '"database":"ready"' <<<"$body" || fail "/api/app/status does not report a ready database"
 
 # The audit chain is for the instance owner only: refused while signed out, intact once the owner is set up.
-[ "$(curl -sS -o /dev/null -w '%{http_code}' "$base/api/app/audit/verify")" = "401" ] || fail "/api/app/audit/verify answers without a signed-in owner"
+[ "$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$base/api/app/installation/audit/verify")" = "401" ] || fail "/api/app/installation/audit/verify answers without a signed-in owner"
 jar="$(mktemp)"
 owner() { curl -fsS -b "$jar" -c "$jar" -H 'Content-Type: application/json' "$@"; }
 owner -X POST "$base/api/app/setup" -d '{"owner":{"name":"Smoke Owner","email":"owner@smoke.test","password":"correct horse battery"},"instance":{"name":"Smoke","baseAddress":"'"$base"'","defaultLanguage":"en","timeZone":"UTC"},"organisation":{"name":"Smoke","slug":"smoke"}}' >/dev/null || fail "setup did not complete"
 key="$(owner "$base/api/app/account/two-factor" | sed -E 's/.*"sharedKey":"([A-Z2-7]+)".*/\1/')"
 code="$(totp "$key")"
 owner -X POST "$base/api/app/account/two-factor" -d '{"code":"'"$code"'"}' >/dev/null || fail "two-factor setup for the owner failed"
-owner "$base/api/app/audit/verify" | grep -q '"isIntact":true' || fail "the instance audit chain is not intact"
+owner -X POST "$base/api/app/installation/audit/verify" | grep -q '"intact":true' || fail "the instance audit chain is not intact"
 rm -f "$jar"
 body="$(curl -fsS "$base/api/v1/openapi.json")" && grep -q '"Askwerk Public API"' <<<"$body" || fail "the Public API document is not served"
 

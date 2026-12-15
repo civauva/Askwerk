@@ -230,6 +230,85 @@ public abstract class BridgeDatabaseTests(PostgresServer server)
         Assert.Equal(answers * 2, Count(await ScalarAsync(database, $"SELECT COUNT(*) FROM {T("answer")}")));
         drop.Delete(recursive: true);
     }
+
+    /// <summary>Fetch people (W62, AWK-111): a view is reported and read by conditions; a test sends nobody and shows
+    /// the first rows, by External ID, empty ones last; Run now invites, by letter; a row without an External ID is refused with its number.</summary>
+    /// <returns>A task.</returns>
+    protected async Task FetchPeopleAsync()
+    {
+        var target = TargetAsync();
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(Server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var surveyId = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{surveyId}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{surveyId}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+
+        var (provider, connectionString, prefix) = await target;
+        var database = Database.Of(new ConnectionOptions { Provider = provider, ConnectionString = connectionString });
+        await ExecuteAsync(database, CreateTables);
+        string Row(string? person, string first, string last, int list, long contact) =>
+            $"INSERT INTO {database.Quote(prefix + "prospect")} (person_no, first_name, last_name, list_no, contact_no) VALUES ({(person is null ? "NULL" : $"'{person}'")}, '{first}', '{last}', {list}, {contact})";
+        await ExecuteAsync(database, Row("100482", "Anna", "Berger", 4, 880112), Row("100517", "Josef", "Huber", 4, 880113), Row(null, "Maria", "Gruber", 4, 880114), Row("100530", "Karl", "Wolf", 7, 880115), Row("100611", "Eva", "Lang", 9, 880116));
+        var (http, bridgeId) = await BridgesApiTests.PairedAsync(factory, owner);
+        using var _ = http;
+        var options = new BridgeOptions { Connections = new() { ["crm"] = new ConnectionOptions { Provider = provider, ConnectionString = connectionString } } };
+        var engine = new BridgeEngine(new AskwerkClient(http), options, NullLogger<BridgeEngine>.Instance);
+        await engine.ReportAsync(Cancel);
+        var view = $"{prefix}prospect_open";
+        var reported = (await owner.GetFromJsonAsync<JsonElement>(Url("/api/app/bridges"), Cancel)).GetProperty("bridges")[0].GetProperty("connections")[0];
+        Assert.Contains(view, reported.GetProperty("tables").EnumerateArray().Select(table => table.GetProperty("name").GetString()));
+
+        var settings = new
+        {
+            recipe = "people",
+            steps = Array.Empty<object>(),
+            people = new
+            {
+                table = view,
+                where = new[] { new { column = "list_no", values = new[] { "4", "7" } } },
+                externalId = "person_no",
+                firstName = "first_name",
+                lastName = "last_name",
+                fields = new[] { new { column = "contact_no", name = "contact_no" } },
+            },
+        };
+        var created = await owner.PostAsJsonAsync(Url("/api/app/bridges/mappings"), new { bridgeId, name = "Donors", connection = "crm", settings, surveyIds = new[] { surveyId } }, Cancel);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var mappingId = (await created.Content.ReadFromJsonAsync<JsonElement>(Cancel)).GetProperty("id").GetString();
+        async Task<JsonElement> RunsAsync() => (await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/bridges/mappings/{mappingId}"), Cancel)).GetProperty("runs");
+
+        // Manual and not asked: a round does nothing.
+        await engine.RunOnceAsync(Cancel);
+        Assert.Equal(0, (await RunsAsync()).GetArrayLength());
+
+        // A test: counts, the first rows as a sample, nobody invited.
+        Assert.Equal(HttpStatusCode.Accepted, (await owner.PostAsync(Url($"/api/app/bridges/mappings/{mappingId}/test"), null, Cancel)).StatusCode);
+        await engine.RunOnceAsync(Cancel);
+        var test = (await RunsAsync())[0];
+        Assert.True(test.GetProperty("test").GetBoolean());
+        var counted = test.GetProperty("people");
+        Assert.Equal((4, 3, 0), (counted.GetProperty("matched").GetInt32(), counted.GetProperty("invited").GetInt32(), counted.GetProperty("updated").GetInt32()));
+        var sample = counted.GetProperty("sample");
+        Assert.Equal(4, sample.GetArrayLength());
+        Assert.Equal(("100482", "880112"), (sample[0].GetProperty("externalId").GetString(), sample[0].GetProperty("fields").GetProperty("contact_no").GetString()));
+        Assert.Equal(0, (await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{surveyId}/participants"), Cancel)).GetProperty("total").GetInt32());
+
+        // Run now: three invited by letter, the row without a person number refused with its number.
+        Assert.Equal(HttpStatusCode.Accepted, (await owner.PostAsync(Url($"/api/app/bridges/mappings/{mappingId}/run"), null, Cancel)).StatusCode);
+        await engine.RunOnceAsync(Cancel);
+        var run = (await RunsAsync())[0];
+        Assert.False(run.GetProperty("test").GetBoolean());
+        Assert.Equal("warning", run.GetProperty("status").GetString());
+        Assert.Equal((4, 3), (run.GetProperty("people").GetProperty("matched").GetInt32(), run.GetProperty("people").GetProperty("invited").GetInt32()));
+        var refused = Assert.Single(run.GetProperty("people").GetProperty("refused").EnumerateArray());
+        Assert.Equal((4, "external-id-required"), (refused.GetProperty("row").GetInt32(), refused.GetProperty("code").GetString()));
+        var people = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{surveyId}/participants"), Cancel);
+        Assert.Equal(["100482", "100517", "100530"], people.GetProperty("items").EnumerateArray().Select(person => person.GetProperty("externalId").GetString()).Order(StringComparer.Ordinal));
+
+        // Done: the next round does nothing again.
+        await engine.RunOnceAsync(Cancel);
+        Assert.Equal(2, (await RunsAsync()).GetArrayLength());
+    }
 }
 
 /// <summary>The bridge on PostgreSQL: an empty database on the test server.</summary>
@@ -247,6 +326,8 @@ public sealed class BridgePostgresTests(PostgresServer server) : BridgeDatabaseT
         "CREATE TABLE public.contact_answer (contact_id int NOT NULL REFERENCES public.contact (id), question text NOT NULL, value text, free_text text)",
         "CREATE TABLE public.person (id serial PRIMARY KEY, number text NOT NULL, last_survey timestamp)",
         "INSERT INTO public.person (number) VALUES ('P1')",
+        "CREATE TABLE public.prospect (id serial PRIMARY KEY, person_no varchar(20), first_name text, last_name text, list_no int NOT NULL, contact_no bigint)",
+        "CREATE VIEW public.prospect_open AS SELECT person_no, first_name, last_name, list_no, contact_no FROM public.prospect",
     ];
 
     /// <inheritdoc />
@@ -255,6 +336,9 @@ public sealed class BridgePostgresTests(PostgresServer server) : BridgeDatabaseT
 
     [Fact]
     public Task EveryStepKind_WritesEachResponseOnce_SkippedOnesAgain_AndATestRollsBack() => RunAsync();
+
+    [Fact]
+    public Task FetchPeople_ReadsAView_TestsWithASample_AndInvitesOnRunNow() => FetchPeopleAsync();
 }
 
 /// <summary>The bridge on SQL Server, in a container.</summary>
@@ -283,6 +367,8 @@ public sealed class BridgeSqlServerTests(PostgresServer server) : BridgeDatabase
         "CREATE TABLE dbo.contact_answer (contact_id int NOT NULL REFERENCES dbo.contact (id), question nvarchar(100) NOT NULL, value nvarchar(400) NULL, free_text nvarchar(400) NULL)",
         "CREATE TABLE dbo.person (id int IDENTITY PRIMARY KEY, number nvarchar(20) NOT NULL, last_survey datetime2 NULL)",
         "INSERT INTO dbo.person (number) VALUES ('P1')",
+        "CREATE TABLE dbo.prospect (id int IDENTITY PRIMARY KEY, person_no nvarchar(20) NULL, first_name nvarchar(50) NULL, last_name nvarchar(50) NULL, list_no int NOT NULL, contact_no bigint NULL)",
+        "CREATE VIEW dbo.prospect_open AS SELECT person_no, first_name, last_name, list_no, contact_no FROM dbo.prospect",
     ];
 
     /// <inheritdoc />
@@ -312,6 +398,9 @@ public sealed class BridgeSqlServerTests(PostgresServer server) : BridgeDatabase
 
     [Fact(SkipUnless = nameof(Enabled), Skip = "SQL Server runs in the full run only (ASKWERK_TEST_SQLSERVER=1).")]
     public Task EveryStepKind_WritesEachResponseOnce_SkippedOnesAgain_AndATestRollsBack() => RunAsync();
+
+    [Fact(SkipUnless = nameof(Enabled), Skip = "SQL Server runs in the full run only (ASKWERK_TEST_SQLSERVER=1).")]
+    public Task FetchPeople_ReadsAView_TestsWithASample_AndInvitesOnRunNow() => FetchPeopleAsync();
 
     internal static async Task ReadyAsync(Database database, string sql)
     {
@@ -357,6 +446,8 @@ public sealed class BridgeMySqlTests(PostgresServer server) : BridgeDatabaseTest
         "CREATE TABLE contact_answer (contact_id int NOT NULL, question varchar(100) NOT NULL, value varchar(400) NULL, free_text varchar(400) NULL, FOREIGN KEY (contact_id) REFERENCES contact (id))",
         "CREATE TABLE person (id int AUTO_INCREMENT PRIMARY KEY, number varchar(20) NOT NULL, last_survey datetime NULL)",
         "INSERT INTO person (number) VALUES ('P1')",
+        "CREATE TABLE prospect (id int AUTO_INCREMENT PRIMARY KEY, person_no varchar(20) NULL, first_name varchar(50) NULL, last_name varchar(50) NULL, list_no int NOT NULL, contact_no bigint NULL)",
+        "CREATE VIEW prospect_open AS SELECT person_no, first_name, last_name, list_no, contact_no FROM prospect",
     ];
 
     /// <inheritdoc />
@@ -386,4 +477,7 @@ public sealed class BridgeMySqlTests(PostgresServer server) : BridgeDatabaseTest
 
     [Fact(SkipUnless = nameof(Enabled), Skip = "MySQL runs in the full run only (ASKWERK_TEST_MYSQL=1).")]
     public Task EveryStepKind_WritesEachResponseOnce_SkippedOnesAgain_AndATestRollsBack() => RunAsync();
+
+    [Fact(SkipUnless = nameof(Enabled), Skip = "MySQL runs in the full run only (ASKWERK_TEST_MYSQL=1).")]
+    public Task FetchPeople_ReadsAView_TestsWithASample_AndInvitesOnRunNow() => FetchPeopleAsync();
 }

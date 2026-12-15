@@ -12,9 +12,10 @@ namespace Askwerk.Api.App.Telemetry;
 /// </summary>
 [ApiController]
 [Route("api/app/telemetry")]
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 [ApiExplorerSettings(GroupName = "app")]
 [EnableRateLimiting(TelemetryController.RateLimitPolicy)]
-public sealed partial class TelemetryController(ILoggerFactory loggerFactory, FrontendMetrics metrics) : ControllerBase
+public sealed partial class TelemetryController(ILoggerFactory loggerFactory, FrontendMetrics metrics, Askwerk.Api.App.Diagnostics.AskwerkMetrics core) : ControllerBase
 {
     /// <summary>Rate limit policy name: 60 batches per minute per client address.</summary>
     public const string RateLimitPolicy = "telemetry";
@@ -49,6 +50,12 @@ public sealed partial class TelemetryController(ILoggerFactory loggerFactory, Fr
             };
 
             var route = StripQuery(record.Route);
+
+            if (level == LogLevel.Error)
+            {
+                core.FrontendError(service);
+            }
+
             var message = Scrub(record.Message);
             LogFrontendRecord(logger, level, service, record.Name, route, record.TraceId, message);
         }

@@ -2113,6 +2113,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/surveys/{id}/anonymous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Makes responses anonymous or not (W65, AWK-113): no response is then linked to a person. Locked once the first
+         *     response is in: turning it off would make earlier answers look identified, turning it on would not make them
+         *     anonymous.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetAnonymousRequest"];
+                    "text/json": components["schemas"]["SetAnonymousRequest"];
+                    "application/*+json": components["schemas"]["SetAnonymousRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublishProblem"];
+                        "application/json": components["schemas"]["PublishProblem"];
+                        "text/json": components["schemas"]["PublishProblem"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/surveys/{id}/archive": {
         parameters: {
             query?: never;
@@ -2965,6 +3046,204 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/import/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Null when the user may change surveys in the current organisation; otherwise the answer to give. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SurveyImportPreview"];
+                        "application/json": components["schemas"]["SurveyImportPreview"];
+                        "text/json": components["schemas"]["SurveyImportPreview"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New survey → From a file, step 2 (AWK-123, W67 B): makes the draft from the export and keeps the report as the
+         *     note the designer shows until someone closes it. Nothing is published.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & {
+                        title?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CreatedSurveyResponse"];
+                        "application/json": components["schemas"]["CreatedSurveyResponse"];
+                        "text/json": components["schemas"]["CreatedSurveyResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{id}/import-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Closes the note from importing (W67 C, "Done, close"): it is not shown again, for anyone. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -5917,6 +6196,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/privacy/erase/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What Askwerk holds about a person: their contact, responses per survey with files, and invitations. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EraseRequest"];
+                    "text/json": components["schemas"]["EraseRequest"];
+                    "application/*+json": components["schemas"]["EraseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ErasePreview"];
+                        "application/json": components["schemas"]["ErasePreview"];
+                        "text/json": components["schemas"]["ErasePreview"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/privacy/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Erases what Task&lt;IActionResult&gt; PrivacyController.Preview(EraseRequest request, CancellationToken cancellationToken) finds; cannot be undone. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EraseRequest"];
+                    "text/json": components["schemas"]["EraseRequest"];
+                    "application/*+json": components["schemas"]["EraseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["Erased"];
+                        "application/json": components["schemas"]["Erased"];
+                        "text/json": components["schemas"]["Erased"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/pictures": {
         parameters: {
             query?: never;
@@ -8196,6 +8587,139 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/organisation/privacy/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a retention period would delete tonight (W65, AWK-113): responses older than it, in how many surveys, with how
+         *     many files; owners.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RetentionRequest"];
+                    "text/json": components["schemas"]["RetentionRequest"];
+                    "application/*+json": components["schemas"]["RetentionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RetentionPreview"];
+                        "application/json": components["schemas"]["RetentionPreview"];
+                        "text/json": components["schemas"]["RetentionPreview"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/organisation/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets how long responses are kept (W65, AWK-113); owners. Older ones are deleted the next night. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RetentionRequest"];
+                    "text/json": components["schemas"]["RetentionRequest"];
+                    "application/*+json": components["schemas"]["RetentionRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11333,6 +11857,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/installation/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything the Diagnostics screen shows. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DiagnosticsView"];
+                        "application/json": components["schemas"]["DiagnosticsView"];
+                        "text/json": components["schemas"]["DiagnosticsView"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/developers": {
         parameters: {
             query?: never;
@@ -11829,6 +12402,101 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/file-deliveries/{id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uploads a list of people to a Fetch people delivery (AWK-127): read with its columns and invited into its survey,
+         *     exactly like a list fetched from its folder; the run shows in its activity.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The delivery. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PeopleUploadResult"];
+                        "application/json": components["schemas"]["PeopleUploadResult"];
+                        "text/json": components["schemas"]["PeopleUploadResult"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileDeliveryProblem"];
+                        "application/json": components["schemas"]["FileDeliveryProblem"];
+                        "text/json": components["schemas"]["FileDeliveryProblem"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13248,6 +13916,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/bridges/mappings/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks the bridge to fetch people now (W62, AWK-111). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The mapping. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BridgeProblem"];
+                        "application/json": components["schemas"]["BridgeProblem"];
+                        "text/json": components["schemas"]["BridgeProblem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/bridges/mappings/{id}/replay": {
         parameters: {
             query?: never;
@@ -13548,14 +14275,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/app/audit/verify": {
+    "/api/app/installation/backups": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Recomputes every hash of the instance audit chain. */
+        /** The settings, the next scheduled backup and every backup, newest first. */
         get: {
             parameters: {
                 query?: never;
@@ -13571,13 +14298,190 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["AuditVerificationResponse"];
-                        "application/json": components["schemas"]["AuditVerificationResponse"];
-                        "text/json": components["schemas"]["AuditVerificationResponse"];
+                        "text/plain": components["schemas"]["BackupsResponse"];
+                        "application/json": components["schemas"]["BackupsResponse"];
+                        "text/json": components["schemas"]["BackupsResponse"];
                     };
                 };
-                /** @description Unauthorized */
-                401: {
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/backups/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves the settings. A null SFTP secret or password keeps the stored one; an empty password removes it. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeBackupScheduleRequest"];
+                    "text/json": components["schemas"]["ChangeBackupScheduleRequest"];
+                    "application/*+json": components["schemas"]["ChangeBackupScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/backups/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a backup now; it runs in the background and shows as running in the list. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BackupStarted"];
+                        "application/json": components["schemas"]["BackupStarted"];
+                        "text/json": components["schemas"]["BackupStarted"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/backups/test-sftp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tries the SFTP server with the given details (the stored secret when none is given): writes and deletes a small file. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeBackupScheduleRequest"];
+                    "text/json": components["schemas"]["ChangeBackupScheduleRequest"];
+                    "application/*+json": components["schemas"]["ChangeBackupScheduleRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13598,8 +14502,54 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Service Unavailable */
-                503: {
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/backups/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads a backup; the download is in the audit log. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The backup. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -13613,6 +14563,694 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/backups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a backup, here or on the SFTP server. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The backup. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/setup/restore/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Uploads a backup as the request body; it replaces an earlier upload. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RestoreUploaded"];
+                        "application/json": components["schemas"]["RestoreUploaded"];
+                        "text/json": components["schemas"]["RestoreUploaded"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/setup/restore/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checks the uploaded backup: the password, every part, the version and the data key. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the check. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RestoreRequest"];
+                    "text/json": components["schemas"]["RestoreRequest"];
+                    "application/*+json": components["schemas"]["RestoreRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RestoreFacts"];
+                        "application/json": components["schemas"]["RestoreFacts"];
+                        "text/json": components["schemas"]["RestoreFacts"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/setup/restore/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts the restore; Askwerk restarts when it is done. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Cancels the check before the start. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RestoreRequest"];
+                    "text/json": components["schemas"]["RestoreRequest"];
+                    "application/*+json": components["schemas"]["RestoreRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/setup/restore/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the restore goes; readable while it runs, even once the restored data counts as set up. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RestoreProgress"];
+                        "application/json": components["schemas"]["RestoreProgress"];
+                        "text/json": components["schemas"]["RestoreProgress"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of the log, newest first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search in names and items. */
+                    q?: string;
+                    /** @description One actor as kind:id, from the page's actors. */
+                    actor?: string;
+                    /** @description people, surveys, results, settings or integrations. */
+                    kind?: string;
+                    /** @description Not before. */
+                    from?: string;
+                    /** @description Before. */
+                    to?: string;
+                    /** @description The page's next, for more. */
+                    before?: number | string;
+                    /** @description de or en. */
+                    lang?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuditPageResponse"];
+                        "application/json": components["schemas"]["AuditPageResponse"];
+                        "text/json": components["schemas"]["AuditPageResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The filtered log as a file; the export is itself an entry. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description csv or json. */
+                    format?: string;
+                    /** @description Search. */
+                    q?: string;
+                    /** @description One actor. */
+                    actor?: string;
+                    /** @description One kind. */
+                    kind?: string;
+                    /** @description Not before. */
+                    from?: string;
+                    /** @description Before. */
+                    to?: string;
+                    /** @description de or en. */
+                    lang?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checks the organisation's log now. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuditCheckResponse"];
+                        "application/json": components["schemas"]["AuditCheckResponse"];
+                        "text/json": components["schemas"]["AuditCheckResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of the installation's log, newest first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search in names and items. */
+                    q?: string;
+                    /** @description One actor as kind:id. */
+                    actor?: string;
+                    /** @description One kind. */
+                    kind?: string;
+                    /** @description Not before. */
+                    from?: string;
+                    /** @description Before. */
+                    to?: string;
+                    /** @description The page's next, for more. */
+                    before?: number | string;
+                    /** @description de or en. */
+                    lang?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuditPageResponse"];
+                        "application/json": components["schemas"]["AuditPageResponse"];
+                        "text/json": components["schemas"]["AuditPageResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The filtered installation log as a file; the export is itself an entry. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description csv or json. */
+                    format?: string;
+                    /** @description Search. */
+                    q?: string;
+                    /** @description One actor. */
+                    actor?: string;
+                    /** @description One kind. */
+                    kind?: string;
+                    /** @description Not before. */
+                    from?: string;
+                    /** @description Before. */
+                    to?: string;
+                    /** @description de or en. */
+                    lang?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/installation/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Checks the installation's log now. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuditCheckResponse"];
+                        "application/json": components["schemas"]["AuditCheckResponse"];
+                        "text/json": components["schemas"]["AuditCheckResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -14690,20 +16328,88 @@ export interface components {
              */
             height: null | number | string;
         };
-        /** @description Result of an audit chain check. */
-        AuditVerificationResponse: {
+        /** @description Someone or something that acted, for the "Anyone" filter. */
+        AuditActorOption: {
+            /** @description Pass as `actor`. */
+            key: string;
+            /** @description user, apiKey, oauthClient, job or system. */
+            kind: string;
+            /** @description The name, or the id when the name is gone. */
+            name: null | string;
+        };
+        /** @description The last integrity check (W64: "Intact · checked today 03:30"). */
+        AuditCheckResponse: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            checkedAt: string;
             /** @description True when no entry was changed, removed or inserted. */
-            isIntact: boolean;
+            intact: boolean;
             /**
              * Format: int32
-             * @description Number of entries checked.
+             * @description How many entries were checked.
              */
             entries: number | string;
             /**
              * Format: int64
-             * @description The first entry that does not match, or null.
+             * @description The first entry that does not match.
              */
-            brokenAtSequence: null | number | string;
+            brokenAt: null | number | string;
+        };
+        /** @description One entry (W64 A and B). */
+        AuditItem: {
+            /**
+             * Format: int64
+             * @description Its number in the log.
+             */
+            sequence: number | string;
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            occurredAt: string;
+            /** @description user, apiKey, oauthClient, job or system. */
+            actorKind: string;
+            /** @description The person's, key's or job's id. */
+            actorId: null | string;
+            /** @description The person's or key's name; null for Askwerk itself or someone since deleted. */
+            actorName: null | string;
+            /** @description The person's email. */
+            actorEmail: null | string;
+            /** @description The stable code, e.g. survey.published. */
+            action: string;
+            /** @description The action in words, e.g. "Published a survey". */
+            what: string;
+            /** @description people, surveys, results, settings or integrations. */
+            kind: string;
+            /** @description What it was done to, e.g. Survey. */
+            entityType: string;
+            /** @description Its id. */
+            entityId: string;
+            item: null | string;
+            /** @description The stored details as JSON, e.g. what changed from what to what. */
+            diff: null | string;
+            /** @description The request's trace id. */
+            traceId: null | string;
+        };
+        /** @description One page of the Audit log (W64 A). */
+        AuditPageResponse: {
+            /** @description Newest first. */
+            items: components["schemas"]["AuditItem"][];
+            /**
+             * Format: int32
+             * @description How many entries the filters keep.
+             */
+            total: number | string;
+            /**
+             * Format: int64
+             * @description Pass as `before` for the next page; null on the last.
+             */
+            next: null | number | string;
+            check: null | components["schemas"]["AuditCheckResponse"];
+            /** @description Who acted in this log, for the filter. */
+            actors: components["schemas"]["AuditActorOption"][];
         };
         /** @description The automatic reminders of a survey (W35). */
         AutoReminderSettings: {
@@ -14744,6 +16450,125 @@ export interface components {
              * @description At most how many; unchanged when empty.
              */
             max?: null | number | string;
+        };
+        /** @description How much a backup holds, shown before a restore (W61 C). */
+        BackupCounts: {
+            /**
+             * Format: int32
+             * @description Organisations.
+             */
+            organisations: number | string;
+            /**
+             * Format: int32
+             * @description People with an account.
+             */
+            people: number | string;
+            /**
+             * Format: int32
+             * @description Surveys.
+             */
+            surveys: number | string;
+            /**
+             * Format: int32
+             * @description Responses.
+             */
+            responses: number | string;
+            /**
+             * Format: int32
+             * @description Files in the data directory.
+             */
+            files: number | string;
+        };
+        /** @description One backup in the list. */
+        BackupItem: {
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Started.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Finished.
+             */
+            finishedAt: null | string;
+            /**
+             * Format: int64
+             * @description Bytes, once done.
+             */
+            size: null | number | string;
+            /** @description server or sftp. */
+            target: string;
+            /** @description schedule or person. */
+            by: string;
+            /** @description The person's name. */
+            byName: null | string;
+            /** @description running, done or failed. */
+            status: string;
+            /** @description Why it failed, as a code. */
+            error: null | string;
+            /** @description Whether it is encrypted. */
+            encrypted: boolean;
+            /** @description The archive's name. */
+            fileName: string;
+        };
+        /** @description The backup settings, without secrets. */
+        BackupScheduleResponse: {
+            /** @description off, daily or weekly. */
+            frequency: string;
+            /** @description HH:mm in the installation's time zone. */
+            at: string;
+            /**
+             * Format: int32
+             * @description 0 (Sunday) to 6, for weekly.
+             */
+            weekday: number | string;
+            /**
+             * Format: int32
+             * @description How many are kept.
+             */
+            keep: number | string;
+            /** @description server or sftp. */
+            target: string;
+            /** @description SFTP host. */
+            sftpHost: null | string;
+            /**
+             * Format: int32
+             * @description SFTP port.
+             */
+            sftpPort: number | string;
+            /** @description SFTP user. */
+            sftpUser: null | string;
+            /** @description SFTP folder. */
+            sftpFolder: null | string;
+            /** @description Whether an SFTP password or key is stored. */
+            hasSftpSecret: boolean;
+            /** @description Whether backups are encrypted with a password. */
+            hasPassword: boolean;
+        };
+        /** @description The Backups page (W61). */
+        BackupsResponse: {
+            /** @description The settings, without secrets. */
+            schedule: components["schemas"]["BackupScheduleResponse"];
+            /**
+             * Format: date-time
+             * @description The next scheduled backup; null when off.
+             */
+            next: null | string;
+            /** @description Every backup, newest first. */
+            items: components["schemas"]["BackupItem"][];
+        };
+        /** @description A started backup. */
+        BackupStarted: {
+            /**
+             * Format: uuid
+             * @description Its id.
+             */
+            id: string;
         };
         /** @description A bridge's connection as the screen shows it. */
         BridgeConnectionView: {
@@ -14891,6 +16716,11 @@ export interface components {
             version: number | string;
             /** @description Writing the skipped and failed again was asked for and not yet done. */
             replayWaiting: boolean;
+            /**
+             * @description Fetch people: Run now was pressed and the bridge has not run yet (W62, AWK-111).
+             * @default false
+             */
+            runWaiting: boolean;
         };
         /** @description Pairing a bridge. */
         BridgePairRequest: {
@@ -14898,6 +16728,53 @@ export interface components {
             code: null | string;
             /** @description What to call it, e.g. Head office. */
             name: null | string;
+        };
+        /** @description A row that was not invited, and why: external-id-required, email-invalid, unsubscribed, name-required, token-invalid or token-taken. */
+        BridgePeopleRefused: {
+            /**
+             * Format: int32
+             * @description The row's number in the run.
+             */
+            row: number | string;
+            /** @description Why. */
+            code: string;
+        };
+        /** @description A row of a test, as it would be sent, to check the columns. */
+        BridgePeopleSample: {
+            /** @description External ID. */
+            externalId: null | string;
+            /** @description First name. */
+            firstName: null | string;
+            /** @description Last name. */
+            lastName: null | string;
+            /** @description Email. */
+            email?: null | string;
+            /** @description Fields. */
+            fields?: null | {
+                [key: string]: string;
+            };
+        };
+        /** @description What a Fetch people run counted (W62, AWK-111). */
+        BridgePeopleSummary: {
+            /**
+             * Format: int32
+             * @description Rows that matched the conditions.
+             */
+            matched: number | string;
+            /**
+             * Format: int32
+             * @description New people (a test: would be).
+             */
+            invited: number | string;
+            /**
+             * Format: int32
+             * @description Known people (a test: would be).
+             */
+            updated: number | string;
+            /** @description Rows not invited, with why; at most 100 kept. */
+            refused?: null | components["schemas"]["BridgePeopleRefused"][];
+            /** @description A test: the first 5 rows as sent. */
+            sample?: null | components["schemas"]["BridgePeopleSample"][];
         };
         /** @description A live preview. */
         BridgePreview: {
@@ -14917,6 +16794,8 @@ export interface components {
             };
             /** @description The survey's questions, by their codes, to map. */
             questions: string[];
+            /** @description The names of the fields the survey's people came with, for field:&lt;name&gt; values (AWK-110). */
+            fields: string[];
         };
         /** @description A live preview. */
         BridgePreviewRequest: {
@@ -15031,6 +16910,7 @@ export interface components {
              * @description The mapping's version it ran.
              */
             version: number | string;
+            people?: null | components["schemas"]["BridgePeopleSummary"];
         };
         /** @description A saved version. */
         BridgeVersionView: {
@@ -15131,6 +17011,40 @@ export interface components {
              * @description When (UTC).
              */
             at: string;
+        };
+        /** @description The backup settings to save, or the SFTP details to test. */
+        ChangeBackupScheduleRequest: {
+            /** @description off, daily or weekly. */
+            frequency: null | string;
+            /** @description HH:mm. */
+            at: null | string;
+            /**
+             * Format: int32
+             * @description 0 (Sunday) to 6.
+             */
+            weekday: null | number | string;
+            /**
+             * Format: int32
+             * @description 1 to 365.
+             */
+            keep: null | number | string;
+            /** @description server or sftp. */
+            target: null | string;
+            /** @description SFTP host. */
+            sftpHost: null | string;
+            /**
+             * Format: int32
+             * @description SFTP port.
+             */
+            sftpPort: null | number | string;
+            /** @description SFTP user. */
+            sftpUser: null | string;
+            /** @description SFTP folder. */
+            sftpFolder: null | string;
+            /** @description A new SFTP password or private key; null keeps the stored one. */
+            sftpSecret: null | string;
+            /** @description A new backup password (at least 8 characters); null keeps it, empty removes it. */
+            password: null | string;
         };
         /** @description The installation's settings to save (AWK-39). */
         ChangeInstallationRequest: {
@@ -15848,6 +17762,16 @@ export interface components {
              */
             closeThisWeek: number | string;
         };
+        /** @description The database. */
+        DatabasePart: {
+            /** @description ok when ready, warn while it is being set up. */
+            state: string;
+            /**
+             * Format: int32
+             * @description How long a round trip took.
+             */
+            milliseconds: number | string;
+        };
         /** @description The range of a date question's answers. */
         DateSummary: {
             /** @description Earliest, as written. */
@@ -15909,6 +17833,34 @@ export interface components {
             baseUrl: string;
             /** @description The public API's root. */
             apiUrl: string;
+        };
+        /** @description The Diagnostics screen (W66). */
+        DiagnosticsView: {
+            /** @description Askwerk's version. */
+            version: string;
+            /**
+             * Format: date-time
+             * @description When this instance started (UTC); every count is since then.
+             */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description When this was read (UTC).
+             */
+            now: string;
+            /**
+             * Format: int32
+             * @description How many things to look at; 0 is "Everything is working".
+             */
+            issues: number | string;
+            /** @description Database, background work, email, file storage, monitoring. */
+            parts: components["schemas"]["PartsView"];
+            /** @description The last hour in steps. */
+            lastHour: components["schemas"]["LastHourView"];
+            /** @description Background work per kind. */
+            work: components["schemas"]["WorkRow"][];
+            /** @description The last 200 errors, newest first. */
+            errors: components["schemas"]["RecentError"][];
         };
         /** @description A sign-in with the directory. */
         DirectorySignInRequest: {
@@ -15993,6 +17945,23 @@ export interface components {
             system: components["schemas"]["SystemDomain"];
             /** @description The organisation's domains, newest first. */
             items: components["schemas"]["DomainItem"][];
+        };
+        /** @description Email. */
+        EmailPart: {
+            /** @description off when not set up, warn when one failed in the last 24 hours. */
+            state: string;
+            /** @description Whether a mail server is set up. */
+            configured: boolean;
+            /**
+             * Format: int64
+             * @description Sent and failed in the last 24 hours.
+             */
+            total: number | string;
+            /**
+             * Format: int64
+             * @description Failed in the last 24 hours.
+             */
+            failed: number | string;
         };
         /** @description An email as drawn. */
         EmailPreviewResponse: {
@@ -16088,6 +18057,79 @@ export interface components {
         EnableTwoFactorRequest: {
             /** @description Six digits. */
             code: string;
+        };
+        /** @description How much was erased. */
+        Erased: {
+            /**
+             * Format: int32
+             * @description Responses, with their answers.
+             */
+            responses: number | string;
+            /**
+             * Format: int32
+             * @description Uploaded files.
+             */
+            files: number | string;
+            /**
+             * Format: int32
+             * @description Invitations to surveys.
+             */
+            invitations: number | string;
+            /**
+             * Format: int32
+             * @description Contacts.
+             */
+            contacts: number | string;
+        };
+        /** @description A survey the person answered. */
+        ErasedSurvey: {
+            /**
+             * Format: uuid
+             * @description The survey.
+             */
+            id: string;
+            /** @description Its internal title. */
+            title: string;
+            /**
+             * Format: int32
+             * @description Their responses to it.
+             */
+            responses: number | string;
+            /**
+             * Format: int32
+             * @description Files uploaded with them.
+             */
+            files: number | string;
+        };
+        /** @description The person as Askwerk knows them. */
+        ErasePerson: {
+            /** @description Their name, if known. */
+            name: null | string;
+            /** @description Their email address. */
+            email: string;
+            /** @description Their ID in the organisation's other system. */
+            externalId: null | string;
+        };
+        /** @description What Askwerk holds about a person. */
+        ErasePreview: {
+            person: null | components["schemas"]["ErasePerson"];
+            /** @description Their responses, per survey. */
+            surveys: components["schemas"]["ErasedSurvey"][];
+            /**
+             * Format: int32
+             * @description Their invitations to surveys.
+             */
+            invitations: number | string;
+        };
+        /** @description Whom to erase. */
+        EraseRequest: {
+            /** @description Their email address or External ID. */
+            who: null | string;
+            /**
+             * @description Whether their contact and their invitations to surveys go too.
+             * @default false
+             */
+            removePerson: boolean;
         };
         /** @description An export's file. */
         ExportFile: {
@@ -16257,6 +18299,16 @@ export interface components {
             schedule: null | string;
             /** @description HH:mm for daily, in the installation's time zone. */
             dailyAt: null | string;
+            /** @description Personal links: zip (default; the list and a QR code per person) or csv (AWK-111). */
+            linksFile?: null | string;
+            /** @description Personal links as CSV: the columns in order (source and heading); the ZIP list's when empty. */
+            linkColumns?: null | components["schemas"]["LinkColumn"][];
+            /** @description Personal links as CSV: ";" (default), "," or a tab. */
+            separator?: null | string;
+            /** @description Personal links as CSV: a heading row first (default true). */
+            headingRow?: null | boolean;
+            /** @description People in: columns read as set here (header, role, field name), not as guessed from the header (AWK-127). */
+            peopleColumns?: null | components["schemas"]["PeopleColumn"][];
         };
         /** @description A run of a delivery. */
         FileDeliveryRunView: {
@@ -16346,6 +18398,16 @@ export interface components {
             lastStatus: null | string;
             /** @description What the last run did. */
             lastMessage: null | string;
+            /** @description Personal links: zip or csv; null for other kinds. */
+            linksFile: null | string;
+            /** @description Personal links as CSV: the columns in order; empty otherwise. */
+            linkColumns: components["schemas"]["LinkColumn"][];
+            /** @description Personal links as CSV: ";", "," or a tab; null otherwise. */
+            separator: null | string;
+            /** @description Personal links as CSV: whether a heading row comes first. */
+            headingRow: boolean;
+            /** @description People in: the columns set by hand; every other column is guessed (AWK-127). */
+            peopleColumns: components["schemas"]["PeopleColumn"][];
         };
         /** @description A file upload's files (AWK-102). */
         FileSummary: {
@@ -16621,6 +18683,16 @@ export interface components {
             /** @description The people came from an import (W35): the file's name, or empty for a pasted table. */
             importedFrom?: null | string;
         };
+        /** @description Background work. */
+        JobsPart: {
+            /** @description warn when it has not looked for work for 5 minutes. */
+            state: string;
+            /**
+             * Format: date-time
+             * @description When it last looked (UTC); null before the first round.
+             */
+            lastRound: null | string;
+        };
         /** @description What an invitation link offers (W18 C). */
         JoinInvitationResponse: {
             /** @description The organisation's name. */
@@ -16739,6 +18811,47 @@ export interface components {
              */
             responseStatus: null | number | string;
         };
+        /** @description The last hour, oldest step first. */
+        LastHourView: {
+            /**
+             * Format: int32
+             * @description Minutes per step.
+             */
+            stepMinutes: number | string;
+            /** @description API requests. */
+            requests: (number | string)[];
+            /**
+             * Format: int32
+             * @description The median request time; null without requests.
+             */
+            medianMs: null | number | string;
+            /**
+             * Format: int32
+             * @description The time the slowest 5 % took longer than; null without requests.
+             */
+            slowestMs: null | number | string;
+            /** @description Requests answered 5xx. */
+            serverErrors: (number | string)[];
+            /** @description Responses started. */
+            responsesStarted: (number | string)[];
+            /** @description Responses finished. */
+            responsesFinished: (number | string)[];
+            /** @description Failed sign-ins. */
+            signInFailures: (number | string)[];
+            /** @description Accounts locked. */
+            lockouts: (number | string)[];
+            /** @description Errors in the designer app. */
+            designerErrors: (number | string)[];
+            /** @description Errors in the survey app. */
+            runnerErrors: (number | string)[];
+        };
+        /** @description A column of the personal-links CSV. */
+        LinkColumn: {
+            /** @description What it shows (LinkColumnSources). */
+            source: string;
+            /** @description Its heading in the file. */
+            heading: string;
+        };
         /** @description A line that is not an address. */
         ListLine: {
             /**
@@ -16760,6 +18873,7 @@ export interface components {
              * @default replace
              */
             onChange: string;
+            people?: null | components["schemas"]["PeopleIn"];
         };
         /** @description A step of a mapping. One shape for every kind; each kind uses some of the fields (see StepKinds). */
         MappingStep: {
@@ -16959,6 +19073,13 @@ export interface components {
             /** @description Askwerk's text, not changed by the organisation. */
             isDefault: boolean;
         };
+        /** @description Monitoring. */
+        MonitoringPart: {
+            /** @description off without an OTLP endpoint. */
+            state: string;
+            /** @description The endpoint's scheme, host and port; null when logs only go to the console. */
+            endpoint: null | string;
+        };
         /** @description A new, empty template (W32). */
         NewTemplateRequest: {
             /** @description Its name. */
@@ -17115,6 +19236,11 @@ export interface components {
              * @description The organisation's logo, an uploaded image (AWK-102); null for none.
              */
             logo?: null | string;
+            /**
+             * Format: int32
+             * @description How many months responses are kept (W65, AWK-113); null keeps them.
+             */
+            keepResponsesMonths?: null | number | string;
         };
         /** @description The image that becomes the organisation's logo (AWK-102). */
         OrganisationLogoRequest: {
@@ -17538,6 +19664,19 @@ export interface components {
             /** @description The customers, by name. */
             customers: components["schemas"]["PartnerCustomer"][];
         };
+        /** @description The parts of Askwerk; each state is ok, warn or off. */
+        PartsView: {
+            /** @description The database. */
+            database: components["schemas"]["DatabasePart"];
+            /** @description Background work. */
+            jobs: components["schemas"]["JobsPart"];
+            /** @description Email. */
+            email: components["schemas"]["EmailPart"];
+            /** @description File storage. */
+            storage: components["schemas"]["StoragePart"];
+            /** @description An OpenTelemetry backend. */
+            monitoring: components["schemas"]["MonitoringPart"];
+        };
         /** @description A WebAuthn credential as the browser's PublicKeyCredential.toJSON() produces it. */
         PasskeyCredentialRequest: {
             /** @description The credential JSON. */
@@ -17579,6 +19718,69 @@ export interface components {
             /** @description True with email settings. */
             available: boolean;
         };
+        /** @description How a column of a fetched people list is read (AWK-127), where Askwerk's guess from the header is not enough. */
+        PeopleColumn: {
+            /** @description The column's header, as the file names it (case is ignored). */
+            header: string;
+            /** @description What it holds (PeopleColumnRoles). */
+            role: string;
+            /** @description For a field: its name; the header when empty. */
+            field?: null | string;
+        };
+        /** @description A condition on the rows read: the column equals one of the values. */
+        PeopleCondition: {
+            /** @description The column. */
+            column: string;
+            /** @description The values; one of them matches. */
+            values: string[];
+        };
+        /** @description A column that travels with the person as a field. */
+        PeopleField: {
+            /** @description The table's column. */
+            column: string;
+            /** @description The field's name in Askwerk. */
+            name: string;
+        };
+        /**
+         * @description Fetch people (W62, AWK-111): which rows of a table or view become a survey's participants, and which columns say who
+         *     they are. The bridge reads the rows; Askwerk invites them and makes their links.
+         */
+        PeopleIn: {
+            /** @description The table or view. */
+            table: string;
+            /** @description The conditions, joined with AND; none reads every row. */
+            where: null | components["schemas"]["PeopleCondition"][];
+            /** @description The column with the person's id; finds them again on the next run. */
+            externalId: string;
+            /** @description The first name's column. */
+            firstName?: null | string;
+            /** @description The last name's column. */
+            lastName?: null | string;
+            /** @description The email's column; without one the person is invited by letter. */
+            email?: null | string;
+            /** @description The language's column. */
+            language?: null | string;
+            /** @description The column with the token for the link; Askwerk makes one when empty. */
+            token?: null | string;
+            /** @description Columns that travel with the person as fields. */
+            fields?: null | components["schemas"]["PeopleField"][];
+            /**
+             * @description Send invitation emails to new people; otherwise links only.
+             * @default false
+             */
+            send: boolean;
+            /**
+             * @description A PeopleSchedules value.
+             * @default manual
+             */
+            schedule: string;
+            /** @description Daily: HH:mm. */
+            at?: null | string;
+            /** @description The conditions, never null. */
+            whereList?: null | components["schemas"]["PeopleCondition"][];
+            /** @description The fields, never null. */
+            fieldList?: null | components["schemas"]["PeopleField"][];
+        };
         /** @description A list read as a table (W35). */
         PeopleTable: {
             /** @description The file's name, if it was a file. */
@@ -17589,6 +19791,18 @@ export interface components {
             guesses: string[];
             /** @description Every row after the header, as wide as the table. */
             rows: string[][];
+        };
+        /** @description What an uploaded list did (AWK-127), as its run says it. */
+        PeopleUploadResult: {
+            /** @description ok or warning (some lines not read). */
+            status: string;
+            /**
+             * Format: int32
+             * @description People invited or updated.
+             */
+            people: number | string;
+            /** @description What the run says, e.g. 2 people from 1 list. 1 line not read (no name). */
+            message: string;
         };
         /** @description A question with the person's answer. */
         PersonAnswer: {
@@ -17850,6 +20064,22 @@ export interface components {
             privacy: null | components["schemas"]["PrivacyResult"];
             files?: null | components["schemas"]["FileSummary"];
         };
+        /** @description One error-level log entry as Diagnostics shows it (W66). */
+        RecentError: {
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            at: string;
+            /** @description The route, the browser app and its page, or the part of Askwerk that logged it. */
+            where: string;
+            /** @description The message, without email addresses, query strings or long numbers. */
+            what: string;
+            /** @description The exception's type and message, scrubbed the same way; null without one. */
+            detail: null | string;
+            /** @description The reference people see in error messages; null outside a request or job. */
+            traceId: null | string;
+        };
         /** @description Why a mapping cannot be used yet. */
         RecipeProblem: {
             /** @description Where: steps, onChange, a step's name, or name.column. */
@@ -18054,6 +20284,60 @@ export interface components {
             /** @description Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101). */
             agreed: null | boolean;
         };
+        /** @description What is in a backup (W61 C). */
+        RestoreFacts: {
+            /** @description The Askwerk that made it. */
+            askwerkVersion: string;
+            /** @description This Askwerk; newer versions update the data after the restart. */
+            thisVersion: string;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            createdAt: string;
+            /** @description The name of the Askwerk it comes from. */
+            instanceName: string;
+            /** @description Organisations, people, surveys, responses and files. */
+            counts: components["schemas"]["BackupCounts"];
+            /** @description Whether it is encrypted. */
+            encrypted: boolean;
+            /**
+             * Format: int64
+             * @description The bytes of its parts.
+             */
+            size: number | string;
+        };
+        /** @description How a restore goes, for the wizard's progress (W61 D). */
+        RestoreProgress: {
+            /** @description idle, running, done or failed. */
+            state: string;
+            /** @description files, database or restarting while running. */
+            step: null | string;
+            /**
+             * Format: int32
+             * @description Files taken from the backup so far.
+             */
+            filesDone: number | string;
+            /**
+             * Format: int32
+             * @description Files in the backup.
+             */
+            filesTotal: number | string;
+            /** @description Why it failed, as a code. */
+            error: null | string;
+        };
+        /** @description Which upload, with which password. */
+        RestoreRequest: {
+            /** @description The upload. */
+            token: null | string;
+            /** @description The backup password; null when it has none. */
+            password: null | string;
+        };
+        /** @description An uploaded backup. */
+        RestoreUploaded: {
+            /** @description Names it for check and start. */
+            token: string;
+        };
         /** @description A file in Results (AWK-102). */
         ResultFile: {
             /**
@@ -18104,6 +20388,11 @@ export interface components {
             versions: (number | string)[];
             /** @description A summary per question, in the survey's order. */
             questions: components["schemas"]["QuestionResult"][];
+            /**
+             * Format: date-time
+             * @description When the numbers were computed, when they may be behind: a large survey's overview is kept ready and refreshed in the background (AWK-122); null when they are current.
+             */
+            updatedAt?: null | string;
         };
         /** @description Counts over the filtered time and version, all statuses. */
         ResultTotals: {
@@ -18132,6 +20421,32 @@ export interface components {
              * @description The last change.
              */
             lastAt: null | string;
+        };
+        /** @description What a retention period deletes tonight. */
+        RetentionPreview: {
+            /**
+             * Format: int32
+             * @description Responses older than it.
+             */
+            responses: number | string;
+            /**
+             * Format: int32
+             * @description Surveys they belong to.
+             */
+            surveys: number | string;
+            /**
+             * Format: int32
+             * @description Files uploaded with them.
+             */
+            files: number | string;
+        };
+        /** @description How long responses are kept (W65, AWK-113). */
+        RetentionRequest: {
+            /**
+             * Format: int32
+             * @description 6, 12, 24 or 36 months; null keeps them as long as their survey exists.
+             */
+            keepMonths: null | number | string;
         };
         /** @description A role rule as sent and shown. */
         RoleRuleItem: {
@@ -18222,6 +20537,11 @@ export interface components {
              * @default true
              */
             oneResponsePerPerson: boolean;
+            /**
+             * @description Whether responses are anonymous (W65, AWK-113): the welcome page says so.
+             * @default false
+             */
+            anonymous: boolean;
         };
         /** @description What the runner gets when it opens a link. */
         RunSurveyResponse: {
@@ -18347,6 +20667,11 @@ export interface components {
         SessionResponse: {
             /** @description `signed-in`, `two-factor-required`, `two-factor-setup-required` or `passkey-required`. */
             state: string;
+        };
+        /** @description Anonymous responses on or off (W65, AWK-113). */
+        SetAnonymousRequest: {
+            /** @description On or off. */
+            on: boolean;
         };
         /** @description A survey's closing date (W24). */
         SetClosingDateRequest: {
@@ -18620,6 +20945,16 @@ export interface components {
             /** @description `ready` or `notReady`. */
             database: string;
         };
+        /** @description File storage. */
+        StoragePart: {
+            /** @description warn below 1 GB free. */
+            state: string;
+            /**
+             * Format: int64
+             * @description Free space where Askwerk keeps its files; null when unknown.
+             */
+            freeBytes: null | number | string;
+        };
         /** @description The partner that supports an organisation (W52). */
         SupportedByRequest: {
             /**
@@ -18741,6 +21076,7 @@ export interface components {
              * @description The survey's theme; null for the organisation's default (AWK-17).
              */
             themeId: null | string;
+            importNote?: null | components["schemas"]["SurveyImportNote"];
         };
         /** @description A survey's websites to keep. */
         SurveyEmbeddingRequest: {
@@ -18779,6 +21115,66 @@ export interface components {
             lookName?: null | string;
             /** @description The Askwerk look it is or started from ("konfetti"); the card names it in the reader's language. */
             lookPreset?: null | string;
+        };
+        /** @description One line of the import report; the app writes the sentence from the code. */
+        SurveyImportLine: {
+            /** @description The question's variable; null for the survey as a whole. */
+            question: null | string;
+            /** @description simplified or left-out. */
+            kind: string;
+            /** @description What happened, e.g. dual-scale-first-scale. */
+            code: string;
+            /** @description The name in the file when the sentence needs it, e.g. the original code or type. */
+            detail: null | string;
+        };
+        /** @description The note a survey keeps from its import until someone closes it (W67 C). */
+        SurveyImportNote: {
+            /** @description limesurvey or qualtrics. */
+            source: string;
+            /** @description The tool's major version, or empty. */
+            version: string;
+            /** @description The file it came from. */
+            fileName: string;
+            /** @description What was simplified or left out. */
+            lines: components["schemas"]["SurveyImportLine"][];
+        };
+        /** @description What a survey file holds and what changes when it is imported (AWK-123, W67 B). */
+        SurveyImportPreview: {
+            /** @description limesurvey or qualtrics. */
+            source: string;
+            /** @description The tool's major version when the file says it ("6"), else empty. */
+            version: string;
+            /** @description The survey's title in the file. */
+            title: string;
+            /** @description Its languages, the default first. */
+            languages: string[];
+            /**
+             * Format: int32
+             * @description Pages it becomes.
+             */
+            pages: number | string;
+            /**
+             * Format: int32
+             * @description Questions in the file.
+             */
+            questions: number | string;
+            /**
+             * Format: int32
+             * @description Questions taken over as they were.
+             */
+            taken: number | string;
+            /**
+             * Format: int32
+             * @description Questions taken over simplified.
+             */
+            simplified: number | string;
+            /**
+             * Format: int32
+             * @description Questions left out.
+             */
+            leftOut: number | string;
+            /** @description One line per thing simplified or left out. */
+            lines: components["schemas"]["SurveyImportLine"][];
         };
         /** @description One survey's key result. */
         SurveyKeyResult: {
@@ -18946,6 +21342,11 @@ export interface components {
             publishedBy?: null | string;
             closed?: null | components["schemas"]["SurveyChange"];
             archived?: null | components["schemas"]["SurveyChange"];
+            /**
+             * @description Whether responses are anonymous (W65, AWK-113).
+             * @default false
+             */
+            anonymous: boolean;
         };
         /** @description The organisation to work in. */
         SwitchTenantRequest: {
@@ -19269,6 +21670,38 @@ export interface components {
              */
             createdAt: string;
             lastDelivery: null | components["schemas"]["LastDeliveryView"];
+        };
+        /** @description One row of Background work. */
+        WorkRow: {
+            /** @description invitations, webhooks, file-deliveries, exports, closing-dates or nightly. */
+            key: string;
+            /**
+             * Format: int32
+             * @description Jobs waiting now; null for nightly work.
+             */
+            waiting: null | number | string;
+            /**
+             * Format: int32
+             * @description How long the oldest due job has waited; null when none is due.
+             */
+            oldestSeconds: null | number | string;
+            /**
+             * Format: int64
+             * @description Done in the last 24 hours.
+             */
+            done: number | string;
+            /**
+             * Format: int64
+             * @description Failed in the last 24 hours (each failed try).
+             */
+            failed: number | string;
+            /**
+             * Format: date-time
+             * @description When the last failure was; null without one in 24 hours.
+             */
+            lastFailureAt: null | string;
+            /** @description What went wrong, without personal data. */
+            lastFailure: null | string;
         };
     };
     responses: never;

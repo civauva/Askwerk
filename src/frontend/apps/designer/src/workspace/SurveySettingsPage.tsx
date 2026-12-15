@@ -104,6 +104,8 @@ function Settings({ t, summary, navigation, onChanged }: { t: WorkspaceText; sum
 
       <Collecting t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />
 
+      {!isKit && <Privacy t={t} summary={summary} navigation={{ ...navigation, canEdit: editable }} onChanged={onChanged} onFailed={() => setFailed(true)} />}
+
       {canEdit && (
         <section className="survey-settings__section" aria-labelledby="survey-settings-more">
           <h3 id="survey-settings-more">{t("settingsMore")}</h3>
@@ -268,6 +270,67 @@ function localValue(at: string, timeZone: string): string {
   );
 
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+type ContactQuestion = { text: string; format: "email" | "phone" };
+type DraftQuestions = { defaultLanguage: string; pages: { questions: { type: string; format?: string; text?: Record<string, string> }[] }[] };
+
+/**
+ * Privacy (W65, AWK-113): anonymous responses, off by default. Locked once the first response is in; a question that
+ * asks for an email address or a phone number is named, since people may be recognised by it.
+ */
+function Privacy({ t, summary, navigation, onChanged, onFailed }: CollectingProps) {
+  const { surveys, surveyId, canEdit } = navigation;
+  const [on, setOn] = useState(summary.anonymous === true);
+  const [saved, setSaved] = useState(false);
+  const [contact, setContact] = useState<ContactQuestion | null>(null);
+  const locked = summary.responses > 0;
+  const loadDraft = surveys.loadDraft;
+
+  useEffect(() => {
+    loadDraft?.<DraftQuestions>(surveyId).then(
+      ({ definition }) => {
+        const question = definition.pages.flatMap((page) => page.questions).find((each) => each.format === "email" || each.format === "phone");
+        setContact(question === undefined ? null : { text: question.text?.[definition.defaultLanguage] ?? Object.values(question.text ?? {})[0] ?? "", format: question.format as "email" | "phone" });
+      },
+      () => undefined,
+    );
+  }, [loadDraft, surveyId]);
+
+  const toggle = (next: boolean) => {
+    setOn(next);
+    setSaved(false);
+    surveys.setAnonymous?.(surveyId, next).then(
+      () => (setSaved(true), onChanged()),
+      () => (setOn(!next), onFailed()),
+    );
+  };
+
+  return (
+    <section className="survey-settings__section" aria-labelledby="survey-settings-privacy">
+      <h3 id="survey-settings-privacy">{t("settingsPrivacy")}</h3>
+      <div className="survey-settings__line">
+        {canEdit && surveys.setAnonymous !== undefined ? (
+          <span className="survey-settings__value">
+            <Switch label={t("anonymous")} checked={on} disabled={locked} onChange={toggle} />
+            {saved && <span role="status">{t("saved")}</span>}
+          </span>
+        ) : (
+          <p>
+            <span className="aw-label">{t("anonymous")}</span> <span>{on ? t("on") : t("off")}</span>
+          </p>
+        )}
+        <p className="designer-note">{t("anonymousNote")}</p>
+        <ul className="survey-settings__points">
+          <li>{t("anonymousPoint1")}</li>
+          <li>{t("anonymousPoint2")}</li>
+          <li>{t("anonymousPoint3")}</li>
+        </ul>
+        {on && contact !== null && <p className="designer-note survey-settings__warn">{t(contact.format === "email" ? "anonymousEmail" : "anonymousPhone", { question: contact.text })}</p>}
+        {locked && <p className="designer-note">{summary.responses === 1 ? t("anonymousLockedOne") : t("anonymousLocked", { count: summary.responses })}</p>}
+      </div>
+    </section>
+  );
 }
 
 type CollectingProps = { t: WorkspaceText; summary: SurveySummary; navigation: WorkspaceNavigation; onChanged: () => void; onFailed: () => void };

@@ -39,11 +39,16 @@ Then open <http://localhost:8080>. The setup wizard asks for the first admin acc
 Until the first release publishes images, build them locally instead of pulling: `docker compose up -d --build`. No registry is needed.
 
 ## Upgrade, back up, restore
+Upgrade: `docker compose pull && docker compose up -d`; migrations run automatically.
+
+Backups are made in the app: Administration → This Askwerk → Backups, now or daily or weekly, kept on this server or sent by SFTP, encrypted with a backup password (recommended). A backup holds the database and every file. To restore, start a fresh Askwerk and choose "Restore a backup" in the first step of the setup; it checks the whole file first and refuses a backup from a newer Askwerk.
+
+The same backups from the command line, for cron or an Askwerk that does not start:
 ```bash
-docker compose pull && docker compose up -d     # migrations run automatically
-../bin/backup.sh                                # database and files volume
-../bin/restore.sh <backup-file>
+ASKWERK_BACKUP_PASSWORD=… bin/backup.sh /srv/backups          # writes askwerk-<date>.askwerk-backup
+ASKWERK_BACKUP_PASSWORD=… bin/restore.sh <backup-file> [--yes]  # --yes replaces a set-up Askwerk
 ```
+Keep the data key: a backup can only be restored with the same `ASKWERK_DATA_KEY`, or, when none is configured, the key in the backup is used.
 
 ## Run behind your own proxy
 Askwerk serves plain HTTP on port 8080 and works behind any reverse proxy (nginx, Traefik, a cloud load balancer). The optional Caddy profile issues certificates automatically, including for your customers' own domains; with another proxy, certificates are your proxy's job.

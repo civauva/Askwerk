@@ -340,7 +340,7 @@ public sealed partial class DomainChecks(IServiceScopeFactory scopes, DatabaseSt
 
             if (action is not null)
             {
-                await audit.WriteAsync(new AuditContent(time.GetUtcNow(), domain.TenantId, AuditActorKind.System, null, action, "Domain", domain.Hostname, Diff: null, TraceId: null), cancellationToken);
+                await audit.WriteAsync(new AuditContent(time.GetUtcNow(), domain.TenantId, AuditActorKind.Job, "domain-checks", action, "Domain", domain.Hostname, Diff: null, TraceId: null), cancellationToken);
                 LogChecked(logger, domain.Id, action);
             }
 

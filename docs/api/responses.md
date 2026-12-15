@@ -14,7 +14,7 @@ curl -H "Authorization: Bearer $KEY" "https://surveys.example.org/api/v1/surveys
 {
   "items": [{
     "id": "…", "status": "complete", "version": 3, "language": "de",
-    "participant": { "email": "ana@example.org", "externalId": null },
+    "participant": { "email": "ana@example.org", "externalId": "100482", "fields": { "client": "3", "contact": "880112" }, "customerId": null },
     "startedAt": "…", "completedAt": "…", "changeSequence": 81234,
     "answers": [
       { "variable": "SAT", "value": "4", "label": "Zufrieden" },
@@ -37,6 +37,12 @@ curl -H "Authorization: Bearer $KEY" "https://surveys.example.org/api/v1/surveys
   language when not given).
 - `participant.email` is set for personal invitations (`null` for someone invited by letter). `externalId` is the
   External ID the person was invited with, or the user a host system signed in; `null` otherwise.
+- `participant.customerId` is the invited person's External Customer ID, `null` when they have none. A system that
+  numbers people per customer finds a person by `externalId` within `customerId` (AWK-127).
+- `participant.fields` holds the fields the person was invited with: the `fields` of the API, the extra columns of an
+  import or of *Fetch people*. A system that knows a person by more than one key sends one as External ID and the
+  others as fields, and finds the person again by all of them. It is `{}` for anonymous responses and people without
+  fields.
 
 ## The codebook
 

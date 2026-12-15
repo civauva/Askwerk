@@ -46,6 +46,9 @@ public static class PublicApi
     /// <summary>Policy: the key carries surveys:read.</summary>
     public const string SurveysRead = "scope:surveys:read";
 
+    /// <summary>Policy: the key carries surveys:write (AWK-125).</summary>
+    public const string SurveysWrite = "scope:surveys:write";
+
     /// <summary>Policy: the key carries responses:read.</summary>
     public const string ResponsesRead = "scope:responses:read";
 
@@ -106,6 +109,7 @@ public static class PublicApi
         services.Configure<AuthenticationOptions>(options => options.DefaultScheme = SelectingScheme);
         services.AddAuthorizationBuilder()
             .AddPolicy(SurveysRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "surveys:read"))
+            .AddPolicy(SurveysWrite, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "surveys:write"))
             .AddPolicy(ResponsesRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "responses:read"))
             .AddPolicy(Integration, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration))
             .AddPolicy(ParticipantsRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "participants:read"))
@@ -123,9 +127,47 @@ public static class PublicApi
     /// <returns>The result.</returns>
     public static IActionResult Problem(HttpContext context, int status, string code) => new ProblemResult(status, code);
 
+    /// <summary>An answer with an ETag header (AWK-125); the MCP server reads the answer inside.</summary>
+    /// <param name="inner">The answer.</param>
+    /// <param name="etag">The quoted ETag.</param>
+    /// <returns>The result.</returns>
+    public static IActionResult WithETag(IActionResult inner, string etag) => new ETagResult(inner, etag);
+
+    /// <summary>Whether If-Match lets a write go ahead: none sent, *, or one of the tags is the current ETag.</summary>
+    /// <param name="ifMatch">The If-Match header.</param>
+    /// <param name="etag">The current ETag.</param>
+    /// <returns>True when it may go ahead.</returns>
+    public static bool IfMatchAllows(string? ifMatch, string etag)
+    {
+        var sent = ifMatch ?? "";
+
+        return sent.Trim().Length == 0 || sent.Split(',').Select(tag => tag.Trim()).Any(tag => tag == "*" || tag == etag);
+    }
+
+    /// <summary>An answer with its ETag.</summary>
+    internal sealed class ETagResult(IActionResult inner, string etag) : IActionResult
+    {
+        /// <summary>Gets the answer.</summary>
+        public IActionResult Inner => inner;
+
+        public Task ExecuteResultAsync(ActionContext context)
+        {
+            context.HttpContext.Response.Headers.ETag = etag;
+
+            return inner.ExecuteResultAsync(context);
+        }
+    }
+
+    /// <summary>A problem with more members, e.g. errors per field or the publish checks' issues (AWK-125).</summary>
+    /// <param name="status">The HTTP status.</param>
+    /// <param name="code">The stable code.</param>
+    /// <param name="extensions">The members to add.</param>
+    /// <returns>The result.</returns>
+    public static IActionResult Problem(int status, string code, IReadOnlyDictionary<string, object?> extensions) => new ProblemResult(status, code, extensions);
+
     /// <summary>Writes the problem itself, so no content negotiation turns it into plain JSON.</summary>
     /// <summary>A Public API problem as an action result; the MCP server reads its status and code.</summary>
-    internal sealed class ProblemResult(int status, string code) : IActionResult
+    internal sealed class ProblemResult(int status, string code, IReadOnlyDictionary<string, object?>? extensions = null) : IActionResult
     {
         /// <summary>Gets the HTTP status.</summary>
         public int Status => status;
@@ -133,7 +175,10 @@ public static class PublicApi
         /// <summary>Gets the stable code.</summary>
         public string Code => code;
 
-        public Task ExecuteResultAsync(ActionContext context) => PublicProblems.WriteAsync(context.HttpContext, status, code);
+        /// <summary>Gets the members beyond the problem's own, if any.</summary>
+        public IReadOnlyDictionary<string, object?>? Extensions => extensions;
+
+        public Task ExecuteResultAsync(ActionContext context) => PublicProblems.WriteAsync(context.HttpContext, status, code, extensions);
     }
 }
 
@@ -147,7 +192,14 @@ public static class PublicProblems
         ["rate-limited"] = ("Too many calls.", "Wait as long as Retry-After says, then call again.", "Zu viele Aufrufe.", "Warten Sie so lange, wie Retry-After angibt, und rufen Sie dann wieder auf."),
         ["survey-not-found"] = ("The survey does not exist.", "Check the id; the key sees only its organisation's surveys.", "Die Umfrage gibt es nicht.", "Prüfen Sie die Id; der Schlüssel sieht nur die Umfragen seiner Organisation."),
         ["unknown-format"] = ("Unknown export format.", "Use excel, csv, spss, stata or json.", "Unbekanntes Exportformat.", "Verwenden Sie excel, csv, spss, stata oder json."),
-        ["not-published"] = ("The survey is not published.", "Publish it before exporting its responses.", "Die Umfrage ist nicht veröffentlicht.", "Veröffentlichen Sie sie, bevor Sie ihre Antworten exportieren."),
+        ["not-published"] = ("The survey is not published.", "Publish it first: a draft has no responses to export and cannot close.", "Die Umfrage ist nicht veröffentlicht.", "Veröffentlichen Sie sie zuerst: Ein Entwurf hat keine Antworten zum Exportieren und kann nicht beendet werden."),
+        ["invalid-definition"] = ("The survey is not valid.", "errors names each place, e.g. definition.pages[0].questions[2].text, with its error codes; askwerk.org/schemas/survey.json describes Askwerk JSON.", "Die Umfrage ist ungültig.", "errors nennt jede Stelle, z. B. definition.pages[0].questions[2].text, mit ihren Fehlercodes; askwerk.org/schemas/survey.json beschreibt Askwerk JSON."),
+        ["stale"] = ("The survey changed since it was read.", "Read it again, apply your change and send the new ETag as If-Match.", "Die Umfrage hat sich seit dem Lesen geändert.", "Lesen Sie sie neu, übernehmen Sie Ihre Änderung und senden Sie das neue ETag als If-Match."),
+        ["if-match-required"] = ("If-Match is missing.", "Send the ETag of the draft you read as If-Match, so no one else's change is overwritten.", "If-Match fehlt.", "Senden Sie das ETag des gelesenen Entwurfs als If-Match, damit keine fremde Änderung überschrieben wird."),
+        ["publish-checks-failed"] = ("The survey cannot be published yet.", "issues lists what blocks it, with code, severity, path and language.", "Die Umfrage kann noch nicht veröffentlicht werden.", "issues nennt, was es verhindert, mit Code, Schwere, Pfad und Sprache."),
+        ["template-not-publishable"] = ("A template is not published.", "Create a survey from the template and publish that.", "Eine Vorlage wird nicht veröffentlicht.", "Erstellen Sie aus der Vorlage eine Umfrage und veröffentlichen Sie diese."),
+        ["survey-archived"] = ("The survey is archived.", "Restore it in Askwerk before changing it.", "Die Umfrage ist archiviert.", "Stellen Sie sie in Askwerk wieder her, bevor Sie sie ändern."),
+        ["version-not-found"] = ("The version does not exist.", "Use draft, published or the number of a published version.", "Die Version gibt es nicht.", "Verwenden Sie draft, published oder die Nummer einer veröffentlichten Version."),
         ["too-many-exports"] = ("Three exports are already being prepared.", "Start another one when one of them is ready.", "Es werden schon drei Exporte vorbereitet.", "Starten Sie einen weiteren, sobald einer fertig ist."),
         ["export-not-found"] = ("The export does not exist.", "Check the id; the key sees only its organisation's exports.", "Den Export gibt es nicht.", "Prüfen Sie die Id; der Schlüssel sieht nur die Exporte seiner Organisation."),
         ["export-not-ready"] = ("The export is not ready yet.", "Poll the export until its status is ready.", "Der Export ist noch nicht fertig.", "Fragen Sie den Export ab, bis sein Status ready ist."),
@@ -195,12 +247,26 @@ public static class PublicProblems
     /// <param name="status">The HTTP status.</param>
     /// <param name="code">The stable code.</param>
     /// <returns>When written.</returns>
-    public static Task WriteAsync(HttpContext context, int status, string code)
+    public static Task WriteAsync(HttpContext context, int status, string code) => WriteAsync(context, status, code, null);
+
+    /// <summary>Writes a problem with more members as the whole response.</summary>
+    /// <param name="context">The request.</param>
+    /// <param name="status">The HTTP status.</param>
+    /// <param name="code">The stable code.</param>
+    /// <param name="extensions">The members to add, if any.</param>
+    /// <returns>When written.</returns>
+    public static Task WriteAsync(HttpContext context, int status, string code, IReadOnlyDictionary<string, object?>? extensions)
     {
         ArgumentNullException.ThrowIfNull(context);
         context.Response.StatusCode = status;
+        var problem = Of(context, status, code);
 
-        return context.Response.WriteAsJsonAsync(Of(context, status, code), (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json");
+        foreach (var (name, value) in extensions ?? new Dictionary<string, object?>())
+        {
+            problem.Extensions[name] = value;
+        }
+
+        return context.Response.WriteAsJsonAsync(problem, (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json");
     }
 }
 

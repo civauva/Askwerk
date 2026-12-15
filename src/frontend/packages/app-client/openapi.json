@@ -2888,6 +2888,112 @@
         }
       }
     },
+    "/api/app/surveys/{id}/anonymous": {
+      "put": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "Makes responses anonymous or not (W65, AWK-113): no response is then linked to a person. Locked once the first\r\nresponse is in: turning it off would make earlier answers look identified, turning it on would not make them\r\nanonymous.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnonymousRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnonymousRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAnonymousRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/surveys/{id}/archive": {
       "post": {
         "tags": [
@@ -4017,6 +4123,256 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/surveys/import/check": {
+      "post": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "Null when the user may change surveys in the current organisation; otherwise the answer to give.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyImportPreview"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyImportPreview"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SurveyImportPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/surveys/import": {
+      "post": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "New survey \u2192 From a file, step 2 (AWK-123, W67 B): makes the draft from the export and keeps the report as the\r\nnote the designer shows until someone closes it. Nothing is published.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "allOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSurveyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSurveyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSurveyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/surveys/{id}/import-note": {
+      "delete": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "Closes the note from importing (W67 C, \u0022Done, close\u0022): it is not shown again, for anyone.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "403": {
             "description": "Forbidden",
@@ -7651,6 +8007,148 @@
         }
       }
     },
+    "/api/app/privacy/erase/preview": {
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "What Askwerk holds about a person: their contact, responses per survey with files, and invitations.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasePreview"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasePreview"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasePreview"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/privacy/erase": {
+      "post": {
+        "tags": [
+          "Privacy"
+        ],
+        "summary": "Erases what Task\u0026lt;IActionResult\u0026gt; PrivacyController.Preview(EraseRequest request, CancellationToken cancellationToken) finds; cannot be undone.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/EraseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erased"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erased"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erased"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/pictures": {
       "get": {
         "tags": [
@@ -10730,6 +11228,171 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/organisation/privacy/preview": {
+      "post": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "What a retention period would delete tonight (W65, AWK-113): responses older than it, in how many surveys, with how\r\nmany files; owners.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionPreview"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionPreview"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetentionPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/organisation/privacy": {
+      "put": {
+        "tags": [
+          "Organisation"
+        ],
+        "summary": "Sets how long responses are kept (W65, AWK-113); owners. Older ones are deleted the next night.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RetentionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
           },
           "403": {
             "description": "Forbidden",
@@ -14779,6 +15442,56 @@
         }
       }
     },
+    "/api/app/installation/diagnostics": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "summary": "Everything the Diagnostics screen shows.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticsView"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticsView"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosticsView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/developers": {
       "get": {
         "tags": [
@@ -15375,6 +16088,144 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/file-deliveries/{id}/lists": {
+      "post": {
+        "tags": [
+          "FileDeliveries"
+        ],
+        "summary": "Uploads a list of people to a Fetch people delivery (AWK-127): read with its columns and invited into its survey,\r\nexactly like a list fetched from its folder; the run shows in its activity.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The delivery.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleUploadResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleUploadResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleUploadResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeliveryProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "text/plain": {
                 "schema": {
@@ -17410,6 +18261,71 @@
         }
       }
     },
+    "/api/app/bridges/mappings/{id}/run": {
+      "post": {
+        "tags": [
+          "Bridges"
+        ],
+        "summary": "Asks the bridge to fetch people now (W62, AWK-111).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The mapping.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/bridges/mappings/{id}/replay": {
       "post": {
         "tags": [
@@ -17799,35 +18715,159 @@
         }
       }
     },
-    "/api/app/audit/verify": {
+    "/api/app/installation/backups": {
       "get": {
         "tags": [
-          "AuditVerification"
+          "Backups"
         ],
-        "summary": "Recomputes every hash of the instance audit chain.",
+        "summary": "The settings, the next scheduled backup and every backup, newest first.",
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditVerificationResponse"
+                  "$ref": "#/components/schemas/BackupsResponse"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditVerificationResponse"
+                  "$ref": "#/components/schemas/BackupsResponse"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditVerificationResponse"
+                  "$ref": "#/components/schemas/BackupsResponse"
                 }
               }
             }
           },
-          "401": {
-            "description": "Unauthorized",
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/backups/schedule": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Saves the settings. A null SFTP secret or password keeps the stored one; an empty password removes it.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/backups/now": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Starts a backup now; it runs in the background and shows as running in the list.",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStarted"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStarted"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupStarted"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "text/plain": {
                 "schema": {
@@ -17865,9 +18905,1074 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/app/installation/backups/test-sftp": {
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Tries the SFTP server with the given details (the stored secret when none is given): writes and deletes a small file.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBackupScheduleRequest"
+              }
+            }
           },
-          "503": {
-            "description": "Service Unavailable",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/backups/{id}/download": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Downloads a backup; the download is in the audit log.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The backup.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/backups/{id}": {
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Deletes a backup, here or on the SFTP server.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The backup.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/setup/restore/upload": {
+      "put": {
+        "tags": [
+          "Restore"
+        ],
+        "summary": "Uploads a backup as the request body; it replaces an earlier upload.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreUploaded"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreUploaded"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreUploaded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/setup/restore/check": {
+      "post": {
+        "tags": [
+          "Restore"
+        ],
+        "summary": "Checks the uploaded backup: the password, every part, the version and the data key.",
+        "requestBody": {
+          "description": "Cancels the check.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreFacts"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreFacts"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreFacts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/setup/restore/start": {
+      "post": {
+        "tags": [
+          "Restore"
+        ],
+        "summary": "Starts the restore; Askwerk restarts when it is done.",
+        "requestBody": {
+          "description": "Cancels the check before the start.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/setup/restore/progress": {
+      "get": {
+        "tags": [
+          "Restore"
+        ],
+        "summary": "How the restore goes; readable while it runs, even once the restored data counts as set up.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreProgress"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreProgress"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreProgress"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/audit": {
+      "get": {
+        "tags": [
+          "AuditLog"
+        ],
+        "summary": "One page of the log, newest first.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search in names and items.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "One actor as kind:id, from the page\u0027s actors.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "people, surveys, results, settings or integrations.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Not before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The page\u0027s next, for more.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "de or en.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/audit/export": {
+      "get": {
+        "tags": [
+          "AuditLog"
+        ],
+        "summary": "The filtered log as a file; the export is itself an entry.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "description": "csv or json.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "One actor.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One kind.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Not before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "de or en.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/audit/verify": {
+      "post": {
+        "tags": [
+          "AuditLog"
+        ],
+        "summary": "Checks the organisation\u0027s log now.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/audit": {
+      "get": {
+        "tags": [
+          "InstallationAuditLog"
+        ],
+        "summary": "One page of the installation\u0027s log, newest first.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search in names and items.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "One actor as kind:id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One kind.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Not before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The page\u0027s next, for more.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "de or en.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/audit/export": {
+      "get": {
+        "tags": [
+          "InstallationAuditLog"
+        ],
+        "summary": "The filtered installation log as a file; the export is itself an entry.",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "description": "csv or json.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Search.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "description": "One actor.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "One kind.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "Not before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Before.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "description": "de or en.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/installation/audit/verify": {
+      "post": {
+        "tags": [
+          "InstallationAuditLog"
+        ],
+        "summary": "Checks the installation\u0027s log now.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "text/plain": {
                 "schema": {
@@ -19475,15 +21580,47 @@
         },
         "description": "A stored file."
       },
-      "AuditVerificationResponse": {
+      "AuditActorOption": {
         "required": [
-          "isIntact",
-          "entries",
-          "brokenAtSequence"
+          "key",
+          "kind",
+          "name"
         ],
         "type": "object",
         "properties": {
-          "isIntact": {
+          "key": {
+            "type": "string",
+            "description": "Pass as \u0060actor\u0060."
+          },
+          "kind": {
+            "type": "string",
+            "description": "user, apiKey, oauthClient, job or system."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name, or the id when the name is gone."
+          }
+        },
+        "description": "Someone or something that acted, for the \u0022Anyone\u0022 filter."
+      },
+      "AuditCheckResponse": {
+        "required": [
+          "checkedAt",
+          "intact",
+          "entries",
+          "brokenAt"
+        ],
+        "type": "object",
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "description": "When.",
+            "format": "date-time"
+          },
+          "intact": {
             "type": "boolean",
             "description": "True when no entry was changed, removed or inserted."
           },
@@ -19493,21 +21630,179 @@
               "integer",
               "string"
             ],
-            "description": "Number of entries checked.",
+            "description": "How many entries were checked.",
             "format": "int32"
           },
-          "brokenAtSequence": {
+          "brokenAt": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
               "integer",
               "string"
             ],
-            "description": "The first entry that does not match, or null.",
+            "description": "The first entry that does not match.",
             "format": "int64"
           }
         },
-        "description": "Result of an audit chain check."
+        "description": "The last integrity check (W64: \u0022Intact \u00B7 checked today 03:30\u0022)."
+      },
+      "AuditItem": {
+        "required": [
+          "sequence",
+          "occurredAt",
+          "actorKind",
+          "actorId",
+          "actorName",
+          "actorEmail",
+          "action",
+          "what",
+          "kind",
+          "entityType",
+          "entityId",
+          "item",
+          "diff",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Its number in the log.",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "When (UTC).",
+            "format": "date-time"
+          },
+          "actorKind": {
+            "type": "string",
+            "description": "user, apiKey, oauthClient, job or system."
+          },
+          "actorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s, key\u0027s or job\u0027s id."
+          },
+          "actorName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s or key\u0027s name; null for Askwerk itself or someone since deleted."
+          },
+          "actorEmail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s email."
+          },
+          "action": {
+            "type": "string",
+            "description": "The stable code, e.g. survey.published."
+          },
+          "what": {
+            "type": "string",
+            "description": "The action in words, e.g. \u0022Published a survey\u0022."
+          },
+          "kind": {
+            "type": "string",
+            "description": "people, surveys, results, settings or integrations."
+          },
+          "entityType": {
+            "type": "string",
+            "description": "What it was done to, e.g. Survey."
+          },
+          "entityId": {
+            "type": "string",
+            "description": "Its id."
+          },
+          "item": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "diff": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The stored details as JSON, e.g. what changed from what to what."
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The request\u0027s trace id."
+          }
+        },
+        "description": "One entry (W64 A and B)."
+      },
+      "AuditPageResponse": {
+        "required": [
+          "items",
+          "total",
+          "next",
+          "check",
+          "actors"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditItem"
+            },
+            "description": "Newest first."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many entries the filters keep.",
+            "format": "int32"
+          },
+          "next": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Pass as \u0060before\u0060 for the next page; null on the last.",
+            "format": "int64"
+          },
+          "check": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The last integrity check; null before the first.",
+                "$ref": "#/components/schemas/AuditCheckResponse"
+              }
+            ]
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditActorOption"
+            },
+            "description": "Who acted in this log, for the filter."
+          }
+        },
+        "description": "One page of the Audit log (W64 A)."
       },
       "AutoReminderSettings": {
         "required": [
@@ -19593,6 +21888,276 @@
           }
         },
         "description": "The automatic reminders to set."
+      },
+      "BackupCounts": {
+        "required": [
+          "organisations",
+          "people",
+          "surveys",
+          "responses",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "organisations": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Organisations.",
+            "format": "int32"
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "People with an account.",
+            "format": "int32"
+          },
+          "surveys": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Surveys.",
+            "format": "int32"
+          },
+          "responses": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Responses.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files in the data directory.",
+            "format": "int32"
+          }
+        },
+        "description": "How much a backup holds, shown before a restore (W61 C)."
+      },
+      "BackupItem": {
+        "required": [
+          "id",
+          "createdAt",
+          "finishedAt",
+          "size",
+          "target",
+          "by",
+          "byName",
+          "status",
+          "error",
+          "encrypted",
+          "fileName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Started.",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Finished.",
+            "format": "date-time"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Bytes, once done.",
+            "format": "int64"
+          },
+          "target": {
+            "type": "string",
+            "description": "server or sftp."
+          },
+          "by": {
+            "type": "string",
+            "description": "schedule or person."
+          },
+          "byName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s name."
+          },
+          "status": {
+            "type": "string",
+            "description": "running, done or failed."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed, as a code."
+          },
+          "encrypted": {
+            "type": "boolean",
+            "description": "Whether it is encrypted."
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The archive\u0027s name."
+          }
+        },
+        "description": "One backup in the list."
+      },
+      "BackupScheduleResponse": {
+        "required": [
+          "frequency",
+          "at",
+          "weekday",
+          "keep",
+          "target",
+          "sftpHost",
+          "sftpPort",
+          "sftpUser",
+          "sftpFolder",
+          "hasSftpSecret",
+          "hasPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "description": "off, daily or weekly."
+          },
+          "at": {
+            "type": "string",
+            "description": "HH:mm in the installation\u0027s time zone."
+          },
+          "weekday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "0 (Sunday) to 6, for weekly.",
+            "format": "int32"
+          },
+          "keep": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many are kept.",
+            "format": "int32"
+          },
+          "target": {
+            "type": "string",
+            "description": "server or sftp."
+          },
+          "sftpHost": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP host."
+          },
+          "sftpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "SFTP port.",
+            "format": "int32"
+          },
+          "sftpUser": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP user."
+          },
+          "sftpFolder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP folder."
+          },
+          "hasSftpSecret": {
+            "type": "boolean",
+            "description": "Whether an SFTP password or key is stored."
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "Whether backups are encrypted with a password."
+          }
+        },
+        "description": "The backup settings, without secrets."
+      },
+      "BackupsResponse": {
+        "required": [
+          "schedule",
+          "next",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "schedule": {
+            "description": "The settings, without secrets.",
+            "$ref": "#/components/schemas/BackupScheduleResponse"
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The next scheduled backup; null when off.",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BackupItem"
+            },
+            "description": "Every backup, newest first."
+          }
+        },
+        "description": "The Backups page (W61)."
+      },
+      "BackupStarted": {
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          }
+        },
+        "description": "A started backup."
       },
       "BridgeConnectionView": {
         "required": [
@@ -19977,6 +22542,11 @@
           "replayWaiting": {
             "type": "boolean",
             "description": "Writing the skipped and failed again was asked for and not yet done."
+          },
+          "runWaiting": {
+            "type": "boolean",
+            "description": "Fetch people: Run now was pressed and the bridge has not run yet (W62, AWK-111).",
+            "default": false
           }
         },
         "description": "A mapping as the screen shows it."
@@ -20005,6 +22575,136 @@
         },
         "description": "Pairing a bridge."
       },
+      "BridgePeopleRefused": {
+        "required": [
+          "row",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The row\u0027s number in the run.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Why."
+          }
+        },
+        "description": "A row that was not invited, and why: external-id-required, email-invalid, unsubscribed, name-required, token-invalid or token-taken."
+      },
+      "BridgePeopleSample": {
+        "required": [
+          "externalId",
+          "firstName",
+          "lastName"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "External ID."
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First name."
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Fields."
+          }
+        },
+        "description": "A row of a test, as it would be sent, to check the columns."
+      },
+      "BridgePeopleSummary": {
+        "required": [
+          "matched",
+          "invited",
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "matched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Rows that matched the conditions.",
+            "format": "int32"
+          },
+          "invited": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "New people (a test: would be).",
+            "format": "int32"
+          },
+          "updated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Known people (a test: would be).",
+            "format": "int32"
+          },
+          "refused": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BridgePeopleRefused"
+            },
+            "description": "Rows not invited, with why; at most 100 kept."
+          },
+          "sample": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BridgePeopleSample"
+            },
+            "description": "A test: the first 5 rows as sent."
+          }
+        },
+        "description": "What a Fetch people run counted (W62, AWK-111)."
+      },
       "BridgePreview": {
         "required": [
           "response",
@@ -20012,7 +22712,8 @@
           "tables",
           "problems",
           "unmapped",
-          "questions"
+          "questions",
+          "fields"
         ],
         "type": "object",
         "properties": {
@@ -20066,6 +22767,13 @@
               "type": "string"
             },
             "description": "The survey\u0027s questions, by their codes, to map."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the fields the survey\u0027s people came with, for field:\u0026lt;name\u0026gt; values (AWK-110)."
           }
         },
         "description": "A live preview."
@@ -20343,6 +23051,17 @@
             ],
             "description": "The mapping\u0027s version it ran.",
             "format": "int32"
+          },
+          "people": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Fetch people: what the run counted (W62, AWK-111).",
+                "$ref": "#/components/schemas/BridgePeopleSummary"
+              }
+            ]
           }
         },
         "description": "A run of a mapping."
@@ -20575,6 +23294,111 @@
           }
         },
         "description": "What happened to a response."
+      },
+      "ChangeBackupScheduleRequest": {
+        "required": [
+          "frequency",
+          "at",
+          "weekday",
+          "keep",
+          "target",
+          "sftpHost",
+          "sftpPort",
+          "sftpUser",
+          "sftpFolder",
+          "sftpSecret",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "off, daily or weekly."
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "HH:mm."
+          },
+          "weekday": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "0 (Sunday) to 6.",
+            "format": "int32"
+          },
+          "keep": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "1 to 365.",
+            "format": "int32"
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "server or sftp."
+          },
+          "sftpHost": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP host."
+          },
+          "sftpPort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "SFTP port.",
+            "format": "int32"
+          },
+          "sftpUser": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP user."
+          },
+          "sftpFolder": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "SFTP folder."
+          },
+          "sftpSecret": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A new SFTP password or private key; null keeps the stored one."
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A new backup password (at least 8 characters); null keeps it, empty removes it."
+          }
+        },
+        "description": "The backup settings to save, or the SFTP details to test."
       },
       "ChangeInstallationRequest": {
         "required": [
@@ -22521,6 +25345,29 @@
         },
         "description": "The overview\u0027s tiles."
       },
+      "DatabasePart": {
+        "required": [
+          "state",
+          "milliseconds"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "ok when ready, warn while it is being set up."
+          },
+          "milliseconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How long a round trip took.",
+            "format": "int32"
+          }
+        },
+        "description": "The database."
+      },
       "DateSummary": {
         "required": [
           "earliest",
@@ -22666,6 +25513,67 @@
           }
         },
         "description": "Where the public API answers."
+      },
+      "DiagnosticsView": {
+        "required": [
+          "version",
+          "startedAt",
+          "now",
+          "issues",
+          "parts",
+          "lastHour",
+          "work",
+          "errors"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Askwerk\u0027s version."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When this instance started (UTC); every count is since then.",
+            "format": "date-time"
+          },
+          "now": {
+            "type": "string",
+            "description": "When this was read (UTC).",
+            "format": "date-time"
+          },
+          "issues": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many things to look at; 0 is \u0022Everything is working\u0022.",
+            "format": "int32"
+          },
+          "parts": {
+            "description": "Database, background work, email, file storage, monitoring.",
+            "$ref": "#/components/schemas/PartsView"
+          },
+          "lastHour": {
+            "description": "The last hour in steps.",
+            "$ref": "#/components/schemas/LastHourView"
+          },
+          "work": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRow"
+            },
+            "description": "Background work per kind."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecentError"
+            },
+            "description": "The last 200 errors, newest first."
+          }
+        },
+        "description": "The Diagnostics screen (W66)."
       },
       "DirectorySignInRequest": {
         "required": [
@@ -22895,6 +25803,44 @@
           }
         },
         "description": "The domains of an organisation."
+      },
+      "EmailPart": {
+        "required": [
+          "state",
+          "configured",
+          "total",
+          "failed"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "off when not set up, warn when one failed in the last 24 hours."
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether a mail server is set up."
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Sent and failed in the last 24 hours.",
+            "format": "int64"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Failed in the last 24 hours.",
+            "format": "int64"
+          }
+        },
+        "description": "Email."
       },
       "EmailPreviewResponse": {
         "required": [
@@ -23142,6 +26088,181 @@
           }
         },
         "description": "A code from the app."
+      },
+      "Erased": {
+        "required": [
+          "responses",
+          "files",
+          "invitations",
+          "contacts"
+        ],
+        "type": "object",
+        "properties": {
+          "responses": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Responses, with their answers.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Uploaded files.",
+            "format": "int32"
+          },
+          "invitations": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Invitations to surveys.",
+            "format": "int32"
+          },
+          "contacts": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Contacts.",
+            "format": "int32"
+          }
+        },
+        "description": "How much was erased."
+      },
+      "ErasedSurvey": {
+        "required": [
+          "id",
+          "title",
+          "responses",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The survey.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "Its internal title."
+          },
+          "responses": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Their responses to it.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files uploaded with them.",
+            "format": "int32"
+          }
+        },
+        "description": "A survey the person answered."
+      },
+      "ErasePerson": {
+        "required": [
+          "name",
+          "email",
+          "externalId"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their name, if known."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email address."
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their ID in the organisation\u0027s other system."
+          }
+        },
+        "description": "The person as Askwerk knows them."
+      },
+      "ErasePreview": {
+        "required": [
+          "person",
+          "surveys",
+          "invitations"
+        ],
+        "type": "object",
+        "properties": {
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Their contact, else their first invitation; null when neither was found.",
+                "$ref": "#/components/schemas/ErasePerson"
+              }
+            ]
+          },
+          "surveys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ErasedSurvey"
+            },
+            "description": "Their responses, per survey."
+          },
+          "invitations": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Their invitations to surveys.",
+            "format": "int32"
+          }
+        },
+        "description": "What Askwerk holds about a person."
+      },
+      "EraseRequest": {
+        "required": [
+          "who"
+        ],
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their email address or External ID."
+          },
+          "removePerson": {
+            "type": "boolean",
+            "description": "Whether their contact and their invitations to surveys go too.",
+            "default": false
+          }
+        },
+        "description": "Whom to erase."
       },
       "ExportFile": {
         "required": [
@@ -23585,6 +26706,47 @@
               "string"
             ],
             "description": "HH:mm for daily, in the installation\u0027s time zone."
+          },
+          "linksFile": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Personal links: zip (default; the list and a QR code per person) or csv (AWK-111)."
+          },
+          "linkColumns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LinkColumn"
+            },
+            "description": "Personal links as CSV: the columns in order (source and heading); the ZIP list\u0027s when empty."
+          },
+          "separator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Personal links as CSV: \u0022;\u0022 (default), \u0022,\u0022 or a tab."
+          },
+          "headingRow": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Personal links as CSV: a heading row first (default true)."
+          },
+          "peopleColumns": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PeopleColumn"
+            },
+            "description": "People in: columns read as set here (header, role, field name), not as guessed from the header (AWK-127)."
           }
         },
         "description": "What, where and when for a file delivery."
@@ -23662,7 +26824,12 @@
           "nextRunAt",
           "lastRunAt",
           "lastStatus",
-          "lastMessage"
+          "lastMessage",
+          "linksFile",
+          "linkColumns",
+          "separator",
+          "headingRow",
+          "peopleColumns"
         ],
         "type": "object",
         "properties": {
@@ -23813,6 +26980,38 @@
               "string"
             ],
             "description": "What the last run did."
+          },
+          "linksFile": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Personal links: zip or csv; null for other kinds."
+          },
+          "linkColumns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkColumn"
+            },
+            "description": "Personal links as CSV: the columns in order; empty otherwise."
+          },
+          "separator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Personal links as CSV: \u0022;\u0022, \u0022,\u0022 or a tab; null otherwise."
+          },
+          "headingRow": {
+            "type": "boolean",
+            "description": "Personal links as CSV: whether a heading row comes first."
+          },
+          "peopleColumns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PeopleColumn"
+            },
+            "description": "People in: the columns set by hand; every other column is guessed (AWK-127)."
           }
         },
         "description": "A file delivery as the screen shows it; never its secret."
@@ -24474,6 +27673,28 @@
         },
         "description": "An invitation to send."
       },
+      "JobsPart": {
+        "required": [
+          "state",
+          "lastRound"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "warn when it has not looked for work for 5 minutes."
+          },
+          "lastRound": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it last looked (UTC); null before the first round.",
+            "format": "date-time"
+          }
+        },
+        "description": "Background work."
+      },
       "JoinInvitationResponse": {
         "required": [
           "organisation",
@@ -24771,6 +27992,168 @@
         },
         "description": "The last delivery of a webhook."
       },
+      "LastHourView": {
+        "required": [
+          "stepMinutes",
+          "requests",
+          "medianMs",
+          "slowestMs",
+          "serverErrors",
+          "responsesStarted",
+          "responsesFinished",
+          "signInFailures",
+          "lockouts",
+          "designerErrors",
+          "runnerErrors"
+        ],
+        "type": "object",
+        "properties": {
+          "stepMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Minutes per step.",
+            "format": "int32"
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "API requests."
+          },
+          "medianMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The median request time; null without requests.",
+            "format": "int32"
+          },
+          "slowestMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The time the slowest 5 % took longer than; null without requests.",
+            "format": "int32"
+          },
+          "serverErrors": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Requests answered 5xx."
+          },
+          "responsesStarted": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Responses started."
+          },
+          "responsesFinished": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Responses finished."
+          },
+          "signInFailures": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Failed sign-ins."
+          },
+          "lockouts": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Accounts locked."
+          },
+          "designerErrors": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Errors in the designer app."
+          },
+          "runnerErrors": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            },
+            "description": "Errors in the survey app."
+          }
+        },
+        "description": "The last hour, oldest step first."
+      },
+      "LinkColumn": {
+        "required": [
+          "source",
+          "heading"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "What it shows (LinkColumnSources)."
+          },
+          "heading": {
+            "type": "string",
+            "description": "Its heading in the file."
+          }
+        },
+        "description": "A column of the personal-links CSV."
+      },
       "ListLine": {
         "required": [
           "line",
@@ -24816,6 +28199,17 @@
             "type": "string",
             "description": "An OnChange value.",
             "default": "replace"
+          },
+          "people": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Fetch people (recipe people): which rows become participants; null for every other recipe.",
+                "$ref": "#/components/schemas/PeopleIn"
+              }
+            ]
           }
         },
         "description": "A bridge mapping: its steps, run once per response in one transaction."
@@ -25356,6 +28750,27 @@
         },
         "description": "One message text."
       },
+      "MonitoringPart": {
+        "required": [
+          "state",
+          "endpoint"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "off without an OTLP endpoint."
+          },
+          "endpoint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The endpoint\u0027s scheme, host and port; null when logs only go to the console."
+          }
+        },
+        "description": "Monitoring."
+      },
       "NewTemplateRequest": {
         "required": [
           "name",
@@ -25681,6 +29096,16 @@
             ],
             "description": "The organisation\u0027s logo, an uploaded image (AWK-102); null for none.",
             "format": "uuid"
+          },
+          "keepResponsesMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How many months responses are kept (W65, AWK-113); null keeps them.",
+            "format": "int32"
           }
         },
         "description": "The organisation (AWK-38)."
@@ -26689,6 +30114,39 @@
         },
         "description": "The partner\u0027s team and its customers (W52 section 4)."
       },
+      "PartsView": {
+        "required": [
+          "database",
+          "jobs",
+          "email",
+          "storage",
+          "monitoring"
+        ],
+        "type": "object",
+        "properties": {
+          "database": {
+            "description": "The database.",
+            "$ref": "#/components/schemas/DatabasePart"
+          },
+          "jobs": {
+            "description": "Background work.",
+            "$ref": "#/components/schemas/JobsPart"
+          },
+          "email": {
+            "description": "Email.",
+            "$ref": "#/components/schemas/EmailPart"
+          },
+          "storage": {
+            "description": "File storage.",
+            "$ref": "#/components/schemas/StoragePart"
+          },
+          "monitoring": {
+            "description": "An OpenTelemetry backend.",
+            "$ref": "#/components/schemas/MonitoringPart"
+          }
+        },
+        "description": "The parts of Askwerk; each state is ok, warn or off."
+      },
       "PasskeyCredentialRequest": {
         "required": [
           "credential"
@@ -26787,6 +30245,181 @@
         },
         "description": "Whether reset by email is possible."
       },
+      "PeopleColumn": {
+        "required": [
+          "header",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "header": {
+            "type": "string",
+            "description": "The column\u0027s header, as the file names it (case is ignored)."
+          },
+          "role": {
+            "type": "string",
+            "description": "What it holds (PeopleColumnRoles)."
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For a field: its name; the header when empty."
+          }
+        },
+        "description": "How a column of a fetched people list is read (AWK-127), where Askwerk\u0027s guess from the header is not enough."
+      },
+      "PeopleCondition": {
+        "required": [
+          "column",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "The column."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values; one of them matches."
+          }
+        },
+        "description": "A condition on the rows read: the column equals one of the values."
+      },
+      "PeopleField": {
+        "required": [
+          "column",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "The table\u0027s column."
+          },
+          "name": {
+            "type": "string",
+            "description": "The field\u0027s name in Askwerk."
+          }
+        },
+        "description": "A column that travels with the person as a field."
+      },
+      "PeopleIn": {
+        "required": [
+          "table",
+          "where",
+          "externalId"
+        ],
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "description": "The table or view."
+          },
+          "where": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PeopleCondition"
+            },
+            "description": "The conditions, joined with AND; none reads every row."
+          },
+          "externalId": {
+            "type": "string",
+            "description": "The column with the person\u0027s id; finds them again on the next run."
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first name\u0027s column."
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last name\u0027s column."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The email\u0027s column; without one the person is invited by letter."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language\u0027s column."
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The column with the token for the link; Askwerk makes one when empty."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PeopleField"
+            },
+            "description": "Columns that travel with the person as fields."
+          },
+          "send": {
+            "type": "boolean",
+            "description": "Send invitation emails to new people; otherwise links only.",
+            "default": false
+          },
+          "schedule": {
+            "type": "string",
+            "description": "A PeopleSchedules value.",
+            "default": "manual"
+          },
+          "at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Daily: HH:mm."
+          },
+          "whereList": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PeopleCondition"
+            },
+            "description": "The conditions, never null."
+          },
+          "fieldList": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PeopleField"
+            },
+            "description": "The fields, never null."
+          }
+        },
+        "description": "Fetch people (W62, AWK-111): which rows of a table or view become a survey\u0027s participants, and which columns say who\r\nthey are. The bridge reads the rows; Askwerk invites them and makes their links."
+      },
       "PeopleTable": {
         "required": [
           "fileName",
@@ -26829,6 +30462,34 @@
           }
         },
         "description": "A list read as a table (W35)."
+      },
+      "PeopleUploadResult": {
+        "required": [
+          "status",
+          "people",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "ok or warning (some lines not read)."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "People invited or updated.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "What the run says, e.g. 2 people from 1 list. 1 line not read (no name)."
+          }
+        },
+        "description": "What an uploaded list did (AWK-127), as its run says it."
       },
       "PersonAnswer": {
         "required": [
@@ -27545,6 +31206,46 @@
         },
         "description": "The summary of one question; only the parts its type has are set."
       },
+      "RecentError": {
+        "required": [
+          "at",
+          "where",
+          "what",
+          "detail",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "description": "When (UTC).",
+            "format": "date-time"
+          },
+          "where": {
+            "type": "string",
+            "description": "The route, the browser app and its page, or the part of Askwerk that logged it."
+          },
+          "what": {
+            "type": "string",
+            "description": "The message, without email addresses, query strings or long numbers."
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The exception\u0027s type and message, scrubbed the same way; null without one."
+          },
+          "traceId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference people see in error messages; null outside a request or job."
+          }
+        },
+        "description": "One error-level log entry as Diagnostics shows it (W66)."
+      },
       "RecipeProblem": {
         "required": [
           "field",
@@ -28035,6 +31736,141 @@
         },
         "description": "A response in the list."
       },
+      "RestoreFacts": {
+        "required": [
+          "askwerkVersion",
+          "thisVersion",
+          "createdAt",
+          "instanceName",
+          "counts",
+          "encrypted",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "askwerkVersion": {
+            "type": "string",
+            "description": "The Askwerk that made it."
+          },
+          "thisVersion": {
+            "type": "string",
+            "description": "This Askwerk; newer versions update the data after the restart."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          },
+          "instanceName": {
+            "type": "string",
+            "description": "The name of the Askwerk it comes from."
+          },
+          "counts": {
+            "description": "Organisations, people, surveys, responses and files.",
+            "$ref": "#/components/schemas/BackupCounts"
+          },
+          "encrypted": {
+            "type": "boolean",
+            "description": "Whether it is encrypted."
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The bytes of its parts.",
+            "format": "int64"
+          }
+        },
+        "description": "What is in a backup (W61 C)."
+      },
+      "RestoreProgress": {
+        "required": [
+          "state",
+          "step",
+          "filesDone",
+          "filesTotal",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "idle, running, done or failed."
+          },
+          "step": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "files, database or restarting while running."
+          },
+          "filesDone": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files taken from the backup so far.",
+            "format": "int32"
+          },
+          "filesTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files in the backup.",
+            "format": "int32"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed, as a code."
+          }
+        },
+        "description": "How a restore goes, for the wizard\u0027s progress (W61 D)."
+      },
+      "RestoreRequest": {
+        "required": [
+          "token",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The upload."
+          },
+          "password": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The backup password; null when it has none."
+          }
+        },
+        "description": "Which upload, with which password."
+      },
+      "RestoreUploaded": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Names it for check and start."
+          }
+        },
+        "description": "An uploaded backup."
+      },
       "ResultFile": {
         "required": [
           "id",
@@ -28158,6 +31994,14 @@
               "$ref": "#/components/schemas/QuestionResult"
             },
             "description": "A summary per question, in the survey\u0027s order."
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the numbers were computed, when they may be behind: a large survey\u0027s overview is kept ready and refreshed in the background (AWK-122); null when they are current.",
+            "format": "date-time"
           }
         },
         "description": "The overview of a survey\u0027s results."
@@ -28219,6 +32063,63 @@
           }
         },
         "description": "Counts over the filtered time and version, all statuses."
+      },
+      "RetentionPreview": {
+        "required": [
+          "responses",
+          "surveys",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "responses": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Responses older than it.",
+            "format": "int32"
+          },
+          "surveys": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Surveys they belong to.",
+            "format": "int32"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Files uploaded with them.",
+            "format": "int32"
+          }
+        },
+        "description": "What a retention period deletes tonight."
+      },
+      "RetentionRequest": {
+        "required": [
+          "keepMonths"
+        ],
+        "type": "object",
+        "properties": {
+          "keepMonths": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "6, 12, 24 or 36 months; null keeps them as long as their survey exists.",
+            "format": "int32"
+          }
+        },
+        "description": "How long responses are kept (W65, AWK-113)."
       },
       "RoleRuleItem": {
         "required": [
@@ -28410,6 +32311,11 @@
             "type": "boolean",
             "description": "Whether a browser that finished may not answer again (W24).",
             "default": true
+          },
+          "anonymous": {
+            "type": "boolean",
+            "description": "Whether responses are anonymous (W65, AWK-113): the welcome page says so.",
+            "default": false
           }
         },
         "description": "A survey as respondents see it: no internal title, only what the definition shows."
@@ -28781,6 +32687,19 @@
           }
         },
         "description": "What the client should show after a sign-in step."
+      },
+      "SetAnonymousRequest": {
+        "required": [
+          "on"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "On or off."
+          }
+        },
+        "description": "Anonymous responses on or off (W65, AWK-113)."
       },
       "SetClosingDateRequest": {
         "required": [
@@ -29565,6 +33484,30 @@
         },
         "description": "Status of this Askwerk process."
       },
+      "StoragePart": {
+        "required": [
+          "state",
+          "freeBytes"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "warn below 1 GB free."
+          },
+          "freeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Free space where Askwerk keeps its files; null when unknown.",
+            "format": "int64"
+          }
+        },
+        "description": "File storage."
+      },
       "SupportedByRequest": {
         "required": [
           "partnerId"
@@ -29848,6 +33791,17 @@
             ],
             "description": "The survey\u0027s theme; null for the organisation\u0027s default (AWK-17).",
             "format": "uuid"
+          },
+          "importNote": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What the import from another tool said (AWK-123), until someone closes it.",
+                "$ref": "#/components/schemas/SurveyImportNote"
+              }
+            ]
           }
         },
         "description": "The draft the designer edits."
@@ -30004,6 +33958,160 @@
           }
         },
         "description": "The front page a card draws (W32)."
+      },
+      "SurveyImportLine": {
+        "required": [
+          "question",
+          "kind",
+          "code",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The question\u0027s variable; null for the survey as a whole."
+          },
+          "kind": {
+            "type": "string",
+            "description": "simplified or left-out."
+          },
+          "code": {
+            "type": "string",
+            "description": "What happened, e.g. dual-scale-first-scale."
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name in the file when the sentence needs it, e.g. the original code or type."
+          }
+        },
+        "description": "One line of the import report; the app writes the sentence from the code."
+      },
+      "SurveyImportNote": {
+        "required": [
+          "source",
+          "version",
+          "fileName",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "limesurvey or qualtrics."
+          },
+          "version": {
+            "type": "string",
+            "description": "The tool\u0027s major version, or empty."
+          },
+          "fileName": {
+            "type": "string",
+            "description": "The file it came from."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SurveyImportLine"
+            },
+            "description": "What was simplified or left out."
+          }
+        },
+        "description": "The note a survey keeps from its import until someone closes it (W67 C)."
+      },
+      "SurveyImportPreview": {
+        "required": [
+          "source",
+          "version",
+          "title",
+          "languages",
+          "pages",
+          "questions",
+          "taken",
+          "simplified",
+          "leftOut",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "limesurvey or qualtrics."
+          },
+          "version": {
+            "type": "string",
+            "description": "The tool\u0027s major version when the file says it (\u00226\u0022), else empty."
+          },
+          "title": {
+            "type": "string",
+            "description": "The survey\u0027s title in the file."
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its languages, the default first."
+          },
+          "pages": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Pages it becomes.",
+            "format": "int32"
+          },
+          "questions": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Questions in the file.",
+            "format": "int32"
+          },
+          "taken": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Questions taken over as they were.",
+            "format": "int32"
+          },
+          "simplified": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Questions taken over simplified.",
+            "format": "int32"
+          },
+          "leftOut": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Questions left out.",
+            "format": "int32"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SurveyImportLine"
+            },
+            "description": "One line per thing simplified or left out."
+          }
+        },
+        "description": "What a survey file holds and what changes when it is imported (AWK-123, W67 B)."
       },
       "SurveyKeyResult": {
         "required": [
@@ -30435,6 +34543,11 @@
                 "$ref": "#/components/schemas/SurveyChange"
               }
             ]
+          },
+          "anonymous": {
+            "type": "boolean",
+            "description": "Whether responses are anonymous (W65, AWK-113).",
+            "default": false
           }
         },
         "description": "What the survey\u0027s bar and tabs show (AWK-29)."
@@ -31331,6 +35444,78 @@
           }
         },
         "description": "A webhook as the API shows it; never with its secret."
+      },
+      "WorkRow": {
+        "required": [
+          "key",
+          "waiting",
+          "oldestSeconds",
+          "done",
+          "failed",
+          "lastFailureAt",
+          "lastFailure"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "invitations, webhooks, file-deliveries, exports, closing-dates or nightly."
+          },
+          "waiting": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Jobs waiting now; null for nightly work.",
+            "format": "int32"
+          },
+          "oldestSeconds": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "How long the oldest due job has waited; null when none is due.",
+            "format": "int32"
+          },
+          "done": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Done in the last 24 hours.",
+            "format": "int64"
+          },
+          "failed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Failed in the last 24 hours (each failed try).",
+            "format": "int64"
+          },
+          "lastFailureAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the last failure was; null without one in 24 hours.",
+            "format": "date-time"
+          },
+          "lastFailure": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong, without personal data."
+          }
+        },
+        "description": "One row of Background work."
       }
     }
   },
@@ -31396,6 +35581,9 @@
       "name": "Releases"
     },
     {
+      "name": "Privacy"
+    },
+    {
       "name": "Pictures"
     },
     {
@@ -31441,6 +35629,9 @@
       "name": "SurveyEmbedding"
     },
     {
+      "name": "Diagnostics"
+    },
+    {
       "name": "Developers"
     },
     {
@@ -31453,7 +35644,16 @@
       "name": "Bridges"
     },
     {
-      "name": "AuditVerification"
+      "name": "Backups"
+    },
+    {
+      "name": "Restore"
+    },
+    {
+      "name": "AuditLog"
+    },
+    {
+      "name": "InstallationAuditLog"
     },
     {
       "name": "Assets"

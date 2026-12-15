@@ -43,7 +43,8 @@ public sealed class SetupPersistenceTests(PostgresServer server)
 
         var result = await CompleteSetupAsync(database);
 
-        await using var context = database.CreateAppContext();
+        // The owner reads both chains: the app role sees no installation chain (row-level security, AWK-109).
+        await using var context = AskwerkDbContext.Create(database.OwnerConnectionString);
         var instanceChain = await new AuditLogReader(context).ReadChainAsync(null, Cancel);
         var tenantChain = await new AuditLogReader(context).ReadChainAsync(result.TenantId, Cancel);
         Assert.Equal(["instance.initialized", "setup.completed", "user.created"], instanceChain.Select(entry => entry.Content.Action));

@@ -229,7 +229,7 @@ public sealed class ParticipantsController(
                 SendAt = row.SendAt,
                 Rank = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.participant.Email) ? 7
                 : row.participant.BouncedAt != null ? 6
-                : context.Responses.Any(response => response.ParticipantId == row.participant.Id && response.Status == ResponseStatus.Complete) ? 5
+                : row.participant.Answered || context.Responses.Any(response => response.ParticipantId == row.participant.Id && response.Status == ResponseStatus.Complete) ? 5
                 : context.Responses.Any(response => response.ParticipantId == row.participant.Id) ? 4
                 : row.participant.OpenedAt != null ? 3
                 : row.participant.SentAt != null ? 2
@@ -366,7 +366,7 @@ public sealed class ParticipantsController(
         var people = await context.Participants
             .Where(row => row.SurveyId == surveyId && row.BouncedAt == null && row.Email != "")
             .Where(row => chosen == null || chosen.Contains(row.Id))
-            .Where(row => !context.Responses.Any(response => response.ParticipantId == row.Id && response.Status == ResponseStatus.Complete))
+            .Where(row => !row.Answered && !context.Responses.Any(response => response.ParticipantId == row.Id && response.Status == ResponseStatus.Complete))
             .Select(row => new { Sent = row.SentAt != null, Unsubscribed = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.Email) })
             .ToListAsync(cancellationToken);
         var answer = new SendingResponse(people.Count(row => row.Sent && !row.Unsubscribed), people.Count(row => row.Unsubscribed), people.Count(row => !row.Sent && !row.Unsubscribed));
@@ -414,8 +414,8 @@ public sealed class ParticipantsController(
 
         var ids = selection.ParticipantIds ?? [];
         var chosen = context.Participants.Where(row => row.SurveyId == surveyId && (selection.All == true || ids.Contains(row.Id)));
-        var kept = await chosen.CountAsync(row => context.Responses.Any(response => response.ParticipantId == row.Id), cancellationToken);
-        var removed = await chosen.Where(row => !context.Responses.Any(response => response.ParticipantId == row.Id)).ExecuteDeleteAsync(cancellationToken);
+        var kept = await chosen.CountAsync(row => row.Answered || context.Responses.Any(response => response.ParticipantId == row.Id), cancellationToken);
+        var removed = await chosen.Where(row => !row.Answered && !context.Responses.Any(response => response.ParticipantId == row.Id)).ExecuteDeleteAsync(cancellationToken);
         await audit.WriteAsync(
             new AuditContent(time.GetUtcNow(), survey.TenantId, AuditActorKind.User, User.UserId().ToString(), "participants.removed", "Survey", survey.Id.ToString(), $"{removed} removed, {kept} kept", trace.CurrentTraceId),
             cancellationToken);
@@ -536,10 +536,9 @@ public sealed class ParticipantsController(
         var ids = people.Where(person => !string.IsNullOrWhiteSpace(person.ExternalId)).Select(person => person.ExternalId!.Trim()).Distinct(StringComparer.Ordinal).ToList();
         var known = await context.Participants
             .Where(row => row.SurveyId == surveyId && (emails.Contains(row.Email) || (row.ExternalId != null && ids.Contains(row.ExternalId))))
-            .Select(row => new { row.Email, row.ExternalId })
+            .Select(row => new { row.Email, row.ExternalId, row.CustomerId })
             .ToListAsync(cancellationToken);
         var knownEmails = known.Select(row => row.Email).ToHashSet(StringComparer.Ordinal);
-        var knownIds = known.Where(row => row.ExternalId != null).Select(row => row.ExternalId!).ToHashSet(StringComparer.Ordinal);
         var unsubscribed = (await context.Unsubscribes.Where(row => emails.Contains(row.Email)).Select(row => row.Email).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
 
         foreach (var (person, index) in people.Select((person, index) => (person, index)))
@@ -552,7 +551,7 @@ public sealed class ParticipantsController(
             {
                 lines.Add(new ListLine(index + 1, person.Email ?? ""));
             }
-            else if (!seen.Add(email) || (person.ExternalId is { Length: > 0 } id && !seen.Add("#" + id.Trim())))
+            else if (!seen.Add(email) || (PersonKey.Of(person.ExternalId, person.CustomerId) is { } key && !seen.Add("#" + key)))
             {
                 duplicates++;
             }
@@ -560,7 +559,7 @@ public sealed class ParticipantsController(
             {
                 unsubscribedCount++;
             }
-            else if (knownEmails.Contains(email) || (person.ExternalId is { Length: > 0 } externalId && knownIds.Contains(externalId.Trim())))
+            else if (knownEmails.Contains(email) || PersonKey.Find(known, person.ExternalId, person.CustomerId, row => row.ExternalId, row => row.CustomerId) is not null)
             {
                 alreadyInvited++;
             }

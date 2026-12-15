@@ -44,6 +44,9 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    # Docker gives a container 64 MB of shared memory; PostgreSQL's parallel queries over a large survey's results
+    # need more ("could not resize shared memory segment", AWK-122).
+    shm_size: 256mb
     environment:
       POSTGRES_DB: askwerk
       POSTGRES_USER: askwerk

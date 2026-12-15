@@ -246,6 +246,7 @@ export function MappingEditor({
               tables={tables}
               bridge={bridge}
               questions={preview?.questions ?? []}
+              fields={preview?.fields ?? []}
               problems={problems.filter((problem) => problem.field === step.name || problem.field.startsWith(`${step.name}.`))}
               unmapped={preview?.unmapped[step.name] ?? []}
               open={open === index}
@@ -307,6 +308,7 @@ function StepCard({
   tables,
   bridge,
   questions,
+  fields,
   problems,
   unmapped,
   open,
@@ -322,6 +324,7 @@ function StepCard({
   tables: readonly BridgeTable[];
   bridge: BridgeItem;
   questions: readonly string[];
+  fields: readonly string[];
   problems: BridgePreview["problems"];
   unmapped: readonly string[];
   open: boolean;
@@ -331,7 +334,7 @@ function StepCard({
   onMove: (by: number) => void;
 }) {
   const title = stepTitle(t, step);
-  const sources = sourceOptions(steps, index, tables, questions);
+  const sources = sourceOptions(steps, index, tables, questions, fields);
   const label = (from: string) => sourceLabel(t, sources, from);
   const pill = problems.length > 0 ? { css: "fd-pill--warning", text: t("toFix", { count: String(problems.length) }) } : unmapped.length > 0 ? { css: "fd-pill--warning", text: t("notMapped", { count: String(unmapped.length) }) } : { css: "fd-pill--ok", text: t("ready") };
 
@@ -374,6 +377,7 @@ function StepCard({
 function sourceLabel(t: T, sources: readonly SourceOption[], from: string, text?: string | null): string {
   if (from === "fixed") return text === undefined ? t("source.fixed") : `"${text ?? ""}"`;
   if (from.startsWith("question:")) return t("questionSource", { code: from.slice("question:".length) });
+  if (from.startsWith("field:")) return t("fieldSource", { name: from.slice("field:".length) });
 
   const option = sources.find((candidate) => candidate.value === from);
 
@@ -726,6 +730,7 @@ function StepFields({ t, step, index, steps, tables, bridge, questions, sources,
 function SourceSelect({ t, value, sources, label, invalid = false, id, onChange }: { t: T; value: string; sources: readonly SourceOption[]; label?: string; invalid?: boolean; id?: string; onChange?: (value: string) => void }) {
   const groups: [SourceOption["group"], BridgeMessageKey][] = [
     ["response", "groupResponse"],
+    ["fields", "groupFields"],
     ["answer", "groupAnswer"],
     ["steps", "groupSteps"],
     ["questions", "groupQuestions"],

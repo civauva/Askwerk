@@ -76,7 +76,7 @@ internal static class ParticipantInvites
                 continue;
             }
 
-            var known = (details.ExternalId is { } id && (byExternalId || letter) ? existing.Find(row => row.ExternalId == id) : null) ?? (letter ? null : existing.Find(row => row.Email == details.Email));
+            var known = (details.ExternalId is { } id && (byExternalId || letter) ? PersonKey.Find(existing, id, details.CustomerId, row => row.ExternalId, row => row.CustomerId) : null) ?? (letter ? null : existing.Find(row => row.Email == details.Email));
 
             if (known is not null)
             {

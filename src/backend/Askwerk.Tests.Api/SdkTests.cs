@@ -17,7 +17,7 @@ namespace Askwerk.Tests.Api;
 /// </summary>
 public sealed class SdkTests(PostgresServer server)
 {
-    private static readonly string[] Scopes = ["surveys:read", "responses:read", "webhooks:manage"];
+    private static readonly string[] Scopes = ["surveys:read", "surveys:write", "responses:read", "webhooks:manage"];
     private static readonly string[] ReadOnly = ["surveys:read"];
     private static readonly string[] Ads = ["2"];
 
@@ -115,8 +115,19 @@ public sealed class SdkTests(PostgresServer server)
         var missing = await Assert.ThrowsAsync<AskwerkException>(() => askwerk.Surveys.GetAsync(Guid.NewGuid(), Cancel));
         Assert.Equal((404, "https://askwerk.org/problems/survey-not-found"), (missing.Status, missing.Type));
 
+        // A survey made from Askwerk JSON: created, replaced with If-Match, published and closed (AWK-125).
+        var definition = await askwerk.Surveys.DefinitionAsync(survey, "published", Cancel);
+        var copy = await askwerk.Surveys.CreateAsync(new Sdk.PublicCreateSurveyRequest { Title = "Copy by the C# SDK", Definition = definition }, cancellationToken: Cancel);
+        Assert.Equal("draft", copy.Status);
+        await askwerk.Surveys.ReplaceDefinitionAsync(copy.Id, definition, copy.Etag, Cancel);
+        var stale = await Assert.ThrowsAsync<AskwerkException>(() => askwerk.Surveys.PublishAsync(copy.Id, copy.Etag, Cancel));
+        Assert.Equal(412, stale.Status);
+        var current = await askwerk.Surveys.GetAsync(copy.Id, Cancel);
+        Assert.Equal(1, (await askwerk.Surveys.PublishAsync(copy.Id, current.Etag, Cancel)).Version);
+        await askwerk.Surveys.CloseAsync(copy.Id, cancellationToken: Cancel);
+
         using var client = new AskwerkClient(baseUrl, AskwerkAuth.ClientCredentials(environment["ASKWERK_CLIENT_ID"], environment["ASKWERK_CLIENT_SECRET"]));
-        Assert.Single((await client.Surveys.ListAsync(cancellationToken: Cancel)).Items);
+        Assert.Single((await client.Surveys.ListAsync(status: "published", cancellationToken: Cancel)).Items);
 
         Assert.True(AskwerkWebhooks.Verify("whsec_test", environment["ASKWERK_SIGNATURE"], environment["ASKWERK_SIGNED_BODY"]));
         Assert.False(AskwerkWebhooks.Verify("whsec_test", environment["ASKWERK_SIGNATURE"], environment["ASKWERK_SIGNED_BODY"] + " "));

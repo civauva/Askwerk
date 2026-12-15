@@ -100,6 +100,15 @@ describe("Welcome styles (W55)", () => {
     expect(screen.queryByText("Anonymous")).toBeNull();
   });
 
+  it("says Anonymous on a personal link when the survey is anonymous (W65, AWK-113)", async () => {
+    const client = new FakeRunClient(fundraising, null, "open", look("hoffnung"));
+    client.change({ anonymous: true });
+    render(<Runner client={client} surveyId="s1" initialLocale="en" reducedMotion personal />);
+
+    await screen.findByText("6 questions");
+    expect(screen.getByText("Anonymous")).toBeTruthy();
+  });
+
   it("builds a ticket: the eyebrow spread over the band, the figures with their final values", async () => {
     open(look("ziellinie"));
 

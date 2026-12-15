@@ -52,6 +52,20 @@ internal sealed class FakeSftp : ISftpTransfer
         return Task.CompletedTask;
     }
 
+    public async Task DownloadToAsync(SftpPlace place, string fileName, Stream target, CancellationToken cancellationToken)
+    {
+        Check(place);
+        await target.WriteAsync(Files[Path(place.Folder, fileName)], cancellationToken);
+    }
+
+    public Task DeleteAsync(SftpPlace place, string fileName, CancellationToken cancellationToken)
+    {
+        Check(place);
+        Files.Remove(Path(place.Folder, fileName), out _);
+
+        return Task.CompletedTask;
+    }
+
     private void Check(SftpPlace place)
     {
         lock (Calls)

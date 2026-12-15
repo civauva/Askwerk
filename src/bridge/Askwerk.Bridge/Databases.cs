@@ -79,6 +79,26 @@ public abstract class Database
         return $"SELECT {(columns.Count == 0 ? "1" : string.Join(", ", columns))} FROM {table} WHERE {string.Join(" AND ", where.Select(pair => $"{pair.Key} = {pair.Value}"))} LIMIT 1";
     }
 
+    /// <summary>A SELECT of many rows (Fetch people, AWK-111): conditions joined with AND, an order and a limit.</summary>
+    /// <param name="table">The quoted table or view.</param>
+    /// <param name="columns">The quoted columns read.</param>
+    /// <param name="where">The conditions, in SQL with parameters; none reads every row.</param>
+    /// <param name="orderBy">The order, in SQL.</param>
+    /// <param name="limit">The most rows read.</param>
+    /// <returns>The SQL.</returns>
+    public virtual string SelectMany(string table, IReadOnlyList<string> columns, IReadOnlyList<string> where, string orderBy, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(where);
+
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"SELECT {string.Join(", ", columns)} FROM {table}{Where(where)} ORDER BY {orderBy} LIMIT {limit}");
+    }
+
+    /// <summary>The WHERE clause of conditions, or nothing.</summary>
+    /// <param name="where">The conditions.</param>
+    /// <returns>The clause, with a leading space.</returns>
+    protected static string Where(IReadOnlyList<string> where) => where is { Count: > 0 } ? " WHERE " + string.Join(" AND ", where) : "";
+
     /// <summary>The database's version.</summary>
     /// <param name="connection">An open connection.</param>
     /// <param name="cancellationToken">Cancels.</param>
@@ -164,6 +184,15 @@ public sealed class SqlServerDatabase(string connectionString) : Database
         $"INSERT INTO {table} ({string.Join(", ", columns)}){(returnsKey is null ? "" : $" OUTPUT INSERTED.{returnsKey}")} VALUES ({string.Join(", ", parameters)})";
 
     /// <inheritdoc />
+    public override string SelectMany(string table, IReadOnlyList<string> columns, IReadOnlyList<string> where, string orderBy, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(where);
+
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"SELECT TOP {limit} {string.Join(", ", columns)} FROM {table}{Where(where)} ORDER BY {orderBy}");
+    }
+
+    /// <inheritdoc />
     public override string SelectOne(string table, IReadOnlyList<string> columns, IReadOnlyList<KeyValuePair<string, string>> where)
     {
         ArgumentNullException.ThrowIfNull(columns);
@@ -181,7 +210,7 @@ public sealed class SqlServerDatabase(string connectionString) : Database
                       OR COLUMNPROPERTY(OBJECT_ID(QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)), c.COLUMN_NAME, 'IsComputed') = 1
                       OR c.DATA_TYPE IN ('timestamp', 'rowversion') THEN 1 ELSE 0 END
         FROM INFORMATION_SCHEMA.COLUMNS c
-        JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
+        JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW')
         ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION
         """;
 }
@@ -219,7 +248,7 @@ public sealed class PostgresDatabase(string connectionString) : Database
                CASE WHEN c.column_default IS NULL THEN 0 ELSE 1 END,
                CASE WHEN c.is_identity = 'YES' OR c.is_generated = 'ALWAYS' OR c.column_default LIKE 'nextval(%' THEN 1 ELSE 0 END
         FROM information_schema.columns c
-        JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+        JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type IN ('BASE TABLE', 'VIEW')
         WHERE c.table_schema NOT IN ('pg_catalog', 'information_schema')
         ORDER BY c.table_schema, c.table_name, c.ordinal_position
         """;
@@ -258,7 +287,7 @@ public sealed class MySqlDatabase(string connectionString) : Database
                CASE WHEN c.COLUMN_DEFAULT IS NULL THEN 0 ELSE 1 END,
                CASE WHEN c.EXTRA LIKE '%auto_increment%' OR c.EXTRA LIKE '%GENERATED%' THEN 1 ELSE 0 END
         FROM information_schema.COLUMNS c
-        JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
+        JOIN information_schema.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE IN ('BASE TABLE', 'VIEW')
         WHERE c.TABLE_SCHEMA = DATABASE()
         ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
         """;

@@ -115,7 +115,26 @@ export type SurveyDraftResponse<TDefinition = unknown> = {
   published: TDefinition | null;
   /** The survey's theme; null for the organisation's default (AWK-17). */
   themeId?: string | null;
+  /** What the import from another tool said (AWK-123, W67 C), until someone closes it. */
+  importNote?: SurveyImportNote | null;
 };
+/** One line of the import report (AWK-123); the app writes the sentence from the code. */
+export type SurveyImportLine = { question: string | null; kind: "simplified" | "left-out"; code: string; detail: string | null };
+/** What a LimeSurvey or Qualtrics export holds and what changes when it is imported (W67 B). */
+export type SurveyImportPreview = {
+  source: "limesurvey" | "qualtrics";
+  version: string;
+  title: string;
+  languages: string[];
+  pages: number;
+  questions: number;
+  taken: number;
+  simplified: number;
+  leftOut: number;
+  lines: SurveyImportLine[];
+};
+/** The note an imported survey keeps until someone closes it (W67 C). */
+export type SurveyImportNote = { source: "limesurvey" | "qualtrics"; version: string; fileName: string; lines: SurveyImportLine[] };
 /** A link to a survey (AWK-7): on the system address or a verified domain of the organisation. */
 export type SurveyLink = { kind: "system" | "domain"; hostname: string; isPrimary: boolean; url: string };
 export type PublishedSurvey = { versionNumber: number; links: SurveyLink[] };
@@ -136,6 +155,8 @@ export type SurveySummary = {
   timeZone?: string;
   /** Whether a browser that finished may not answer again (W24); on when absent. */
   oneResponsePerPerson?: boolean;
+  /** Whether responses are anonymous (W65, AWK-113); off when absent. */
+  anonymous?: boolean;
   /** Set when the survey is where a template is edited (W32): no publishing, no results. */
   templateId?: string | null;
   /** When the version now published was published, ISO 8601 in UTC; null for a draft (W57). */
@@ -173,6 +194,12 @@ export type SurveyApprovals = { fingerprint: string; state: "approved" | "earlie
 export interface SurveysClient {
   list(query: SurveyListQuery): Promise<SurveyList>;
   create(survey: NewSurvey): Promise<string>;
+  /** What a LimeSurvey (.lss) or Qualtrics (.qsf) export holds (AWK-123); 400 at the file: file-too-large, not-a-survey-export, file-damaged, too-old, no-questions. */
+  checkImport(file: File): Promise<SurveyImportPreview>;
+  /** Makes a draft from the export, the file's title when title is empty; returns the survey's id. */
+  importSurvey(file: File, title: string): Promise<string>;
+  /** Closes the import note for everyone (W67 C). */
+  closeImportNote(surveyId: string): Promise<void>;
   loadDraft<TDefinition = unknown>(surveyId: string): Promise<SurveyDraftResponse<TDefinition>>;
   /** Saves the draft; leaving: the page is closing, so the call may outlive it (keepalive). */
   saveDraft(surveyId: string, definition: unknown, leaving?: boolean): Promise<void>;
@@ -218,6 +245,8 @@ export interface SurveysClient {
   setClosingDate(surveyId: string, closesAt: string | null): Promise<void>;
   /** One response per person on or off (W24). */
   setOneResponse(surveyId: string, on: boolean): Promise<void>;
+  /** Anonymous responses on or off (W65, AWK-113); 409 anonymous-locked once a response is in. */
+  setAnonymous(surveyId: string, on: boolean): Promise<void>;
   /** The survey's links, primary first (the Share tab, AWK-29). */
   links(surveyId: string): Promise<SurveyLink[]>;
   /** Approvals of the draft (AWK-28); every member may approve. */
@@ -247,6 +276,18 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
       return request<SurveyList>("GET", `/api/app/surveys${text ? `?${text}` : ""}`);
     },
     create: (survey) => request<{ id: string }>("POST", "/api/app/surveys", survey).then((created) => created.id),
+    checkImport: (file) => {
+      const form = new FormData();
+      form.append("file", file);
+      return request<SurveyImportPreview>("POST", "/api/app/surveys/import/check", form);
+    },
+    importSurvey: (file, title) => {
+      const form = new FormData();
+      form.append("file", file);
+      title.trim() && form.append("title", title.trim());
+      return request<{ id: string }>("POST", "/api/app/surveys/import", form).then((created) => created.id);
+    },
+    closeImportNote: (surveyId) => request("DELETE", `${at(surveyId)}/import-note`),
     loadDraft: <TDefinition>(surveyId: string) => request<SurveyDraftResponse<TDefinition>>("GET", `${at(surveyId)}/draft`),
     saveDraft: (surveyId, definition, leaving) => request("PUT", `${at(surveyId)}/draft`, { definition }, leaving === true ? { keepalive: true } : undefined),
     publish: (surveyId) => request<PublishedSurvey>("POST", `${at(surveyId)}/publish`),
@@ -272,6 +313,7 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
     restore: (surveyId) => request("POST", `${at(surveyId)}/restore`),
     setClosingDate: (surveyId, closesAt) => request("PUT", `${at(surveyId)}/closing-date`, { closesAt }),
     setOneResponse: (surveyId, on) => request("PUT", `${at(surveyId)}/one-response`, { on }),
+    setAnonymous: (surveyId, on) => request("PUT", `${at(surveyId)}/anonymous`, { on }),
     approvals: (surveyId) => request<SurveyApprovals>("GET", `${at(surveyId)}/approvals`),
     approve: (surveyId, note) => request<{ id: string }>("POST", `${at(surveyId)}/approvals`, { note }).then((created) => created.id),
     withdrawApproval: (surveyId, approvalId) => request("DELETE", `${at(surveyId)}/approvals/${encodeURIComponent(approvalId)}`),

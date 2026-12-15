@@ -21,7 +21,7 @@ public sealed class AuditPersistenceTests(PostgresServer server)
 
         await using var context = database.CreateAppContext();
         var instance = await new EfInstanceRepository(context).FindAsync(TestContext.Current.CancellationToken);
-        var chain = await new AuditLogReader(context).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken);
+        var chain = await ReadInstanceChainAsync(database);
         Assert.NotNull(instance);
         var entry = Assert.Single(chain);
         Assert.Equal("instance.initialized", entry.Content.Action);
@@ -41,8 +41,7 @@ public sealed class AuditPersistenceTests(PostgresServer server)
 
         await Assert.ThrowsAnyAsync<Exception>(() => new EfUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken));
 
-        await using var fresh = database.CreateAppContext();
-        var chain = await new AuditLogReader(fresh).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken);
+        var chain = await ReadInstanceChainAsync(database);
         Assert.Single(chain);
     }
 
@@ -67,8 +66,7 @@ public sealed class AuditPersistenceTests(PostgresServer server)
         await InitializeAsync(database);
         await database.ExecuteAsOwnerAsync("UPDATE audit_log SET action = 'instance.forged'");
 
-        await using var context = database.CreateAppContext();
-        var chain = await new AuditLogReader(context).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken);
+        var chain = await ReadInstanceChainAsync(database);
 
         var result = AuditChain.Verify(chain);
         Assert.False(result.IsIntact);
@@ -86,10 +84,28 @@ public sealed class AuditPersistenceTests(PostgresServer server)
 
         await new EfUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        await using var fresh = database.CreateAppContext();
-        var chain = await new AuditLogReader(fresh).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken);
+        var chain = await ReadInstanceChainAsync(database);
         Assert.Equal(2, chain.Count);
         Assert.True(AuditChain.Verify(chain).IsIntact);
+    }
+
+    // The app role cannot read the installation's chain (row-level security, AWK-109); its owner verifies it.
+    private static async Task<IReadOnlyList<AuditEntry>> ReadInstanceChainAsync(TestDatabase database)
+    {
+        await using var owner = AskwerkDbContext.Create(database.OwnerConnectionString);
+
+        return await new AuditLogReader(owner).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task AppRole_CannotReadTheInstallationsChain()
+    {
+        var database = await TestDatabase.CreateMigratedAsync(server, TestContext.Current.CancellationToken);
+        await InitializeAsync(database);
+        await using var context = database.CreateAppContext();
+
+        Assert.Empty(await new AuditLogReader(context).ReadChainAsync(tenantId: null, TestContext.Current.CancellationToken));
+        Assert.Single(await ReadInstanceChainAsync(database));
     }
 
     private static async Task InitializeAsync(TestDatabase database)

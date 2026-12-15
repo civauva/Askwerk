@@ -52,6 +52,8 @@ export interface RunSurvey<TDefinition = unknown> {
     readonly timeZone?: string;
     /** Whether a browser that finished may not answer again (W24); on when absent. */
     readonly oneResponsePerPerson?: boolean;
+    /** Whether responses are anonymous (W65, AWK-113): the welcome page says so, also behind a personal link. */
+    readonly anonymous?: boolean;
   };
   readonly response: RunResponse | null;
   /** The organisation's host look (W37), for <askwerk-survey look="host">. */

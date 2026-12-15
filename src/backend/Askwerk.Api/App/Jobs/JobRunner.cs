@@ -25,7 +25,7 @@ public interface IJobHandler
 /// Runs due jobs from the job table (AWK-7; architecture.md): claims a few at a time with FOR UPDATE SKIP LOCKED, so
 /// several instances can run side by side, and runs each in its organisation under row-level security.
 /// </summary>
-public sealed partial class JobRunner(IServiceScopeFactory scopes, DatabaseState state, TimeProvider time, ILogger<JobRunner> logger) : IDisposable
+public sealed partial class JobRunner(IServiceScopeFactory scopes, DatabaseState state, TimeProvider time, ILogger<JobRunner> logger, Askwerk.Api.App.Diagnostics.AskwerkMetrics metrics) : IDisposable
 {
     private const int Batch = 10;
     private const int LeaseSeconds = 300;
@@ -83,6 +83,8 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, DatabaseState
             return;
         }
 
+        metrics.JobRound();
+
         while (true)
         {
             List<ClaimedJob> claimed;
@@ -115,6 +117,8 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, DatabaseState
         var job = await context.Jobs.SingleAsync(row => row.Id == item.Id, cancellationToken);
         var handler = scope.ServiceProvider.GetServices<IJobHandler>().FirstOrDefault(each => each.Kind == job.Kind);
 
+        var started = time.GetUtcNow();
+
         try
         {
             if (handler is null)
@@ -124,11 +128,18 @@ public sealed partial class JobRunner(IServiceScopeFactory scopes, DatabaseState
 
             await handler.RunAsync(job.Payload, cancellationToken);
             job.Done(time.GetUtcNow());
+
+            // A webhook delivery counts its own outcome: a receiver's error is not the job's.
+            if (job.Kind != Askwerk.Api.Integrations.DeliverWebhookJob.JobKind)
+            {
+                metrics.WorkDone(job.Kind, time.GetUtcNow() - started, started - job.RunAt);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             LogFailed(logger, job.Id, job.Kind, job.Attempts, exception);
             job.Failed(exception.Message, time.GetUtcNow());
+            metrics.WorkFailed(job.Kind, exception.Message);
         }
 
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken);

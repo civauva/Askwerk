@@ -185,6 +185,15 @@ public sealed partial class Participant
     /// <summary>They opened their link; the first time counts.</summary>
     public void Opened(DateTimeOffset now) => OpenedAt ??= now;
 
+    /// <summary>
+    /// Gets whether the person finished an anonymous survey (W65, AWK-113): only that, never which response or when, so
+    /// reminders stop without linking the answers to them.
+    /// </summary>
+    public bool Answered { get; private set; }
+
+    /// <summary>Notes that the person finished an anonymous survey.</summary>
+    public void MarkAnswered() => Answered = true;
+
     /// <summary>A reminder went out: sent by the automatic reminders, or by hand (W35).</summary>
     public void Reminded(DateTimeOffset now, bool automatic = false)
     {

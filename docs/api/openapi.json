@@ -736,6 +736,27 @@
         }
       }
     },
+    "/api/v1/schemas/survey.json": {
+      "get": {
+        "tags": [
+          "PublicSchemas"
+        ],
+        "summary": "The JSON schema (2020-12) of a survey definition in Askwerk JSON.",
+        "description": "No key needed. Generated from the definition Askwerk itself reads, so it always matches this version of the\r\nAPI. Its $id is https://askwerk.org/schemas/survey.json; packages/schema ships the same file.",
+        "responses": {
+          "200": {
+            "description": "The schema.",
+            "content": {
+              "application/schema\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/surveys": {
       "get": {
         "tags": [
@@ -819,6 +840,94 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "PublicSurveyWrites"
+        ],
+        "summary": "Creates a draft survey from Askwerk JSON.",
+        "description": "Scope surveys:write. The definition follows askwerk.org/schemas/survey.json (also at /api/v1/schemas/survey.json);\r\nwhat GET /surveys/{id}/definition returns can be sent unchanged. With an Idempotency-Key header, the same key\r\nwithin 24 hours gives the same survey. Nothing is published.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicCreateSurveyRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicCreateSurveyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The survey, as draft, with its ETag and Location.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSurvey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-definition: errors names each place (title, definition.pages[0]\u2026) with its codes.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks surveys:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "rate-limited: too many calls; see Retry-After.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
       }
     },
     "/api/v1/surveys/{surveyId}": {
@@ -842,7 +951,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The survey.",
+            "description": "The survey, with its draft\u0027s ETag.",
             "content": {
               "application/json": {
                 "schema": {
@@ -875,6 +984,437 @@
           },
           "404": {
             "description": "survey-not-found: no such survey in the key\u0027s organisation.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "rate-limited: too many calls; see Retry-After.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{surveyId}/definition": {
+      "get": {
+        "tags": [
+          "PublicSurveys"
+        ],
+        "summary": "Exports a survey\u0027s definition as Askwerk JSON, the format survey creation takes (AWK-125).",
+        "description": "Scope surveys:read. The answer names its schema as $schema and can be sent unchanged to create a survey or to\r\nreplace a draft. The ETag of the draft is the If-Match for replacing it, publishing and closing.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "draft (when empty), published (the newest published version) or a version number.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The definition, with its ETag.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks surveys:read.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found, or version-not-found: no such version.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "rate-limited: too many calls; see Retry-After.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "PublicSurveyWrites"
+        ],
+        "summary": "Replaces a survey\u0027s draft with Askwerk JSON.",
+        "description": "Scope surveys:write. If-Match must carry the ETag the draft was read with, so no one else\u0027s change is\r\noverwritten. Published versions never change; publish the draft to make it the next version.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced; the ETag header is the draft\u0027s new ETag.",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "400": {
+            "description": "invalid-definition: errors names each place with its codes.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks surveys:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "survey-archived.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "412": {
+            "description": "stale: the draft changed since it was read.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "428": {
+            "description": "if-match-required: send the draft\u0027s ETag as If-Match.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "rate-limited: too many calls; see Retry-After.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{surveyId}/publish": {
+      "post": {
+        "tags": [
+          "PublicSurveyWrites"
+        ],
+        "summary": "Publishes a survey\u0027s draft as its next version.",
+        "description": "Scope surveys:write. The same checks as in the designer run first. With If-Match, only the draft read with that\r\nETag is published. Raises the webhook survey.published.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published: the version\u0027s number and the links respondents open.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPublishedSurvey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks surveys:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "publish-checks-failed (issues lists what blocks it), template-not-publishable or survey-archived.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "412": {
+            "description": "stale: the draft changed since it was read.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "429": {
+            "description": "rate-limited: too many calls; see Retry-After.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{surveyId}/close": {
+      "post": {
+        "tags": [
+          "PublicSurveyWrites"
+        ],
+        "summary": "Closes a published survey: it takes no more responses; the results stay.",
+        "description": "Scope surveys:write. With If-Match, only when the draft still has that ETag. Raises the webhook survey.closed.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Closed.",
+            "content": {
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks surveys:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "not-published (a draft or a closed survey) or survey-archived.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "412": {
+            "description": "stale: the survey changed since it was read.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -1984,6 +2524,156 @@
         }
       }
     },
+    "/api/v1/file-deliveries": {
+      "get": {
+        "tags": [
+          "PublicFileDeliveries"
+        ],
+        "summary": "Lists the organisation\u0027s Fetch people deliveries, to find the one to upload to.",
+        "description": "Scope participants:write.",
+        "responses": {
+          "200": {
+            "description": "The deliveries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublicPeopleDelivery"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key or token.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: it lacks participants:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/file-deliveries/{id}/lists": {
+      "post": {
+        "tags": [
+          "PublicFileDeliveries"
+        ],
+        "summary": "Sends a list of people to a Fetch people delivery: read with its columns and invited into its survey.",
+        "description": "Scope participants:write. multipart/form-data with the field file: CSV (UTF-8 or Windows-1252, \u0022;\u0022 or \u0022,\u0022) or\r\nExcel, at most 10 MB, a header row first. The same list as one fetched from the delivery\u0027s SFTP folder: people are\r\nmatched by External ID within the customer number, then email; known people keep their link. The run shows in\r\nthe delivery\u0027s activity.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The delivery.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What it did: status ok or warning, people invited or updated, and the run\u0027s message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeopleUploadResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "file-required, file-too-large, file-type (not .csv, .txt or .xlsx) or not-a-list (no email or External ID column).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key or token.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: it lacks participants:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "delivery-not-found.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "not-people-in (another kind of delivery), paused or not-published (its survey takes no answers yet).",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bridge/pair": {
       "post": {
         "tags": [
@@ -2113,6 +2803,91 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bridge/people": {
+      "post": {
+        "tags": [
+          "BridgeApi"
+        ],
+        "summary": "Invites the people a Fetch people run read (W62, AWK-111) into the mapping\u0027s survey; a test only counts.",
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgePeopleRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgePeopleRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/BridgePeopleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgePeopleResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2438,6 +3213,273 @@
         },
         "description": "The code to show and the secret to poll with."
       },
+      "BridgePeopleRefused": {
+        "required": [
+          "row",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The row\u0027s number in the run.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Why."
+          }
+        },
+        "description": "A row that was not invited, and why: external-id-required, email-invalid, unsubscribed, name-required, token-invalid or token-taken."
+      },
+      "BridgePeopleRequest": {
+        "required": [
+          "mappingId",
+          "test",
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "mappingId": {
+            "type": "string",
+            "description": "The people mapping.",
+            "format": "uuid"
+          },
+          "test": {
+            "type": "boolean",
+            "description": "Only count; invite nobody."
+          },
+          "people": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BridgePerson"
+            },
+            "description": "At most 1000."
+          }
+        },
+        "description": "People a Fetch people run read, for the mapping\u0027s survey."
+      },
+      "BridgePeopleResult": {
+        "required": [
+          "invited",
+          "updated",
+          "refused"
+        ],
+        "type": "object",
+        "properties": {
+          "invited": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "New people.",
+            "format": "int32"
+          },
+          "updated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Known people, who keep their link.",
+            "format": "int32"
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BridgePeopleRefused"
+            },
+            "description": "Rows not invited, with why."
+          }
+        },
+        "description": "What Askwerk did with the people sent (or would do, for a test)."
+      },
+      "BridgePeopleSample": {
+        "required": [
+          "externalId",
+          "firstName",
+          "lastName"
+        ],
+        "type": "object",
+        "properties": {
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "External ID."
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First name."
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last name."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Fields."
+          }
+        },
+        "description": "A row of a test, as it would be sent, to check the columns."
+      },
+      "BridgePeopleSummary": {
+        "required": [
+          "matched",
+          "invited",
+          "updated"
+        ],
+        "type": "object",
+        "properties": {
+          "matched": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Rows that matched the conditions.",
+            "format": "int32"
+          },
+          "invited": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "New people (a test: would be).",
+            "format": "int32"
+          },
+          "updated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Known people (a test: would be).",
+            "format": "int32"
+          },
+          "refused": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BridgePeopleRefused"
+            },
+            "description": "Rows not invited, with why; at most 100 kept."
+          },
+          "sample": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BridgePeopleSample"
+            },
+            "description": "A test: the first 5 rows as sent."
+          }
+        },
+        "description": "What a Fetch people run counted (W62, AWK-111)."
+      },
+      "BridgePerson": {
+        "required": [
+          "row",
+          "externalId"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The row\u0027s number in the run, from 1.",
+            "format": "int32"
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "External ID; required."
+          },
+          "firstName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "First name; a new person needs it."
+          },
+          "lastName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Last name; a new person needs it."
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Email; without one the person is invited by letter, a link only."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Language."
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A token for their link; Askwerk makes one when empty."
+          },
+          "fields": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Fields that travel with the person."
+          }
+        },
+        "description": "A person a Fetch people run read (W62, AWK-111)."
+      },
       "BridgeReplayItem": {
         "required": [
           "surveyId",
@@ -2646,8 +3688,7 @@
           "status",
           "message",
           "written",
-          "failed",
-          "positions"
+          "failed"
         ],
         "type": "object",
         "properties": {
@@ -2728,6 +3769,17 @@
               "$ref": "#/components/schemas/BridgeResponseResult"
             },
             "description": "What happened to each response (real runs)."
+          },
+          "people": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Fetch people: what the run counted (W62, AWK-111).",
+                "$ref": "#/components/schemas/BridgePeopleSummary"
+              }
+            ]
           }
         },
         "description": "What a bridge did for a mapping."
@@ -2848,6 +3900,19 @@
           "replay": {
             "type": "boolean",
             "description": "The skipped and failed responses are to be written again."
+          },
+          "job": {
+            "type": "string",
+            "description": "answers or people (W62, AWK-111).",
+            "default": "answers"
+          },
+          "runRequestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "People: run now, asked by Run now or due by the schedule; null when nothing is due.",
+            "format": "date-time"
           }
         },
         "description": "A mapping as the bridge needs it."
@@ -3091,6 +4156,10 @@
         },
         "description": "One delivery in the log."
       },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
       "JsonElement": {},
       "LastDeliveryView": {
         "required": [
@@ -3121,6 +4190,34 @@
           }
         },
         "description": "The last delivery of a webhook."
+      },
+      "PeopleUploadResult": {
+        "required": [
+          "status",
+          "people",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "ok or warning (some lines not read)."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "People invited or updated.",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string",
+            "description": "What the run says, e.g. 2 people from 1 list. 1 line not read (no name)."
+          }
+        },
+        "description": "What an uploaded list did (AWK-127), as its run says it."
       },
       "ProblemDetails": {
         "type": "object",
@@ -3378,6 +4475,27 @@
           }
         },
         "description": "A contact to add or update."
+      },
+      "PublicCreateSurveyRequest": {
+        "required": [
+          "title",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its internal title, at most 200 characters; respondents never see it."
+          },
+          "definition": {
+            "description": "Askwerk JSON (askwerk.org/schemas/survey.json).",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "A survey to create from Askwerk JSON."
       },
       "PublicExport": {
         "required": [
@@ -3756,7 +4874,8 @@
       "PublicParticipant": {
         "required": [
           "email",
-          "externalId"
+          "externalId",
+          "fields"
         ],
         "type": "object",
         "properties": {
@@ -3773,6 +4892,20 @@
               "string"
             ],
             "description": "The host system\u0027s id: an invited person\u0027s External ID (AWK-77), or the user a host product named (AWK-13)."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The invited person\u0027s fields, as sent with them (API, import or Fetch people); empty when there are none (AWK-110)."
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invited person\u0027s External Customer ID: with it, the External ID is unique (AWK-127); null when they have none."
           }
         },
         "description": "Who answered."
@@ -3800,6 +4933,36 @@
           }
         },
         "description": "One page of participants."
+      },
+      "PublicPeopleDelivery": {
+        "required": [
+          "id",
+          "name",
+          "surveyId",
+          "sendInvitations"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name."
+          },
+          "surveyId": {
+            "type": "string",
+            "description": "The survey people are invited into.",
+            "format": "uuid"
+          },
+          "sendInvitations": {
+            "type": "boolean",
+            "description": "Whether people with an address get an invitation email; otherwise a link only."
+          }
+        },
+        "description": "A Fetch people delivery, to upload lists to."
       },
       "PublicPerson": {
         "required": [
@@ -3904,6 +5067,32 @@
           }
         },
         "description": "A person from the other system."
+      },
+      "PublicPublishedSurvey": {
+        "required": [
+          "version",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version\u0027s number: 1, 2, 3 \u2026",
+            "format": "int32"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where respondents open it, primary first."
+          }
+        },
+        "description": "A published version."
       },
       "PublicRefusedPerson": {
         "required": [
@@ -4115,6 +5304,13 @@
               "type": "string"
             },
             "description": "Where respondents open it, primary first; empty before publishing."
+          },
+          "etag": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The draft\u0027s ETag, as in the ETag header: the If-Match for replacing the draft, publishing and closing (AWK-125)."
           }
         },
         "description": "One survey."
@@ -4509,6 +5705,53 @@
         },
         "description": "An access token (RFC 6749, section 5.1)."
       },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "WebhookChange": {
         "type": "object",
         "properties": {
@@ -4677,7 +5920,13 @@
       "name": "PublicWebhooks"
     },
     {
+      "name": "PublicSchemas"
+    },
+    {
       "name": "PublicSurveys"
+    },
+    {
+      "name": "PublicSurveyWrites"
     },
     {
       "name": "PublicResponseFiles"
@@ -4693,6 +5942,9 @@
     },
     {
       "name": "PublicExports"
+    },
+    {
+      "name": "PublicFileDeliveries"
     },
     {
       "name": "BridgeApi"

@@ -268,6 +268,12 @@ public sealed class BridgeMapping
     /// <summary>Gets when it last ran (UTC).</summary>
     public DateTimeOffset? LastRunAt { get; private set; }
 
+    /// <summary>Gets when Run now was pressed and the bridge has not run yet (W62, AWK-111).</summary>
+    public DateTimeOffset? RunRequestedAt { get; private set; }
+
+    /// <summary>Gets when it last ran for real, not as a test (UTC); the schedule counts from there.</summary>
+    public DateTimeOffset? LastRealRunAt { get; private set; }
+
     /// <summary>Gets how the last run went: ok, nothing, warning or failed.</summary>
     public string? LastStatus { get; private set; }
 
@@ -342,6 +348,10 @@ public sealed class BridgeMapping
     /// <param name="now">Now.</param>
     public void RequestTest(DateTimeOffset now) => TestRequestedAt = now;
 
+    /// <summary>Asks the bridge for a run now (Fetch people, W62, AWK-111).</summary>
+    /// <param name="now">Now.</param>
+    public void RequestRun(DateTimeOffset now) => RunRequestedAt = now;
+
     /// <summary>Asks the bridge to write the skipped and failed responses again, after a fix.</summary>
     /// <param name="now">Now.</param>
     public void RequestReplay(DateTimeOffset now) => ReplayRequestedAt = now;
@@ -368,6 +378,11 @@ public sealed class BridgeMapping
         if (test)
         {
             TestRequestedAt = null;
+        }
+        else
+        {
+            RunRequestedAt = null;
+            LastRealRunAt = now;
         }
 
         if (replay)
@@ -420,6 +435,9 @@ public sealed class BridgeRun
     /// <summary>Gets the mapping's version it ran.</summary>
     public int Version { get; private set; }
 
+    /// <summary>Gets what a Fetch people run counted, as JSON (W62, AWK-111); null for other runs.</summary>
+    public string? People { get; private set; }
+
     /// <summary>Records a run.</summary>
     /// <param name="id">New id.</param>
     /// <param name="mapping">The mapping.</param>
@@ -430,13 +448,14 @@ public sealed class BridgeRun
     /// <param name="message">What it did.</param>
     /// <param name="now">Now.</param>
     /// <param name="version">The mapping's version it ran.</param>
+    /// <param name="people">What a Fetch people run counted, as JSON.</param>
     /// <returns>The run.</returns>
-    public static BridgeRun Record(Guid id, BridgeMapping mapping, string status, bool test, int written, int failed, string message, DateTimeOffset now, int version = 0)
+    public static BridgeRun Record(Guid id, BridgeMapping mapping, string status, bool test, int written, int failed, string message, DateTimeOffset now, int version = 0, string? people = null)
     {
         ArgumentNullException.ThrowIfNull(mapping);
         ArgumentNullException.ThrowIfNull(message);
 
-        return new BridgeRun { Id = id, TenantId = mapping.TenantId, MappingId = mapping.Id, At = now, Status = status, Test = test, Written = written, Failed = failed, Message = message.Length > 1000 ? message[..1000] : message, Version = version };
+        return new BridgeRun { Id = id, TenantId = mapping.TenantId, MappingId = mapping.Id, At = now, Status = status, Test = test, Written = written, Failed = failed, Message = message.Length > 1000 ? message[..1000] : message, Version = version, People = people };
     }
 }
 

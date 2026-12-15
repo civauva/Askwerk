@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from ._transport import Transport
@@ -62,6 +62,17 @@ class LastDeliveryView(TypedDict):
     """The last HTTP status answered."""
 
 
+class PeopleUploadResult(TypedDict):
+    """What an uploaded list did (AWK-127), as its run says it."""
+
+    status: str
+    """ok or warning (some lines not read)."""
+    people: int
+    """People invited or updated."""
+    message: str
+    """What the run says, e.g. 2 people from 1 list. 1 line not read (no name)."""
+
+
 class ProblemDetails(TypedDict):
     """ProblemDetails"""
 
@@ -114,7 +125,7 @@ class PublicContact(TypedDict):
     """Their language."""
     groups: list[str]
     """Their groups."""
-    fields: str
+    fields: dict[str, str]
     """Further fields."""
     unsubscribed: bool
     """They asked for no more invitations; never changed by the API."""
@@ -146,10 +157,19 @@ class PublicContactRequest(TypedDict):
     """Their language as two letters, e.g. de; kept when empty."""
     externalId: NotRequired[str | None]
     """Their id in the other system; finds them first, also after an address change."""
-    fields: NotRequired[str | None]
+    fields: NotRequired[dict[str, str] | None]
     """Further fields, e.g. segment; replace the stored ones when sent."""
     groups: NotRequired[list[str] | None]
     """Their groups; replace the stored ones when sent."""
+
+
+class PublicCreateSurveyRequest(TypedDict):
+    """A survey to create from Askwerk JSON."""
+
+    title: str | None
+    """Its internal title, at most 200 characters; respondents never see it."""
+    definition: dict[str, Any]
+    """Askwerk JSON (askwerk.org/schemas/survey.json)."""
 
 
 class PublicExport(TypedDict):
@@ -275,6 +295,10 @@ class PublicParticipant(TypedDict):
     """The invited address; null for an anonymous link."""
     externalId: str | None
     """The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13)."""
+    fields: dict[str, str]
+    """The invited person's fields, as sent with them (API, import or Fetch people); empty when there are none (AWK-110)."""
+    customerId: NotRequired[str | None]
+    """The invited person's External Customer ID: with it, the External ID is unique (AWK-127); null when they have none."""
 
 
 class PublicParticipantPage(TypedDict):
@@ -284,6 +308,19 @@ class PublicParticipantPage(TypedDict):
     """Oldest first."""
     nextCursor: str | None
     """Pass as cursor for the next page; null on the last."""
+
+
+class PublicPeopleDelivery(TypedDict):
+    """A Fetch people delivery, to upload lists to."""
+
+    id: str
+    """Its id."""
+    name: str
+    """Its name."""
+    surveyId: str
+    """The survey people are invited into."""
+    sendInvitations: bool
+    """Whether people with an address get an invitation email; otherwise a link only."""
 
 
 class PublicPerson(TypedDict):
@@ -297,7 +334,7 @@ class PublicPerson(TypedDict):
     """Their language, e.g. de."""
     externalId: NotRequired[str | None]
     """Their id in the other system; finds them again when the address changes."""
-    fields: NotRequired[str | None]
+    fields: NotRequired[dict[str, str] | None]
     """Further fields, e.g. department; placeholders in messages."""
     firstName: NotRequired[str | None]
     """First name; a new person needs it."""
@@ -315,6 +352,15 @@ class PublicPerson(TypedDict):
     """The External Customer ID: the customer they belong to in the other system."""
     token: NotRequired[str | None]
     """A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs."""
+
+
+class PublicPublishedSurvey(TypedDict):
+    """A published version."""
+
+    version: int
+    """The version's number: 1, 2, 3 …"""
+    links: list[str]
+    """Where respondents open it, primary first."""
 
 
 class PublicRefusedPerson(TypedDict):
@@ -385,6 +431,8 @@ class PublicSurvey(TypedDict):
     """The published versions, oldest first."""
     links: list[str]
     """Where respondents open it, primary first; empty before publishing."""
+    etag: NotRequired[str | None]
+    """The draft's ETag, as in the ETag header: the If-Match for replacing the draft, publishing and closing (AWK-125)."""
 
 
 class PublicSurveyItem(TypedDict):
@@ -501,6 +549,23 @@ class PublicVariable(TypedDict):
     """The question's text, without the option or row."""
 
 
+class ValidationProblemDetails(TypedDict):
+    """ValidationProblemDetails"""
+
+    type: NotRequired[str | None]
+    """type"""
+    title: NotRequired[str | None]
+    """title"""
+    status: NotRequired[int | None]
+    """status"""
+    detail: NotRequired[str | None]
+    """detail"""
+    instance: NotRequired[str | None]
+    """instance"""
+    errors: NotRequired[dict[str, list[str]]]
+    """errors"""
+
+
 class WebhookChange(TypedDict):
     """A change to a webhook; what is left out stays."""
 
@@ -565,9 +630,29 @@ class SurveysApi:
         """Every item of list, page after page."""
         return self._t.by_cursor(lambda cursor: self.list(status=status, limit=limit, cursor=cursor))  # type: ignore[no-any-return]
 
+    def create(self, body: "PublicCreateSurveyRequest", *, idempotency_key: str | None = None) -> PublicSurvey:
+        """Creates a draft survey from Askwerk JSON. Scope surveys:write. The definition follows askwerk.org/schemas/survey.json (also at /api/v1/schemas/survey.json); what GET /surveys/{id}/definition returns can be sent unchanged. With an Idempotency-Key header, the same key within 24 hours gives the same survey. Nothing is published."""
+        return self._t.request("POST", "/api/v1/surveys", body=body, idempotency_key=idempotency_key or str(uuid.uuid4()))  # type: ignore[no-any-return]
+
     def get(self, survey_id: str) -> PublicSurvey:
         """Reads one survey, with its published versions and links. Scope surveys:read."""
         return self._t.request("GET", f"/api/v1/surveys/{survey_id}")  # type: ignore[no-any-return]
+
+    def definition(self, survey_id: str, *, version: str | None = None) -> dict[str, Any]:
+        """Exports a survey's definition as Askwerk JSON, the format survey creation takes (AWK-125). Scope surveys:read. The answer names its schema as $schema and can be sent unchanged to create a survey or to replace a draft. The ETag of the draft is the If-Match for replacing it, publishing and closing."""
+        return self._t.request("GET", f"/api/v1/surveys/{survey_id}/definition", query={"version": version})  # type: ignore[no-any-return]
+
+    def replace_definition(self, survey_id: str, body: dict[str, Any], *, if_match: str | None = None) -> None:
+        """Replaces a survey's draft with Askwerk JSON. Scope surveys:write. If-Match must carry the ETag the draft was read with, so no one else's change is overwritten. Published versions never change; publish the draft to make it the next version."""
+        return self._t.request("PUT", f"/api/v1/surveys/{survey_id}/definition", body=body, if_match=if_match)  # type: ignore[no-any-return]
+
+    def publish(self, survey_id: str, *, if_match: str | None = None) -> PublicPublishedSurvey:
+        """Publishes a survey's draft as its next version. Scope surveys:write. The same checks as in the designer run first. With If-Match, only the draft read with that ETag is published. Raises the webhook survey.published."""
+        return self._t.request("POST", f"/api/v1/surveys/{survey_id}/publish", if_match=if_match)  # type: ignore[no-any-return]
+
+    def close(self, survey_id: str, *, if_match: str | None = None) -> None:
+        """Closes a published survey: it takes no more responses; the results stay. Scope surveys:write. With If-Match, only when the draft still has that ETag. Raises the webhook survey.closed."""
+        return self._t.request("POST", f"/api/v1/surveys/{survey_id}/close", if_match=if_match)  # type: ignore[no-any-return]
 
 
 class ResponsesApi:

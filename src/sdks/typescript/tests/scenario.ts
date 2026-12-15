@@ -29,8 +29,18 @@ await askwerk.webhooks.delete(created.webhook.id);
 
 await assert.rejects(askwerk.surveys.get(crypto.randomUUID()), (error) => error instanceof AskwerkError && error.status === 404 && error.type === "https://askwerk.org/problems/survey-not-found");
 
+// A survey made from Askwerk JSON: created, replaced with If-Match, published and closed (AWK-125).
+const definition = await askwerk.surveys.definition(survey, { version: "published" });
+const copy = await askwerk.surveys.create({ title: "Copy by the TypeScript SDK", definition });
+assert.equal(copy.status, "draft");
+await askwerk.surveys.replaceDefinition(copy.id, definition, { ifMatch: copy.etag ?? undefined });
+await assert.rejects(askwerk.surveys.publish(copy.id, { ifMatch: copy.etag ?? undefined }), (error) => error instanceof AskwerkError && error.status === 412);
+const current = await askwerk.surveys.get(copy.id);
+assert.equal((await askwerk.surveys.publish(copy.id, { ifMatch: current.etag ?? undefined })).version, 1);
+await askwerk.surveys.close(copy.id);
+
 const client = new Askwerk({ baseUrl, clientId: env("ASKWERK_CLIENT_ID"), clientSecret: env("ASKWERK_CLIENT_SECRET") });
-assert.equal((await client.surveys.list()).items.length, 1);
+assert.equal((await client.surveys.list({ status: "published" })).items.length, 1);
 
 assert.ok(await verifyWebhook("whsec_test", env("ASKWERK_SIGNATURE"), env("ASKWERK_SIGNED_BODY")));
 assert.ok(!(await verifyWebhook("whsec_test", env("ASKWERK_SIGNATURE"), env("ASKWERK_SIGNED_BODY") + " ")));

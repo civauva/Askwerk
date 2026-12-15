@@ -216,3 +216,74 @@
   align-items: baseline;
   gap: 4px 14px;
 }
+
+/* Erase a person (W65, AWK-113). */
+.erase__lead,
+.erase__note {
+  margin: 0 0 14px;
+  color: var(--aw-graphite);
+  font-size: 13.5px;
+}
+
+.erase__note {
+  margin: 12px 0 0;
+}
+
+.erase__found {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+}
+
+.erase__found li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.erase__found li:last-child {
+  border-bottom: 0;
+}
+
+.erase__found small {
+  color: var(--aw-graphite);
+  white-space: nowrap;
+}
+
+.erase__check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0 0;
+}
+
+.erase__none {
+  margin: 12px 0 0;
+}
+
+.participants__button.erase__button {
+  border-color: var(--aw-error);
+  background: var(--aw-error);
+  color: #fff;
+}
+
+.participants__button.erase__button:disabled {
+  opacity: 0.5;
+}
+
+.erase__label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.erase__input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+}

@@ -242,11 +242,11 @@ public sealed class SessionApiTests(PostgresServer server)
         await SignInAsync(client, "wrong password!!");
         await EnableTwoFactorAsync(client);
 
-        var verify = await client.GetFromJsonAsync<JsonElement>(Url("/api/app/audit/verify"), Cancel);
+        var verify = await (await client.PostAsync(Url("/api/app/installation/audit/verify"), null, Cancel)).Content.ReadFromJsonAsync<JsonElement>(Cancel);
 
         // instance.initialized, setup.completed, user.created, sign-in failed, sign-in succeeded, two-factor enabled.
         Assert.Equal(6, verify.GetProperty("entries").GetInt32());
-        Assert.True(verify.GetProperty("isIntact").GetBoolean());
+        Assert.True(verify.GetProperty("intact").GetBoolean());
     }
 
     [Fact]

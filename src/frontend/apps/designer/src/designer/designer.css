@@ -2831,3 +2831,56 @@ button.designer-grip:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* What an import left to check (AWK-123, W67 C): above the first page until someone closes it. */
+.designer-import-note {
+  display: grid;
+  gap: 8px;
+  margin: 0 auto 16px;
+  max-width: var(--designer-page-width, 720px);
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--aw-warning) 40%, transparent);
+  border-left: 4px solid var(--aw-warning);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--aw-warning) 8%, var(--aw-surface));
+}
+
+.designer-import-note__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.designer-import-note ul {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  row-gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.designer-import-note li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+}
+
+.designer-import-note code,
+.designer-import-note__go {
+  font: 600 13px/1.4 var(--aw-font-mono);
+}
+
+.designer-import-note__go {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--aw-signal);
+  text-decoration: underline;
+  cursor: pointer;
+}

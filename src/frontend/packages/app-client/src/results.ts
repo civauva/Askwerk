@@ -74,6 +74,8 @@ export interface Results {
   readonly totals: ResultTotals;
   readonly versions: readonly number[];
   readonly questions: readonly QuestionResult[];
+  /** When the numbers were computed, if they may be behind: a large survey's overview is kept ready (AWK-122). */
+  readonly updatedAt?: string | null;
 }
 
 export interface ResponseRow {

@@ -426,3 +426,164 @@
 .surveys.surveys--cards {
   max-width: none;
 }
+
+/* New survey → From a file (AWK-123, W67). */
+.surveys__drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  border: 2px dashed var(--aw-line-strong);
+  border-radius: 8px;
+  text-align: center;
+}
+
+.surveys__drop-choose {
+  color: var(--aw-signal);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.surveys__drop-choose:focus-within {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 2px;
+}
+
+.surveys__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.surveys__hint {
+  margin: 0;
+  font-size: 13px;
+}
+
+.surveys__file {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 8px;
+}
+
+.surveys__file-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--aw-paper);
+  font: 600 11px/1 var(--aw-font-mono);
+}
+
+.surveys__file-name {
+  display: grid;
+  min-width: 0;
+}
+
+.surveys__file-name b {
+  overflow-wrap: anywhere;
+}
+
+.surveys__file-name small {
+  color: var(--aw-muted);
+}
+
+.surveys__button--small {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.surveys__file-error {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--aw-error);
+  background: color-mix(in srgb, var(--aw-error) 8%, transparent);
+  font-size: 14px;
+}
+
+.surveys__import-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.surveys__import-count {
+  display: grid;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--aw-muted);
+}
+
+.surveys__import-count b {
+  font-size: 22px;
+  color: var(--aw-success);
+}
+
+.surveys__import-count--simplified b {
+  color: var(--aw-warning);
+}
+
+.surveys__import-count--left-out b {
+  color: var(--aw-error);
+}
+
+.surveys__import-lines {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 8px;
+  list-style: none;
+  font-size: 13px;
+}
+
+.surveys__import-lines li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-top: 1px solid var(--aw-line-strong);
+}
+
+.surveys__import-lines li:first-child {
+  border-top: 0;
+}
+
+.surveys__import-lines code {
+  font: 600 12px/1.4 var(--aw-font-mono);
+}
+
+.surveys__tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.surveys__tag--simplified {
+  background: color-mix(in srgb, var(--aw-warning) 22%, transparent);
+  color: var(--aw-ink);
+}
+
+.surveys__tag--left-out {
+  background: color-mix(in srgb, var(--aw-error) 12%, transparent);
+  color: var(--aw-error);
+}
+
+.surveys__dialog--file {
+  width: min(640px, 100%);
+}

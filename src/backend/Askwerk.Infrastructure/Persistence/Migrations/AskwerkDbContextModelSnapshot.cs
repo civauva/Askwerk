@@ -91,6 +91,150 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.ToTable("asset", (string)null);
                 });
 
+            modelBuilder.Entity("Askwerk.Domain.Backups.BackupRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Encrypted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("encrypted");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("error");
+
+                    b.Property<string>("ErrorDetail")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("error_detail");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("file_name");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<long?>("Size")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("target");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("trigger");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ByUserId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("backup", (string)null);
+                });
+
+            modelBuilder.Entity("Askwerk.Domain.Backups.BackupSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<TimeOnly>("At")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("frequency");
+
+                    b.Property<int>("Keep")
+                        .HasColumnType("integer")
+                        .HasColumnName("keep");
+
+                    b.Property<string>("Password")
+                        .HasColumnType("text")
+                        .HasColumnName("password");
+
+                    b.Property<string>("SftpFolder")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("sftp_folder");
+
+                    b.Property<string>("SftpHost")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("sftp_host");
+
+                    b.Property<string>("SftpHostKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sftp_host_key");
+
+                    b.Property<int>("SftpPort")
+                        .HasColumnType("integer")
+                        .HasColumnName("sftp_port");
+
+                    b.Property<string>("SftpSecret")
+                        .HasColumnType("text")
+                        .HasColumnName("sftp_secret");
+
+                    b.Property<string>("SftpUser")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("sftp_user");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("target");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekday");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("backup_schedule", (string)null);
+                });
+
             modelBuilder.Entity("Askwerk.Domain.Domains.CustomDomain", b =>
                 {
                     b.Property<Guid>("Id")
@@ -479,6 +623,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_partner");
+
+                    b.Property<int?>("KeepResponsesMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("keep_responses_months");
 
                     b.Property<Guid?>("LogoAssetId")
                         .HasColumnType("uuid")
@@ -1146,6 +1294,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("last_message");
 
+                    b.Property<DateTimeOffset?>("LastRealRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_real_run_at");
+
                     b.Property<DateTimeOffset?>("LastRunAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_run_at");
@@ -1183,6 +1335,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
                         .HasColumnName("revision");
+
+                    b.Property<DateTimeOffset?>("RunRequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_requested_at");
 
                     b.Property<string>("Settings")
                         .IsRequired()
@@ -1388,6 +1544,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("message");
+
+                    b.Property<string>("People")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("people");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1680,6 +1840,12 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("format");
 
+                    b.Property<bool>("HeadingRow")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("heading_row");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1710,6 +1876,15 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(10)")
                         .HasColumnName("layout");
 
+                    b.Property<string>("LinkColumnsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("link_columns");
+
+                    b.Property<string>("LinksFile")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("links_file");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1719,6 +1894,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PausedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paused_at");
+
+                    b.Property<string>("PeopleColumnsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("people_columns");
 
                     b.Property<int>("Revision")
                         .HasColumnType("integer")
@@ -1733,6 +1912,11 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.Property<bool>("SendInvitations")
                         .HasColumnType("boolean")
                         .HasColumnName("send_invitations");
+
+                    b.Property<string>("Separator")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("separator");
 
                     b.Property<string>("SftpFolder")
                         .HasMaxLength(500)
@@ -2253,9 +2437,11 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
 
-                    b.HasIndex("TenantId", "ExternalId")
+                    b.HasIndex("TenantId", "CustomerId", "ExternalId")
                         .IsUnique()
                         .HasFilter("external_id IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId", "CustomerId", "ExternalId"), false);
 
                     b.ToTable("contact", (string)null);
                 });
@@ -2320,6 +2506,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<bool>("Answered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("answered");
 
                     b.Property<DateOnly?>("Birthdate")
                         .HasColumnType("date")
@@ -2670,6 +2860,15 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnName("embed_origins")
                         .HasDefaultValueSql("'{}'");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("ImportNote")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("import_note");
+
                     b.Property<bool>("IsDemo")
                         .HasColumnType("boolean")
                         .HasColumnName("is_demo");
@@ -2762,6 +2961,9 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasFilter("made_from_template IS NOT NULL");
 
                     b.HasIndex("ThemeId");
+
+                    b.HasIndex("TenantId", "IdempotencyKey")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.HasIndex("TenantId", "UpdatedAt");
 
@@ -3246,6 +3448,42 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.ToTable("theme", (string)null);
                 });
 
+            modelBuilder.Entity("Askwerk.Infrastructure.Auditing.AuditCheckRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<long?>("BrokenAt")
+                        .HasColumnType("bigint")
+                        .HasColumnName("broken_at");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<int>("Entries")
+                        .HasColumnType("integer")
+                        .HasColumnName("entries");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<long?>("ToldAbout")
+                        .HasColumnType("bigint")
+                        .HasColumnName("told_about");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("TenantId"), false);
+
+                    b.ToTable("audit_check", (string)null);
+                });
+
             modelBuilder.Entity("Askwerk.Infrastructure.Auditing.AuditLogRow", b =>
                 {
                     b.Property<long>("Id")
@@ -3329,6 +3567,51 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
+            modelBuilder.Entity("Askwerk.Infrastructure.Results.ResultsSummaryRow", b =>
+                {
+                    b.Property<Guid>("SurveyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("survey_id");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<long>("ChangeSeq")
+                        .HasColumnType("bigint")
+                        .HasColumnName("change_seq");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<int>("Responses")
+                        .HasColumnType("integer")
+                        .HasColumnName("responses");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seconds");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("SurveyId", "Status");
+
+                    b.ToTable("results_summary", (string)null);
+                });
+
             modelBuilder.Entity("Askwerk.Domain.Assets.Asset", b =>
                 {
                     b.HasOne("Askwerk.Domain.Identity.User", null)
@@ -3342,6 +3625,14 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Askwerk.Domain.Backups.BackupRecord", b =>
+                {
+                    b.HasOne("Askwerk.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Askwerk.Domain.Domains.CustomDomain", b =>
@@ -3856,6 +4147,15 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Askwerk.Infrastructure.Results.ResultsSummaryRow", b =>
+                {
+                    b.HasOne("Askwerk.Domain.Surveys.Survey", null)
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

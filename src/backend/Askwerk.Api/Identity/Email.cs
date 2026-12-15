@@ -172,6 +172,29 @@ public static partial class EmailTexts
         ? Mail(to, product, $"{product}: {customer} wird nicht mehr von {partner} betreut", $"Die Partnerschaft zwischen {partner} und {customer} ist beendet. Ihr Team hat keinen Zugang mehr zu {customer}; die Organisation bleibt mit ihren Daten bestehen.\n\nDas Protokoll von {partner} hält fest, wer sie beendet hat.")
         : Mail(to, product, $"{product}: {partner} no longer supports {customer}", $"The partnership between {partner} and {customer} has ended. Your team no longer has access to {customer}; the organisation stays, with its data.\n\nThe audit log of {partner} records who ended it.");
 
+    /// <summary>A backup failed (W61, AWK-108), to the installation administrators.</summary>
+    /// <param name="to">Recipient.</param>
+    /// <param name="reason">Why, in words.</param>
+    /// <param name="link">The Backups page.</param>
+    /// <param name="language">de or en.</param>
+    /// <param name="product">The installation's name.</param>
+    /// <returns>The message.</returns>
+    public static EmailMessage BackupFailed(string to, string reason, string link, string language, string product = DefaultProduct) => German(language)
+        ? Mail(to, product, $"{product}: Sicherung fehlgeschlagen", $"Die Sicherung von {product} ist fehlgeschlagen: {reason}\n\nUnter Sicherungen sehen Sie die Einzelheiten und können es erneut versuchen:\n\n{link}")
+        : Mail(to, product, $"{product}: Backup failed", $"The backup of {product} failed: {reason}\n\nBackups shows the details and lets you try again:\n\n{link}");
+
+    /// <summary>An audit log was changed in the database (W64, AWK-112), to the installation administrators and the organisation's owners.</summary>
+    /// <param name="to">Recipient.</param>
+    /// <param name="organisation">The organisation whose log it is; null for the installation's log.</param>
+    /// <param name="brokenAt">The first entry that no longer matches.</param>
+    /// <param name="link">The Audit log page.</param>
+    /// <param name="language">de or en.</param>
+    /// <param name="product">The installation's name.</param>
+    /// <returns>The message.</returns>
+    public static EmailMessage AuditLogBroken(string to, string? organisation, long brokenAt, string link, string language, string product = DefaultProduct) => German(language)
+        ? Mail(to, product, $"{product}: Protokoll verändert", $"Im Protokoll {(organisation is null ? $"von {product}" : $"von {organisation}")} wurde Eintrag {brokenAt} in der Datenbank geändert oder entfernt. {product} ändert sein Protokoll nie; jemand mit direktem Zugriff auf die Datenbank hat das getan. Die Einträge vor {brokenAt} sind unverändert.\n\nExportieren Sie das Protokoll jetzt und bewahren Sie eine Sicherung von vor der Änderung auf:\n\n{link}")
+        : Mail(to, product, $"{product}: Audit log changed", $"In the audit log {(organisation is null ? $"of {product}" : $"of {organisation}")}, entry {brokenAt} was changed or removed in the database. {product} never changes its log, so someone with direct access to the database did. Entries before {brokenAt} are as they were written.\n\nExport the log now and keep a backup from before the change:\n\n{link}");
+
     private static bool German(string language) => language.StartsWith("de", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The text, and the same as simple HTML: the installation's name on top, the paragraphs, links as links.</summary>

@@ -55,6 +55,25 @@ export interface ContactsClient {
   exportChosen(ids: readonly string[]): Promise<{ blob: Blob; fileName: string }>;
   /** A file or a pasted table read as columns. */
   table(source: File | string): Promise<PeopleTable>;
+  /** What Askwerk holds about a person, found by email or External ID (W65, AWK-113); owners and admins. */
+  erasePreview(who: string): Promise<ErasePreview>;
+  /** Erases their responses with files, and with removePerson their contact and invitations; cannot be undone. */
+  erase(who: string, removePerson: boolean): Promise<Erased>;
+}
+
+/** What Askwerk holds about a person (W65, AWK-113). */
+export interface ErasePreview {
+  person: { name?: string | null; email: string; externalId?: string | null } | null;
+  surveys: { id: string; title: string; responses: number; files: number }[];
+  invitations: number;
+}
+
+/** How much was erased. */
+export interface Erased {
+  responses: number;
+  files: number;
+  invitations: number;
+  contacts: number;
 }
 
 export function createContactsClient(options: AppClientOptions): ContactsClient {
@@ -62,6 +81,8 @@ export function createContactsClient(options: AppClientOptions): ContactsClient 
   const download = createDownload(options);
 
   return {
+    erasePreview: (who) => request<ErasePreview>("POST", "/api/app/privacy/erase/preview", { who }),
+    erase: (who, removePerson) => request<Erased>("POST", "/api/app/privacy/erase", { who, removePerson }),
     list: ({ search, group, state, offset, limit } = {}) => {
       const query = new URLSearchParams();
       search?.trim() && query.set("search", search.trim());

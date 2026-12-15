@@ -1635,3 +1635,240 @@ a.designer-button {
     width: 56px;
   }
 }
+
+/* Personal links as CSV (W63, AWK-111): the columns, ticked ones first in the file's order. */
+.fd-columns {
+  border-collapse: collapse;
+  margin: var(--aw-space-2, 8px) 0;
+  width: 100%;
+}
+
+.fd-columns th {
+  color: var(--aw-color-text-muted, #666);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.fd-columns td {
+  border-top: 1px solid var(--aw-color-border, #ddd);
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+
+.fd-columns td .designer-input {
+  width: 100%;
+}
+
+.fd-columns__off td {
+  color: var(--aw-color-text-muted, #666);
+}
+
+.fd-columns__order {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.fd-more {
+  margin-top: var(--aw-space-2, 8px);
+}
+
+.fd-more summary {
+  cursor: pointer;
+}
+
+/* Fetch people (W62, AWK-111): numbered steps with a line between them. */
+.people-step {
+  border: 0;
+  border-top: 1px solid var(--aw-color-border, #ddd);
+  margin: 12px 0 0;
+  padding: 10px 0 4px;
+  min-width: 0;
+}
+
+.people-step legend {
+  font-weight: 600;
+  padding: 0 0 6px;
+}
+
+.people-condition {
+  align-items: center;
+  margin: 6px 0;
+}
+
+.people-fields {
+  display: grid;
+  gap: 6px;
+}
+
+.people-fields__row {
+  display: grid;
+  grid-template-columns: 220px 20px 180px;
+  align-items: center;
+  gap: 6px;
+}
+
+.people-fields__row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.people-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.people-line .people-line {
+  margin: 0;
+}
+
+.people-line__k {
+  width: 110px;
+  color: var(--aw-graphite);
+}
+
+.people-line__k--auto {
+  width: auto;
+}
+
+.people .designer-input {
+  width: auto;
+  min-width: 160px;
+}
+
+.people .people-name {
+  min-width: 300px;
+}
+
+.people-condition .designer-input:not(select) {
+  min-width: 110px;
+  width: 110px;
+}
+
+.people-remove {
+  padding: 2px 8px;
+}
+
+.people-time.designer-input {
+  min-width: 0;
+}
+
+.people-hint {
+  margin: 2px 0 4px;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.people-more {
+  margin: 4px 0 0 118px;
+}
+
+.people-column {
+  display: inline-block;
+  min-width: 150px;
+  padding: 0 6px;
+  border: 1px solid var(--aw-color-border, #ccc);
+  border-radius: 3px;
+  background: var(--aw-paper);
+  font: 12px var(--aw-font-mono);
+}
+
+.people-callout {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--aw-graphite);
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+
+.people .fd-actions {
+  margin-top: 14px;
+}
+
+/* Fetch people → Columns (W69, AWK-127). */
+.fd-columns__sample {
+  color: var(--aw-color-text-muted, #666);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fd-badge {
+  border: 1px solid var(--aw-color-border-strong, #999);
+  border-radius: 8px;
+  color: var(--aw-color-text-muted, #555);
+  font-size: 0.75rem;
+  padding: 0 6px;
+}
+
+.fd-error {
+  color: var(--aw-color-danger, #b00020);
+  margin: 4px 0;
+}
+
+.fd-columns__role {
+  display: grid;
+  gap: 4px;
+  min-width: 10rem;
+}
+
+.fd-columns__role .designer-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* W70: Upload a list… and By API on a Fetch people delivery (AWK-127). */
+.fd-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  margin: 0.6rem 0;
+}
+
+.fd-upload__button:focus-within {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.fd-upload__button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.fd-upload__hint {
+  color: var(--aw-muted);
+  font-size: 0.85rem;
+}
+
+.fd-upload > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.fd-upload__ok {
+  color: var(--aw-success);
+}
+
+.fd-api {
+  margin: 0.8rem 0;
+}
+
+.fd-api__address {
+  display: block;
+  margin: 0.3rem 0 0.5rem;
+  padding: 0.4rem 0.55rem;
+  overflow-wrap: anywhere;
+  background: var(--aw-surface);
+  border: 1px solid var(--aw-line);
+  border-radius: 4px;
+  font-family: var(--aw-font-mono);
+  font-size: 0.82rem;
+}

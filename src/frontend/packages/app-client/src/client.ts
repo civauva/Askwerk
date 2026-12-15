@@ -133,7 +133,8 @@ function createSend(options: AppClientOptions) {
     if (!response.ok) {
       const problem = await readProblem(response);
       const serverTraceId = typeof problem.traceId === "string" ? problem.traceId : undefined;
-      options.telemetry.error("api.failed", `${method} ${path} ${response.status}`, serverTraceId ?? traceId);
+      // A 4xx is the server's ordinary "no" (signed out, not found, invalid): a warning, not an error (AWK-119).
+      options.telemetry[response.status >= 500 ? "error" : "warn"]("api.failed", `${method} ${path} ${response.status}`, serverTraceId ?? traceId);
       throw new ApiError(response.status, serverTraceId ?? traceId, `${method} ${path} failed with ${response.status}.`, problem);
     }
 

@@ -84,6 +84,22 @@ public sealed class LastDeliveryView
     public int? ResponseStatus { get; init; }
 }
 
+/// <summary>What an uploaded list did (AWK-127), as its run says it.</summary>
+public sealed class PeopleUploadResult
+{
+    /// <summary>ok or warning (some lines not read).</summary>
+    [JsonPropertyName("status")]
+    public string Status { get; init; } = "";
+
+    /// <summary>People invited or updated.</summary>
+    [JsonPropertyName("people")]
+    public int People { get; init; }
+
+    /// <summary>What the run says, e.g. 2 people from 1 list. 1 line not read (no name).</summary>
+    [JsonPropertyName("message")]
+    public string Message { get; init; } = "";
+}
+
 /// <summary>ProblemDetails</summary>
 public sealed class ProblemDetails
 {
@@ -169,7 +185,7 @@ public sealed class PublicContact
 
     /// <summary>Further fields.</summary>
     [JsonPropertyName("fields")]
-    public string Fields { get; init; } = "";
+    public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
 
     /// <summary>They asked for no more invitations; never changed by the API.</summary>
     [JsonPropertyName("unsubscribed")]
@@ -221,11 +237,23 @@ public sealed class PublicContactRequest
 
     /// <summary>Further fields, e.g. segment; replace the stored ones when sent.</summary>
     [JsonPropertyName("fields")]
-    public string? Fields { get; init; }
+    public IReadOnlyDictionary<string, string>? Fields { get; init; }
 
     /// <summary>Their groups; replace the stored ones when sent.</summary>
     [JsonPropertyName("groups")]
     public IReadOnlyList<string>? Groups { get; init; }
+}
+
+/// <summary>A survey to create from Askwerk JSON.</summary>
+public sealed class PublicCreateSurveyRequest
+{
+    /// <summary>Its internal title, at most 200 characters; respondents never see it.</summary>
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    /// <summary>Askwerk JSON (askwerk.org/schemas/survey.json).</summary>
+    [JsonPropertyName("definition")]
+    public System.Text.Json.JsonElement Definition { get; init; }
 }
 
 /// <summary>An export.</summary>
@@ -430,6 +458,14 @@ public sealed class PublicParticipant
     /// <summary>The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13).</summary>
     [JsonPropertyName("externalId")]
     public string? ExternalId { get; init; }
+
+    /// <summary>The invited person's fields, as sent with them (API, import or Fetch people); empty when there are none (AWK-110).</summary>
+    [JsonPropertyName("fields")]
+    public IReadOnlyDictionary<string, string> Fields { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The invited person's External Customer ID: with it, the External ID is unique (AWK-127); null when they have none.</summary>
+    [JsonPropertyName("customerId")]
+    public string? CustomerId { get; init; }
 }
 
 /// <summary>One page of participants.</summary>
@@ -442,6 +478,26 @@ public sealed class PublicParticipantPage
     /// <summary>Pass as cursor for the next page; null on the last.</summary>
     [JsonPropertyName("nextCursor")]
     public string? NextCursor { get; init; }
+}
+
+/// <summary>A Fetch people delivery, to upload lists to.</summary>
+public sealed class PublicPeopleDelivery
+{
+    /// <summary>Its id.</summary>
+    [JsonPropertyName("id")]
+    public Guid Id { get; init; }
+
+    /// <summary>Its name.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; init; } = "";
+
+    /// <summary>The survey people are invited into.</summary>
+    [JsonPropertyName("surveyId")]
+    public Guid SurveyId { get; init; }
+
+    /// <summary>Whether people with an address get an invitation email; otherwise a link only.</summary>
+    [JsonPropertyName("sendInvitations")]
+    public bool SendInvitations { get; init; }
 }
 
 /// <summary>A person from the other system.</summary>
@@ -465,7 +521,7 @@ public sealed class PublicPerson
 
     /// <summary>Further fields, e.g. department; placeholders in messages.</summary>
     [JsonPropertyName("fields")]
-    public string? Fields { get; init; }
+    public IReadOnlyDictionary<string, string>? Fields { get; init; }
 
     /// <summary>First name; a new person needs it.</summary>
     [JsonPropertyName("firstName")]
@@ -498,6 +554,18 @@ public sealed class PublicPerson
     /// <summary>A token for their link: 8 to 100 letters, digits, - and _, new to the survey. Askwerk makes one when empty; a known person keeps theirs.</summary>
     [JsonPropertyName("token")]
     public string? Token { get; init; }
+}
+
+/// <summary>A published version.</summary>
+public sealed class PublicPublishedSurvey
+{
+    /// <summary>The version's number: 1, 2, 3 …</summary>
+    [JsonPropertyName("version")]
+    public int Version { get; init; }
+
+    /// <summary>Where respondents open it, primary first.</summary>
+    [JsonPropertyName("links")]
+    public IReadOnlyList<string> Links { get; init; } = [];
 }
 
 /// <summary>A person left out.</summary>
@@ -614,6 +682,10 @@ public sealed class PublicSurvey
     /// <summary>Where respondents open it, primary first; empty before publishing.</summary>
     [JsonPropertyName("links")]
     public IReadOnlyList<string> Links { get; init; } = [];
+
+    /// <summary>The draft's ETag, as in the ETag header: the If-Match for replacing the draft, publishing and closing (AWK-125).</summary>
+    [JsonPropertyName("etag")]
+    public string? Etag { get; init; }
 }
 
 /// <summary>A survey in the list.</summary>
@@ -796,6 +868,34 @@ public sealed class PublicVariable
     public string QuestionText { get; init; } = "";
 }
 
+/// <summary>ValidationProblemDetails</summary>
+public sealed class ValidationProblemDetails
+{
+    /// <summary>type</summary>
+    [JsonPropertyName("type")]
+    public string? Type { get; init; }
+
+    /// <summary>title</summary>
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    /// <summary>status</summary>
+    [JsonPropertyName("status")]
+    public int? Status { get; init; }
+
+    /// <summary>detail</summary>
+    [JsonPropertyName("detail")]
+    public string? Detail { get; init; }
+
+    /// <summary>instance</summary>
+    [JsonPropertyName("instance")]
+    public string? Instance { get; init; }
+
+    /// <summary>errors</summary>
+    [JsonPropertyName("errors")]
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? Errors { get; init; }
+}
+
 /// <summary>A change to a webhook; what is left out stays.</summary>
 public sealed class WebhookChange
 {
@@ -885,16 +985,41 @@ public sealed partial class SurveysApi
     /// <summary>Lists surveys, newest change first.</summary>
     /// <remarks>Scope surveys:read. Pages on a cursor: pass nextCursor as cursor until it is null.</remarks>
     public Task<PublicSurveyPage> ListAsync(string? status = null, int? limit = null, string? cursor = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicSurveyPage>(HttpMethod.Get, $"/api/v1/surveys", [("status", status), ("limit", limit), ("cursor", cursor)], null, null, cancellationToken);
+        _t.SendAsync<PublicSurveyPage>(HttpMethod.Get, $"/api/v1/surveys", [("status", status), ("limit", limit), ("cursor", cursor)], null, null, null, cancellationToken);
 
     /// <summary>Every item of ListAsync, page after page.</summary>
     public IAsyncEnumerable<PublicSurveyItem> ListAllAsync(string? status = null, int? limit = null, CancellationToken cancellationToken = default) =>
         Transport.ByCursorAsync(cursor => ListAsync(status, limit, cursor, cancellationToken: cancellationToken), page => page.Items, page => page.NextCursor, cancellationToken);
 
+    /// <summary>Creates a draft survey from Askwerk JSON.</summary>
+    /// <remarks>Scope surveys:write. The definition follows askwerk.org/schemas/survey.json (also at /api/v1/schemas/survey.json); what GET /surveys/{id}/definition returns can be sent unchanged. With an Idempotency-Key header, the same key within 24 hours gives the same survey. Nothing is published.</remarks>
+    public Task<PublicSurvey> CreateAsync(PublicCreateSurveyRequest body, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync<PublicSurvey>(HttpMethod.Post, $"/api/v1/surveys", [], body, idempotencyKey ?? Guid.NewGuid().ToString(), null, cancellationToken);
+
     /// <summary>Reads one survey, with its published versions and links.</summary>
     /// <remarks>Scope surveys:read.</remarks>
     public Task<PublicSurvey> GetAsync(Guid surveyId, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicSurvey>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}", [], null, null, cancellationToken);
+        _t.SendAsync<PublicSurvey>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}", [], null, null, null, cancellationToken);
+
+    /// <summary>Exports a survey's definition as Askwerk JSON, the format survey creation takes (AWK-125).</summary>
+    /// <remarks>Scope surveys:read. The answer names its schema as $schema and can be sent unchanged to create a survey or to replace a draft. The ETag of the draft is the If-Match for replacing it, publishing and closing.</remarks>
+    public Task<System.Text.Json.JsonElement> DefinitionAsync(Guid surveyId, string? version = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync<System.Text.Json.JsonElement>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/definition", [("version", version)], null, null, null, cancellationToken);
+
+    /// <summary>Replaces a survey's draft with Askwerk JSON.</summary>
+    /// <remarks>Scope surveys:write. If-Match must carry the ETag the draft was read with, so no one else's change is overwritten. Published versions never change; publish the draft to make it the next version.</remarks>
+    public Task ReplaceDefinitionAsync(Guid surveyId, System.Text.Json.JsonElement body, string? ifMatch = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync(HttpMethod.Put, $"/api/v1/surveys/{surveyId}/definition", [], body, null, ifMatch, cancellationToken);
+
+    /// <summary>Publishes a survey's draft as its next version.</summary>
+    /// <remarks>Scope surveys:write. The same checks as in the designer run first. With If-Match, only the draft read with that ETag is published. Raises the webhook survey.published.</remarks>
+    public Task<PublicPublishedSurvey> PublishAsync(Guid surveyId, string? ifMatch = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync<PublicPublishedSurvey>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/publish", [], null, null, ifMatch, cancellationToken);
+
+    /// <summary>Closes a published survey: it takes no more responses; the results stay.</summary>
+    /// <remarks>Scope surveys:write. With If-Match, only when the draft still has that ETag. Raises the webhook survey.closed.</remarks>
+    public Task CloseAsync(Guid surveyId, string? ifMatch = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/close", [], null, null, ifMatch, cancellationToken);
 }
 
 /// <summary>Responses in the Public API.</summary>
@@ -910,12 +1035,12 @@ public sealed partial class ResponsesApi
     /// <summary>Downloads a file a respondent attached.</summary>
     /// <remarks>Scope responses:read. The link is in an export's &amp;lt;VARIABLE&amp;gt;_links column and in the answer's files. The file comes as an attachment with the media type found from its content; the download is in the audit log.</remarks>
     public Task<byte[]> FileAsync(Guid surveyId, Guid fileId, CancellationToken cancellationToken = default) =>
-        _t.SendForBytesAsync(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/files/{fileId}", [], null, null, cancellationToken);
+        _t.SendForBytesAsync(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/files/{fileId}", [], null, null, null, cancellationToken);
 
     /// <summary>Lists the survey's responses changed after a sequence, oldest change first.</summary>
     /// <remarks>Scope responses:read. Every new answer, change and completion gives a response a higher changeSequence; pass nextSince as since to go on. Answers are in long format, one entry per variable of the codebook, with the value and its label in the chosen language; an option of multiple choice appears only when chosen.</remarks>
     public Task<PublicResponsePage> ListAsync(Guid surveyId, long? since = null, int? limit = null, string? language = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicResponsePage>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/responses", [("since", since), ("limit", limit), ("language", language)], null, null, cancellationToken);
+        _t.SendAsync<PublicResponsePage>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/responses", [("since", since), ("limit", limit), ("language", language)], null, null, null, cancellationToken);
 
     /// <summary>Every item of ListAsync, page after page.</summary>
     public IAsyncEnumerable<PublicResponse> ListAllAsync(Guid surveyId, long? since = null, int? limit = null, string? language = null, CancellationToken cancellationToken = default) =>
@@ -924,7 +1049,7 @@ public sealed partial class ResponsesApi
     /// <summary>The codebook of the survey's latest published version: every variable with its label and values.</summary>
     /// <remarks>Scope responses:read. The variables are those of the responses endpoint and of every export.</remarks>
     public Task<PublicCodebook> CodebookAsync(Guid surveyId, string? language = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicCodebook>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/codebook", [("language", language)], null, null, cancellationToken);
+        _t.SendAsync<PublicCodebook>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/codebook", [("language", language)], null, null, null, cancellationToken);
 }
 
 /// <summary>Exports in the Public API.</summary>
@@ -940,17 +1065,17 @@ public sealed partial class ExportsApi
     /// <summary>Starts an export of a survey's responses.</summary>
     /// <remarks>Scope responses:read. Answers 202 with the export to poll (Location). With an Idempotency-Key header, the same key within 24 hours gives the same export. At most three exports of an organisation run at the same time.</remarks>
     public Task<PublicExport> StartAsync(Guid surveyId, PublicExportRequest body, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicExport>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/exports", [], body, idempotencyKey ?? Guid.NewGuid().ToString(), cancellationToken);
+        _t.SendAsync<PublicExport>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/exports", [], body, idempotencyKey ?? Guid.NewGuid().ToString(), null, cancellationToken);
 
     /// <summary>Reads an export: its status, progress and, once ready, its file.</summary>
     /// <remarks>Scope responses:read. Poll every few seconds until the status is ready, failed or expired.</remarks>
     public Task<PublicExport> GetAsync(Guid exportId, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicExport>(HttpMethod.Get, $"/api/v1/exports/{exportId}", [], null, null, cancellationToken);
+        _t.SendAsync<PublicExport>(HttpMethod.Get, $"/api/v1/exports/{exportId}", [], null, null, null, cancellationToken);
 
     /// <summary>Downloads an export's file.</summary>
     /// <remarks>Scope responses:read. Every download is in the organisation's audit log with the key as actor.</remarks>
     public Task<byte[]> DownloadAsync(Guid exportId, CancellationToken cancellationToken = default) =>
-        _t.SendForBytesAsync(HttpMethod.Get, $"/api/v1/exports/{exportId}/file", [], null, null, cancellationToken);
+        _t.SendForBytesAsync(HttpMethod.Get, $"/api/v1/exports/{exportId}/file", [], null, null, null, cancellationToken);
 }
 
 /// <summary>Webhooks in the Public API.</summary>
@@ -966,27 +1091,27 @@ public sealed partial class WebhooksApi
     /// <summary>Lists the organisation's webhooks.</summary>
     /// <remarks>Scope webhooks:manage. Newest first, each with its last delivery; never with its secret.</remarks>
     public Task<WebhookList> ListAsync(CancellationToken cancellationToken = default) =>
-        _t.SendAsync<WebhookList>(HttpMethod.Get, $"/api/v1/webhooks", [], null, null, cancellationToken);
+        _t.SendAsync<WebhookList>(HttpMethod.Get, $"/api/v1/webhooks", [], null, null, null, cancellationToken);
 
     /// <summary>Creates a webhook.</summary>
     /// <remarks>Scope webhooks:manage. The secret is in this answer only; keep it to check Askwerk-Signature. At most 20 webhooks per organisation.</remarks>
     public Task<CreatedWebhook> CreateAsync(WebhookRequest body, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<CreatedWebhook>(HttpMethod.Post, $"/api/v1/webhooks", [], body, null, cancellationToken);
+        _t.SendAsync<CreatedWebhook>(HttpMethod.Post, $"/api/v1/webhooks", [], body, null, null, cancellationToken);
 
     /// <summary>Changes a webhook's URL, events or state.</summary>
     /// <remarks>Scope webhooks:manage. active false stops it; active true starts it again, also after it was paused for failing.</remarks>
     public Task<WebhookView> UpdateAsync(Guid id, WebhookChange body, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<WebhookView>(HttpMethod.Patch, $"/api/v1/webhooks/{id}", [], body, null, cancellationToken);
+        _t.SendAsync<WebhookView>(HttpMethod.Patch, $"/api/v1/webhooks/{id}", [], body, null, null, cancellationToken);
 
     /// <summary>Deletes a webhook and its deliveries log.</summary>
     /// <remarks>Scope webhooks:manage.</remarks>
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _t.SendAsync(HttpMethod.Delete, $"/api/v1/webhooks/{id}", [], null, null, cancellationToken);
+        _t.SendAsync(HttpMethod.Delete, $"/api/v1/webhooks/{id}", [], null, null, null, cancellationToken);
 
     /// <summary>Lists a webhook's deliveries, newest first.</summary>
     /// <remarks>Scope webhooks:manage. Cursor-based: pass nextCursor as cursor for the next page.</remarks>
     public Task<DeliveryPage> DeliveriesAsync(Guid id, string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<DeliveryPage>(HttpMethod.Get, $"/api/v1/webhooks/{id}/deliveries", [("cursor", cursor), ("limit", limit)], null, null, cancellationToken);
+        _t.SendAsync<DeliveryPage>(HttpMethod.Get, $"/api/v1/webhooks/{id}/deliveries", [("cursor", cursor), ("limit", limit)], null, null, null, cancellationToken);
 
     /// <summary>Every item of DeliveriesAsync, page after page.</summary>
     public IAsyncEnumerable<DeliveryView> DeliveriesAllAsync(Guid id, int? limit = null, CancellationToken cancellationToken = default) =>
@@ -995,7 +1120,7 @@ public sealed partial class WebhooksApi
     /// <summary>Sends a delivery's event again.</summary>
     /// <remarks>Scope webhooks:manage. A new delivery with the same event id, so receivers that saw it already can skip it.</remarks>
     public Task ReplayAsync(Guid id, Guid deliveryId, CancellationToken cancellationToken = default) =>
-        _t.SendAsync(HttpMethod.Post, $"/api/v1/webhooks/{id}/deliveries/{deliveryId}/replay", [], null, null, cancellationToken);
+        _t.SendAsync(HttpMethod.Post, $"/api/v1/webhooks/{id}/deliveries/{deliveryId}/replay", [], null, null, null, cancellationToken);
 }
 
 /// <summary>Users in the Public API.</summary>
@@ -1011,7 +1136,7 @@ public sealed partial class UsersApi
     /// <summary>Lists the provisioned users, oldest first.</summary>
     /// <remarks>Scope users:manage. Pages on a cursor: pass nextCursor as cursor until it is null. Deactivated users are listed with active false.</remarks>
     public Task<PublicUserPage> ListAsync(string? cursor = null, int? limit = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicUserPage>(HttpMethod.Get, $"/api/v1/users", [("cursor", cursor), ("limit", limit)], null, null, cancellationToken);
+        _t.SendAsync<PublicUserPage>(HttpMethod.Get, $"/api/v1/users", [("cursor", cursor), ("limit", limit)], null, null, null, cancellationToken);
 
     /// <summary>Every item of ListAsync, page after page.</summary>
     public IAsyncEnumerable<PublicUser> ListAllAsync(int? limit = null, CancellationToken cancellationToken = default) =>
@@ -1020,12 +1145,12 @@ public sealed partial class UsersApi
     /// <summary>Creates or changes a user by the host's id.</summary>
     /// <remarks>Scope users:manage. Creates the user (without an Askwerk password) when the id is new, matching an existing account by email once; otherwise updates email, name and role. active false deactivates, true activates again. Owners are never provisioned; an owner's role is never changed.</remarks>
     public Task<PublicUser> PutAsync(string externalId, PublicUserRequest body, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicUser>(HttpMethod.Put, $"/api/v1/users/{externalId}", [], body, null, cancellationToken);
+        _t.SendAsync<PublicUser>(HttpMethod.Put, $"/api/v1/users/{externalId}", [], body, null, null, cancellationToken);
 
     /// <summary>Deactivates a user: out of the organisation, sessions ended; never deleted, their responses stay.</summary>
     /// <remarks>Scope users:manage. PUT with active true lets them in again.</remarks>
     public Task DeactivateAsync(string externalId, CancellationToken cancellationToken = default) =>
-        _t.SendAsync(HttpMethod.Delete, $"/api/v1/users/{externalId}", [], null, null, cancellationToken);
+        _t.SendAsync(HttpMethod.Delete, $"/api/v1/users/{externalId}", [], null, null, null, cancellationToken);
 }
 
 /// <summary>Participants in the Public API.</summary>
@@ -1041,7 +1166,7 @@ public sealed partial class ParticipantsApi
     /// <summary>Lists a survey's participants with their status and personal link, oldest first.</summary>
     /// <remarks>Scope participants:read. Pages on a cursor: pass nextCursor as cursor until it is null.</remarks>
     public Task<PublicParticipantPage> ListAsync(Guid surveyId, string? externalId = null, int? limit = null, string? cursor = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicParticipantPage>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/participants", [("externalId", externalId), ("limit", limit), ("cursor", cursor)], null, null, cancellationToken);
+        _t.SendAsync<PublicParticipantPage>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/participants", [("externalId", externalId), ("limit", limit), ("cursor", cursor)], null, null, null, cancellationToken);
 
     /// <summary>Every item of ListAsync, page after page.</summary>
     public IAsyncEnumerable<PublicParticipant> ListAllAsync(Guid surveyId, string? externalId = null, int? limit = null, CancellationToken cancellationToken = default) =>
@@ -1050,7 +1175,7 @@ public sealed partial class ParticipantsApi
     /// <summary>Adds or updates people and invites the new ones.</summary>
     /// <remarks>Scope participants:write. Known people (same External ID, else same email) get the new details and keep their link; unsubscribed addresses are skipped. send false makes personal links only, without emails. New people need email, firstName and lastName; a token for their link may come with them, else Askwerk makes one. Each person left out is in refused with its reason.</remarks>
     public Task<PublicInvited> InviteAsync(Guid surveyId, PublicInviteRequest body, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicInvited>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/participants", [], body, null, cancellationToken);
+        _t.SendAsync<PublicInvited>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/participants", [], body, null, null, cancellationToken);
 }
 
 /// <summary>Contacts in the Public API.</summary>
@@ -1066,7 +1191,7 @@ public sealed partial class ContactsApi
     /// <summary>Lists the contacts with their groups, fields and whether they unsubscribed or bounced, oldest first.</summary>
     /// <remarks>Scope contacts:read. Pages on a cursor: pass nextCursor as cursor until it is null.</remarks>
     public Task<PublicContactPage> ListAsync(string? search = null, string? group = null, string? externalId = null, int? limit = null, string? cursor = null, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicContactPage>(HttpMethod.Get, $"/api/v1/contacts", [("search", search), ("group", group), ("externalId", externalId), ("limit", limit), ("cursor", cursor)], null, null, cancellationToken);
+        _t.SendAsync<PublicContactPage>(HttpMethod.Get, $"/api/v1/contacts", [("search", search), ("group", group), ("externalId", externalId), ("limit", limit), ("cursor", cursor)], null, null, null, cancellationToken);
 
     /// <summary>Every item of ListAsync, page after page.</summary>
     public IAsyncEnumerable<PublicContact> ListAllAsync(string? search = null, string? group = null, string? externalId = null, int? limit = null, CancellationToken cancellationToken = default) =>
@@ -1075,15 +1200,15 @@ public sealed partial class ContactsApi
     /// <summary>Adds a contact, or updates the one with the same External ID, else the same email.</summary>
     /// <remarks>Scope contacts:write. Idempotent: sending the same person again changes nothing. What is not sent is kept: an empty name, language or External ID keeps the stored one; fields and groups, when sent, replace the stored ones. Unsubscribed and bounced are read-only: someone who unsubscribed stays unsubscribed, also under a new address.</remarks>
     public Task<PublicContact> PutAsync(PublicContactRequest body, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicContact>(HttpMethod.Put, $"/api/v1/contacts", [], body, null, cancellationToken);
+        _t.SendAsync<PublicContact>(HttpMethod.Put, $"/api/v1/contacts", [], body, null, null, cancellationToken);
 
     /// <summary>Reads one contact.</summary>
     /// <remarks>Scope contacts:read.</remarks>
     public Task<PublicContact> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _t.SendAsync<PublicContact>(HttpMethod.Get, $"/api/v1/contacts/{id}", [], null, null, cancellationToken);
+        _t.SendAsync<PublicContact>(HttpMethod.Get, $"/api/v1/contacts/{id}", [], null, null, null, cancellationToken);
 
     /// <summary>Removes a contact; their participants in surveys stay, without the link to them.</summary>
     /// <remarks>Scope contacts:write. An unsubscribed address stays unsubscribed after the contact is removed.</remarks>
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
-        _t.SendAsync(HttpMethod.Delete, $"/api/v1/contacts/{id}", [], null, null, cancellationToken);
+        _t.SendAsync(HttpMethod.Delete, $"/api/v1/contacts/{id}", [], null, null, null, cancellationToken);
 }

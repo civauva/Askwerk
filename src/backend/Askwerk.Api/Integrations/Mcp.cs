@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Askwerk.Api.App.Exports;
+using Askwerk.Api.App.Results;
 using Askwerk.Api.App.Surveys;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,12 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
             Schema(("surveyId", "string", "The survey's id", true), ("format", "string", "excel, csv, spss, stata or json", true), ("language", "string", "Labels in this language, e.g. de or en", false))),
         new("get_export", "Reads an export: status, progress and, once ready, its file's download link.", "responses:read",
             Schema(("exportId", "string", "The export's id", true))),
+        new("create_survey", "Creates a draft survey from Askwerk JSON (schema: https://askwerk.org/schemas/survey.json); nothing is published.", "surveys:write",
+            Schema(("title", "string", "The internal title", true), ("definition", "object", "The survey in Askwerk JSON: schemaVersion 1, languages, defaultLanguage and pages with questions", true))),
+        new("publish_survey", "Publishes a survey's draft as its next version after the publish checks; answers the version and the links respondents open.", "surveys:write",
+            Schema(("surveyId", "string", "The survey's id", true))),
+        new("list_responses", "Lists a survey's responses with their answers, oldest change first; pass nextSince as since for the next page.", "responses:read",
+            Schema(("surveyId", "string", "The survey's id", true), ("since", "integer", "nextSince of the page before; from the start when left out", false), ("limit", "integer", "Responses per page, at most 100", false), ("language", "string", "Labels in this language, e.g. de or en", false))),
     ];
 
     /// <summary>Handles one JSON-RPC message.</summary>
@@ -103,6 +110,8 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
 
         string? Text(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         Guid? IdOf(string property) => Guid.TryParse(Text(property), out var parsed) ? parsed : null;
+        long? Number(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
+        JsonElement? ObjectOf(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
 
         object? answer = name switch
         {
@@ -112,10 +121,17 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
                 ? await Controller<PublicExportsController>().Start(exportSurvey, new PublicExportRequest(Text("format"), Language: Text("language")), null, cancellationToken)
                 : null,
             "get_export" => IdOf("exportId") is { } exportId ? await Controller<PublicExportsController>().Get(exportId, cancellationToken) : null,
+            "create_survey" => ObjectOf("definition") is { } definition
+                ? await Controller<PublicSurveyWritesController>().Create(new PublicCreateSurveyRequest(Text("title"), definition), null, cancellationToken)
+                : null,
+            "publish_survey" => IdOf("surveyId") is { } publishSurvey ? await Controller<PublicSurveyWritesController>().Publish(publishSurvey, null, cancellationToken) : null,
+            "list_responses" => IdOf("surveyId") is { } responsesSurvey
+                ? await Controller<PublicResponsesController>().Responses(responsesSurvey, Number("since"), (int?)Number("limit"), Text("language"), cancellationToken)
+                : null,
             _ => null,
         };
 
-        return Result(id, answer is null ? ToolResult(true, "invalid-arguments: give the ids as strings, as the tool's input schema says.") : Outcome(answer));
+        return Result(id, answer is null ? ToolResult(true, "invalid-arguments: give the arguments as the tool's input schema says.") : Outcome(answer));
     }
 
     private T Controller<T>()
@@ -138,6 +154,8 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
 
         return value switch
         {
+            PublicApi.ETagResult tagged => Outcome(tagged.Inner),
+            PublicApi.ProblemResult { Extensions: { } extensions } problem => ToolResult(true, $"{problem.Code}: {problem.Status} {JsonSerializer.Serialize(extensions, JsonSerializerOptions.Web)}"),
             PublicApi.ProblemResult problem => ToolResult(true, $"{problem.Code}: {problem.Status}"),
             ObjectResult { StatusCode: >= 400 } failed => ToolResult(true, JsonSerializer.Serialize(failed.Value, JsonSerializerOptions.Web)),
             ObjectResult result => ToolResult(false, JsonSerializer.Serialize(result.Value, JsonSerializerOptions.Web)),

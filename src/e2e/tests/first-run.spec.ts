@@ -7,6 +7,10 @@ import { owner, saveTwoFactorKey, totp } from "./owner";
 
 test("a fresh installation runs setup, requires two-factor for the owner, and signs in", async ({ page }) => {
   await page.goto("/");
+  // The first step offers a new Askwerk or restoring a backup (AWK-108); a new one is chosen already.
+  await expect(page.getByRole("heading", { name: "Welcome to Askwerk" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
 

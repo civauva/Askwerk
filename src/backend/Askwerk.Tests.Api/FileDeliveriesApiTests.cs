@@ -64,10 +64,12 @@ public sealed class FileDeliveriesApiTests(PostgresServer server)
     }
 
     // Example files for the documentation: no ids, times, tokens or hosts that change from run to run.
-    private static string Steady(string text)
+    internal static string Steady(string text)
     {
         var steady = System.Text.RegularExpressions.Regex.Replace(text.TrimStart('﻿'), "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "0199f1c2-0000-7000-8000-0000000000aa");
         steady = System.Text.RegularExpressions.Regex.Replace(steady, @"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", "2026-11-27T08:14:25Z");
+        // The duration after started and completed: seconds the test took, 0 or more when the machine is busy.
+        steady = System.Text.RegularExpressions.Regex.Replace(steady, @"(2026-11-27T08:14:25Z,2026-11-27T08:14:25Z),\d+,", "$1,0,");
         steady = System.Text.RegularExpressions.Regex.Replace(steady, @"https?://[^/,]+/s/[a-z0-9]+\?t=[A-Za-z0-9_-]+", "https://surveys.example.org/s/kz26b7mq?t=Qm9vR2lYb2xs");
 
         return steady;
@@ -87,6 +89,16 @@ public sealed class FileDeliveriesApiTests(PostgresServer server)
         schedule,
         dailyAt = "06:00",
     };
+
+    [Fact]
+    public void Steady_MakesTheDurationSteady_ItDependsOnHowFastTheTestRuns()
+    {
+        const string header = "response_id,status,version,language,started_at,completed_at,duration_seconds,SAT\n";
+
+        Assert.Equal(
+            header + "0199f1c2-0000-7000-8000-0000000000aa,complete,1,en,2026-11-27T08:14:25Z,2026-11-27T08:14:25Z,0,4\n",
+            Steady(header + "0199f1c2-0000-7000-8000-0000000000aa,complete,1,en,2026-12-10T21:03:07Z,2026-12-10T21:03:09Z,2,4\n"));
+    }
 
     [Fact]
     public async Task AnswersOut_BySftp_SendOnlyWhatIsNew_AndPinTheServersKey()
@@ -183,6 +195,70 @@ public sealed class FileDeliveriesApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task LinksOut_AsACsv_HaveTheChosenColumns_InOrder_ByEmail()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, surveyId) = await PublishedAsync(factory);
+        using var _ = owner;
+        await SurveysApiTests.ScalarAsync(factory, "UPDATE instance_settings SET smtp_host = 'smtp.acme.at', smtp_port = 587, smtp_sender = 'Acme Surveys <surveys@acme.at>'");
+        var (secret, _) = await ApiKeysApiTests.CreateKeyAsync(owner, Letters);
+        using var crm = factory.CreateClient();
+        crm.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
+        (await crm.PostAsJsonAsync(Url($"/api/v1/surveys/{surveyId}/participants"), new
+        {
+            send = false,
+            participants = new object[]
+            {
+                new { externalId = "100482", firstName = "Anna", lastName = "Berger", token = "AX-2026-100482", fields = new Dictionary<string, string> { ["client_no"] = "3", ["contact_no"] = "880112" } },
+                new { externalId = "100517", firstName = "Josef", lastName = "Huber; jr.", fields = new Dictionary<string, string> { ["client_no"] = "3" } },
+            },
+        }, Cancel)).EnsureSuccessStatusCode();
+        var columns = new object[]
+        {
+            new { source = "externalId", heading = "person_no" },
+            new { source = "field:contact_no", heading = "contact_no" },
+            new { source = "lastName", heading = "last" },
+            new { source = "token", heading = "access_code" },
+            new { source = "link", heading = "survey_url" },
+        };
+        var delivery = await CreateAsync(owner, new { name = "Links to the print shop", kind = "links", surveyId, linksFile = "csv", linkColumns = columns, target = "email", emailTo = "print@acme.at", schedule = "soon" });
+        var id = delivery.GetProperty("id").GetString()!;
+
+        var first = await RunNowAsync(factory, owner, id);
+        var again = await RunNowAsync(factory, owner, id);
+
+        Assert.Equal(("csv", ";", true), (delivery.GetProperty("linksFile").GetString(), delivery.GetProperty("separator").GetString(), delivery.GetProperty("headingRow").GetBoolean()));
+        Assert.Equal(["externalId", "field:contact_no", "lastName", "token", "link"], delivery.GetProperty("linkColumns").EnumerateArray().Select(column => column.GetProperty("source").GetString()));
+        Assert.Equal(("ok", "nothing"), (first.GetProperty("lastStatus").GetString(), again.GetProperty("lastStatus").GetString()));
+        var mail = Assert.Single(factory.Emails.Sent, mail => mail.Message.To == "print@acme.at");
+        var file = Assert.Single(mail.Message.Attachments!);
+        Assert.Matches(@"-links-\d{8}-\d{6}\.csv$", file.FileName);
+        Assert.Equal("text/csv", file.ContentType);
+        Assert.Equal([0xEF, 0xBB, 0xBF], file.Content[..3]);
+        var lines = Encoding.UTF8.GetString(file.Content[3..]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("person_no;contact_no;last;access_code;survey_url", lines[0]);
+        Assert.Equal(3, lines.Length);
+        Assert.StartsWith("100482;880112;Berger;AX-2026-100482;http", lines[1], StringComparison.Ordinal);
+        Assert.EndsWith("?t=AX-2026-100482", lines[1], StringComparison.Ordinal);
+        // A value with the separator in it is quoted; a missing field stays empty.
+        Assert.StartsWith("100517;;\"Huber; jr.\";", lines[2], StringComparison.Ordinal);
+        Assert.Contains("2 personal links in ", first.GetProperty("lastMessage").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LinksOut_RefuseColumnsThatCannotBeRead()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, surveyId) = await PublishedAsync(factory);
+        using var _ = owner;
+
+        var refused = await owner.PostAsJsonAsync(Url("/api/app/file-deliveries"), new { name = "Links", kind = "links", surveyId, linksFile = "csv", linkColumns = new object[] { new { source = "password", heading = "pw" } }, target = "email", emailTo = "print@acme.at", schedule = "soon" }, Cancel);
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("column-invalid", await refused.Content.ReadAsStringAsync(Cancel), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task PeopleIn_InviteTheListsPeopleByExternalId_AndMoveEachFileToDoneOrFailed()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
@@ -199,7 +275,7 @@ public sealed class FileDeliveriesApiTests(PostgresServer server)
 
         Assert.Equal("Test: The folder is reachable; 2 lists waiting: notes.csv, spring.csv.", tested.GetProperty("lastMessage").GetString());
         Assert.Equal("warning", run.GetProperty("lastStatus").GetString());
-        Assert.Equal("2 people from 1 lists. 1 lines not read (no email or External ID). Not a list, moved to failed: notes.csv.", run.GetProperty("lastMessage").GetString());
+        Assert.Equal("2 people from 1 list. 1 line not read (no email or External ID). Not a list, moved to failed: notes.csv.", run.GetProperty("lastMessage").GetString());
         Assert.True(factory.Sftp.Files.ContainsKey("/outbox/done/spring.csv"));
         Assert.True(factory.Sftp.Files.ContainsKey("/outbox/failed/notes.csv"));
         Assert.True(factory.Sftp.Files.ContainsKey("/outbox/readme.txt"));

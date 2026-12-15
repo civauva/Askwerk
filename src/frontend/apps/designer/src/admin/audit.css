@@ -1,0 +1,325 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Administration → Audit log and This Askwerk → Audit log (W64, AWK-112). */
+.audit.audit--split {
+  max-width: none;
+}
+
+.audit__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.audit--split .audit__body {
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+}
+
+.audit__list {
+  min-width: 0;
+}
+
+.audit__intro {
+  max-width: 760px;
+  margin: 0 0 18px;
+  color: var(--aw-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.audit__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.audit__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.audit__state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.audit__state--ok {
+  color: var(--aw-success);
+}
+
+.audit__state--bad {
+  color: var(--aw-error);
+}
+
+.audit__muted {
+  color: var(--aw-muted);
+}
+
+.audit__export .aw-menu {
+  min-width: 250px;
+}
+
+.audit__option {
+  display: grid;
+  gap: 2px;
+}
+
+.audit__option small {
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.audit__banner {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--aw-error);
+  border-left-width: 4px;
+  border-radius: var(--aw-radius-card);
+  background: color-mix(in srgb, var(--aw-error) 7%, var(--aw-surface));
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.audit__banner strong {
+  color: var(--aw-error);
+  font-size: 15px;
+}
+
+.audit__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.audit__search {
+  flex: 1 1 240px;
+  max-width: 320px;
+}
+
+.audit__filter {
+  flex: 0 1 190px;
+  min-width: 150px;
+}
+
+/* The filters show their choice; the label is for screen readers (W64). */
+.audit__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.audit__mono {
+  font-family: var(--aw-font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.audit__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audit__tag {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--aw-paper);
+  color: var(--aw-muted);
+  font: 600 11px/1 var(--aw-font-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.audit__what {
+  display: grid;
+  gap: 2px;
+}
+
+.audit__what small {
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.audit__changed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 8px;
+  color: var(--aw-error);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.audit__changed::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.audit__empty {
+  margin: 0;
+  padding: 28px 0;
+  color: var(--aw-muted);
+  text-align: center;
+}
+
+.audit__more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px 0;
+  color: var(--aw-muted);
+  font-size: 13.5px;
+}
+
+.audit__entry {
+  align-self: start;
+  position: sticky;
+  top: calc(var(--aw-bar-height) + 16px);
+  padding: 20px 22px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-surface);
+  font-size: 14px;
+}
+
+.audit__entry-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.audit__entry h2 {
+  margin: 0 0 4px;
+  font: 600 17px/1.35 var(--aw-font);
+  outline: none;
+}
+
+.audit__close {
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.audit__sub {
+  margin: 0 0 16px;
+  color: var(--aw-muted);
+  font-size: 13.5px;
+}
+
+.audit__sub a {
+  color: inherit;
+}
+
+.audit__facts {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0 0 16px;
+}
+
+.audit__facts dt {
+  color: var(--aw-muted);
+}
+
+.audit__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.audit__kicker {
+  margin: 0 0 10px;
+  font: 500 10.5px/1 var(--aw-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.audit__diff {
+  overflow: hidden;
+  border: 1px solid var(--aw-line);
+  border-radius: 8px;
+}
+
+.audit__diff div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--aw-line);
+  overflow-wrap: anywhere;
+}
+
+.audit__diff div:last-child {
+  border-bottom: 0;
+}
+
+.audit__diff b {
+  font-weight: 600;
+}
+
+.audit__diff del {
+  color: var(--aw-error);
+}
+
+.audit__diff ins {
+  color: var(--aw-success);
+  text-decoration: none;
+}
+
+.audit__note {
+  margin: 12px 0 0;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.audit__trace {
+  margin: 6px 0 0;
+  color: var(--aw-muted);
+  font: 500 12px/1.4 var(--aw-font-mono);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .audit--split .audit__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit__entry {
+    position: static;
+    order: -1;
+  }
+}
+
+/* What happened reads as a sentence, not a heading (W64); phones keep it as the card's title. */
+@media (min-width: 761px) {
+  .audit .aw-grid__cell--title {
+    font-weight: 400;
+  }
+}
+
+.audit__what small {
+  font-weight: 400;
+}

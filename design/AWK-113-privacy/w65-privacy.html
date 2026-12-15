@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W65 privacy</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --ok: #1f7a4d; --warn: #a86200; --bad: #9a2e10; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 24px; color: var(--muted); max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+
+.app { display: grid; grid-template-columns: 230px 1fr; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.12); max-width: 1240px; }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 18px 10px; font-size: 14.5px; }
+.side .brand { font: 700 18px/1 "IBM Plex Sans"; color: var(--signal); padding: 0 10px 16px; }
+.side .grp { font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .08em; color: var(--muted); padding: 16px 10px 6px; }
+.side a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.side a.on { background: #efece7; font-weight: 600; }
+.side a.new::after { content: "new"; font: 600 10px/1 "IBM Plex Mono"; color: var(--signal); margin-left: 8px; }
+.main { min-width: 0; }
+.bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { display: flex; gap: 8px; align-items: center; font-size: 15.5px; color: #4a4540; }
+.crumbs b { color: var(--ink); }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14.5px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13.5px; }
+.btn.link { border: 0; background: none; padding: 0 6px; height: 32px; color: var(--ink); text-decoration: underline; font-weight: 500; }
+.page { padding: 28px 32px 36px; max-width: 1000px; }
+.cap { font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: #4a4540; margin: 26px 0 10px; }
+.note { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+.note.warn { color: var(--warn); }
+
+.status { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; align-items: center; gap: 18px; }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; }
+.status__line { font: 600 17px/1.35 "IBM Plex Sans"; margin: 0; }
+.status__sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.field { margin: 0 0 14px; }
+.field label { display: block; font: 600 13.5px/1.3 "IBM Plex Sans"; margin: 0 0 6px; }
+.box { height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.box .caret { margin-left: auto; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg span { padding: 9px 16px; font: 500 14px/1 "IBM Plex Sans"; border-right: 1px solid var(--line); }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: var(--ink); color: #fff; }
+.inline { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14.5px; }
+th { text-align: left; font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .04em; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); background: #faf9f7; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: "IBM Plex Mono"; font-size: 13.5px; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+td.act { text-align: right; white-space: nowrap; }
+.res { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.res::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.res.ok { color: var(--ok); } .res.bad { color: var(--bad); } .res.run { color: var(--warn); }
+.why { display: block; font-size: 13px; color: var(--muted); }
+
+
+.intro { max-width: 760px; margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+.sec { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin: 0 0 16px; max-width: 720px; }
+.sec h3 { font: 600 16px/1.3 "IBM Plex Sans"; margin: 0 0 4px; }
+.sec .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row .box { min-width: 240px; }
+.drop { position: relative; }
+.list { position: absolute; top: 44px; left: 0; width: 240px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; font-size: 14.5px; z-index: 2; }
+.list div { padding: 8px 10px; border-radius: 5px; } .list div.on { background: #efece7; font-weight: 600; }
+.ask { border: 1px solid var(--warn); border-left-width: 4px; background: #fdf6e9; border-radius: 8px; padding: 12px 14px; margin: 14px 0 0; font-size: 14.5px; }
+.ask b { display: block; margin: 0 0 2px; }
+.ask .row { margin-top: 10px; }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.scrim { background: rgba(30,26,22,.35); padding: 40px 0 60px; display: flex; justify-content: center; }
+.dialog { width: 560px; background: var(--surface); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.2); padding: 22px 24px; font-size: 14.5px; }
+.dialog h2 { font: 600 19px/1.3 "IBM Plex Sans"; margin: 0 0 6px; }
+.found { border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; }
+.found div { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.found div:last-child { border-bottom: 0; }
+.found small { color: var(--muted); }
+.check { display: flex; gap: 8px; align-items: start; margin: 8px 0; }
+.check i { width: 16px; height: 16px; border: 1.5px solid var(--ink); border-radius: 3px; display: inline-block; margin-top: 2px; font-style: normal; font-size: 12px; line-height: 14px; text-align: center; }
+.sw { display: flex; gap: 12px; align-items: center; }
+.sw i { width: 40px; height: 22px; border-radius: 11px; background: var(--signal); position: relative; display: inline-block; }
+.sw i::after { content: ""; position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
+.lock { font-size: 13.5px; color: var(--muted); }
+ul.tight { margin: 8px 0 0; padding-left: 18px; font-size: 14px; } ul.tight li { margin: 3px 0; }
+.de { max-width: 1240px; background: var(--surface); border-radius: 10px; padding: 16px 20px; font-size: 13.5px; columns: 2; column-gap: 32px; }
+.de p { margin: 0 0 4px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W65 · Privacy (AWK-113)</h1>
+<p class="sheet">Three things the law asks of an organisation that collects answers: keep them only as long as needed, erase one person's data when they ask, and run a survey anonymously when that is promised. Each sits where people already look: the Organisation page, Contacts, and the survey's Settings.</p>
+
+<div class="label"><b>A · Keep responses</b> — Organisation, a new Privacy section; choosing a shorter time asks first</div>
+<div class="app">
+  <aside class="side"><div class="brand">Askwerk</div><a>Surveys</a><a>Contacts</a><div class="grp">LIBRARY</div><a>Survey kits</a><a>Themes</a><a>Messages</a><div class="grp">ADMINISTRATION</div><a class="on">Organisation</a><a>Members</a><a>Connections</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a>Audit log</a></aside>
+  <div class="main">
+    <div class="bar"><div class="crumbs"><span>Administration</span><span>›</span><b>Organisation</b></div><div class="grow"></div></div>
+    <div class="page">
+      <div class="sec"><h3>Name</h3><div class="sub">Acme GmbH · short name acme</div></div>
+      <div class="sec">
+        <h3>Privacy</h3>
+        <p class="sub">How long Askwerk keeps responses, counted from when one was finished. Older responses and their files are deleted every night. The audit log is kept.</p>
+        <div class="row"><span style="font-weight:600;font-size:14px">Keep responses</span>
+          <span class="drop"><span class="box">1 year <span class="caret">▾</span></span></span></div>
+        <p class="note">Choices: as long as the survey exists (default), 6 months, 1 year, 2 years, 3 years.</p>
+        <div class="ask"><b>Delete 132 responses tonight?</b>They are from 4 surveys and older than 1 year, with 18 uploaded files. This cannot be undone.
+          <div class="row"><span class="btn danger small">Keep 1 year and delete them</span><span class="btn small">Cancel</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>B · Erase a person</b> — Contacts → Erase a person… (also in a contact's row menu); found by email or External ID</div>
+<div class="app">
+  <aside class="side"><div class="brand">Askwerk</div><a>Surveys</a><a class="on">Contacts</a><div class="grp">LIBRARY</div><a>Survey kits</a><a>Themes</a><a>Messages</a><div class="grp">ADMINISTRATION</div><a>Organisation</a><a>Members</a><a>Connections</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a>Audit log</a></aside>
+  <div class="main">
+    <div class="bar"><b style="font-size:17px">Contacts</b><div class="grow"></div><span class="btn">Erase a person…</span><span class="btn">Export</span><span class="btn">Import</span><span class="btn primary">+ Add contact</span></div>
+    <div class="scrim">
+      <div class="dialog">
+        <h2>Erase a person's data</h2>
+        <p class="note" style="margin:0 0 14px">When someone asks to be forgotten: their email address, or the ID your other system knows them by.</p>
+        <div class="field"><label>Email or External ID</label><div class="box">lena@example.org</div></div>
+        <div class="found">
+          <div><span><b>Lena Gruber</b> · lena@example.org · CRM-10442</span><small>contact</small></div>
+          <div><span>Customer satisfaction 2027</span><small>1 response · 1 file</small></div>
+          <div><span>Onboarding check Q4</span><small>1 response</small></div>
+          <div><span>Invitations to 2 surveys</span><small>2</small></div>
+        </div>
+        <div class="check"><i>✓</i><span>Also remove her from Contacts and from the people of every survey</span></div>
+        <p class="note">Anonymous responses cannot be found and stay. Backups made before today still hold her data until they are replaced. The audit log records only how much was erased.</p>
+        <div class="row" style="justify-content:flex-end;margin-top:16px"><span class="btn">Cancel</span><span class="btn danger">Erase 2 responses and the contact</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>C · Anonymous responses</b> — the survey's Settings, a new Privacy section; locked once the first response is in</div>
+<div class="app">
+  <aside class="side"><div class="brand">Askwerk</div><a>Surveys</a><a>Contacts</a><div class="grp">LIBRARY</div><a>Survey kits</a><a>Themes</a><a>Messages</a><div class="grp">ADMINISTRATION</div><a>Organisation</a><a>Members</a><a>Connections</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a>Audit log</a></aside>
+  <div class="main">
+    <div class="bar"><div class="crumbs"><span>Surveys</span><span>›</span><span>Employee pulse 2027</span><span>›</span><b>Settings</b></div><div class="grow"></div></div>
+    <div class="page">
+      <div class="sec"><h3>Collecting responses</h3><div class="sub">Closes 31 Jan 2027 · one response per person</div></div>
+      <div class="sec">
+        <h3>Privacy</h3>
+        <div class="sw"><i></i><b>Anonymous responses</b></div>
+        <p class="sub" style="margin:8px 0 0">Askwerk does not keep who answered. For people you invite it only notes that they answered, so reminders stop.</p>
+        <ul class="tight">
+          <li>No link to the invited person, no External ID or email from your app, no IP address or browser</li>
+          <li>Results show “anonymous”; answers cannot be sent to a person through a bridge</li>
+          <li>The welcome page says the survey is anonymous</li>
+        </ul>
+        <p class="note warn">The question “Your email for a reply” asks for an email address. People may still be recognisable by it.</p>
+        <p class="lock" style="margin-top:12px">Locked: 48 responses are in. Duplicate the survey to change it.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>German</b></div>
+<div class="de">
+  <p><b>Privacy</b> → Datenschutz · <b>Keep responses</b> → Antworten aufbewahren</p>
+  <p><b>As long as the survey exists</b> → Solange es die Umfrage gibt · <b>6 months / 1 year / 2 years / 3 years</b> → 6 Monate / 1 Jahr / 2 Jahre / 3 Jahre</p>
+  <p><b>Delete 132 responses tonight?</b> → Heute Nacht 132 Antworten löschen?</p>
+  <p><b>Erase a person…</b> → Person löschen… · <b>Erase a person's data</b> → Daten einer Person löschen</p>
+  <p><b>Email or External ID</b> → E-Mail oder externe ID</p>
+  <p><b>Erase 2 responses and the contact</b> → 2 Antworten und den Kontakt löschen</p>
+  <p><b>Anonymous responses</b> → Anonyme Antworten · <b>anonymous</b> → anonym</p>
+  <p><b>Locked: 48 responses are in.</b> → Gesperrt: 48 Antworten sind eingegangen.</p>
+</div>
+</body>
+</html>

@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Askwerk.Api.Integrations;
 using Askwerk.Application.Exports;
+using Askwerk.Domain.Participants;
 using Askwerk.Domain.Surveys;
 using Askwerk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -87,8 +88,10 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
         var questionKeys = await context.SurveyQuestions.AsNoTracking().Where(question => versionIds.Contains(question.SurveyVersionId)).ToDictionaryAsync(question => question.Id, question => question.QuestionKey, cancellationToken);
         var answers = (await context.Answers.AsNoTracking().Where(answer => ids.Contains(answer.ResponseId)).ToListAsync(cancellationToken)).ToLookup(answer => answer.ResponseId);
         var participantIds = responses.Where(response => response.ParticipantId is not null).Select(response => response.ParticipantId!.Value).ToList();
-        // An invited person's address and External ID (AWK-77: the host system finds them by it).
-        var invited = await context.Participants.AsNoTracking().Where(participant => participantIds.Contains(participant.Id)).ToDictionaryAsync(participant => participant.Id, participant => (participant.Email, participant.ExternalId), cancellationToken);
+        // An invited person's address and External ID (AWK-77: the host system finds them by it), and their fields
+        // (AWK-110: a host that knows a person by several keys sends the others as fields), and their External Customer
+        // ID (AWK-127: lead systems number people per customer).
+        var invited = await context.Participants.AsNoTracking().Where(participant => participantIds.Contains(participant.Id)).ToDictionaryAsync(participant => participant.Id, participant => (participant.Email, participant.ExternalId, participant.Fields, participant.CustomerId), cancellationToken);
         var codebooks = new Dictionary<Guid, (Domain.Surveys.Codebook Codebook, SurveyDefinition Definition)>();
 
         var items = new List<PublicResponse>();
@@ -126,8 +129,8 @@ public sealed class PublicResponsesController(AskwerkDbContext context) : Contro
                 versions[response.SurveyVersionId].Number,
                 response.Language,
                 response.ParticipantId is { } participant && invited.TryGetValue(participant, out var person)
-                    ? new PublicParticipant(person.Email.Length == 0 ? null : person.Email, person.ExternalId ?? response.RespondentExternalId)
-                    : new PublicParticipant(response.RespondentEmail, response.RespondentExternalId),
+                    ? new PublicParticipant(person.Email.Length == 0 ? null : person.Email, person.ExternalId ?? response.RespondentExternalId, PersonDetails.ReadFields(person.Fields), person.CustomerId)
+                    : new PublicParticipant(response.RespondentEmail, response.RespondentExternalId, new Dictionary<string, string>(StringComparer.Ordinal)),
                 response.StartedAt,
                 response.CompletedAt,
                 response.ChangeSeq,
@@ -215,7 +218,9 @@ public sealed record PublicResponse(Guid Id, string Status, int Version, string 
 /// <summary>Who answered.</summary>
 /// <param name="Email">The invited address; null for an anonymous link.</param>
 /// <param name="ExternalId">The host system's id: an invited person's External ID (AWK-77), or the user a host product named (AWK-13).</param>
-public sealed record PublicParticipant(string? Email, string? ExternalId);
+/// <param name="Fields">The invited person's fields, as sent with them (API, import or Fetch people); empty when there are none (AWK-110).</param>
+/// <param name="CustomerId">The invited person's External Customer ID: with it, the External ID is unique (AWK-127); null when they have none.</param>
+public sealed record PublicParticipant(string? Email, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string? CustomerId = null);
 
 /// <summary>One variable's answer.</summary>
 /// <param name="Variable">As in the codebook, e.g. SAT or SOURCE_2.</param>

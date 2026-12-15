@@ -121,7 +121,7 @@ public sealed class CollectingSettingsApiTests(PostgresServer server)
     }
 
     [Fact]
-    public async Task ClosingDate_OncePassed_TheJobClosesTheSurvey_AsTheSystem()
+    public async Task ClosingDate_OncePassed_TheJobClosesTheSurvey_AsAJob()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
         var (owner, id, _) = await PublishedAsync(factory);
@@ -132,7 +132,7 @@ public sealed class CollectingSettingsApiTests(PostgresServer server)
         await RunJobsAsync(factory);
 
         Assert.Equal("closed", await SurveysApiTests.ScalarAsync(factory, "SELECT status FROM survey"));
-        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM audit_log WHERE action = 'survey.closed' AND lower(actor_kind) = 'system' AND diff LIKE '%closing-date%'"));
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM audit_log WHERE action = 'survey.closed' AND actor_kind = 'Job' AND actor_id = 'closing-dates' AND diff LIKE '%closing-date%'"));
     }
 
     [Fact]

@@ -234,6 +234,10 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
                 {[
                   t("totals", { complete: results.totals.complete, partial: results.totals.partial }),
                   ...(results.totals.medianSeconds === null ? [] : [t("median", { minutes: Math.max(1, Math.round(results.totals.medianSeconds / 60)) })]),
+                  // A large survey's overview is kept ready and refreshed in the background (AWK-122, W68): say how fresh it is.
+                  ...(results.updatedAt
+                    ? [t("updated", { time: new Intl.DateTimeFormat(dateLocale(locale), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(results.updatedAt)) })]
+                    : []),
                 ].join(" · ")}
               </p>
               <div className="results-filters" role="group" aria-label={t("filters")}>

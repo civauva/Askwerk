@@ -30,6 +30,9 @@ public static class Sessions
     /// <summary>Policy: signed in, possibly with the two-factor setup still pending; only for that setup.</summary>
     public const string SignedInPendingAllowed = "signed-in-pending-allowed";
 
+    /// <summary>Policy: signed in as an owner of the session's organisation (AWK-109).</summary>
+    public const string OrganisationOwner = "organisation-owner";
+
     /// <summary>The user id of a principal.</summary>
     /// <param name="principal">The principal.</param>
     /// <returns>The id, or null when not signed in.</returns>

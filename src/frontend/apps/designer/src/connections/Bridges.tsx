@@ -7,6 +7,7 @@ import { MappingEditor } from "./BridgeEditor";
 import { MappingPage, type SaveFile } from "./BridgeMapping";
 import { bridgeMessages, type BridgeMessageKey } from "./bridgeMessages";
 import { RecipeChooser } from "./BridgeRecipes";
+import { PeopleEditor } from "./PeopleEditor";
 
 type T = Translate<BridgeMessageKey>;
 type SurveyOption = { id: string; title: string };
@@ -32,6 +33,7 @@ type Side =
   | { kind: "bridge"; id: string }
   | { kind: "recipe"; bridgeId: string; connection: string }
   | { kind: "editor"; bridgeId: string; mapping?: BridgeMappingItem; start?: { settings: BridgeSettings; note: string }; connection: string }
+  | { kind: "people"; bridgeId: string; mapping?: BridgeMappingItem }
   | { kind: "mapping"; id: string };
 
 const statusKey: Record<BridgeRunStatus, BridgeMessageKey> = { ok: "statusOk", nothing: "statusNothing", warning: "statusWarning", failed: "statusFailed" };
@@ -112,6 +114,24 @@ export function BridgesTab({ client, surveys, locale, pairRequests = 0, guideUrl
     );
   }
 
+  // Fetch people (W62, AWK-111): its own form, the whole width.
+  if (side.kind === "people" && bridgeOf(side.bridgeId) !== undefined) {
+    return (
+      <PeopleEditor
+        t={t}
+        client={client}
+        bridge={bridgeOf(side.bridgeId)!}
+        mapping={side.mapping}
+        surveys={surveyList}
+        onSaved={(saved) => {
+          void reload();
+          setSide({ kind: "mapping", id: saved.id });
+        }}
+        onCancel={() => setSide(side.mapping === undefined ? { kind: "bridge", id: side.bridgeId } : { kind: "mapping", id: side.mapping.id })}
+      />
+    );
+  }
+
   if (side.kind === "mapping") {
     const mapping = data?.mappings.find((candidate) => candidate.id === side.id);
 
@@ -125,7 +145,7 @@ export function BridgesTab({ client, surveys, locale, pairRequests = 0, guideUrl
         id={side.id}
         pollMs={pollMs}
         {...(saveFile === undefined ? {} : { saveFile })}
-        onEdit={(edited) => setSide({ kind: "editor", bridgeId: edited.bridgeId, mapping: edited, connection: edited.connection })}
+        onEdit={(edited) => setSide(edited.settings.recipe === "people" ? { kind: "people", bridgeId: edited.bridgeId, mapping: edited } : { kind: "editor", bridgeId: edited.bridgeId, mapping: edited, connection: edited.connection })}
         onChanged={() => void reload()}
         onClosed={(bridgeId, removed) => {
           setSide({ kind: "bridge", id: bridgeId });
@@ -225,6 +245,7 @@ export function BridgesTab({ client, surveys, locale, pairRequests = 0, guideUrl
               mappings={data?.mappings.filter((mapping) => mapping.bridgeId === side.id) ?? []}
               onOpenMapping={(id) => setSide({ kind: "mapping", id })}
               onNewMapping={(connection) => setSide({ kind: "recipe", bridgeId: side.id, connection })}
+              onNewPeople={() => setSide({ kind: "people", bridgeId: side.id })}
               onChanged={() => void reload()}
               onClosed={(removed) => {
                 setSide({ kind: "none" });
@@ -427,6 +448,7 @@ function BridgePanel({
   mappings,
   onOpenMapping,
   onNewMapping,
+  onNewPeople,
   onChanged,
   onClosed,
 }: {
@@ -438,6 +460,7 @@ function BridgePanel({
   mappings: BridgeMappingItem[];
   onOpenMapping: (id: string) => void;
   onNewMapping: (connection: string) => void;
+  onNewPeople: () => void;
   onChanged: () => void;
   onClosed: (removed: boolean) => void;
 }) {
@@ -445,6 +468,25 @@ function BridgePanel({
   const [removing, setRemoving] = useState(false);
   const [failed, setFailed] = useState(false);
   const reachable = bridge.connections.filter((connection) => connection.reachable);
+  const writes = mappings.filter((mapping) => mapping.settings.recipe !== "people");
+  const fetches = mappings.filter((mapping) => mapping.settings.recipe === "people");
+  const line = (mapping: BridgeMappingItem) => (
+    <li key={mapping.id}>
+      <span className="fd-runs__what">
+        <b>{mapping.name}</b> · {mapping.surveys.map((survey) => survey.title).join(", ")}
+      </span>
+      {mapping.paused ? (
+        <span className="fd-pill">{t("paused")}</span>
+      ) : mapping.settings.recipe === "people" && mapping.lastStatus !== "warning" && mapping.lastStatus !== "failed" ? (
+        <small className="connection-muted">{mapping.lastRunAt === null ? t("peopleNotRun") : t("peopleLastRun", { when: ago(locale, new Date(mapping.lastRunAt), now) })}</small>
+      ) : (
+        <Status t={t} status={mapping.lastStatus} />
+      )}
+      <button type="button" className="designer-button" aria-label={`${t("open")}: ${mapping.name}`} onClick={() => onOpenMapping(mapping.id)}>
+        {t("open")}
+      </button>
+    </li>
+  );
 
   const rename = async () => {
     try {
@@ -487,21 +529,19 @@ function BridgePanel({
       <Sees t={t} bridge={bridge} />
 
       <h3 className="fd-card__sub">{t("mappings")}</h3>
-      {mappings.length === 0 ? (
+      {writes.length === 0 ? (
         <p className="connection-muted">{t("noMappings")}</p>
       ) : (
         <ul className="fd-runs" aria-label={t("mappings")}>
-          {mappings.map((mapping) => (
-            <li key={mapping.id}>
-              <span className="fd-runs__what">
-                <b>{mapping.name}</b> · {mapping.surveys.map((survey) => survey.title).join(", ")}
-              </span>
-              {mapping.paused ? <span className="fd-pill">{t("paused")}</span> : <Status t={t} status={mapping.lastStatus} />}
-              <button type="button" className="designer-button" aria-label={`${t("open")}: ${mapping.name}`} onClick={() => onOpenMapping(mapping.id)}>
-                {t("open")}
-              </button>
-            </li>
-          ))}
+          {writes.map(line)}
+        </ul>
+      )}
+      <h3 className="fd-card__sub">{t("people")}</h3>
+      {fetches.length === 0 ? (
+        <p className="connection-muted">{t("noPeople")}</p>
+      ) : (
+        <ul className="fd-runs" aria-label={t("people")}>
+          {fetches.map(line)}
         </ul>
       )}
       {failed && (
@@ -512,6 +552,9 @@ function BridgePanel({
       <div className="fd-actions">
         <button type="button" className="designer-button designer-button--primary" disabled={reachable.length === 0 && bridge.folders.length === 0} onClick={() => onNewMapping(reachable[0]?.name ?? "")}>
           {t("newMapping")}
+        </button>
+        <button type="button" className="designer-button" disabled={reachable.length === 0} onClick={onNewPeople}>
+          {t("newPeople")}
         </button>
         <button type="button" className="designer-button" onClick={() => setRenaming(bridge.name)}>
           {t("rename")}

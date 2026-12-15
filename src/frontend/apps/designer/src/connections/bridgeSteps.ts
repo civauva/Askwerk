@@ -25,11 +25,13 @@ function referable(step: BridgeStep): boolean {
 }
 
 /** What a column may take at a step: the response's values, the answer's, earlier steps' results, single questions. */
-export type SourceOption = { readonly group: "response" | "answer" | "steps" | "questions"; readonly value: string; readonly step?: number; readonly column?: string };
+export type SourceOption = { readonly group: "response" | "fields" | "answer" | "steps" | "questions"; readonly value: string; readonly step?: number; readonly column?: string };
 
-export function sourceOptions(steps: readonly BridgeStep[], index: number, tables: readonly BridgeTable[], questions: readonly string[]): SourceOption[] {
+/** `fields`: the names of the fields the survey's people came with (AWK-110), offered as `field:<name>`. */
+export function sourceOptions(steps: readonly BridgeStep[], index: number, tables: readonly BridgeTable[], questions: readonly string[], fields: readonly string[] = []): SourceOption[] {
   const step = steps[index];
   const options: SourceOption[] = responseSources.map((value) => ({ group: "response", value }));
+  options.push(...fields.map((name) => ({ group: "fields" as const, value: `field:${name}` })));
 
   if (step !== undefined && perAnswer(step)) {
     options.push(...answerSources.map((value) => ({ group: "answer" as const, value })));

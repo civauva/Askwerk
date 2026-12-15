@@ -14,6 +14,7 @@ using Askwerk.Domain.Surveys;
 using Askwerk.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -30,7 +31,7 @@ namespace Askwerk.Api.App.Results;
 [ApiExplorerSettings(GroupName = "app")]
 [Authorize(Policy = Sessions.SignedIn)]
 [Route("api/app/surveys/{surveyId:guid}")]
-public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
+public sealed class ResultsController(AskwerkDbContext context, TimeProvider time, Askwerk.Api.App.Jobs.JobRunner runner, IMemoryCache cache) : ControllerBase
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
@@ -58,27 +59,288 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             return NotFound();
         }
 
-        var versions = await PublishedVersionsAsync(surveyId, cancellationToken);
-        var totals = (await QueryAsync<TotalsRow>(
-            """
-            SELECT count(*)::int AS "Responses",
-                   (count(*) FILTER (WHERE r.status = 'complete'))::int AS "Complete",
-                   (count(*) FILTER (WHERE r.status = 'partial'))::int AS "Partial",
-                   (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.completed_at - r.started_at)) FILTER (WHERE r.status = 'complete'))::float8 AS "MedianSeconds",
-                   max(r.updated_at) AS "LastAt"
-            """ + Responses,
-            filter with { Status = null },
-            cancellationToken)).Single();
+        var versions = await PublishedVersionsAsync(context, surveyId, cancellationToken);
         var shown = Shown(versions, filter.Version);
 
         if (shown is null)
         {
+            var totals = (await QueryAsync<TotalsRow>(context, surveyId, TotalsSql, filter with { Status = null }, cancellationToken)).Single();
             return new ResultsResponse(survey.Title, survey.Languages, survey.Languages.FirstOrDefault() ?? "en", false, Totals(totals), [.. versions.Select(version => version.Number)], []);
         }
 
         var definition = Followed(versions, shown, filter.Version);
         var chosen = definition.Languages.Contains(language ?? "") ? language! : definition.DefaultLanguage;
-        var stats = (await QueryAsync<StatsRow>(
+        var (data, updatedAt) = IsReady(filter)
+            ? await ReadyOverviewAsync(context, survey, StatusOf(filter), versions, shown, definition, time, runner, cancellationToken)
+            : (await FilteredAsync(surveyId, versions, definition, filter, cancellationToken), null);
+
+        return Build(survey, versions, definition, chosen, data, updatedAt);
+    }
+
+    /// <summary>A survey with this many responses or more is not recomputed while someone waits (AWK-122).</summary>
+    internal const int LiveLimit = 10_000;
+
+    /// <summary>The shortest time between two background refreshes of one survey's overview.</summary>
+    internal static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(1);
+
+    private const string TotalsSql =
+        """
+        SELECT count(*)::int AS "Responses",
+               (count(*) FILTER (WHERE r.status = 'complete'))::int AS "Complete",
+               (count(*) FILTER (WHERE r.status = 'partial'))::int AS "Partial",
+               (percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.completed_at - r.started_at)) FILTER (WHERE r.status = 'complete'))::float8 AS "MedianSeconds",
+               max(r.updated_at) AS "LastAt"
+        """ + Responses;
+
+    /// <summary>The views kept ready: every status, without a period or a version (the overview opens on complete).</summary>
+    private static bool IsReady(ResultsFilter filter) => filter.From is null && filter.To is null && filter.Version is null;
+
+    private static string StatusOf(ResultsFilter filter) => filter.Status is "complete" or "partial" ? filter.Status : "all";
+
+    /// <summary>
+    /// The whole survey's overview (AWK-122): the stored one when it includes the newest response change and version;
+    /// else, for a survey under <see cref="LiveLimit"/> responses, computed now and stored; else the stored one with the
+    /// time it was computed, and a background refresh at most every <see cref="RefreshEvery"/> (longer when computing
+    /// is slow). After a new version a large survey also shows the stored one until the refresh: new questions show none.
+    /// </summary>
+    private static async Task<(OverviewData Data, DateTimeOffset? UpdatedAt)> ReadyOverviewAsync(
+        AskwerkDbContext context, Survey survey, string status, List<SurveyVersion> versions, SurveyVersion shown, SurveyDefinition definition, TimeProvider time, Askwerk.Api.App.Jobs.JobRunner runner, CancellationToken cancellationToken)
+    {
+        var stored = await context.ResultsSummaries.AsNoTracking().FirstOrDefaultAsync(row => row.SurveyId == survey.Id && row.Status == status, cancellationToken);
+        var latest = await LatestChangeAsync(context, survey.Id, cancellationToken);
+
+        if (stored is not null && stored.Version == shown.Number && stored.ChangeSeq == latest)
+        {
+            return (Read(stored), null);
+        }
+
+        if (stored is null || stored.Responses < LiveLimit)
+        {
+            // One computation per survey and status at a time: the others wait, then read what it stored.
+            using var gate = await GateAsync($"{survey.Id:N}:{status}", cancellationToken);
+            var again = await context.ResultsSummaries.AsNoTracking().FirstOrDefaultAsync(row => row.SurveyId == survey.Id && row.Status == status, cancellationToken);
+            latest = await LatestChangeAsync(context, survey.Id, cancellationToken);
+
+            return again is not null && again.Version == shown.Number && again.ChangeSeq == latest
+                ? (Read(again), null)
+                : (await StoreAsync(context, survey, status, versions, shown, definition, latest, time, cancellationToken), null);
+        }
+
+        if (await QueueRefreshAsync(context, survey.Id, survey.TenantId, status, stored, time.GetUtcNow(), cancellationToken))
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            runner.Nudge();
+        }
+
+        return (Read(stored), stored.ComputedAt);
+    }
+
+    /// <summary>
+    /// Queues a background refresh of a stored overview, unless one is queued or the last computation is too recent: at
+    /// least a minute apart, and five times as long as one computation took. The caller saves.
+    /// </summary>
+    /// <returns>Whether a refresh was queued.</returns>
+    internal static async Task<bool> QueueRefreshAsync(
+        AskwerkDbContext context, Guid surveyId, Guid tenantId, string status, Askwerk.Infrastructure.Results.ResultsSummaryRow? stored, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (stored is not null && now - stored.ComputedAt < TimeSpan.FromSeconds(Math.Max(RefreshEvery.TotalSeconds, stored.Seconds * 5)))
+        {
+            return false;
+        }
+
+        var payload = JsonSerializer.Serialize(new RefreshResultsPayload(surveyId, status), JsonSerializerOptions.Web);
+
+        if (await context.Jobs.AnyAsync(job => job.Kind == RefreshResultsJob.JobKind && job.Payload == payload && job.DoneAt == null, cancellationToken))
+        {
+            return false;
+        }
+
+        Askwerk.Api.App.Jobs.JobRunner.Enqueue(context, tenantId, RefreshResultsJob.JobKind, new RefreshResultsPayload(surveyId, status), now, now);
+
+        return true;
+    }
+
+    /// <summary>Computes a survey's whole overview and stores it; the refresh job and small surveys use it.</summary>
+    internal static async Task<OverviewData> StoreAsync(
+        AskwerkDbContext context, Survey survey, string status, List<SurveyVersion> versions, SurveyVersion shown, SurveyDefinition definition, long latest, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var started = time.GetTimestamp();
+        var previous = await context.ResultsSummaries.FirstOrDefaultAsync(row => row.SurveyId == survey.Id && row.Status == status, cancellationToken);
+        var data = await ComputeAsync(context, survey.Id, versions, definition, new ResultsFilter(status == "all" ? null : status), large: previous?.Responses >= LiveLimit, cancellationToken);
+
+        if (status == "all")
+        {
+            // The cards' last 14 days (W32), for a large survey read from here.
+            data = data with { Started = await StartedAsync(context, survey.Id, time.GetUtcNow(), cancellationToken) };
+        }
+        var row = previous ?? new Askwerk.Infrastructure.Results.ResultsSummaryRow { SurveyId = survey.Id, Status = status, TenantId = survey.TenantId };
+        row.Version = shown.Number;
+        row.ChangeSeq = latest;
+        row.Responses = data.Totals.Responses;
+        row.ComputedAt = time.GetUtcNow();
+        row.Seconds = time.GetElapsedTime(started).TotalSeconds;
+        row.Payload = JsonSerializer.Serialize(data, JsonSerializerOptions.Web);
+
+        if (previous is null)
+        {
+            context.ResultsSummaries.Add(row);
+        }
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Two people opened a fresh survey's overview at once: the other one stored it, and it is as good.
+            context.ChangeTracker.Clear();
+        }
+
+        return data;
+    }
+
+    /// <summary>The refresh job's work: the survey's overview computed again, unless it is already current.</summary>
+    internal static async Task RefreshAsync(AskwerkDbContext context, Guid surveyId, string status, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var survey = await context.Surveys.FirstOrDefaultAsync(row => row.Id == surveyId && row.DeletedAt == null, cancellationToken);
+
+        if (survey is null)
+        {
+            return;
+        }
+
+        var versions = await PublishedVersionsAsync(context, surveyId, cancellationToken);
+
+        if (Shown(versions, null) is not { } shown)
+        {
+            return;
+        }
+
+        using var gate = await GateAsync($"{surveyId:N}:{status}", cancellationToken);
+        var latest = await LatestChangeAsync(context, surveyId, cancellationToken);
+        var stored = await context.ResultsSummaries.AsNoTracking().FirstOrDefaultAsync(row => row.SurveyId == surveyId && row.Status == status, cancellationToken);
+
+        if (stored is not null && stored.Version == shown.Number && stored.ChangeSeq == latest)
+        {
+            return;
+        }
+
+        await StoreAsync(context, survey, status, versions, shown, Followed(versions, shown, null), latest, time, cancellationToken);
+    }
+
+    /// <summary>
+    /// Marks the stored overviews of these surveys as behind after responses were removed, which leaves no newer change
+    /// to notice. They are computed again like any overview that is behind; a large one keeps showing until then.
+    /// </summary>
+    /// <param name="context">The database context of the removal.</param>
+    /// <param name="surveyIds">The surveys whose responses went.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    /// <returns>When done.</returns>
+    public static Task MarkBehindAsync(AskwerkDbContext context, IReadOnlyCollection<Guid> surveyIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(surveyIds);
+
+        foreach (var surveyId in surveyIds)
+        {
+            Removals.AddOrUpdate(surveyId, 1, (_, count) => count + 1);
+        }
+
+        return surveyIds.Count == 0
+            ? Task.CompletedTask
+            : context.ResultsSummaries.Where(row => surveyIds.Contains(row.SurveyId)).ExecuteUpdateAsync(row => row.SetProperty(each => each.ChangeSeq, -1L), cancellationToken);
+    }
+
+    /// <summary>
+    /// A filtered overview (a period or a version), computed on request. People who ask for the same one while nothing
+    /// changed share one computation: at 1 M responses one takes seconds, and many at once exhaust PostgreSQL's memory.
+    /// </summary>
+    private async Task<OverviewData> FilteredAsync(Guid surveyId, List<SurveyVersion> versions, SurveyDefinition definition, ResultsFilter filter, CancellationToken cancellationToken)
+    {
+        var latest = await LatestChangeAsync(context, surveyId, cancellationToken);
+        var key = $"results-filtered:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
+
+        if (cache.TryGetValue(key, out OverviewData? known))
+        {
+            return known!;
+        }
+
+        using var gate = await GateAsync(key, cancellationToken);
+
+        if (cache.TryGetValue(key, out known))
+        {
+            return known!;
+        }
+
+        var data = await ComputeAsync(context, surveyId, versions, definition, filter, large: false, cancellationToken);
+        cache.Set(key, data, TimeSpan.FromMinutes(10));
+
+        return data;
+    }
+
+    /// <summary>64 locks shared by key, so one survey's view is computed once at a time without a lock per key kept forever.</summary>
+    private static readonly SemaphoreSlim[] Gates = [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
+
+    private static async Task<IDisposable> GateAsync(string key, CancellationToken cancellationToken)
+    {
+        var gate = Gates[(int)((uint)StringComparer.Ordinal.GetHashCode(key) % (uint)Gates.Length)];
+        await gate.WaitAsync(cancellationToken);
+        return new Released(gate);
+    }
+
+    private sealed class Released(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
+    }
+
+    /// <summary>How often responses were removed from a survey since Askwerk started; part of the list count's key.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, long> Removals = new();
+
+    /// <summary>Responses started on each of the last 14 days (UTC), by day as yyyy-MM-dd.</summary>
+    private static async Task<Dictionary<string, int>> StartedAsync(AskwerkDbContext context, Guid surveyId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var from = new DateTimeOffset(now.UtcDateTime.Date.AddDays(-13), TimeSpan.Zero);
+        var days = await context.Database.SqlQueryRaw<DayRow>(
+            """SELECT to_char(r.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "Day", count(*)::int AS "Count" FROM response r WHERE r.survey_id = @survey AND r.started_at >= @from GROUP BY 1""",
+            new NpgsqlParameter("survey", surveyId),
+            new NpgsqlParameter("from", from)).ToListAsync(cancellationToken);
+
+        return days.ToDictionary(day => day.Day, day => day.Count, StringComparer.Ordinal);
+    }
+
+    private sealed class DayRow
+    {
+        public string Day { get; set; } = "";
+
+        public int Count { get; set; }
+    }
+
+    internal static async Task<long> LatestChangeAsync(AskwerkDbContext context, Guid surveyId, CancellationToken cancellationToken) =>
+        await context.Responses.Where(response => response.SurveyId == surveyId).MaxAsync(response => (long?)response.ChangeSeq, cancellationToken) ?? 0;
+
+    internal static OverviewData Read(Askwerk.Infrastructure.Results.ResultsSummaryRow row) =>
+        JsonSerializer.Deserialize<OverviewData>(row.Payload, JsonSerializerOptions.Web)!;
+
+    /// <summary>
+    /// Every aggregate of the overview, without labels. A large survey's queries run without nested loops: row-level
+    /// security hides how many rows a survey has, and PostgreSQL then probes every answer of every response one by
+    /// one (AWK-122: over 9 minutes at 1 M responses, about 4 s per query with hash joins).
+    /// </summary>
+    private static async Task<OverviewData> ComputeAsync(
+        AskwerkDbContext context, Guid surveyId, List<SurveyVersion> versions, SurveyDefinition definition, ResultsFilter filter, bool large, CancellationToken cancellationToken)
+    {
+        var totals = (await QueryAsync<TotalsRow>(context, surveyId, TotalsSql, filter with { Status = null }, cancellationToken)).Single();
+        large = large || totals.Responses >= LiveLimit;
+        await using var transaction = large && context.Database.CurrentTransaction is null ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
+
+        if (transaction is not null)
+        {
+            await context.Database.ExecuteSqlRawAsync("SET LOCAL enable_nestloop = off", cancellationToken);
+        }
+
+        var stats = await QueryAsync<StatsRow>(
+            context,
+            surveyId,
             """
             SELECT q.question_key AS "Key", count(*)::int AS "Answered",
                    (count(*) FILTER (WHERE a.detail ->> 'dontKnow' IS NOT NULL))::int AS "DontKnow",
@@ -88,43 +350,71 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
                    min(a.date_value) AS "Earliest", max(a.date_value) AS "Latest"
             """ + Answers + " GROUP BY q.question_key",
             filter,
-            cancellationToken)).ToDictionary(row => row.Key, StringComparer.Ordinal);
-        var options = (await QueryAsync<OptionRow>(
+            cancellationToken);
+        var options = await QueryAsync<OptionRow>(
+            context,
+            surveyId,
             """
             SELECT q.question_key AS "Key", o.code AS "Code", count(*)::int AS "Count", avg(o.position)::float8 AS "Position"
             FROM answer a JOIN survey_question q ON q.id = a.question_id
                  CROSS JOIN LATERAL unnest(a.option_codes) WITH ORDINALITY AS o(code, position)
             """ + AnswersWhere + " GROUP BY q.question_key, o.code",
             filter,
-            cancellationToken)).ToLookup(row => row.Key, StringComparer.Ordinal);
-        var values = (await QueryAsync<ValueRow>(
+            cancellationToken);
+        var values = await QueryAsync<ValueRow>(
+            context,
+            surveyId,
             """
             SELECT q.question_key AS "Key", a.number_value::float8 AS "Value", count(*)::int AS "Count"
             """ + Answers + " AND q.type IN ('rating', 'nps', 'slider') AND a.number_value IS NOT NULL GROUP BY q.question_key, a.number_value",
             filter,
-            cancellationToken)).ToLookup(row => row.Key, StringComparer.Ordinal);
-        var cells = (await QueryAsync<CellRow>(
+            cancellationToken);
+        var cells = await QueryAsync<CellRow>(
+            context,
+            surveyId,
             """
             SELECT q.question_key AS "Key", m.key AS "Row", m.value AS "Code", count(*)::int AS "Count"
             FROM answer a JOIN survey_question q ON q.id = a.question_id
                  CROSS JOIN LATERAL jsonb_each_text(a.detail -> 'rows') AS m
             """ + AnswersWhere + " AND q.type = 'matrix' GROUP BY q.question_key, m.key, m.value",
             filter,
-            cancellationToken)).ToLookup(row => row.Key, StringComparer.Ordinal);
-        var texts = (await QueryAsync<TextRow>(
+            cancellationToken);
+        var texts = await QueryAsync<TextRow>(
+            context,
+            surveyId,
             """
             SELECT t."Key", t."Text", t."At" FROM (
                 SELECT q.question_key AS "Key", a.text_value AS "Text", a.updated_at AS "At",
                        row_number() OVER (PARTITION BY q.question_key ORDER BY a.updated_at DESC, a.id) AS n
             """ + Answers + $" AND a.text_value IS NOT NULL) t WHERE t.n <= {LatestTexts} ORDER BY t.\"Key\", t.\"At\" DESC",
             filter,
-            cancellationToken)).ToLookup(row => row.Key, StringComparer.Ordinal);
+            cancellationToken);
+        var files = await FilesAsync(context, surveyId, Questions(definition).Where(question => question.Type == QuestionType.File).Select(question => question.Id).ToList(), filter, cancellationToken);
+        var notice = PrivacyNotice.Of(definition);
+        var privacy = notice is null
+            ? null
+            : await PrivacyAsync(context, surveyId, notice, versions, filter, options.FirstOrDefault(row => row.Key == notice.Id && row.Code == PrivacyNotice.AgreedCode)?.Count ?? 0, cancellationToken);
 
-        var files = await FilesAsync(Questions(definition).Where(question => question.Type == QuestionType.File).Select(question => question.Id).ToList(), filter, cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return new OverviewData(totals, stats, options, values, cells, texts, files, privacy);
+    }
+
+    private static ResultsResponse Build(Survey survey, List<SurveyVersion> versions, SurveyDefinition definition, string chosen, OverviewData data, DateTimeOffset? updatedAt)
+    {
+        var stats = data.Stats.ToDictionary(row => row.Key, StringComparer.Ordinal);
+        var options = data.Options.ToLookup(row => row.Key, StringComparer.Ordinal);
+        var values = data.Values.ToLookup(row => row.Key, StringComparer.Ordinal);
+        var cells = data.Cells.ToLookup(row => row.Key, StringComparer.Ordinal);
+        var texts = data.Texts.ToLookup(row => row.Key, StringComparer.Ordinal);
+        var files = data.Files;
+        var notice = PrivacyNotice.Of(definition);
+        var privacy = data.Privacy;
 
         string In(TranslatedText? text) => AnswerText.In(text, chosen, definition.DefaultLanguage);
-        var notice = PrivacyNotice.Of(definition);
-        var privacy = notice is null ? null : await PrivacyAsync(notice, versions, filter, options[notice.Id].FirstOrDefault(row => row.Code == PrivacyNotice.AgreedCode)?.Count ?? 0, cancellationToken);
 
         var questions = Questions(definition).Select(question =>
         {
@@ -160,7 +450,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
                 question.Type == QuestionType.File ? files.GetValueOrDefault(question.Id) ?? new FileSummary(0, 0, []) : null);
         });
 
-        return new ResultsResponse(survey.Title, definition.Languages, definition.DefaultLanguage, true, Totals(totals), [.. versions.Select(version => version.Number)], [.. questions]);
+        return new ResultsResponse(survey.Title, definition.Languages, definition.DefaultLanguage, true, Totals(data.Totals), [.. versions.Select(version => version.Number)], [.. questions], updatedAt);
     }
 
     /// <summary>Responses, newest or oldest first, a page at a time; the next page starts at <c>next</c>.</summary>
@@ -193,7 +483,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             return NotFound();
         }
 
-        var versions = await PublishedVersionsAsync(surveyId, cancellationToken);
+        var versions = await PublishedVersionsAsync(context, surveyId, cancellationToken);
         var shown = Shown(versions, filter.Version);
         var columns = shown is null ? [] : Columns(Followed(versions, shown, filter.Version)).ToList();
         var pattern = string.IsNullOrWhiteSpace(search)
@@ -202,7 +492,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         const string Search = " AND (@search = '' OR EXISTS (SELECT 1 FROM answer s WHERE s.response_id = r.id AND (s.text_value ILIKE @search OR s.detail ->> 'other' ILIKE @search)))";
         var size = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
         var (after, afterId) = ReadCursor(cursor);
-        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + Search, filter, cancellationToken, new NpgsqlParameter("search", pattern))).Single().Value;
+        var total = await TotalAsync(surveyId, filter, pattern, Search, cancellationToken);
         var ids = (await QueryAsync<IdRow>(
             "SELECT r.id AS \"Value\"" + Responses + Search
             + (order == "oldest"
@@ -256,6 +546,27 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             last is null ? null : WriteCursor(last.StartedAt, last.Id));
     }
 
+    /// <summary>
+    /// How many responses the list's filter selects (AWK-122). Counting 1 M responses takes about 150 ms, so the count
+    /// is kept while nothing changed: the key holds the survey's newest response change and how often responses were
+    /// removed from it, since a removal leaves no newer change.
+    /// </summary>
+    private async Task<int> TotalAsync(Guid surveyId, ResultsFilter filter, string pattern, string search, CancellationToken cancellationToken)
+    {
+        var latest = await LatestChangeAsync(context, surveyId, cancellationToken);
+        var key = $"results-total:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{pattern}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
+
+        if (cache.TryGetValue(key, out int known))
+        {
+            return known;
+        }
+
+        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + search, filter, cancellationToken, new NpgsqlParameter("search", pattern))).Single().Value;
+        cache.Set(key, total, TimeSpan.FromMinutes(10));
+
+        return total;
+    }
+
     /// <summary>One response with every question of its version, in the language it was answered in.</summary>
     /// <param name="surveyId">The survey.</param>
     /// <param name="responseId">The response.</param>
@@ -304,13 +615,16 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         return new ResponseDetail(response.Id, Lower(response.Status), version.Number, language, response.StartedAt, response.CompletedAt, Duration(response), items);
     }
 
-    // The responses a filter selects; the survey, status, time and version are parameters.
+    // The responses a filter selects; the survey, status, time and version are parameters. The version is a subquery,
+    // not a join, so newest-first pages read the (survey_id, started_at, id) index instead of sorting every response
+    // (AWK-122: 600 ms to 0.2 ms at 1 M responses).
     private const string Responses =
         """
 
-        FROM response r JOIN survey_version v ON v.id = r.survey_version_id
+        FROM response r
         WHERE r.survey_id = @survey AND (@status = 'all' OR r.status = @status)
-          AND r.started_at >= @from AND r.started_at < @to AND (@version = 0 OR v.number = @version)
+          AND r.started_at >= @from AND r.started_at < @to
+          AND (@version = 0 OR r.survey_version_id IN (SELECT v.id FROM survey_version v WHERE v.survey_id = @survey AND v.number = @version))
         """;
 
     // The answers of the responses a filter selects, with their question.
@@ -323,9 +637,10 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
     private const string AnswersWhere =
         """
 
-        JOIN response r ON r.id = a.response_id JOIN survey_version v ON v.id = r.survey_version_id
+        JOIN response r ON r.id = a.response_id
         WHERE r.survey_id = @survey AND (@status = 'all' OR r.status = @status)
-          AND r.started_at >= @from AND r.started_at < @to AND (@version = 0 OR v.number = @version)
+          AND r.started_at >= @from AND r.started_at < @to
+          AND (@version = 0 OR r.survey_version_id IN (SELECT v.id FROM survey_version v WHERE v.survey_id = @survey AND v.number = @version))
         """;
 
     private ObjectResult Refused(int status, string code) =>
@@ -416,7 +731,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         }
     }
 
-    private async Task<List<SurveyVersion>> PublishedVersionsAsync(Guid surveyId, CancellationToken cancellationToken) =>
+    private static async Task<List<SurveyVersion>> PublishedVersionsAsync(AskwerkDbContext context, Guid surveyId, CancellationToken cancellationToken) =>
         await context.SurveyVersions
             .Where(version => version.SurveyId == surveyId && version.State != SurveyVersionState.Draft)
             .OrderBy(version => version.Number)
@@ -436,7 +751,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
     /// The privacy notice's card (AWK-101): how many agreed; in "May agree to contact" also how many did not, counted
     /// over the responses of the versions where the notice had that mode. "Must agree" keeps no one who declined.
     /// </summary>
-    private async Task<PrivacyResult> PrivacyAsync(Question notice, List<SurveyVersion> versions, ResultsFilter filter, int agreed, CancellationToken cancellationToken)
+    private static async Task<PrivacyResult> PrivacyAsync(AskwerkDbContext context, Guid surveyId, Question notice, List<SurveyVersion> versions, ResultsFilter filter, int agreed, CancellationToken cancellationToken)
     {
         var mode = notice.Privacy?.Mode ?? PrivacyMode.Inform;
 
@@ -450,8 +765,10 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             .Select(version => version.Number)
             .ToArray();
         var notAgreed = (await QueryAsync<CountRow>(
+            context,
+            surveyId,
             "SELECT count(*)::int AS \"Value\"" + Responses
-            + " AND v.number = ANY(@contact) AND NOT EXISTS (SELECT 1 FROM answer a JOIN survey_question q ON q.id = a.question_id"
+            + " AND r.survey_version_id IN (SELECT v.id FROM survey_version v WHERE v.survey_id = @survey AND v.number = ANY(@contact)) AND NOT EXISTS (SELECT 1 FROM answer a JOIN survey_question q ON q.id = a.question_id"
             + " WHERE a.response_id = r.id AND q.question_key = @notice AND @agreed = ANY(a.option_codes))",
             filter,
             cancellationToken,
@@ -466,7 +783,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
     /// File uploads' cards (AWK-102): per question, how many files and bytes the filtered responses hold, and the latest
     /// few with the person who sent them, when the response is an invited or identified person's.
     /// </summary>
-    private async Task<Dictionary<string, FileSummary>> FilesAsync(List<string> questionIds, ResultsFilter filter, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, FileSummary>> FilesAsync(AskwerkDbContext context, Guid surveyId, List<string> questionIds, ResultsFilter filter, CancellationToken cancellationToken)
     {
         if (questionIds.Count == 0)
         {
@@ -483,11 +800,15 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             """;
         var questions = new NpgsqlParameter("questions", questionIds.ToArray());
         var totals = await QueryAsync<FileTotalRow>(
+            context,
+            surveyId,
             "SELECT f.question_key AS \"Key\", count(*)::int AS \"Count\", sum(f.size)::bigint AS \"Bytes\"" + Files + " GROUP BY f.question_key",
             filter,
             cancellationToken,
             questions);
         var latest = (await QueryAsync<FileRow>(
+            context,
+            surveyId,
             $"""
             SELECT t."Key", t."Id", t."ResponseId", t."Name", t."Size", t."CreatedAt", t."Person" FROM (
                 SELECT f.question_key AS "Key", f.id AS "Id", f.response_id AS "ResponseId", f.original_name AS "Name", f.size AS "Size",
@@ -506,9 +827,11 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
             StringComparer.Ordinal);
     }
 
-    private Task<List<T>> QueryAsync<T>(string sql, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
+    private Task<List<T>> QueryAsync<T>(string sql, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra) =>
+        QueryAsync<T>(context, Guid.Parse(Convert.ToString(RouteData.Values["surveyId"], CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture), sql, filter, cancellationToken, extra);
+
+    private static Task<List<T>> QueryAsync<T>(AskwerkDbContext context, Guid surveyId, string sql, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
     {
-        var surveyId = Guid.Parse(Convert.ToString(RouteData.Values["surveyId"], CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture);
         NpgsqlParameter[] parameters =
         [
             new("survey", surveyId),
@@ -522,7 +845,19 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         return context.Database.SqlQueryRaw<T>(sql, parameters).ToListAsync(cancellationToken);
     }
 
-    private sealed class TotalsRow
+    /// <summary>The overview's aggregates without labels: what is stored for a survey and read in any language (AWK-122).</summary>
+    internal sealed record OverviewData(
+        TotalsRow Totals,
+        List<StatsRow> Stats,
+        List<OptionRow> Options,
+        List<ValueRow> Values,
+        List<CellRow> Cells,
+        List<TextRow> Texts,
+        Dictionary<string, FileSummary> Files,
+        PrivacyResult? Privacy,
+        Dictionary<string, int>? Started = null);
+
+    internal sealed class TotalsRow
     {
         public int Responses { get; set; }
 
@@ -535,7 +870,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public DateTimeOffset? LastAt { get; set; }
     }
 
-    private sealed class StatsRow
+    internal sealed class StatsRow
     {
         public string Key { get; set; } = "";
 
@@ -556,7 +891,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public string? Latest { get; set; }
     }
 
-    private sealed class OptionRow
+    internal sealed class OptionRow
     {
         public string Key { get; set; } = "";
 
@@ -567,7 +902,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public double? Position { get; set; }
     }
 
-    private sealed class ValueRow
+    internal sealed class ValueRow
     {
         public string Key { get; set; } = "";
 
@@ -576,7 +911,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public int Count { get; set; }
     }
 
-    private sealed class CellRow
+    internal sealed class CellRow
     {
         public string Key { get; set; } = "";
 
@@ -587,7 +922,7 @@ public sealed class ResultsController(AskwerkDbContext context) : ControllerBase
         public int Count { get; set; }
     }
 
-    private sealed class TextRow
+    internal sealed class TextRow
     {
         public string Key { get; set; } = "";
 
@@ -664,7 +999,8 @@ public sealed record ResultsFilter(string? Status = null, DateTimeOffset? From =
 /// <param name="Totals">Counts over all statuses.</param>
 /// <param name="Versions">Published version numbers, for the version filter.</param>
 /// <param name="Questions">A summary per question, in the survey's order.</param>
-public sealed record ResultsResponse(string Title, IReadOnlyList<string> Languages, string DefaultLanguage, bool Published, ResultTotals Totals, IReadOnlyList<int> Versions, IReadOnlyList<QuestionResult> Questions);
+/// <param name="UpdatedAt">When the numbers were computed, when they may be behind: a large survey's overview is kept ready and refreshed in the background (AWK-122); null when they are current.</param>
+public sealed record ResultsResponse(string Title, IReadOnlyList<string> Languages, string DefaultLanguage, bool Published, ResultTotals Totals, IReadOnlyList<int> Versions, IReadOnlyList<QuestionResult> Questions, DateTimeOffset? UpdatedAt = null);
 
 /// <summary>Counts over the filtered time and version, all statuses.</summary>
 /// <param name="Responses">All responses.</param>

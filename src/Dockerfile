@@ -15,6 +15,22 @@ COPY docs/integrations /docs/integrations
 RUN --mount=type=cache,id=askwerk-pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm --filter @askwerk/designer --filter @askwerk/runner build
 
+# --- 1b. PostgreSQL client tools for backups (AWK-108) ---------------------------------------------
+# pg_dump and pg_restore (PostgreSQL licence) from Ubuntu 24.04, the same base as the runtime image, with the
+# libraries they need that the chiseled image lacks. Major 16 matches the bundled postgres:16; a client must be at
+# least the server's major, so it moves together with deploy/docker-compose.yml (agents/decisions.md).
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS pgclient
+RUN --mount=type=cache,id=askwerk-apt,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,id=askwerk-apt-lists,target=/var/lib/apt/lists,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16
+RUN mkdir -p /out/pgclient/bin /out/pgclient/lib \
+    && cp /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /out/pgclient/bin/ \
+    && ldd /out/pgclient/bin/pg_dump /out/pgclient/bin/pg_restore | awk '$3 ~ /^\// {print $3}' | sort -u \
+       | grep -vE '/(libc|libm|libdl|libpthread|librt|libresolv|ld-linux[^/]*)\.so' \
+       | xargs -I{} cp -L {} /out/pgclient/lib/
+
 # --- 2. Backend: publish the API and the native health probe ------------------------------------
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS backend
 ARG TARGETARCH
@@ -59,7 +75,10 @@ COPY --from=backend --chown=$APP_UID:$APP_UID /out/data /var/lib/askwerk/files
 # Time zones (AWK-29, W24): closing dates are entered in the instance's IANA time zone; the chiseled image has no
 # zone files, so the build stage's tzdata (Ubuntu, public domain) is copied in. No package, no extra service.
 COPY --from=backend /usr/share/zoneinfo /usr/share/zoneinfo
+# Backups (AWK-108): pg_dump and pg_restore with their libraries; Askwerk sets LD_LIBRARY_PATH when it runs them.
+COPY --from=pgclient /out/pgclient /opt/pgclient
 ENV ASPNETCORE_HTTP_PORTS=8080 \
+    ASKWERK_PG_BIN=/opt/pgclient/bin \
     ASKWERK_DATA_DIR=/var/lib/askwerk/files \
     ASKWERK_WEB_ROOT=/app/wwwroot \
     ASKWERK_VERSION=$ASKWERK_VERSION \

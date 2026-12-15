@@ -1,0 +1,111 @@
+{
+  "SurveyEntry": { "SurveyID": "SV_8d9a", "SurveyName": "Event feedback", "SurveyLanguage": "EN", "SurveyStatus": "Inactive" },
+  "SurveyElements": [
+    {
+      "SurveyID": "SV_8d9a", "Element": "BL", "PrimaryAttribute": "Survey Blocks",
+      "Payload": {
+        "0": { "Type": "Trash", "Description": "Trash / Unused Questions", "ID": "BL_trash", "BlockElements": [ { "Type": "Question", "QuestionID": "QID99" } ] },
+        "1": { "Type": "Default", "Description": "About the event", "ID": "BL_1", "BlockElements": [
+          { "Type": "Question", "QuestionID": "QID1" }, { "Type": "Question", "QuestionID": "QID2" }, { "Type": "Page Break" },
+          { "Type": "Question", "QuestionID": "QID3" }, { "Type": "Question", "QuestionID": "QID4" } ] },
+        "2": { "Type": "Standard", "Description": "More", "ID": "BL_2", "BlockElements": [
+          { "Type": "Question", "QuestionID": "QID5" }, { "Type": "Question", "QuestionID": "QID6" }, { "Type": "Question", "QuestionID": "QID7" },
+          { "Type": "Question", "QuestionID": "QID8" }, { "Type": "Question", "QuestionID": "QID9" }, { "Type": "Question", "QuestionID": "QID10" },
+          { "Type": "Question", "QuestionID": "QID11" } ] }
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "FL", "PrimaryAttribute": "Survey Flow",
+      "Payload": { "Type": "Root", "FlowID": "FL_1", "Flow": [
+        { "Type": "EmbeddedData", "FlowID": "FL_5", "EmbeddedData": [ { "Field": "source" } ] },
+        { "Type": "Block", "ID": "BL_1", "FlowID": "FL_2" },
+        { "Type": "Group", "FlowID": "FL_6", "Flow": [ { "Type": "Standard", "ID": "BL_2", "FlowID": "FL_3" } ] }
+      ] }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID1",
+      "Payload": {
+        "QuestionText": "<div>How did you hear about the event?</div>", "DataExportTag": "Q1", "QuestionType": "MC", "Selector": "SAVR", "SubSelector": "TX",
+        "Choices": { "1": { "Display": "Friends" }, "2": { "Display": "Newsletter" }, "3": { "Display": "Other", "TextEntry": "true" } },
+        "ChoiceOrder": [ "1", "2", "3" ],
+        "Validation": { "Settings": { "ForceResponse": "ON", "ForceResponseType": "ON", "Type": "None" } },
+        "Language": { "DE": { "QuestionText": "Wie haben Sie vom Event erfahren?", "Choices": { "1": { "Display": "Freunde" }, "2": { "Display": "Newsletter" }, "3": { "Display": "Anderes" } } } },
+        "QuestionID": "QID1"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID2",
+      "Payload": {
+        "QuestionText": "Which sessions did you attend?", "DataExportTag": "Q2", "QuestionType": "MC", "Selector": "MAVR", "SubSelector": "TX",
+        "Choices": { "1": { "Display": "Keynote" }, "2": { "Display": "Workshop" } }, "ChoiceOrder": [ 2, 1 ],
+        "RecodeValues": { "1": "10", "2": "20" },
+        "Randomization": { "Type": "All" }, "QuestionID": "QID2"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID3",
+      "Payload": {
+        "QuestionText": "Your email", "DataExportTag": "email", "QuestionType": "TE", "Selector": "SL",
+        "Validation": { "Settings": { "ForceResponse": "OFF", "Type": "ContentType", "ContentType": "ValidEmail" } }, "QuestionID": "QID3"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID4",
+      "Payload": {
+        "QuestionText": "How much do you agree?", "DataExportTag": "Q4", "QuestionType": "Matrix", "Selector": "Likert", "SubSelector": "SingleAnswer",
+        "Choices": { "1": { "Display": "The talks were useful" }, "2": { "Display": "The venue was good" } }, "ChoiceOrder": [ "1", "2" ],
+        "Answers": { "1": { "Display": "Disagree" }, "2": { "Display": "Neutral" }, "3": { "Display": "Agree" } }, "AnswerOrder": [ "1", "2", "3" ],
+        "QuestionID": "QID4"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID5",
+      "Payload": {
+        "QuestionText": "How likely are you to recommend us?", "DataExportTag": "Q5", "QuestionType": "MC", "Selector": "NPS",
+        "Choices": { "0": { "Display": "0" }, "10": { "Display": "10" } }, "QuestionID": "QID5"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID6",
+      "Payload": {
+        "QuestionText": "How full was the room?", "DataExportTag": "Q6", "QuestionType": "Slider", "Selector": "HSLIDER",
+        "Choices": { "1": { "Display": "Room" } }, "ChoiceOrder": [ "1" ],
+        "Configuration": { "CSSliderMin": 0, "CSSliderMax": 100, "GridLines": 10 }, "QuestionID": "QID6"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID7",
+      "Payload": {
+        "QuestionText": "Rank these", "DataExportTag": "Q7", "QuestionType": "RO", "Selector": "DND",
+        "Choices": { "1": { "Display": "Food" }, "2": { "Display": "Talks" } }, "ChoiceOrder": [ "1", "2" ], "QuestionID": "QID7"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID8",
+      "Payload": { "QuestionText": "<p>Thanks so far &amp; a few more.</p>", "DataExportTag": "Q8", "QuestionType": "DB", "Selector": "TB", "QuestionID": "QID8" }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID9",
+      "Payload": {
+        "QuestionText": "What could the newsletter do better?", "DataExportTag": "Q9", "QuestionType": "TE", "Selector": "ML", "QuestionID": "QID9",
+        "DisplayLogic": { "0": { "0": { "LogicType": "Question", "QuestionID": "QID1", "ChoiceLocator": "q://QID1/SelectableChoice/2", "Operator": "Selected", "LeftOperand": "q://QID1/SelectableChoice/2", "Type": "Expression" }, "Type": "If" }, "Type": "BooleanExpression", "inPage": false }
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID10",
+      "Payload": { "QuestionText": "Click where you sat", "DataExportTag": "Q10", "QuestionType": "HeatMap", "Selector": "HeatMap", "QuestionID": "QID10" }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID11",
+      "Payload": {
+        "QuestionText": "Your details", "DataExportTag": "Q11", "QuestionType": "TE", "Selector": "FORM",
+        "Choices": { "1": { "Display": "Company" }, "2": { "Display": "Role" } }, "ChoiceOrder": [ "1", "2" ], "QuestionID": "QID11"
+      }
+    },
+    {
+      "SurveyID": "SV_8d9a", "Element": "SQ", "PrimaryAttribute": "QID99",
+      "Payload": { "QuestionText": "Deleted", "DataExportTag": "Q99", "QuestionType": "TE", "Selector": "SL", "QuestionID": "QID99" }
+    },
+    { "SurveyID": "SV_8d9a", "Element": "QO", "PrimaryAttribute": "QO_1", "Payload": { "Name": "Quota 1" } }
+  ]
+}

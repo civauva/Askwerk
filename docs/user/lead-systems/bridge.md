@@ -165,6 +165,7 @@ its name; change what does not fit.
 | Completed at | when the response was completed, in UTC |
 | Language, Survey version, Survey code, Survey title | of the response and its survey |
 | External ID, Email | of the invited person; empty for anonymous responses |
+| Field · *name* | one of the fields the person was invited with, e.g. a second key your system sent besides the External ID; empty when the person has none. The editor offers the fields of the survey's people. |
 | Variable | the answer's variable, e.g. `SOURCE_2` for the second option of `SOURCE` |
 | Question code | the question's variable, e.g. `SOURCE`, or the lead system's code where mapped |
 | Question text | the question as asked, in the survey's main language |
@@ -234,6 +235,32 @@ response;completed;person;question;value;label
 A response is written once it is **completed**; partial responses are not written. The bridge keeps its place per
 survey: after a pause or a stop it goes on where it was.
 
+## Fetch people from a table
+
+A bridge can also go the other way: it reads people from a **table or view** in your lead system and invites them to a
+survey. You set it up once; for the next mailing you change the values and press **Run now**. Askwerk makes the
+personal links; a *Personal links* [file delivery](files.md) sends the list on, for example as a CSV by email.
+
+Open the bridge and choose **+ Fetch people**:
+
+1. **From:** the database and the table or view. Only the tables the bridge reported can be chosen. A view keeps the
+   selection in the lead system's hands.
+2. **Which rows:** conditions such as `list_no is 4, 5`; several values are separated by commas, several conditions
+   must all be true. Without a condition every row is fetched; Save asks once to confirm that.
+3. **Into the survey:** one survey.
+4. **Who is who:** the column with the **External ID** (required; it finds the person again on the next run), first and
+   last name, and the email. Without an email the person is invited by letter: they get a link, never an email. Under
+   *More* you can read the language and the link's token from columns.
+5. **Fields that travel with the person:** tick the columns, for example `contact_no`. They come back with every
+   response (API, bridge, files), so the answers can be matched by more than one key.
+6. **Invitations:** links only (letter, print shop), or send invitation emails to people with an email.
+7. **When:** only with Run now, every hour, or every day at a time (in the organisation's time zone).
+
+**Test** reads the rows and invites no one: it shows how many match, how many are new and how many are already in the
+survey, and the first 5 rows so you can check the columns. **Run now** invites. People who are already in the survey
+keep their link; their names and fields are updated. Someone who no longer matches stays invited. A row Askwerk cannot
+invite is listed with its number and why, for example "row 17: no External ID". At most 50,000 rows are read in one run.
+
 ## Watch it, fix it, go back
 
 Open a mapping to see what it did:
@@ -284,7 +311,12 @@ reach the database or a folder, the round stops where it is and the next round t
 
 - The bridge is open source (Apache-2.0) in Askwerk's repository, `src/bridge`. It uses Askwerk's
   [Public API](../../api/responses.md) with an ordinary API key that reads surveys and answers, which pairing creates,
-  plus a few calls of its own (`/api/v1/bridge/…`: work, report, results per response, written, replay).
+  plus a few calls of its own (`/api/v1/bridge/…`: work, report, results per response, written, replay, people).
+- Fetch people is a mapping with `recipe` `people` and a `people` object: `table`, `where` (`column`, `values`),
+  `externalId`, `firstName`, `lastName`, `email`, `language`, `token`, `fields` (`column`, `name`), `send`, `schedule`
+  (`manual`, `hourly`, `daily`) and `at`. The work list says `job` (`answers` or `people`) and `runRequestedAt` when a
+  run is due; the bridge sends the rows to `POST /api/v1/bridge/people` in pages of 1,000. That call invites into the
+  mapping's own survey only, so the bridge's key needs no right to change participants.
 - The steps are one shared library (`Askwerk.Bridge.Recipes`): Askwerk's preview and the bridge's writing plan a
   response with the same code, so the preview shows exactly what is written. A mapping is stored as JSON: `recipe`,
   `onChange` (`replace` or `once`) and `steps`, each with `kind` (`find`, `create`, `update`, `each-answer`,

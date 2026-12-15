@@ -28,6 +28,26 @@ public sealed class DatabaseBootstrapperTests(PostgresServer server)
     }
 
     [Fact]
+    public void AppConnection_NoPoolSizeGiven_StaysBelowPostgresConnectionLimit()
+    {
+        // AWK-122: PostgreSQL allows 100 connections by default; a pool of 100 made a burst of requests fail with
+        // "remaining connection slots are reserved" instead of waiting for a free connection.
+        var app = new NpgsqlConnectionStringBuilder(DatabaseBootstrapper.AppConnection("Host=db;Database=askwerk;Username=askwerk;Password=x", "secret"));
+
+        Assert.Equal(DatabaseBootstrapper.DefaultMaxPoolSize, app.MaxPoolSize);
+        Assert.True(app.MaxPoolSize < 100);
+        Assert.Equal("askwerk_app", app.Username);
+    }
+
+    [Fact]
+    public void AppConnection_PoolSizeGiven_KeepsIt()
+    {
+        var app = new NpgsqlConnectionStringBuilder(DatabaseBootstrapper.AppConnection("Host=db;Database=askwerk;Username=askwerk;Password=x;Maximum Pool Size=180", "secret"));
+
+        Assert.Equal(180, app.MaxPoolSize);
+    }
+
+    [Fact]
     public async Task EnsureReadyAsync_AppConnection_UsesTheAppRoleNotTheOwner()
     {
         var database = await TestDatabase.CreateMigratedAsync(server, TestContext.Current.CancellationToken);

@@ -3,7 +3,7 @@ import type { BridgeItem, BridgeMappingDetail, BridgeMappingItem, BridgeRunStatu
 import type { Locale, Translate } from "@askwerk/schema";
 import { ConfirmDialog } from "@askwerk/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { BridgeMessageKey } from "./bridgeMessages";
+import { bridgeMessages, type BridgeMessageKey } from "./bridgeMessages";
 import { diffLines, recipeFile, stepLines } from "./bridgeSteps";
 
 type T = Translate<BridgeMessageKey>;
@@ -68,7 +68,7 @@ export function MappingPage({
   }, [load]);
 
   // While a test or a replay waits for the bridge, look again now and then.
-  const waiting = detail?.mapping.testWaiting === true || detail?.mapping.replayWaiting === true;
+  const waiting = detail?.mapping.testWaiting === true || detail?.mapping.replayWaiting === true || detail?.mapping.runWaiting === true;
 
   useEffect(() => {
     if (!waiting) {
@@ -104,6 +104,7 @@ export function MappingPage({
   }
 
   const { mapping, runs, writes, stats, versions } = detail;
+  const people = mapping.settings.recipe === "people";
   const again = stats.skipped + stats.failed;
   const person = (write: BridgeWrite) => write.name ?? (write.externalId === null ? (write.email ?? t("anonymous")) : t("externalId", { id: write.externalId }));
 
@@ -119,8 +120,13 @@ export function MappingPage({
         </p>
         <div className="fd-actions">
           <button type="button" className="designer-button" disabled={mapping.testWaiting} onClick={() => void act(() => client.testMapping(mapping.id))}>
-            {mapping.testWaiting ? t("testing") : t("testLast")}
+            {mapping.testWaiting ? t("testing") : people ? t("peopleTest") : t("testLast")}
           </button>
+          {people && (
+            <button type="button" className="designer-button" disabled={mapping.runWaiting} onClick={() => void act(() => client.runMapping(mapping.id))}>
+              {mapping.runWaiting ? t("peopleRunning") : t("peopleRunNow")}
+            </button>
+          )}
           <button type="button" className="designer-button" onClick={() => void act(() => client.pauseMapping(mapping.id, !mapping.paused))}>
             {mapping.paused ? t("resume") : t("pause")}
           </button>
@@ -131,6 +137,7 @@ export function MappingPage({
       </div>
       {mapping.testWaiting && <p className="fd-form__note">{t("testWaiting")}</p>}
       {mapping.replayWaiting && <p className="fd-form__note">{t("replayWaiting")}</p>}
+      {mapping.runWaiting && <p className="fd-form__note">{t("peopleRunWaiting")}</p>}
       {failed && (
         <p role="alert" className="designer-error">
           {t("failed")}
@@ -146,7 +153,9 @@ export function MappingPage({
         </button>
       </div>
 
-      {tab === "activity" ? (
+      {tab === "activity" && people ? (
+        <PeopleActivity t={t} dates={dates} runs={runs} />
+      ) : tab === "activity" ? (
         <>
           <div className="bridge-tiles">
             <div className="bridge-tile">
@@ -234,7 +243,7 @@ export function MappingPage({
       )}
 
       <div className="fd-actions bridge-mapping__more">
-        {recipeName === null ? (
+        {people ? null : recipeName === null ? (
           <button type="button" className="designer-button" onClick={() => setRecipeName(mapping.name)}>
             {t("saveRecipe")}
           </button>
@@ -256,9 +265,11 @@ export function MappingPage({
             </button>
           </form>
         )}
-        <button type="button" className="designer-button" onClick={() => saveFile(`${mapping.name.replace(/[^\w-]+/g, "-").toLowerCase()}.askwerk-recipe.json`, JSON.stringify(recipeFile(mapping.name, mapping.settings), null, 2))}>
-          {t("exportRecipe")}
-        </button>
+        {!people && (
+          <button type="button" className="designer-button" onClick={() => saveFile(`${mapping.name.replace(/[^\w-]+/g, "-").toLowerCase()}.askwerk-recipe.json`, JSON.stringify(recipeFile(mapping.name, mapping.settings), null, 2))}>
+            {t("exportRecipe")}
+          </button>
+        )}
         <button type="button" className="designer-button" onClick={() => setRemoving(true)}>
           {t("remove")}
         </button>
@@ -351,4 +362,80 @@ function Versions({ t, dates, mapping, versions, onRestore }: { t: T; dates: Int
       </section>
     </div>
   );
+}
+
+/** Fetch people (W62, AWK-111): the newest test's first rows (C) and each run's counts with why a row was refused (D). */
+function PeopleActivity({ t, dates, runs }: { t: T; dates: Intl.DateTimeFormat; runs: BridgeMappingDetail["runs"] }) {
+  const test = runs.find((run) => run.test && run.people?.sample != null);
+  const sample = test?.people?.sample ?? [];
+  const fields = [...new Set(sample.flatMap((row) => Object.keys(row.fields ?? {})))];
+
+  return (
+    <div className="bridge-mapping__split">
+      <section className="fd-card" aria-label={t("runs")}>
+        <h3 className="fd-card__sub">{t("runs")}</h3>
+        {runs.length === 0 ? (
+          <p className="connection-muted">{t("noRuns")}</p>
+        ) : (
+          <ul className="fd-runs" aria-label={t("runs")}>
+            {runs.map((run) => (
+              <li key={run.at + run.message}>
+                <span className="fd-runs__when">{dates.format(new Date(run.at))}</span>
+                {run.test ? <span className="fd-pill fd-pill--test">{t("testRun")}</span> : <span>{t("peopleRunNow")}</span>}
+                {(run.status === "warning" || run.status === "failed") && <span className={`fd-pill fd-pill--${run.status}`}>{t(statusKey[run.status])}</span>}
+                <span className="fd-runs__what">
+                  {run.people == null
+                    ? run.message
+                    : run.test
+                      ? t("peopleTestCounts", { matched: String(run.people.matched), invited: String(run.people.invited), updated: String(run.people.updated), refused: String(run.people.refused?.length ?? 0) })
+                      : t("peopleCounts", { invited: String(run.people.invited), updated: String(run.people.updated), refused: String(run.people.refused?.length ?? 0) })}
+                  {(run.people?.refused ?? []).slice(0, 10).map((refusal) => (
+                    <small key={refusal.row}>{t("peopleRefused", { row: String(refusal.row), why: refusedWhy(t, refusal.code) })}</small>
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {test !== undefined && (
+        <section className="fd-card" aria-label={t("peopleSample")}>
+          <h3 className="fd-card__sub">{t("peopleSample")}</h3>
+          <table className="fd__table" aria-label={t("peopleSample")}>
+            <thead>
+              <tr>
+                <th scope="col">{t("peopleExternalId")}</th>
+                <th scope="col">{t("peopleName")}</th>
+                <th scope="col">{t("peopleEmail")}</th>
+                {fields.map((field) => (
+                  <th key={field} scope="col">
+                    {field}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sample.map((row, index) => (
+                <tr key={index}>
+                  <td>{row.externalId ?? "—"}</td>
+                  <td>{[row.firstName, row.lastName].filter((part) => part != null).join(" ") || "—"}</td>
+                  <td>{row.email ?? "—"}</td>
+                  {fields.map((field) => (
+                    <td key={field}>{row.fields?.[field] ?? ""}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="fd-form__hint">{t("peopleSampleHint")}</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function refusedWhy(t: T, code: string): string {
+  const key = `refused.${code}`;
+
+  return key in bridgeMessages.en ? t(key as BridgeMessageKey) : code;
 }

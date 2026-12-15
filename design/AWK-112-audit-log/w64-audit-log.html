@@ -1,0 +1,219 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W64 audit log</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --ok: #1f7a4d; --warn: #a86200; --bad: #9a2e10; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans"; margin: 0 0 4px; }
+p.sheet { margin: 0 0 24px; color: var(--muted); max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans"; color: var(--muted); margin: 34px 0 10px; }
+.label b { color: var(--ink); font-size: 15px; }
+
+.app { display: grid; grid-template-columns: 230px 1fr; background: var(--paper); border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,.12); max-width: 1240px; }
+.side { background: var(--surface); border-right: 1px solid var(--line); padding: 18px 10px; font-size: 14.5px; }
+.side .brand { font: 700 18px/1 "IBM Plex Sans"; color: var(--signal); padding: 0 10px 16px; }
+.side .grp { font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .08em; color: var(--muted); padding: 16px 10px 6px; }
+.side a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.side a.on { background: #efece7; font-weight: 600; }
+.side a.new::after { content: "new"; font: 600 10px/1 "IBM Plex Mono"; color: var(--signal); margin-left: 8px; }
+.main { min-width: 0; }
+.bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 28px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { display: flex; gap: 8px; align-items: center; font-size: 15.5px; color: #4a4540; }
+.crumbs b { color: var(--ink); }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 14.5px/1 "IBM Plex Sans"; white-space: nowrap; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13.5px; }
+.btn.link { border: 0; background: none; padding: 0 6px; height: 32px; color: var(--ink); text-decoration: underline; font-weight: 500; }
+.page { padding: 28px 32px 36px; max-width: 1000px; }
+.cap { font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .06em; text-transform: uppercase; color: #4a4540; margin: 26px 0 10px; }
+.note { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+.note.warn { color: var(--warn); }
+
+.status { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; align-items: center; gap: 18px; }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); flex: none; }
+.status__line { font: 600 17px/1.35 "IBM Plex Sans"; margin: 0; }
+.status__sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.field { margin: 0 0 14px; }
+.field label { display: block; font: 600 13.5px/1.3 "IBM Plex Sans"; margin: 0 0 6px; }
+.box { height: 40px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 12px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.box .caret { margin-left: auto; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg span { padding: 9px 16px; font: 500 14px/1 "IBM Plex Sans"; border-right: 1px solid var(--line); }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: var(--ink); color: #fff; }
+.inline { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14.5px; }
+th { text-align: left; font: 600 12.5px/1 "IBM Plex Mono"; letter-spacing: .04em; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); background: #faf9f7; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: "IBM Plex Mono"; font-size: 13.5px; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+td.act { text-align: right; white-space: nowrap; }
+.res { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.res::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.res.ok { color: var(--ok); } .res.bad { color: var(--bad); } .res.run { color: var(--warn); }
+.why { display: block; font-size: 13px; color: var(--muted); }
+
+
+.filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 14px; }
+.filters .box { min-width: 150px; }
+.filters .box.search { min-width: 260px; color: var(--muted); }
+td.who small, td.what small { display: block; color: var(--muted); font-size: 13px; }
+tr.sel td { background: #fbf3ec; }
+.tag { font: 600 11px/1 "IBM Plex Mono"; letter-spacing: .04em; padding: 3px 6px; border-radius: 4px; background: #efece7; color: #4a4540; margin-left: 6px; }
+.more { color: var(--muted); font-size: 13.5px; padding: 12px 2px 0; display: flex; justify-content: space-between; align-items: center; }
+.split { display: grid; grid-template-columns: 1fr 380px; min-height: 560px; }
+.split .page { max-width: none; }
+.panel { background: var(--surface); border-left: 1px solid var(--line); padding: 20px 22px; font-size: 14.5px; }
+.panel h2 { font: 600 17px/1.35 "IBM Plex Sans"; margin: 0 0 4px; }
+.panel .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 16px; }
+.facts { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; margin: 0 0 16px; font-size: 14px; }
+.facts dt { color: var(--muted); } .facts dd { margin: 0; }
+.diff { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 14px; }
+.diff div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.diff div:last-child { border-bottom: 0; }
+.diff b { font-weight: 600; }
+.diff s { color: var(--bad); } .diff ins { color: var(--ok); text-decoration: none; }
+.mono { font-family: "IBM Plex Mono"; font-size: 12.5px; color: var(--muted); }
+.banner { border: 1px solid var(--bad); border-left-width: 4px; background: #fbefeb; border-radius: 8px; padding: 14px 16px; margin: 0 0 18px; }
+.banner b { display: block; color: var(--bad); font-size: 15.5px; margin: 0 0 2px; }
+.verify { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.verify .res { font-weight: 600; }
+.menu { position: absolute; right: 0; top: 46px; width: 250px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 6px; font-size: 14px; z-index: 2; }
+.menu div { padding: 8px 10px; border-radius: 5px; } .menu div small { display: block; color: var(--muted); font-size: 12.5px; }
+.menu div:first-child { background: #efece7; }
+
+.intro { max-width: 760px; margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+.de { max-width: 1240px; background: var(--surface); border-radius: 10px; padding: 16px 20px; font-size: 13.5px; columns: 2; column-gap: 32px; }
+.de p { margin: 0 0 4px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W64 · Audit log (AWK-112)</h1>
+<p class="sheet">Who did what, and when. Owners and admins see their organisation's log under Administration; installation administrators see the installation's own log under This Askwerk. One screen for both. Entries are never changed or deleted, and Askwerk checks every night that none was.</p>
+
+<div class="label"><b>A · Audit log</b> — the organisation's log, newest first; the export menu open</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">Askwerk</div>
+    <div class="grp">ADMINISTRATION</div>
+    <a>Organisation</a><a>Members</a><a>Contacts</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a class="on new">Audit log</a>
+    <div class="grp">THIS ASKWERK</div>
+    <a>Organisations</a><a>Administrators</a><a>Installation</a><a>Backups</a><a>Audit log</a>
+  </aside>
+  <div class="main">
+    <div class="bar"><div class="crumbs"><span>Administration</span><span>›</span><b>Audit log</b></div><div class="grow"></div>
+      <span class="verify"><span class="res ok">Intact</span> · checked today 03:30</span>
+      <span class="btn">Verify now</span>
+      <span style="position:relative"><span class="btn">Export ▾</span>
+        <div class="menu"><div>CSV<small>For Excel · the 214 entries shown</small></div><div>JSON<small>With every change and the hashes</small></div></div></span>
+    </div>
+    <div class="page" style="max-width:1100px">
+      <p class="intro">Everything people, API keys and Askwerk itself did in this organisation: who, when, and what changed. Entries are never changed or deleted. Answers to surveys are not recorded here.</p>
+      <div class="filters">
+        <div class="box search">⌕ Search names and items…</div>
+        <div class="box">Anyone <span class="caret">▾</span></div>
+        <div class="box">Everything <span class="caret">▾</span></div>
+        <div class="box">Last 30 days <span class="caret">▾</span></div>
+      </div>
+      <table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th><th>ITEM</th></tr></thead><tbody><tr><td class="num">today 14:32</td><td class="who">Anna Berger</td><td class="what">Published a survey</td><td>Customer satisfaction 2027 · version 3</td></tr><tr><td class="num">today 14:30</td><td class="who">Anna Berger</td><td class="what">Changed a survey</td><td>Customer satisfaction 2027 · 2 settings</td></tr><tr><td class="num">today 11:05</td><td class="who">Ben Krause</td><td class="what">Downloaded results</td><td>Customer satisfaction 2027 · Excel, 1,284 responses</td></tr><tr><td class="num">today 04:00</td><td class="who">Askwerk<span class="tag">job</span></td><td class="what">Closed a survey</td><td>Onboarding check Q4 · its closing date</td></tr><tr><td class="num">yesterday 17:48</td><td class="who">CRM sync<span class="tag">API key</span></td><td class="what">Added people</td><td>Onboarding check Q4 · 38 people</td></tr><tr><td class="num">yesterday 16:12</td><td class="who">Anna Berger</td><td class="what">Changed a member's role</td><td>Ben Krause · editor → admin</td></tr><tr><td class="num">yesterday 09:20</td><td class="who">Cleo Novak</td><td class="what">Signed in</td><td>with a passkey</td></tr><tr><td class="num">8 Dec 15:41</td><td class="who">Anna Berger</td><td class="what">Created an API key</td><td>CRM sync · read and write people</td></tr></tbody></table>
+      <div class="more"><span>214 entries in the last 30 days</span><span class="btn small">Show more</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>B · One entry</b> — a click on a row opens what exactly changed</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">Askwerk</div>
+    <div class="grp">ADMINISTRATION</div>
+    <a>Organisation</a><a>Members</a><a>Contacts</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a class="on new">Audit log</a>
+    <div class="grp">THIS ASKWERK</div>
+    <a>Organisations</a><a>Administrators</a><a>Installation</a><a>Backups</a><a>Audit log</a>
+  </aside>
+  <div class="main">
+    <div class="bar"><div class="crumbs"><span>Administration</span><span>›</span><b>Audit log</b></div><div class="grow"></div>
+      <span class="verify"><span class="res ok">Intact</span> · checked today 03:30</span><span class="btn">Verify now</span><span class="btn">Export ▾</span></div>
+    <div class="split">
+      <div class="page">
+        <div class="filters">
+        <div class="box search">⌕ Search names and items…</div>
+        <div class="box">Anyone <span class="caret">▾</span></div>
+        <div class="box">Everything <span class="caret">▾</span></div>
+        <div class="box">Last 30 days <span class="caret">▾</span></div>
+      </div>
+        <table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th></tr></thead><tbody><tr><td class="num">today 14:32</td><td class="who">Anna Berger</td><td class="what">Published a survey<small>Customer satisfaction 2027 · version 3</small></td></tr><tr class="sel"><td class="num">today 14:30</td><td class="who">Anna Berger</td><td class="what">Changed a survey<small>Customer satisfaction 2027 · 2 settings</small></td></tr><tr><td class="num">today 11:05</td><td class="who">Ben Krause</td><td class="what">Downloaded results<small>Customer satisfaction 2027 · Excel, 1,284 responses</small></td></tr><tr><td class="num">today 04:00</td><td class="who">Askwerk<span class="tag">job</span></td><td class="what">Closed a survey<small>Onboarding check Q4 · its closing date</small></td></tr><tr><td class="num">yesterday 17:48</td><td class="who">CRM sync<span class="tag">API key</span></td><td class="what">Added people<small>Onboarding check Q4 · 38 people</small></td></tr><tr><td class="num">yesterday 16:12</td><td class="who">Anna Berger</td><td class="what">Changed a member's role<small>Ben Krause · editor → admin</small></td></tr><tr><td class="num">yesterday 09:20</td><td class="who">Cleo Novak</td><td class="what">Signed in<small>with a passkey</small></td></tr><tr><td class="num">8 Dec 15:41</td><td class="who">Anna Berger</td><td class="what">Created an API key<small>CRM sync · read and write people</small></td></tr></tbody></table>
+      </div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:start"><h2>Changed a survey</h2><span class="btn link">Close</span></div>
+        <p class="sub">Customer satisfaction 2027 · <u>Open the survey</u></p>
+        <dl class="facts">
+          <dt>When</dt><dd>9 Dec 2026, 14:30:12</dd>
+          <dt>Who</dt><dd>Anna Berger · anna@example.org</dd>
+        </dl>
+        <div class="cap" style="margin-top:0">WHAT CHANGED</div>
+        <div class="diff">
+          <div><b>Closes</b><span><s>31 Jan 2027</s> → <ins>28 Feb 2027</ins></span></div>
+          <div><b>Thank-you text</b><span><s>Thank you!</s> → <ins>Thank you — we read every answer.</ins></span></div>
+        </div>
+        <p class="note">Entry 1,207 of the organisation's log</p>
+        <p class="mono">Trace 4bf92f3577b34da6a3ce929d0e0e4736</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>C · A broken log</b> — the installation's log after the nightly check found a changed entry</div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">Askwerk</div>
+    <div class="grp">ADMINISTRATION</div>
+    <a>Organisation</a><a>Members</a><a>Contacts</a><a>Sign-in</a><a>Domains</a><a>Developers &amp; API</a><a class="new">Audit log</a>
+    <div class="grp">THIS ASKWERK</div>
+    <a>Organisations</a><a>Administrators</a><a>Installation</a><a>Backups</a><a class="on">Audit log</a>
+  </aside>
+  <div class="main">
+    <div class="bar"><div class="crumbs"><span>Administration</span><span>›</span><span>This Askwerk</span><span>›</span><b>Audit log</b></div><div class="grow"></div>
+      <span class="verify"><span class="res bad">Broken</span> · checked today 03:30</span><span class="btn">Verify now</span><span class="btn">Export ▾</span></div>
+    <div class="page" style="max-width:1100px">
+      <p class="intro">Everything about this Askwerk as a whole: setup, organisations, administrators, settings, backups and sign-ins. Entries are never changed or deleted.</p>
+      <div class="banner"><b>Entry 482 was changed or removed in the database.</b>Askwerk never changes its log, so someone with direct access to the database did. Entries before 482 are as they were written. Installation administrators were emailed at 03:30. Export the log now and keep a backup from before 8 Dec.</div>
+      <div class="filters">
+        <div class="box search">⌕ Search names, organisations and items…</div>
+        <div class="box">Anyone <span class="caret">▾</span></div>
+        <div class="box">Everything <span class="caret">▾</span></div>
+        <div class="box">Last 30 days <span class="caret">▾</span></div>
+      </div>
+      <table><thead><tr><th>WHEN</th><th>WHO</th><th>WHAT</th><th>ITEM</th></tr></thead><tbody>
+        <tr><td class="num">today 03:30</td><td class="who">Askwerk<span class="tag">job</span></td><td>Found the log broken</td><td>at entry 482</td></tr>
+        <tr><td class="num">today 03:00</td><td class="who">Askwerk<span class="tag">job</span></td><td>Made a backup</td><td>on SFTP · 412 MB</td></tr>
+        <tr><td class="num">yesterday 18:02</td><td class="who">Dana Fischer</td><td>Created an organisation</td><td>Nordlicht GmbH</td></tr>
+        <tr class="sel"><td class="num">8 Dec 10:15</td><td class="who">Dana Fischer</td><td>Changed the email settings <span class="res bad" style="font-size:13px">changed afterwards</span></td><td>Installation · entry 482</td></tr>
+        <tr><td class="num">8 Dec 10:11</td><td class="who">Dana Fischer</td><td>Signed in</td><td>with a password and code</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+</div>
+
+<div class="label"><b>German</b></div>
+<div class="de">
+  <p><b>Audit log</b> → Protokoll · <b>Verify now</b> → Jetzt prüfen · <b>Intact</b> → Unverändert · <b>Broken</b> → Verändert</p>
+  <p><b>checked today 03:30</b> → heute 03:30 geprüft · <b>Export</b> → Exportieren</p>
+  <p><b>Anyone / Everything / Last 30 days</b> → Alle Personen / Alles / Letzte 30 Tage</p>
+  <p><b>WHEN · WHO · WHAT · ITEM</b> → WANN · WER · WAS · WORAN</p>
+  <p><b>What changed</b> → Was sich geändert hat · <b>job</b> → Auftrag · <b>API key</b> → API-Schlüssel</p>
+  <p><b>Entry 482 was changed or removed in the database.</b> → Eintrag 482 wurde in der Datenbank geändert oder entfernt.</p>
+</div>
+</body>
+</html>

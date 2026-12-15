@@ -196,4 +196,13 @@ export class FakeContactsClient implements ContactsClient {
   exportUrl = (group?: string) => `/api/app/contacts/contacts.csv${group ? `?group=${group}` : ""}`;
   exportChosen = (ids: readonly string[]) => (this.calls.push(["exportChosen", ids]), Promise.resolve({ blob: new Blob(["email"]), fileName: "contacts.csv" }));
   table = (source: File | string) => (this.calls.push(["table", typeof source === "string" ? source : source.name]), Promise.resolve(sampleTable));
+  erasePreview = (who: string) => (
+    this.calls.push(["erasePreview", who]),
+    Promise.resolve(
+      who.includes("lena") || who === "CRM-10442"
+        ? { person: { name: "Lena Gruber", email: "lena@acme.at", externalId: "CRM-10442" }, surveys: [{ id: "s1", title: "Customer satisfaction 2026", responses: 1, files: 1 }, { id: "s2", title: "Onboarding check", responses: 1, files: 0 }], invitations: 3 }
+        : { person: null, surveys: [], invitations: 0 },
+    )
+  );
+  erase = (who: string, removePerson: boolean) => (this.calls.push(["erase", who, removePerson]), Promise.resolve({ responses: 2, files: 1, invitations: removePerson ? 3 : 0, contacts: removePerson ? 1 : 0 }));
 }

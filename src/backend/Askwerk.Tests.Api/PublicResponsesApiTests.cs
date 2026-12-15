@@ -112,6 +112,32 @@ public sealed class PublicResponsesApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task InvitedPeople_AnswerWithTheirFields_SoAHostCanMatchSeveralKeys()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (id, owner) = await PublishedAsync(factory);
+        using var _ = owner;
+        using var key = await KeyAsync(factory, owner, Letters);
+
+        // A lead system that knows a person by more than one key (AWK-110) sends the rest as fields and gets them back.
+        var invited = await (await key.PostAsJsonAsync(Url($"/api/v1/surveys/{id}/participants"), new { send = false, participants = new object[] { new { externalId = "100482", name = "Maria Huber", fields = new Dictionary<string, string> { ["client"] = "3", ["contact"] = "880112" } } } }, Cancel)).Content.ReadFromJsonAsync<JsonElement>(Cancel);
+        var token = invited.GetProperty("participants")[0].GetProperty("link").GetString()!.Split("t=")[1];
+
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token }, Cancel)).EnsureSuccessStatusCode();
+        (await respondent.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        using var anonymous = await factory.CreateReadyClientAsync();
+        (await anonymous.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en" }, Cancel)).EnsureSuccessStatusCode();
+        (await anonymous.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 2 } } }, Cancel)).EnsureSuccessStatusCode();
+        var items = (await key.GetFromJsonAsync<JsonElement>(Url($"/api/v1/surveys/{id}/responses?since=0"), Cancel)).GetProperty("items").EnumerateArray().ToList();
+
+        var fields = items.Single(item => item.GetProperty("participant").GetProperty("externalId").GetString() == "100482").GetProperty("participant").GetProperty("fields");
+        Assert.Equal(("3", "880112"), (fields.GetProperty("client").GetString(), fields.GetProperty("contact").GetString()));
+        var none = items.Single(item => item.GetProperty("participant").GetProperty("externalId").ValueKind == JsonValueKind.Null).GetProperty("participant").GetProperty("fields");
+        Assert.Equal((JsonValueKind.Object, 0), (none.ValueKind, none.EnumerateObject().Count()));
+    }
+
+    [Fact]
     public async Task AChangedResponse_ComesAgainWithAHigherSequence()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);

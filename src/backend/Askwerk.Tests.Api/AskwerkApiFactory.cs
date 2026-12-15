@@ -46,6 +46,12 @@ internal sealed class AskwerkApiFactory(string ownerConnectionString, string dat
     /// <summary>Gets the SFTP server behind every file delivery (W49, AWK-105).</summary>
     public FakeSftp Sftp { get; } = new();
 
+    /// <summary>Gets pg_dump and pg_restore for backups (AWK-108).</summary>
+    public FakeDumpTool DumpTool { get; } = new();
+
+    /// <summary>Gets the restart after a restore (AWK-108); the test host keeps running.</summary>
+    public FakeRestarter Restarter { get; } = new();
+
     /// <summary>Gets the integrator's server behind every webhook URL (AWK-32).</summary>
     public FakeWebhookReceiver Webhooks { get; } = new();
 
@@ -124,6 +130,8 @@ internal sealed class AskwerkApiFactory(string ownerConnectionString, string dat
             services.AddLogging(logging => logging.AddProvider(Logs));
             services.AddSingleton<Askwerk.Application.Email.IEmailSender>(Emails);
             services.AddSingleton<Askwerk.Application.Deliveries.ISftpTransfer>(Sftp);
+            services.AddSingleton<Askwerk.Application.Backups.IDatabaseDumpTool>(DumpTool);
+            services.AddSingleton<Askwerk.Api.App.Backups.IAskwerkRestarter>(Restarter);
             services.AddSingleton<Askwerk.Application.Domains.IDnsLookup>(Dns);
             services.AddHttpClient(Askwerk.Api.Integrations.DeliverWebhookJob.Client).ConfigurePrimaryHttpMessageHandler(Webhooks.Handler);
             services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(Spans));

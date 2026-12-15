@@ -89,6 +89,20 @@ public sealed class AskwerkClient(HttpClient http)
         await EnsureAsync(response, cancellationToken);
     }
 
+    /// <summary>Sends people a Fetch people run read (W62, AWK-111); Askwerk invites them into the mapping's survey.</summary>
+    /// <param name="mappingId">The people mapping.</param>
+    /// <param name="test">Only count; invite nobody.</param>
+    /// <param name="people">At most 1000.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What Askwerk did.</returns>
+    public async Task<PeopleOutcome> PeopleAsync(Guid mappingId, bool test, IReadOnlyList<PersonRow> people, CancellationToken cancellationToken)
+    {
+        using var response = await http.PostAsJsonAsync(new Uri("api/v1/bridge/people", UriKind.Relative), new { mappingId, test, people }, Json, cancellationToken);
+        await EnsureAsync(response, cancellationToken);
+
+        return (await response.Content.ReadFromJsonAsync<PeopleOutcome>(Json, cancellationToken))!;
+    }
+
     /// <summary>The survey's codebook: what each variable's question is.</summary>
     /// <param name="surveyId">The survey.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -216,7 +230,46 @@ public sealed record WorkSurvey(Guid Id, string Code, string? Title, bool Publis
 /// <param name="Paused">Paused in Askwerk.</param>
 /// <param name="TestRequestedAt">A test is waiting.</param>
 /// <param name="Replay">The skipped and failed responses are to be written again.</param>
-public sealed record WorkMapping(Guid Id, int Revision, int Version, string Name, string Connection, MappingSettings Settings, IReadOnlyList<WorkSurvey> Surveys, IReadOnlyDictionary<Guid, long> Positions, bool Paused, DateTimeOffset? TestRequestedAt, bool Replay);
+/// <param name="Job">answers or people.</param>
+/// <param name="RunRequestedAt">People: a run is due (Run now or the schedule).</param>
+public sealed record WorkMapping(Guid Id, int Revision, int Version, string Name, string Connection, MappingSettings Settings, IReadOnlyList<WorkSurvey> Surveys, IReadOnlyDictionary<Guid, long> Positions, bool Paused, DateTimeOffset? TestRequestedAt, bool Replay, string Job = WorkJobs.Answers, DateTimeOffset? RunRequestedAt = null);
+
+/// <summary>What a mapping does.</summary>
+public static class WorkJobs
+{
+    /// <summary>Writes answers into the lead system.</summary>
+    public const string Answers = "answers";
+
+    /// <summary>Fetches people from the lead system (W62, AWK-111).</summary>
+    public const string People = "people";
+}
+
+/// <summary>A row not invited, and why.</summary>
+/// <param name="Row">The row's number in the run.</param>
+/// <param name="Code">Why: external-id-required, email-invalid, unsubscribed, name-required, token-invalid or token-taken.</param>
+public sealed record PeopleRefused(int Row, string Code);
+
+/// <summary>What Askwerk did with people sent.</summary>
+/// <param name="Invited">New people (a test: would be).</param>
+/// <param name="Updated">Known people (a test: would be).</param>
+/// <param name="Refused">Rows not invited.</param>
+public sealed record PeopleOutcome(int Invited, int Updated, IReadOnlyList<PeopleRefused> Refused);
+
+/// <summary>A row as a test shows it.</summary>
+/// <param name="ExternalId">External ID.</param>
+/// <param name="FirstName">First name.</param>
+/// <param name="LastName">Last name.</param>
+/// <param name="Email">Email.</param>
+/// <param name="Fields">Fields.</param>
+public sealed record PeopleSampleRow(string? ExternalId, string? FirstName, string? LastName, string? Email, IReadOnlyDictionary<string, string> Fields);
+
+/// <summary>What a Fetch people run counted.</summary>
+/// <param name="Matched">Rows read.</param>
+/// <param name="Invited">New people.</param>
+/// <param name="Updated">Known people.</param>
+/// <param name="Refused">Rows not invited.</param>
+/// <param name="Sample">A test: the first rows.</param>
+public sealed record PeopleSummary(int Matched, int Invited, int Updated, IReadOnlyList<PeopleRefused> Refused, IReadOnlyList<PeopleSampleRow>? Sample);
 
 /// <summary>The work.</summary>
 /// <param name="BridgeId">This bridge.</param>
@@ -266,4 +319,5 @@ public sealed record ResponseResult(Guid Id, Guid SurveyId, string Status, strin
 /// <param name="Version">The mapping's version it ran.</param>
 /// <param name="Replay">A replay of the skipped and failed.</param>
 /// <param name="Responses">What happened to each response (not for tests).</param>
-public sealed record RunResult(Guid MappingId, bool Test, string Status, string? Message, int Written, int Failed, IReadOnlyDictionary<Guid, long>? Positions, int Version = 0, bool Replay = false, IReadOnlyList<ResponseResult>? Responses = null);
+/// <param name="People">Fetch people: what the run counted.</param>
+public sealed record RunResult(Guid MappingId, bool Test, string Status, string? Message, int Written, int Failed, IReadOnlyDictionary<Guid, long>? Positions, int Version = 0, bool Replay = false, IReadOnlyList<ResponseResult>? Responses = null, PeopleSummary? People = null);

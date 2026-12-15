@@ -42,16 +42,32 @@ internal static class SurveyKeyResults
     /// <param name="surveys">Each survey with the definition it is answered in (published, else draft) and whether it collects.</param>
     /// <param name="cancellationToken">Cancels the queries.</param>
     /// <returns>The results per survey; surveys without a key question are left out.</returns>
-    public static async Task<Dictionary<Guid, IReadOnlyList<KeyResult>>> LoadAsync(AskwerkDbContext context, IReadOnlyList<(Guid SurveyId, SurveyDefinition Definition, bool Published)> surveys, CancellationToken cancellationToken)
+    public static Task<Dictionary<Guid, IReadOnlyList<KeyResult>>> LoadAsync(AskwerkDbContext context, IReadOnlyList<(Guid SurveyId, SurveyDefinition Definition, bool Published)> surveys, CancellationToken cancellationToken) =>
+        LoadAsync(context, surveys, null, cancellationToken);
+
+    /// <summary>The key results; a large survey's from its stored overview (AWK-122), nothing until that is computed.</summary>
+    internal static async Task<Dictionary<Guid, IReadOnlyList<KeyResult>>> LoadAsync(
+        AskwerkDbContext context, IReadOnlyList<(Guid SurveyId, SurveyDefinition Definition, bool Published)> surveys, IReadOnlyDictionary<Guid, Askwerk.Api.App.Results.ReadySurveys.Ready>? ready, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(surveys);
+        bool Large(Guid surveyId) => ready?.GetValueOrDefault(surveyId)?.Large == true;
         // Only the key questions of the collecting surveys (W43, AWK-64): a card shows nothing else, and counting every
         // question of every survey made the cards wait.
-        var asked = surveys.Where(survey => survey.Published).SelectMany(survey => KeysOf(survey.Definition).Questions.Select(question => (survey.SurveyId, question.Id))).ToArray();
+        var asked = surveys.Where(survey => survey.Published && !Large(survey.SurveyId)).SelectMany(survey => KeysOf(survey.Definition).Questions.Select(question => (survey.SurveyId, question.Id))).ToArray();
         var values = new List<ValueRow>();
         var options = new List<OptionRow>();
         var answered = new List<AnsweredRow>();
+
+        foreach (var (surveyId, known) in ready ?? new Dictionary<Guid, Askwerk.Api.App.Results.ReadySurveys.Ready>())
+        {
+            if (known.Large && known.Data is { } data)
+            {
+                values.AddRange(data.Values.Select(row => new ValueRow { Survey = surveyId, Key = row.Key, Value = row.Value, Count = row.Count }));
+                options.AddRange(data.Options.Select(row => new OptionRow { Survey = surveyId, Key = row.Key, Code = row.Code, Count = row.Count }));
+                answered.AddRange(data.Stats.Select(row => new AnsweredRow { Survey = surveyId, Key = row.Key, Count = row.Answered }));
+            }
+        }
 
         if (asked.Length > 0)
         {
@@ -67,17 +83,17 @@ internal static class SurveyKeyResults
                 new NpgsqlParameter("keys", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = asked.Select(pair => pair.Id).ToArray() },
             ];
 
-            values = await context.Database.SqlQueryRaw<ValueRow>(
+            values.AddRange(await context.Database.SqlQueryRaw<ValueRow>(
                 """SELECT r.survey_id AS "Survey", q.question_key AS "Key", a.number_value::float8 AS "Value", count(*)::int AS "Count" """ + From + Where +
                 " AND q.type IN ('rating', 'nps', 'slider') AND a.number_value IS NOT NULL GROUP BY 1, 2, 3",
-                Surveys()).ToListAsync(cancellationToken);
-            options = await context.Database.SqlQueryRaw<OptionRow>(
+                Surveys()).ToListAsync(cancellationToken));
+            options.AddRange(await context.Database.SqlQueryRaw<OptionRow>(
                 """SELECT r.survey_id AS "Survey", q.question_key AS "Key", o.code AS "Code", count(*)::int AS "Count" """ + From +
                 " CROSS JOIN LATERAL unnest(a.option_codes) AS o(code)" + Where + " AND q.type IN ('single', 'multiple', 'dropdown', 'yes-no') GROUP BY 1, 2, 3",
-                Surveys()).ToListAsync(cancellationToken);
-            answered = await context.Database.SqlQueryRaw<AnsweredRow>(
+                Surveys()).ToListAsync(cancellationToken));
+            answered.AddRange(await context.Database.SqlQueryRaw<AnsweredRow>(
                 """SELECT r.survey_id AS "Survey", q.question_key AS "Key", count(DISTINCT a.id)::int AS "Count" """ + From + Where + " GROUP BY 1, 2",
-                Surveys()).ToListAsync(cancellationToken);
+                Surveys()).ToListAsync(cancellationToken));
         }
 
         var result = new Dictionary<Guid, IReadOnlyList<KeyResult>>();

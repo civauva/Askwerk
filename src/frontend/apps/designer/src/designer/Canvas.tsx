@@ -19,6 +19,8 @@ type CanvasProps = RegionProps & {
   newId: () => string;
   grid: boolean;
   onGridChange: (grid: boolean) => void;
+  /** What the import from another tool left to check (AWK-123, W67 C), above the first page. */
+  note?: ReactNode;
   /** Create → Look (W23): the survey as respondents see it, in place of the pages. */
 };
 
@@ -26,7 +28,7 @@ type CanvasProps = RegionProps & {
 type InsertTarget = { pageId: string; afterQuestionId: string | null };
 
 /** Centre region: the survey as respondents see it, edited inline; the grid is optional and off by default (M1, M2). */
-export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChange }: CanvasProps) {
+export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChange, note }: CanvasProps) {
   const { definition, language } = state;
   const [target, setTarget] = useState<InsertTarget | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
         {!state.settings && state.edge === "end" && <ThankYouPage t={t} state={state} dispatch={dispatch} />}
         {!state.settings && (state.edge === "welcome" || state.edge === "end") ? null : (
           <>
+        {note}
         {!state.settings && isEmpty && firstPage !== undefined && (
           <div className="designer-empty">
             <span className="designer-meta">{t("emptyMeta")}</span>

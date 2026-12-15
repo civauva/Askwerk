@@ -308,7 +308,7 @@ describe("Contacts (W35 d)", () => {
     const groups = within(screen.getByRole("navigation", { name: "Groups" }));
     expect(groups.getByRole("button", { name: /^Key accounts/ })).toBeTruthy();
     expect(groups.getByText("External Person ID")).toBeTruthy();
-    expect(onCount).toHaveBeenCalledWith(2);
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith(2));
     await expectNoAxeViolations(container);
     fireEvent.click(grid.getByRole("checkbox", { name: "Select: lena@acme.at" }));
     const bar = within(screen.getByRole("region", { name: "1 chosen" }));
@@ -318,6 +318,34 @@ describe("Contacts (W35 d)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Invite 1" }));
 
     await waitFor(() => expect(participants.calls.find(([name]) => name === "invite")).toEqual(["invite", "s1", { participants: [], contactIds: ["c1"] }]));
+  });
+
+  it("erases a person found by External ID, with the contact, after naming what goes (W65, AWK-113)", async () => {
+    const client = new FakeContactsClient();
+    render(<ContactsPage client={client} participants={new FakeParticipantsClient()} surveys={surveys} locale="en" canEdit canErase />);
+    await screen.findByText("CRM-10442");
+
+    fireEvent.click(screen.getByRole("button", { name: "Erase a person…" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Erase a person's data" }));
+    expect((dialog.getByRole("button", { name: "Remove the contact" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(dialog.getByRole("textbox", { name: "Email or External ID" }), { target: { value: "nobody@acme.at" } });
+    expect(await dialog.findByText("Nothing found for this email or ID.")).toBeTruthy();
+    fireEvent.change(dialog.getByRole("textbox", { name: "Email or External ID" }), { target: { value: "CRM-10442" } });
+    const found = within(await dialog.findByRole("list", { name: "What Askwerk holds about them" }));
+    expect(found.getByText("Customer satisfaction 2026")).toBeTruthy();
+    expect(found.getByText("1 response · 1 file")).toBeTruthy();
+    expect(found.getByText("Invitations to 3 surveys")).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Erase 2 responses and the contact" }));
+
+    expect(await screen.findByText("Erased. 2 responses are gone.")).toBeTruthy();
+    expect(client.calls).toContainEqual(["erase", "CRM-10442", true]);
+  });
+
+  it("offers no erasing to people who are not owners or admins", async () => {
+    render(<ContactsPage client={new FakeContactsClient()} participants={new FakeParticipantsClient()} surveys={surveys} locale="en" canEdit />);
+    await screen.findByText("CRM-10442");
+
+    expect(screen.queryByRole("button", { name: "Erase a person…" })).toBeNull();
   });
 
   it("filters by group, makes a new group, and adds a contact with an External ID", async () => {

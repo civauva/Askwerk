@@ -34,3 +34,4 @@ artifacts/
 
 # Full-size photo originals (AWK-74): processed copies go into the product, the originals stay local.
 design/AWK-74-photos/originals/
+perf-results/

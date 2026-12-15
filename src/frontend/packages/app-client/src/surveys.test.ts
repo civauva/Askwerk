@@ -33,6 +33,27 @@ describe("createSurveysClient", () => {
     expect(path(requests[0])).toBe("/api/app/surveys?status=published&search=Wien+%26+Co&sort=-title&offset=50&limit=25");
   });
 
+  it("checks and imports a survey file as a form, and closes the import note (AWK-123)", async () => {
+    const preview = { source: "limesurvey", version: "6", title: "Kunden", languages: ["de"], pages: 1, questions: 2, taken: 2, simplified: 0, leftOut: 0, lines: [] };
+    const answers = [Response.json(preview), Response.json({ id: "s7" }, { status: 201 }), new Response(null, { status: 204 })];
+    const { requests, fetch } = fakeFetch(() => answers.shift()!);
+    const client = createSurveysClient({ fetch, telemetry });
+    const file = new File(["<document/>"], "kunden.lss");
+
+    expect((await client.checkImport(file)).title).toBe("Kunden");
+    expect(await client.importSurvey(file, "  Kunden 2026 ")).toBe("s7");
+    await client.closeImportNote("s7");
+
+    expect(requests.map((request) => `${request.method} ${path(request)}`)).toEqual([
+      "POST /api/app/surveys/import/check",
+      "POST /api/app/surveys/import",
+      "DELETE /api/app/surveys/s7/import-note",
+    ]);
+    const form = await requests[1]!.formData();
+    expect(form.get("title")).toBe("Kunden 2026");
+    expect((form.get("file") as File).name).toBe("kunden.lss");
+  });
+
   it("reads, sets and drops the survey's own look, and creates a sample (W26)", async () => {
     const answers = [
       Response.json({ tokens: { layout: "card" }, own: false, lookBase: null, themeId: null }),

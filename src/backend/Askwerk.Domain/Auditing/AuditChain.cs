@@ -16,10 +16,18 @@ public static class AuditChain
     /// <param name="previous">The last entry of the chain, or null when the chain is empty.</param>
     /// <param name="content">The facts to audit.</param>
     /// <returns>The new entry, linked to the previous one.</returns>
-    public static AuditEntry Append(AuditEntry? previous, AuditContent content)
+    public static AuditEntry Append(AuditEntry? previous, AuditContent content) =>
+        Append(previous?.Sequence, previous?.Hash, content);
+
+    /// <summary>Creates the entry that follows a chain's last entry, known only by its sequence number and hash.</summary>
+    /// <param name="lastSequence">The last entry's sequence number, or null when the chain is empty.</param>
+    /// <param name="lastHash">The last entry's hash, or null when the chain is empty.</param>
+    /// <param name="content">The facts to audit.</param>
+    /// <returns>The new entry, linked to the last one.</returns>
+    public static AuditEntry Append(long? lastSequence, string? lastHash, AuditContent content)
     {
-        var sequence = previous is null ? 1 : previous.Sequence + 1;
-        var previousHash = previous is null ? GenesisHash : previous.Hash;
+        var sequence = lastSequence is null ? 1 : lastSequence.Value + 1;
+        var previousHash = lastHash ?? GenesisHash;
         var hash = ComputeHash(sequence, content, previousHash);
 
         return new AuditEntry(sequence, content, previousHash, hash);

@@ -15,6 +15,7 @@ using Askwerk.Application.Exports;
 using Askwerk.Application.Participants;
 using Askwerk.Application.Setup;
 using Askwerk.Domain.Integrations;
+using Askwerk.Domain.Participants;
 using Askwerk.Domain.Surveys;
 using Askwerk.Infrastructure.Pdf;
 using Askwerk.Infrastructure.Persistence;
@@ -55,7 +56,8 @@ public static class FileDeliveryPlans
     {
         ArgumentNullException.ThrowIfNull(delivery);
 
-        if (delivery.PausedAt is null)
+        // A delivery for uploaded lists (AWK-127) has nothing to fetch on a schedule.
+        if (delivery.PausedAt is null && delivery.Target != FileDeliveryTargets.Upload)
         {
             JobRunner.Enqueue(context, delivery.TenantId, JobKind, new FileDeliveryPayload(delivery.Id, delivery.Revision), delivery.NextRun(now, timeZone), now);
         }
@@ -182,6 +184,44 @@ public sealed partial class FileDeliveryJob(
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())];
     }
 
+    /// <summary>The personal-links CSV with the delivery's chosen columns (AWK-111, W63): UTF-8 with BOM.</summary>
+    /// <param name="delivery">The delivery, with its columns, separator and heading row.</param>
+    /// <param name="people">Each person with their link.</param>
+    /// <returns>The file.</returns>
+    internal static byte[] ChosenCsv(FileDelivery delivery, IEnumerable<(Participant Person, string Link)> people)
+    {
+        var columns = delivery.LinkColumns;
+        var separator = delivery.Separator ?? ";";
+        var csv = new StringBuilder();
+
+        string Cell(string? text) =>
+            text is null ? "" : text.Contains(separator, StringComparison.Ordinal) || text.AsSpan().IndexOfAny("\"\r\n") >= 0 ? "\"" + text.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : text;
+
+        if (delivery.HeadingRow)
+        {
+            csv.AppendJoin(separator, columns.Select(column => Cell(column.Heading))).Append("\r\n");
+        }
+
+        foreach (var (person, link) in people)
+        {
+            var fields = PersonDetails.ReadFields(person.Fields);
+            csv.AppendJoin(separator, columns.Select(column => Cell(column.Source switch
+            {
+                LinkColumnSources.ExternalId => person.ExternalId,
+                LinkColumnSources.FirstName => person.FirstName,
+                LinkColumnSources.LastName => person.LastName,
+                LinkColumnSources.Name => person.Name,
+                LinkColumnSources.Email => person.Email.Length == 0 ? null : person.Email,
+                LinkColumnSources.Language => person.Language,
+                LinkColumnSources.Link => link,
+                LinkColumnSources.Token => person.LinkToken,
+                _ => fields.GetValueOrDefault(column.Source[LinkColumnSources.FieldPrefix.Length..]),
+            }))).Append("\r\n");
+        }
+
+        return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(csv.ToString())];
+    }
+
     private async Task<DeliveryOutcome> AnswersAsync(FileDelivery delivery, Survey survey, bool test, TimeZoneInfo timeZone, DateTimeOffset now, CancellationToken cancellationToken)
     {
         if (survey.PublishedVersion is null)
@@ -224,6 +264,16 @@ public sealed partial class FileDeliveryJob(
 
         var links = await SurveyLinks.OfAsync(context, baseAddress, survey, cancellationToken);
         var hosts = await context.Invitations.AsNoTracking().Where(row => row.SurveyId == survey.Id).ToDictionaryAsync(row => row.Id, row => row.Host, cancellationToken);
+
+        if (delivery.LinksFile == LinksFiles.Csv)
+        {
+            var list = ChosenCsv(delivery, people.Select(person => (person, ParticipantsController.PersonalLink(links, hosts.GetValueOrDefault(person.InvitationId), person.LinkToken))));
+            var csvName = Stamped(SlugOf(survey.Title) + "-links.csv", timeZone, now);
+            await DeliverAsync(delivery, csvName, "text/csv", list, $"{survey.Title}: {people.Count} personal links", cancellationToken);
+
+            return new DeliveryOutcome("ok", people.Count, csvName, $"{people.Count} personal links in {csvName}.", people.Count == 0 ? now : people[^1].CreatedAt);
+        }
+
         using var zip = new MemoryStream();
         var rows = new List<(string?, string?, string?, string, string)>();
 
@@ -254,6 +304,11 @@ public sealed partial class FileDeliveryJob(
 
     private async Task<DeliveryOutcome> PeopleAsync(FileDelivery delivery, Survey survey, bool test, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (delivery.Target == FileDeliveryTargets.Upload)
+        {
+            return new DeliveryOutcome("nothing", 0, null, "Lists come by upload; there is no folder to look into.");
+        }
+
         var place = Place(delivery);
         var (all, hostKey) = await sftp.ListAsync(place, cancellationToken);
         delivery.PinHostKey(hostKey);
@@ -275,37 +330,72 @@ public sealed partial class FileDeliveryJob(
         }
 
         var invited = 0;
-        var skipped = 0;
+        var refused = new List<string>();
         var failed = new List<string>();
 
         foreach (var file in files)
         {
-            var people = Read(file.Name, await sftp.DownloadAsync(place, file.Name, cancellationToken));
-
-            if (people is null)
+            if (await InviteListAsync(context, delivery, survey, file.Name, await sftp.DownloadAsync(place, file.Name, cancellationToken), now, cancellationToken) is not { } read)
             {
                 failed.Add(file.Name);
                 await sftp.MoveAsync(place, file.Name, "failed", cancellationToken);
                 continue;
             }
 
-            var outcome = await ParticipantInvites.InviteAsync(context, survey, people, delivery.SendInvitations, null, null, reminder: true, delivery.CreatedBy, byExternalId: true, now, cancellationToken);
-            await context.SaveChangesAsync(cancellationToken);
-            invited += outcome.Added.Count + outcome.Updated;
-            skipped += outcome.Skipped;
+            invited += read.Invited;
+            refused.AddRange(read.Refused);
             await sftp.MoveAsync(place, file.Name, "done", cancellationToken);
         }
 
-        var status = failed.Count > 0 || skipped > 0 ? "warning" : "ok";
-        var message = $"{invited} people from {files.Count - failed.Count} lists."
-            + (skipped > 0 ? $" {skipped} lines not read (no email or External ID)." : "")
+        var status = failed.Count > 0 || refused.Count > 0 ? "warning" : "ok";
+        var message = PeopleMessage(invited, files.Count - failed.Count, refused)
             + (failed.Count > 0 ? $" Not a list, moved to failed: {string.Join(", ", failed)}." : "");
 
         return new DeliveryOutcome(status, invited, files.Count == 1 ? files[0].Name : null, message);
     }
 
+    /// <summary>
+    /// One list of people into the delivery's survey (AWK-127): fetched from SFTP or uploaded, read with the delivery's
+    /// columns and invited as it says. Null when the file is not a list of people.
+    /// </summary>
+    internal static async Task<(int Invited, List<string> Refused)?> InviteListAsync(AskwerkDbContext context, FileDelivery delivery, Survey survey, string fileName, byte[] content, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (Read(fileName, content, delivery.PeopleColumns) is not { } people)
+        {
+            return null;
+        }
+
+        var outcome = await ParticipantInvites.InviteAsync(context, survey, people, delivery.SendInvitations, null, null, reminder: true, delivery.CreatedBy, byExternalId: true, now, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        return (outcome.Added.Count + outcome.Updated, [.. outcome.Refused.Select(person => person.Code)]);
+    }
+
+    /// <summary>What a run of people in says: "2 people from 1 list. 1 line not read (no name)."</summary>
+    internal static string PeopleMessage(int invited, int lists, List<string> refused) =>
+        $"{invited} people from {lists} {(lists == 1 ? "list" : "lists")}."
+        + (refused.Count > 0 ? $" {refused.Count} {(refused.Count == 1 ? "line" : "lines")} not read ({LeftOut(refused)})." : "");
+
+    /// <summary>Why lines were left out, e.g. "no email or External ID", or with counts when the reasons differ.</summary>
+    private static string LeftOut(List<string> codes)
+    {
+        static string Reason(string code) => code switch
+        {
+            "email-invalid" => "no email or External ID",
+            "name-required" => "no name",
+            "unsubscribed" => "unsubscribed",
+            "token-invalid" => "token not 8 to 100 letters, digits, - or _",
+            "token-taken" => "token already used in this survey",
+            _ => code,
+        };
+
+        var reasons = codes.GroupBy(code => code).OrderByDescending(group => group.Count()).ToList();
+
+        return reasons.Count == 1 ? Reason(reasons[0].Key) : string.Join(", ", reasons.Select(group => $"{group.Count()} {Reason(group.Key)}"));
+    }
+
     // A table's people, by the same guesses as the import dialog; null when it is not a list of people.
-    private static List<PublicPerson>? Read(string fileName, byte[] content)
+    internal static List<PublicPerson>? Read(string fileName, byte[] content, IReadOnlyList<PeopleColumn> chosen)
     {
         IReadOnlyList<IReadOnlyList<string>> rows;
 
@@ -323,8 +413,22 @@ public sealed partial class FileDeliveryJob(
             return rows.Count == 1 ? [] : null;
         }
 
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        var guesses = rows[0].Select(ParticipantList.Guess).Select(guess => guess == "field" || used.Add(guess) ? guess : "field").ToList();
+        // A column set by hand (AWK-127) is read as set; every other is guessed from its header, each role once.
+        PeopleColumn? Set(string header) => chosen.FirstOrDefault(column =>
+            string.Equals(column.Header, header, StringComparison.OrdinalIgnoreCase) || string.Equals(ParticipantList.Header(column.Header), header, StringComparison.OrdinalIgnoreCase));
+        var used = rows[0].Select(Set).OfType<PeopleColumn>().Select(column => column.Role).ToHashSet(StringComparer.Ordinal);
+        var guesses = rows[0].Select(header =>
+        {
+            if (Set(header) is { } column)
+            {
+                return column.Role;
+            }
+
+            var guess = ParticipantList.Guess(header);
+
+            return guess == "field" || used.Add(guess) ? guess : "field";
+        }).ToList();
+        var names = rows[0].Select(header => Set(header)?.Field ?? header).ToList();
 
         if (!guesses.Contains("email") && !guesses.Contains("externalId"))
         {
@@ -342,9 +446,23 @@ public sealed partial class FileDeliveryJob(
         {
             var name = Cell(row, "name") ?? string.Join(' ', new[] { Cell(row, "firstName"), Cell(row, "lastName") }.Where(part => part is not null));
             var fields = guesses.Select((guess, index) => (guess, index)).Where(column => column.guess == "field" && column.index < row.Count && row[column.index].Length > 0)
-                .ToDictionary(column => rows[0][column.index], column => row[column.index]);
+                .GroupBy(column => names[column.index], StringComparer.Ordinal).ToDictionary(group => group.Key, group => row[group.First().index], StringComparer.Ordinal);
 
-            return new PublicPerson(Cell(row, "email"), name.Length == 0 ? null : name, Cell(row, "language"), Cell(row, "externalId"), fields.Count == 0 ? null : fields);
+            // The same columns as a list uploaded in the browser (W59), the lead system's own link token included.
+            return new PublicPerson(
+                Cell(row, "email"),
+                name.Length == 0 ? null : name,
+                Cell(row, "language"),
+                Cell(row, "externalId"),
+                fields.Count == 0 ? null : fields,
+                Cell(row, "firstName"),
+                Cell(row, "lastName"),
+                PersonDetails.ReadDate(Cell(row, "birthdate")),
+                Cell(row, "street"),
+                Cell(row, "zip"),
+                Cell(row, "city"),
+                Cell(row, "customerId"),
+                Cell(row, "token"));
         })];
     }
 

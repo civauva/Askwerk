@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { SurveyLook, SurveysClient, SurveySummary, ThemesClient } from "@askwerk/app-client";
+import type { SurveyImportNote, SurveyLook, SurveysClient, SurveySummary, ThemesClient } from "@askwerk/app-client";
 import type { SurveyDefinition, ThemeTokens } from "@askwerk/schema";
 
 /** The draft the designer edits, with the last published definition for rename checks. */
@@ -12,6 +12,8 @@ export interface SurveyDraft {
   readonly published: SurveyDefinition | null;
   /** The survey's theme; null or missing for the organisation's default (AWK-17). */
   readonly themeId?: string | null;
+  /** What the import from another tool left to check (AWK-123, W67 C), until someone closes it. */
+  readonly importNote?: SurveyImportNote | null;
 }
 
 /** A theme the survey can use. */
@@ -66,6 +68,8 @@ export interface DesignerApi extends Pick<SurveysClient, "rename" | "duplicate" 
   saveAsTemplate(surveyId: string, name: string): Promise<void>;
   /** A new survey, here from the template being edited (W32). */
   create?: SurveysClient["create"];
+  /** Closes the import note for everyone (AWK-123). */
+  closeImportNote?: (surveyId: string) => Promise<void>;
 }
 
 /** The designer's API on top of the App API's survey endpoints (AWK-15 step 3). */
@@ -73,6 +77,7 @@ export function designerApi(surveys: SurveysClient, themes: ThemesClient): Desig
   return {
     summary: (surveyId) => surveys.summary(surveyId),
     create: (survey) => surveys.create(survey),
+    closeImportNote: (surveyId) => surveys.closeImportNote(surveyId),
     rename: (surveyId, title) => surveys.rename(surveyId, title),
     duplicate: (surveyId, title) => surveys.duplicate(surveyId, title),
     close: (surveyId) => surveys.close(surveyId),

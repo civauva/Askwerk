@@ -27,6 +27,12 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 
+// bin/backup.sh and bin/restore.sh (AWK-108) run the same backup and restore as the app, without the server.
+if (Askwerk.Api.App.Backups.BackupCommand.Handles(args))
+{
+    return await Askwerk.Api.App.Backups.BackupCommand.RunAsync(args);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var settings = AskwerkSettings.From(builder.Configuration);
 
@@ -56,6 +62,7 @@ builder.Services.AddHostedService<Askwerk.Api.App.Domains.DomainChecksService>()
 // Removing deleted organisations' data after 30 days (AWK-39).
 builder.Services.AddSingleton<Askwerk.Api.App.Installation.TenantRemoval>();
 builder.Services.AddScoped<Askwerk.Api.App.Partners.PartnerTeam>();
+builder.Services.AddScoped<Askwerk.Api.App.Surveys.SurveyOperations>();
 builder.Services.AddHostedService<Askwerk.Api.App.Installation.TenantRemovalService>();
 
 // Background jobs (AWK-7): the job table, run every 15 seconds; invitations and reminders are the first kinds.
@@ -64,9 +71,22 @@ builder.Services.AddHostedService<Askwerk.Api.App.Jobs.JobService>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.SendInvitationsJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.SendRemindersJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Participants.AutoRemindersJob>();
+builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Results.RefreshResultsJob>();
 builder.Services.AddScoped<Askwerk.Api.App.Jobs.IJobHandler, Askwerk.Api.App.Deliveries.FileDeliveryJob>();
 // File deliveries (W49, AWK-105): SFTP through SSH.NET; tests replace it with an in-memory folder.
 builder.Services.AddSingleton<Askwerk.Application.Deliveries.ISftpTransfer, Askwerk.Infrastructure.Deliveries.SshNetSftpTransfer>();
+
+// Backups from the app (W61, AWK-108): pg_dump and pg_restore from ASKWERK_PG_BIN (in the image) or the PATH.
+builder.Services.AddSingleton<Askwerk.Application.Backups.IDatabaseDumpTool>(new Askwerk.Infrastructure.Backups.PgDumpTool(builder.Configuration["ASKWERK_PG_BIN"]));
+builder.Services.AddScoped<Askwerk.Api.App.Backups.BackupMaker>();
+builder.Services.AddScoped<Askwerk.Api.App.Auditing.AuditChecker>();
+builder.Services.AddHostedService<Askwerk.Api.App.Auditing.AuditCheckService>();
+builder.Services.AddSingleton<Askwerk.Api.App.Privacy.ResponseRetention>();
+builder.Services.AddHostedService<Askwerk.Api.App.Privacy.ResponseRetentionService>();
+builder.Services.AddSingleton<Askwerk.Api.App.Backups.BackupService>();
+builder.Services.AddHostedService(services => services.GetRequiredService<Askwerk.Api.App.Backups.BackupService>());
+builder.Services.AddSingleton<Askwerk.Api.App.Backups.IAskwerkRestarter, Askwerk.Api.App.Backups.HostRestarter>();
+builder.Services.AddSingleton<Askwerk.Api.App.Backups.RestoreRunner>();
 
 // Result exports (AWK-24): one exporter per format.
 builder.Services.AddSingleton<IExporter, XlsxExporter>();
@@ -96,6 +116,12 @@ builder.Services.AddPublicApi();
 builder.Logging.ClearProviders();
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
 builder.Services.AddSingleton<FrontendMetrics>();
+
+// Diagnostics (W66, AWK-119): Askwerk's own meters and the last errors, kept in memory for the screen.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Askwerk.Api.App.Diagnostics.AskwerkMetrics>();
+builder.Services.AddSingleton<Askwerk.Api.App.Diagnostics.RecentErrors>();
+builder.Services.AddSingleton<ILoggerProvider>(provider => provider.GetRequiredService<Askwerk.Api.App.Diagnostics.RecentErrors>());
 var otlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"];
 var telemetry = builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource => resource.AddService("askwerk-api", serviceVersion: settings.Version))
@@ -171,6 +197,29 @@ builder.Services.AddOpenApi("app", options => options.AddDocumentTransformer((do
 
 var app = builder.Build();
 
+// Every API request is counted with its time and outcome for Diagnostics (W66, AWK-119); outermost, so it sees the
+// status the exception handler sets.
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api"))
+    {
+        await next(context);
+        return;
+    }
+
+    var started = Stopwatch.GetTimestamp();
+
+    try
+    {
+        await next(context);
+    }
+    finally
+    {
+        context.RequestServices.GetRequiredService<Askwerk.Api.App.Diagnostics.AskwerkMetrics>()
+            .Request(Stopwatch.GetElapsedTime(started).TotalMilliseconds, context.Response.StatusCode);
+    }
+});
+
 // Registered IExceptionHandlers (DomainValidationExceptionHandler) run first; this handles the rest.
 app.UseExceptionHandler(errors => errors.Run(async context =>
 {
@@ -226,20 +275,22 @@ if (appFiles is not null)
     app.UseStaticFiles(appFileOptions);
 }
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") });
-app.MapOpenApi("/api/{documentName}/openapi.json");
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
+app.MapOpenApi("/api/{documentName}/openapi.json").AllowAnonymous();
 app.MapControllers();
 
 if (appFiles is not null)
 {
     // Survey links (/s/{survey}) get the runner, built into s/ (AWK-6); other client-side routes get the designer.
     // /api and /health never get an app, so their 404s stay problem details.
-    app.MapFallbackToFile("s/{*path:nonfile}", "s/index.html", appFileOptions);
-    app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|health/|s/))}", "index.html", appFileOptions);
+    app.MapFallbackToFile("s/{*path:nonfile}", "s/index.html", appFileOptions).AllowAnonymous();
+    app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|health/|s/))}", "index.html", appFileOptions).AllowAnonymous();
 }
 
 app.Run();
+
+return 0;
 
 /// <summary>Entry point; public so the API tests can host it.</summary>
 public partial class Program;

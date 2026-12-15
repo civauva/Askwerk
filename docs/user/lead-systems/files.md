@@ -29,7 +29,7 @@ Owners and admins open **Connections → File deliveries** and choose **+ New fi
 1. **What:** Answers, Personal links or Fetch people.
 2. **Survey:** the survey whose answers or people it is about.
 3. **Format** (answers): Excel or CSV; one row per response or one row per answer; labels, codes or both. Personal
-   links are always a ZIP (see below).
+   links: a ZIP with QR codes, or a CSV with the columns you choose (see below).
 4. **Deliver to:**
    - **SFTP:** the server's name, the port (usually 22), the user name, the folder, and the password or private key
      (paste the whole key, from `-----BEGIN` to the end). The password or key is stored encrypted and never shown
@@ -87,20 +87,53 @@ The full example is [examples/links.csv](examples/links.csv). People without an 
 never an email; people come into a survey that way through the API with an External ID and no email, or through
 *Fetch people*.
 
+**As a CSV with chosen columns.** Choose **CSV** instead of *ZIP with QR codes* when the list goes to a mailing tool or
+back into your lead system. Tick the columns you need, give each the heading the receiver expects, and put them in
+order: External ID, first name, last name, name, email, language, personal link, token, and every field that travels
+with the people (for example `contact_no`). Under **More** choose the separator (`;` by default, `,` or tab) and
+whether the first line holds the headings. The file is UTF-8 and is named like `donor-survey-links-20261209-140500.csv`:
+
+```csv
+person_no;contact_no;last;access_code;survey_url
+100482;880112;Berger;Qm9vR2lYb2xs;https://surveys.example.org/s/kz26b7mq?t=Qm9vR2lYb2xs
+```
+
 ### Fetch people
 
 Each run reads the CSV and Excel files lying directly in the folder (at most 20 per run):
 
 - **Columns** are recognised as in the import dialog: an email column, a name (or first and last name), a language,
   and the person's number as External ID (headers such as *External ID*, *Personennummer*, *Personalnummer* or *CRM ID*).
-  Other columns become fields for placeholders in messages.
-- **Each person** is matched by External ID, then by email; known people get the new details and keep their link.
+  Birthdate (*Geburtsdatum*, *gebdat*), street, ZIP, city and customer number are read too. Other columns become fields
+  for placeholders in messages.
+- **LimeSurvey participant lists** work as they are: a header `attribute_3 <kdnr>` counts as `kdnr`, so the name in
+  the brackets is the column's name and the field's name.
+- **The encoding** may be UTF-8 or Windows-1252 (what Excel on Windows often writes): umlauts and ß come through either
+  way.
+- **Columns set by hand** win over the guess: when a header is your system's own word, open the delivery, choose
+  *Show the columns of a sample file…* under *Columns* and pick what each column is — for example `kdnr` as *Customer
+  number*, `briefanrede` as a field named `letter_salutation`, or *Not read*. The sample file only shows the columns:
+  nobody is invited and it is not kept. Only what differs from the guess is saved (marked *set*); every other column
+  stays a guess, so new columns in later lists are still read. By API, the delivery's `peopleColumns` (`header`,
+  `role`, and for a field its `field` name) do the same.
+- **A token column** (*Token*, *Link token*, *Access token*) gives a new person the token your system made: their link
+  is then `…/s/{code}?t={token}`, the same link your system printed or mailed. A token has 8 to 100 letters, digits,
+  `-` and `_`, and is used once per survey; without one, Askwerk makes one. Known people keep the link they have.
+- **Each person** is matched by External ID within their customer number, then by email; known people get the new
+  details and keep their link. The same External ID under two customer numbers is two people, since many systems
+  number people per customer.
   Someone with an External ID and no email is invited by letter: they get a personal link and never an email.
 - **Invitation emails** go out only when you ticked *Also send each person an invitation email*.
 - **The file** moves to the subfolder `done` afterwards. A file that is not a list of people (no email or External ID
   column) moves to `failed`.
 
-The run's message says how many people came from how many lists, and how many lines could not be read.
+The run's message says how many people came from how many lists, and how many lines could not be read and why.
+
+**Upload a list instead.** A list does not have to come from a folder. Open the delivery and choose *Upload a list…*
+(CSV or Excel, at most 10 MB): it is read with the same columns and invited the same way, and it shows in the
+activity at once. Under *By API* is the address your system sends its lists to (scope `participants:write`; see
+[Lists of people](../../api/people-lists.md)). Without a server, set *Lists come from* to *Upload only*: nothing is
+planned and nothing runs on its own. A paused delivery takes no lists.
 
 ## When something goes wrong
 
@@ -119,6 +152,9 @@ is lost, because the next run still delivers everything since the last successfu
 | Too many rows for Excel; choose CSV. | Choose CSV under **Change**. |
 | Nothing new | Nothing to do: there was nothing to deliver. |
 | … lines not read (no email or External ID) | Those lines of a list had neither; the rest were invited. |
+| … lines not read (token already used in this survey) | Another person of the survey has that token. Give each person their own token. |
+| … lines not read (token not 8 to 100 letters, digits, - or _) | Make the token longer, or leave out other characters. |
+| … lines not read (no name) | A new person needs a first and last name, or a name. |
 
 ## For developers
 

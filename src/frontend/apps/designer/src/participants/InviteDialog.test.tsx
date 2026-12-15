@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InviteDialog } from "./InviteDialog";
 import { FakeParticipantsClient } from "./testing";
@@ -28,6 +28,9 @@ function shown(client = new FakeParticipantsClient()) {
 async function pasted(dialog: () => ReturnType<typeof within>, text: string) {
   fireEvent.change(dialog().getByRole("textbox", { name: "Addresses, one per line" }), { target: { value: text } });
   await act(async () => {});
+  // Next stays disabled until the check of the addresses has answered; a click before that does nothing, which made
+  // the tests below fail when the machine was busy (the full run).
+  await waitFor(() => expect(dialog().getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(false), { timeout: 5000 });
 }
 
 describe("Invite participants (AWK-7, W12 C): two steps", () => {

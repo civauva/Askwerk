@@ -24,6 +24,12 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
     /// <summary>Organisations.</summary>
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
+    /// <summary>Gets the backup settings, one row (W61, AWK-108); read and written with the owner's connection only.</summary>
+    public DbSet<Askwerk.Domain.Backups.BackupSchedule> BackupSchedules => Set<Askwerk.Domain.Backups.BackupSchedule>();
+
+    /// <summary>Gets the backups made (W61, AWK-108); read and written with the owner's connection only.</summary>
+    public DbSet<Askwerk.Domain.Backups.BackupRecord> Backups => Set<Askwerk.Domain.Backups.BackupRecord>();
+
     /// <summary>Accounts, one per person across the installation.</summary>
     public DbSet<User> Users => Set<User>();
 
@@ -168,6 +174,12 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
     /// <summary>Audit entries, append-only for the app role.</summary>
     public DbSet<AuditLogRow> AuditLog => Set<AuditLogRow>();
 
+    /// <summary>The last integrity check of each audit chain (W64, AWK-112).</summary>
+    public DbSet<AuditCheckRow> AuditChecks => Set<AuditCheckRow>();
+
+    /// <summary>Results overviews kept ready (AWK-122).</summary>
+    public DbSet<Askwerk.Infrastructure.Results.ResultsSummaryRow> ResultsSummaries => Set<Askwerk.Infrastructure.Results.ResultsSummaryRow>();
+
     /// <summary>The organisations' keys for the Public API (AWK-25).</summary>
     public DbSet<Askwerk.Domain.Integrations.ApiKey> ApiKeys => Set<Askwerk.Domain.Integrations.ApiKey>();
 
@@ -247,6 +259,47 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             settings.HasOne<User>().WithMany().HasForeignKey(row => row.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<Askwerk.Domain.Backups.BackupSchedule>(schedule =>
+        {
+            schedule.ToTable("backup_schedule");
+            schedule.HasKey(row => row.Id);
+            schedule.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            schedule.Property(row => row.Frequency).HasColumnName("frequency").HasMaxLength(10);
+            schedule.Property(row => row.At).HasColumnName("at");
+            schedule.Property(row => row.Weekday).HasColumnName("weekday");
+            schedule.Property(row => row.Keep).HasColumnName("keep");
+            schedule.Property(row => row.Target).HasColumnName("target").HasMaxLength(10);
+            schedule.Property(row => row.SftpHost).HasColumnName("sftp_host").HasMaxLength(253);
+            schedule.Property(row => row.SftpPort).HasColumnName("sftp_port");
+            schedule.Property(row => row.SftpUser).HasColumnName("sftp_user").HasMaxLength(100);
+            schedule.Property(row => row.SftpFolder).HasColumnName("sftp_folder").HasMaxLength(500);
+            schedule.Property(row => row.SftpSecret).HasColumnName("sftp_secret");
+            schedule.Property(row => row.SftpHostKey).HasColumnName("sftp_host_key").HasMaxLength(100);
+            schedule.Property(row => row.Password).HasColumnName("password");
+            schedule.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+            schedule.Property(row => row.UpdatedBy).HasColumnName("updated_by");
+        });
+
+        modelBuilder.Entity<Askwerk.Domain.Backups.BackupRecord>(backup =>
+        {
+            backup.ToTable("backup");
+            backup.HasKey(row => row.Id);
+            backup.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            backup.Property(row => row.CreatedAt).HasColumnName("created_at");
+            backup.Property(row => row.FinishedAt).HasColumnName("finished_at");
+            backup.Property(row => row.Trigger).HasColumnName("trigger").HasMaxLength(10);
+            backup.Property(row => row.ByUserId).HasColumnName("by_user_id");
+            backup.Property(row => row.Target).HasColumnName("target").HasMaxLength(10);
+            backup.Property(row => row.Status).HasColumnName("status").HasMaxLength(10);
+            backup.Property(row => row.FileName).HasColumnName("file_name").HasMaxLength(200);
+            backup.Property(row => row.Size).HasColumnName("size");
+            backup.Property(row => row.Encrypted).HasColumnName("encrypted");
+            backup.Property(row => row.Error).HasColumnName("error").HasMaxLength(40);
+            backup.Property(row => row.ErrorDetail).HasColumnName("error_detail").HasMaxLength(1000);
+            backup.HasIndex(row => row.CreatedAt);
+            backup.HasOne<User>().WithMany().HasForeignKey(row => row.ByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
         modelBuilder.Entity<Tenant>(tenant =>
         {
             tenant.ToTable("tenant");
@@ -267,6 +320,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             tenant.Property(row => row.PartnerKits).HasColumnName("partner_kits");
             tenant.Property(row => row.PartnerThemes).HasColumnName("partner_themes");
             tenant.Property(row => row.PartnerDefaultThemeId).HasColumnName("partner_default_theme_id");
+            tenant.Property(row => row.KeepResponsesMonths).HasColumnName("keep_responses_months");
             tenant.Property(row => row.ContactsOn).HasColumnName("contacts_on").HasDefaultValue(true).HasSentinel(true);
             tenant.Property(row => row.ContactGroups).HasColumnName("contact_groups").HasDefaultValueSql("'{}'");
             tenant.Property(row => row.LogoAssetId).HasColumnName("logo_asset_id");
@@ -558,6 +612,35 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             audit.HasIndex(row => new { row.TenantId, row.EntityType, row.EntityId });
         });
 
+        modelBuilder.Entity<AuditCheckRow>(check =>
+        {
+            check.ToTable("audit_check");
+            check.HasKey(row => row.Id);
+            check.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            check.Property(row => row.TenantId).HasColumnName("tenant_id");
+            check.Property(row => row.CheckedAt).HasColumnName("checked_at");
+            check.Property(row => row.Entries).HasColumnName("entries");
+            check.Property(row => row.BrokenAt).HasColumnName("broken_at");
+            check.Property(row => row.ToldAbout).HasColumnName("told_about");
+            check.HasIndex(row => row.TenantId).IsUnique().AreNullsDistinct(false);
+        });
+
+        modelBuilder.Entity<Askwerk.Infrastructure.Results.ResultsSummaryRow>(summary =>
+        {
+            summary.ToTable("results_summary");
+            summary.HasKey(row => new { row.SurveyId, row.Status });
+            summary.Property(row => row.SurveyId).HasColumnName("survey_id");
+            summary.Property(row => row.Status).HasColumnName("status").HasMaxLength(16);
+            summary.Property(row => row.TenantId).HasColumnName("tenant_id");
+            summary.Property(row => row.Version).HasColumnName("version");
+            summary.Property(row => row.ChangeSeq).HasColumnName("change_seq");
+            summary.Property(row => row.Responses).HasColumnName("responses");
+            summary.Property(row => row.ComputedAt).HasColumnName("computed_at");
+            summary.Property(row => row.Seconds).HasColumnName("seconds");
+            summary.Property(row => row.Payload).HasColumnName("payload").HasColumnType("jsonb");
+            summary.HasOne<Survey>().WithMany().HasForeignKey(row => row.SurveyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Survey>(survey =>
         {
             survey.ToTable("survey");
@@ -573,7 +656,8 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             survey.Property(row => row.PublishedVersion).HasColumnName("published_version");
             survey.Property(row => row.Languages).HasColumnName("languages");
             survey.Property(row => row.DefaultLanguage).HasColumnName("default_language").HasMaxLength(16);
-            survey.Property<string?>("AnonymityMode").HasColumnName("anonymity_mode").HasMaxLength(32);
+            // "anonymous" or empty (W65, AWK-113); a text column, so further modes need no change of type.
+            survey.Property(row => row.AnonymityMode).HasColumnName("anonymity_mode").HasMaxLength(32);
             survey.Property<string>("Settings").HasColumnName("settings").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             survey.Property(row => row.CreatedBy).HasColumnName("created_by");
             survey.Property(row => row.CreatedAt).HasColumnName("created_at");
@@ -585,6 +669,9 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             survey.Property(row => row.LookBase).HasColumnName("look_base").HasMaxLength(80);
             survey.Property(row => row.MadeFromTemplate).HasColumnName("made_from_template").HasMaxLength(64);
             survey.HasIndex(row => row.MadeFromTemplate).HasFilter("made_from_template IS NOT NULL");
+            survey.Property(row => row.ImportNote).HasColumnName("import_note").HasColumnType("jsonb");
+            survey.Property(row => row.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(300);
+            survey.HasIndex(row => new { row.TenantId, row.IdempotencyKey }).HasFilter("idempotency_key IS NOT NULL");
             survey.Property(row => row.ClosesAt).HasColumnName("closes_at");
             survey.Property(row => row.OneResponsePerPerson).HasColumnName("one_response_per_person");
             survey.Property(row => row.AutoReminders).HasColumnName("auto_reminders");
@@ -848,6 +935,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             participant.Property(row => row.Fields).HasColumnName("fields").HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
             participant.Property(row => row.ContactId).HasColumnName("contact_id");
             participant.Property(row => row.RemindersOff).HasColumnName("reminders_off");
+            participant.Property(row => row.Answered).HasColumnName("answered");
             participant.Property(row => row.BounceReason).HasColumnName("bounce_reason").HasMaxLength(40);
             participant.Property(row => row.ReminderLog).HasColumnName("reminder_log").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
             participant.HasOne<Askwerk.Domain.Participants.Contact>().WithMany().HasForeignKey(row => row.ContactId).OnDelete(DeleteBehavior.SetNull);
@@ -882,7 +970,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             contact.Property(row => row.UpdatedAt).HasColumnName("updated_at");
             contact.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Restrict);
             contact.HasIndex(row => new { row.TenantId, row.Email }).IsUnique();
-            contact.HasIndex(row => new { row.TenantId, row.ExternalId }).IsUnique().HasFilter("external_id IS NOT NULL");
+            contact.HasIndex(row => new { row.TenantId, row.CustomerId, row.ExternalId }).IsUnique().AreNullsDistinct(false).HasFilter("external_id IS NOT NULL");
         });
 
         modelBuilder.Entity<Askwerk.Domain.Participants.Unsubscribe>(unsubscribe =>
@@ -1011,6 +1099,8 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             mapping.Property(row => row.Positions).HasColumnName("positions").HasColumnType("jsonb");
             mapping.Property(row => row.PausedAt).HasColumnName("paused_at");
             mapping.Property(row => row.TestRequestedAt).HasColumnName("test_requested_at");
+            mapping.Property(row => row.RunRequestedAt).HasColumnName("run_requested_at");
+            mapping.Property(row => row.LastRealRunAt).HasColumnName("last_real_run_at");
             mapping.Property(row => row.LastRunAt).HasColumnName("last_run_at");
             mapping.Property(row => row.LastStatus).HasColumnName("last_status").HasMaxLength(10);
             mapping.Property(row => row.LastMessage).HasColumnName("last_message").HasMaxLength(500);
@@ -1034,6 +1124,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             run.Property(row => row.Failed).HasColumnName("failed");
             run.Property(row => row.Message).HasColumnName("message").HasMaxLength(1000);
             run.Property(row => row.Version).HasColumnName("version");
+            run.Property(row => row.People).HasColumnName("people").HasColumnType("jsonb");
             run.HasOne<BridgeMapping>().WithMany().HasForeignKey(row => row.MappingId).OnDelete(DeleteBehavior.Cascade);
             run.HasIndex(row => new { row.MappingId, row.At });
         });
@@ -1107,6 +1198,13 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             delivery.Property(row => row.Values).HasColumnName("values").HasMaxLength(10);
             delivery.Property(row => row.Language).HasColumnName("language").HasMaxLength(10);
             delivery.Property(row => row.SendInvitations).HasColumnName("send_invitations");
+            delivery.Property(row => row.LinksFile).HasColumnName("links_file").HasMaxLength(10);
+            delivery.Property(row => row.LinkColumnsJson).HasColumnName("link_columns").HasColumnType("jsonb");
+            delivery.Property(row => row.Separator).HasColumnName("separator").HasMaxLength(2);
+            delivery.Property(row => row.HeadingRow).HasColumnName("heading_row").HasDefaultValue(true);
+            delivery.Ignore(row => row.LinkColumns);
+            delivery.Property(row => row.PeopleColumnsJson).HasColumnName("people_columns").HasColumnType("jsonb");
+            delivery.Ignore(row => row.PeopleColumns);
             delivery.Property(row => row.Target).HasColumnName("target").HasMaxLength(10);
             delivery.Property(row => row.SftpHost).HasColumnName("sftp_host").HasMaxLength(253);
             delivery.Property(row => row.SftpPort).HasColumnName("sftp_port");

@@ -14,6 +14,7 @@ function fakeSurveys(summary: SurveySummary, closingDateAnswer: Promise<void> = 
   const surveys = {
     setClosingDate: (id: string, closesAt: string | null) => (calls.push(["closing-date", id, closesAt]), closingDateAnswer),
     setOneResponse: (id: string, on: boolean) => (calls.push(["one-response", id, on]), Promise.resolve()),
+    setAnonymous: (id: string, on: boolean) => (calls.push(["anonymous", id, on]), Promise.resolve()),
     summary: () => Promise.resolve(summary),
     links: () => Promise.resolve([]),
     approvals: () => Promise.resolve({ items: [] }),
@@ -36,6 +37,31 @@ async function shown(summary = published, canEdit = true, closingDateAnswer?: Pr
 
   return { calls, ...handlers, ...view };
 }
+
+describe("Survey settings: Privacy (W65, AWK-113)", () => {
+  const draft: SurveySummary = { ...published, status: "draft", publishedVersion: null, responses: 0 };
+
+  it("makes a survey without responses anonymous and names a question that asks for an email address", async () => {
+    const { calls, surveys } = fakeSurveys(draft);
+    const definition = { languages: ["en"], defaultLanguage: "en", pages: [{ questions: [{ type: "text", format: "email", text: { en: "Your email for the prize draw" } }] }] };
+    Object.assign(surveys, { loadDraft: () => Promise.resolve({ definition }), saveDraft: () => Promise.resolve() });
+    const { container } = render(<SurveySettingsPage surveys={surveys} surveyId="s1" locale="en" canEdit onTab={vi.fn()} onBack={vi.fn()} />);
+    const privacy = within(await screen.findByRole("region", { name: "Privacy" }));
+
+    fireEvent.click(privacy.getByRole("switch", { name: "Anonymous responses" }));
+    await waitFor(() => expect(calls).toContainEqual(["anonymous", "s1", true]));
+    expect(await privacy.findByText("The question “Your email for the prize draw” asks for an email address. People may still be recognisable by it.")).toBeTruthy();
+    await expectNoAxeViolations(container);
+  });
+
+  it("locks the switch once responses are in", async () => {
+    await shown({ ...published, anonymous: true, responses: 48 });
+    const privacy = within(screen.getByRole("region", { name: "Privacy" }));
+
+    expect((privacy.getByRole("switch", { name: "Anonymous responses" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(privacy.getByText("Locked: 48 responses are in. Duplicate the survey to change it.")).toBeTruthy();
+  });
+});
 
 describe("Survey settings (W23)", () => {
   it("renames the survey, shows its languages and whether it collects responses", async () => {

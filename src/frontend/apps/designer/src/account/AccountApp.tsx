@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type AuthClient, type Me, type MembersClient, type Theme } from "@askwerk/app-client";
+import { ApiError, type AuthClient, type Me, type MembersClient, type Theme, type RestoreClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { Skeleton } from "@askwerk/ui";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
@@ -44,6 +44,8 @@ type AccountAppProps = {
   device?: PasskeyDevice;
   /** Invitations into an organisation (AWK-30): /join/{token} opens when given. */
   members?: MembersClient;
+  /** Restoring a backup in setup (W61, AWK-108): offered when given. */
+  restore?: RestoreClient;
 };
 
 export interface PreferenceStorage {
@@ -97,7 +99,7 @@ function applyTheme(theme: string) {
 }
 
 /** Decides which screen comes first (AWK-16): setup, sign-in, two-factor setup, organisation choice, no access, or the app. */
-export function AccountApp({ client, initialLocale, location, navigate, home: Home, baseAddress = "", timeZone = "UTC", storage = browserStorage, device = browserPasskeys, members }: AccountAppProps) {
+export function AccountApp({ client, initialLocale, location, navigate, home: Home, baseAddress = "", timeZone = "UTC", storage = browserStorage, device = browserPasskeys, members, restore }: AccountAppProps) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [path, setPath] = useState(location.pathname);
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -224,7 +226,7 @@ export function AccountApp({ client, initialLocale, location, navigate, home: Ho
         </AuthLayout>
       );
     case "setup":
-      return <SetupWizard {...common} baseAddress={baseAddress} timeZone={timeZone} onDone={reload} />;
+      return <SetupWizard {...common} baseAddress={baseAddress} timeZone={timeZone} onDone={reload} {...(restore !== undefined && { restore, onRestored: reload })} />;
     case "join":
       return (
         <JoinPage

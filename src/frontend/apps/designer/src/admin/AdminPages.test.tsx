@@ -26,6 +26,8 @@ function organisationClient(role = "owner", contacts: { contactsOn?: boolean; co
     change: (name, slug) => (calls.push(["change", name, slug]), slug === "taken" ? rejected(new ApiError(400, trace, "invalid", { errors: { slug: ["slug-taken"] } })) : Promise.resolve()),
     transfer: (userId) => (calls.push(["transfer", userId]), Promise.resolve()),
     remove: () => (calls.push(["remove"]), Promise.resolve()),
+    previewRetention: (months) => (calls.push(["previewRetention", months]), Promise.resolve({ responses: months === 6 ? 132 : 0, surveys: 4, files: 9 })),
+    setRetention: (months) => (calls.push(["setRetention", months]), Promise.resolve()),
   };
 
   return { client, calls };
@@ -34,6 +36,40 @@ function organisationClient(role = "owner", contacts: { contactsOn?: boolean; co
 const members = { list: () => Promise.resolve({ members: [{ id: "u1", name: "Anna Berger", email: "anna@acme.at", role: "owner" as const, twoFactor: true, lastSignInAt: null, you: true }, { id: "u2", name: "Ben Huber", email: "ben@acme.at", role: "editor" as const, twoFactor: false, lastSignInAt: null, you: false }], invitations: [], canManageOwners: true, emailReady: false }) };
 
 describe("Organisation page (AWK-38, W29)", () => {
+  it("keeps responses for a period: a shorter one asks what goes tonight, a longer one just saves (W65, AWK-113)", async () => {
+    const { client, calls } = organisationClient();
+    const { container } = render(<OrganisationPage client={client} members={members} locale="en" onDeleted={vi.fn()} />);
+    const privacy = within(await screen.findByRole("region", { name: "Privacy" }));
+    const pick = (option: string) => {
+      const button = privacy.getByRole("button", { name: /^Keep responses( |$)/ });
+      expect(button.getAttribute("aria-haspopup")).toBe("listbox");
+      fireEvent.click(button);
+      fireEvent.click(screen.getByRole("option", { name: option }));
+    };
+
+    pick("1 year");
+    await waitFor(() => expect(calls).toContainEqual(["setRetention", 12]));
+    pick("6 months");
+    const ask = within(await privacy.findByRole("group", { name: "Delete 132 responses tonight?" }));
+    expect(ask.getByText("They are from 4 surveys and older than 6 months, with 9 uploaded files. This cannot be undone.")).toBeTruthy();
+    await expectNoAxeViolations(container);
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(calls).not.toContainEqual(["setRetention", 6]);
+    pick("6 months");
+    fireEvent.click(await privacy.findByRole("button", { name: "Keep 6 months and delete them" }));
+    await waitFor(() => expect(calls).toContainEqual(["setRetention", 6]));
+    expect(calls.filter(([name]) => name === "previewRetention")).toEqual([["previewRetention", 12], ["previewRetention", 6], ["previewRetention", 6]]);
+  });
+
+  it("shows the retention period read-only to admins", async () => {
+    const { client } = organisationClient("admin", { keepResponsesMonths: 24 } as never);
+    render(<OrganisationPage client={client} members={members} locale="de" onDeleted={vi.fn()} />);
+    const privacy = within(await screen.findByRole("region", { name: "Datenschutz" }));
+
+    expect(privacy.getByText("2 Jahre")).toBeTruthy();
+    expect(privacy.queryByRole("button", { name: /Antworten aufbewahren/ })).toBeNull();
+  });
+
   it("uploads, replaces and removes the logo, says when a file does not fit, and the sidebar follows (AWK-102)", async () => {
     const { client, calls } = organisationClient();
     const changed = vi.fn();

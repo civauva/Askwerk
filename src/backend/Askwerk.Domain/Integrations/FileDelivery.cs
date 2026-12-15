@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Text.Json;
 using Askwerk.Domain.Identity;
 namespace Askwerk.Domain.Integrations;
 
@@ -18,6 +19,89 @@ public static class FileDeliveryKinds
     public static readonly IReadOnlyList<string> All = [Answers, Links, People];
 }
 
+/// <summary>The file personal links come in (AWK-111, W63).</summary>
+public static class LinksFiles
+{
+    /// <summary>A ZIP with links.csv and one QR code per person.</summary>
+    public const string Zip = "zip";
+
+    /// <summary>One CSV with the chosen columns.</summary>
+    public const string Csv = "csv";
+
+    /// <summary>Every file type.</summary>
+    public static readonly IReadOnlyList<string> All = [Zip, Csv];
+
+    /// <summary>The separators a CSV can have, as stored; ";" opens directly in a German Excel, "\t" is a tab.</summary>
+    public static readonly IReadOnlyList<string> Separators = [";", ",", "\t"];
+}
+
+/// <summary>What a column of the personal-links CSV shows (AWK-111, W63).</summary>
+public static class LinkColumnSources
+{
+    /// <summary>The person's id in the other system.</summary>
+    public const string ExternalId = "externalId";
+
+    /// <summary>First name.</summary>
+    public const string FirstName = "firstName";
+
+    /// <summary>Last name.</summary>
+    public const string LastName = "lastName";
+
+    /// <summary>The name as one text.</summary>
+    public const string Name = "name";
+
+    /// <summary>Email address.</summary>
+    public const string Email = "email";
+
+    /// <summary>Language.</summary>
+    public const string Language = "language";
+
+    /// <summary>The personal link.</summary>
+    public const string Link = "link";
+
+    /// <summary>The code in the link.</summary>
+    public const string Token = "token";
+
+    /// <summary>A field of the person: field:&lt;name&gt;.</summary>
+    public const string FieldPrefix = "field:";
+
+    /// <summary>Every source but fields.</summary>
+    public static readonly IReadOnlyList<string> All = [ExternalId, FirstName, LastName, Name, Email, Language, Link, Token];
+
+    /// <summary>Whether a source is known.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>True when it is.</returns>
+    public static bool Known(string? source) =>
+        source is not null && (All.Contains(source) || (source.StartsWith(FieldPrefix, StringComparison.Ordinal) && source.Length > FieldPrefix.Length && source.Length <= 100));
+}
+
+/// <summary>A column of the personal-links CSV.</summary>
+/// <param name="Source">What it shows (<see cref="LinkColumnSources"/>).</param>
+/// <param name="Heading">Its heading in the file.</param>
+public sealed record LinkColumn(string Source, string Heading);
+
+/// <summary>What a column of a fetched people list holds (AWK-127): the roles a list's guess can give.</summary>
+public static class PeopleColumnRoles
+{
+    /// <summary>A field of the person, under the column's own name or a chosen one.</summary>
+    public const string Field = "field";
+
+    /// <summary>Not read.</summary>
+    public const string Skip = "skip";
+
+    /// <summary>Every role.</summary>
+    public static readonly IReadOnlyList<string> All =
+        ["email", "name", "firstName", "lastName", "language", "birthdate", "street", "zip", "city", "externalId", "customerId", "token", Field, Skip];
+}
+
+/// <summary>
+/// How a column of a fetched people list is read (AWK-127), where Askwerk's guess from the header is not enough.
+/// </summary>
+/// <param name="Header">The column's header, as the file names it (case is ignored).</param>
+/// <param name="Role">What it holds (<see cref="PeopleColumnRoles"/>).</param>
+/// <param name="Field">For a field: its name; the header when empty.</param>
+public sealed record PeopleColumn(string Header, string Role, string? Field = null);
+
 /// <summary>Where a file delivery puts or fetches its files.</summary>
 public static class FileDeliveryTargets
 {
@@ -27,8 +111,11 @@ public static class FileDeliveryTargets
     /// <summary>An email address; out only.</summary>
     public const string Email = "email";
 
+    /// <summary>Lists uploaded in the browser or by API (AWK-127); people in only, never planned.</summary>
+    public const string Upload = "upload";
+
     /// <summary>Every target.</summary>
-    public static readonly IReadOnlyList<string> All = [Sftp, Email];
+    public static readonly IReadOnlyList<string> All = [Sftp, Email, Upload];
 }
 
 /// <summary>When a file delivery runs.</summary>
@@ -59,6 +146,15 @@ public sealed class FileDelivery
 {
     /// <summary>Most file deliveries per organisation.</summary>
     public const int MaxPerOrganisation = 20;
+
+    /// <summary>Most columns in a personal-links CSV.</summary>
+    public const int MaxLinkColumns = 30;
+
+    /// <summary>Most columns set for a fetched people list.</summary>
+    public const int MaxPeopleColumns = 60;
+
+    private static readonly IReadOnlyList<LinkColumn> DefaultLinkColumns =
+        [new(LinkColumnSources.ExternalId, "external_id"), new(LinkColumnSources.Name, "name"), new(LinkColumnSources.Email, "email"), new(LinkColumnSources.Link, "link")];
 
     // For EF Core.
     private FileDelivery()
@@ -99,6 +195,29 @@ public sealed class FileDelivery
 
     /// <summary>Gets whether people fetched in get an invitation email (people in); otherwise a link only.</summary>
     public bool SendInvitations { get; private set; }
+
+    /// <summary>Gets the file personal links come in (<see cref="LinksFiles"/>); null for other kinds.</summary>
+    public string? LinksFile { get; private set; }
+
+    /// <summary>Gets the chosen columns of a personal-links CSV, as JSON; null otherwise.</summary>
+    public string? LinkColumnsJson { get; private set; }
+
+    /// <summary>Gets the chosen columns of a personal-links CSV, in order; empty otherwise.</summary>
+    public IReadOnlyList<LinkColumn> LinkColumns =>
+        LinkColumnsJson is null ? [] : JsonSerializer.Deserialize<List<LinkColumn>>(LinkColumnsJson, JsonSerializerOptions.Web) ?? [];
+
+    /// <summary>Gets the columns of a fetched people list set by hand (AWK-127), as JSON; null otherwise.</summary>
+    public string? PeopleColumnsJson { get; private set; }
+
+    /// <summary>Gets the columns of a fetched people list set by hand (AWK-127); every other column is guessed.</summary>
+    public IReadOnlyList<PeopleColumn> PeopleColumns =>
+        PeopleColumnsJson is null ? [] : JsonSerializer.Deserialize<List<PeopleColumn>>(PeopleColumnsJson, JsonSerializerOptions.Web) ?? [];
+
+    /// <summary>Gets the CSV's separator: ";", "," or "\t" for a tab; null unless personal links come as a CSV.</summary>
+    public string? Separator { get; private set; }
+
+    /// <summary>Gets whether the CSV starts with a heading row.</summary>
+    public bool HeadingRow { get; private set; } = true;
 
     /// <summary>Gets where the files go (<see cref="FileDeliveryTargets"/>).</summary>
     public string Target { get; private set; }
@@ -196,7 +315,10 @@ public sealed class FileDelivery
             throw new DomainValidationException("format", "format-invalid");
         }
 
-        if (!FileDeliveryTargets.All.Contains(settings.Target) || (settings.Kind == FileDeliveryKinds.People && settings.Target != FileDeliveryTargets.Sftp))
+        // People come from an SFTP folder or by upload (AWK-127); everything else goes to SFTP or email.
+        var allowed = settings.Kind == FileDeliveryKinds.People ? [FileDeliveryTargets.Sftp, FileDeliveryTargets.Upload] : new[] { FileDeliveryTargets.Sftp, FileDeliveryTargets.Email };
+
+        if (!allowed.Contains(settings.Target))
         {
             throw new DomainValidationException("target", "target-invalid");
         }
@@ -228,9 +350,27 @@ public sealed class FileDelivery
                 throw new DomainValidationException("sftpUser", "user-required");
             }
         }
-        else if (string.IsNullOrWhiteSpace(settings.EmailTo) || !settings.EmailTo.Contains('@', StringComparison.Ordinal) || settings.EmailTo.Trim().Length > 254)
+        else if (settings.Target == FileDeliveryTargets.Email && (string.IsNullOrWhiteSpace(settings.EmailTo) || !settings.EmailTo.Contains('@', StringComparison.Ordinal) || settings.EmailTo.Trim().Length > 254))
         {
             throw new DomainValidationException("emailTo", "email-invalid");
+        }
+
+        var links = settings.Kind == FileDeliveryKinds.Links;
+        var linksFile = links ? settings.LinksFile ?? LinksFiles.Zip : null;
+
+        if (links && !LinksFiles.All.Contains(linksFile!))
+        {
+            throw new DomainValidationException("linksFile", "links-file-invalid");
+        }
+
+        var csv = linksFile == LinksFiles.Csv;
+        var columns = csv ? Columns(settings.LinkColumns) : null;
+        var separator = csv ? settings.Separator ?? ";" : null;
+        var peopleColumns = settings.Kind == FileDeliveryKinds.People ? PeopleColumnsOf(settings.PeopleColumns) : [];
+
+        if (csv && !LinksFiles.Separators.Contains(separator!))
+        {
+            throw new DomainValidationException("separator", "separator-invalid");
         }
 
         var host = settings.SftpHost?.Trim().ToLowerInvariant();
@@ -250,6 +390,11 @@ public sealed class FileDelivery
         Values = settings.Values is "codes" or "both" ? settings.Values : "labels";
         Language = string.IsNullOrWhiteSpace(settings.Language) ? null : settings.Language.Trim();
         SendInvitations = settings.Kind == FileDeliveryKinds.People && settings.SendInvitations;
+        LinksFile = linksFile;
+        LinkColumnsJson = columns is null ? null : JsonSerializer.Serialize(columns, JsonSerializerOptions.Web);
+        Separator = separator;
+        PeopleColumnsJson = peopleColumns.Count == 0 ? null : JsonSerializer.Serialize(peopleColumns, JsonSerializerOptions.Web);
+        HeadingRow = !csv || settings.HeadingRow;
         Target = settings.Target;
         SftpHost = settings.Target == FileDeliveryTargets.Sftp ? host : null;
         SftpPort = settings.SftpPort;
@@ -332,6 +477,91 @@ public sealed class FileDelivery
         }
     }
 
+    private static List<PeopleColumn> PeopleColumnsOf(IReadOnlyList<PeopleColumn>? chosen)
+    {
+        if (chosen is null || chosen.Count == 0)
+        {
+            return [];
+        }
+
+        if (chosen.Count > MaxPeopleColumns)
+        {
+            throw new DomainValidationException("peopleColumns", "too-many-columns");
+        }
+
+        var columns = new List<PeopleColumn>();
+
+        foreach (var column in chosen)
+        {
+            var header = column?.Header?.Trim() ?? "";
+            var field = column?.Field?.Trim() is { Length: > 0 } name ? name : null;
+
+            if (header.Length is 0 or > 200)
+            {
+                throw new DomainValidationException("peopleColumns", "header-invalid");
+            }
+
+            if (!PeopleColumnRoles.All.Contains(column!.Role) || field?.Length > 100)
+            {
+                throw new DomainValidationException("peopleColumns", "column-invalid");
+            }
+
+            if (columns.Any(each => string.Equals(each.Header, header, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DomainValidationException("peopleColumns", "header-duplicate");
+            }
+
+            // Each role but field and skip is one column's.
+            if (column.Role is not (PeopleColumnRoles.Field or PeopleColumnRoles.Skip) && columns.Any(each => each.Role == column.Role))
+            {
+                throw new DomainValidationException("peopleColumns", "role-duplicate");
+            }
+
+            columns.Add(new PeopleColumn(header, column.Role, column.Role == PeopleColumnRoles.Field ? field : null));
+        }
+
+        return columns;
+    }
+
+    private static List<LinkColumn> Columns(IReadOnlyList<LinkColumn>? chosen)
+    {
+        if (chosen is null || chosen.Count == 0)
+        {
+            return [.. DefaultLinkColumns];
+        }
+
+        if (chosen.Count > MaxLinkColumns)
+        {
+            throw new DomainValidationException("linkColumns", "too-many-columns");
+        }
+
+        var columns = new List<LinkColumn>();
+
+        foreach (var column in chosen)
+        {
+            if (!LinkColumnSources.Known(column?.Source))
+            {
+                throw new DomainValidationException("linkColumns", "column-invalid");
+            }
+
+            var heading = column!.Heading?.Trim() ?? "";
+
+            if (heading.Length is 0 or > 100)
+            {
+                throw new DomainValidationException("linkColumns", "heading-invalid");
+            }
+
+            if (columns.Any(each => string.Equals(each.Heading, heading, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DomainValidationException("linkColumns", "heading-duplicate");
+            }
+
+            columns.Add(new LinkColumn(column.Source, heading));
+        }
+
+        return columns;
+    }
+
     private static string Folder(string? folder)
     {
         var clean = (folder ?? "").Trim().Replace('\\', '/');
@@ -367,6 +597,11 @@ public sealed class FileDelivery
 /// <param name="EmailTo">Email address.</param>
 /// <param name="Schedule">hourly, daily or soon.</param>
 /// <param name="DailyAt">Time of day for daily.</param>
+/// <param name="LinksFile">Personal links: zip (default) or csv.</param>
+/// <param name="LinkColumns">Personal links as CSV: the columns in order; the ZIP list's when empty.</param>
+/// <param name="Separator">Personal links as CSV: ";" (default), "," or "\t".</param>
+/// <param name="HeadingRow">Personal links as CSV: whether a heading row comes first.</param>
+/// <param name="PeopleColumns">People in: columns read as set here, not as guessed from the header (AWK-127).</param>
 public sealed record FileDeliverySettings(
     string Name,
     string Kind,
@@ -383,7 +618,12 @@ public sealed record FileDeliverySettings(
     string? SftpFolder,
     string? EmailTo,
     string Schedule,
-    TimeOnly? DailyAt);
+    TimeOnly? DailyAt,
+    string? LinksFile = null,
+    IReadOnlyList<LinkColumn>? LinkColumns = null,
+    string? Separator = null,
+    bool HeadingRow = true,
+    IReadOnlyList<PeopleColumn>? PeopleColumns = null);
 
 /// <summary>One run of a file delivery, for its activity list.</summary>
 public sealed class FileDeliveryRun

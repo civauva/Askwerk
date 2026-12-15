@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Globalization;
 using System.Text.Json;
 using Askwerk.Api.App.Jobs;
 using Askwerk.Api.App.Run;
@@ -10,6 +11,7 @@ using Askwerk.Api.Identity;
 using Askwerk.Application.Auditing;
 using Askwerk.Application.Persistence;
 using Askwerk.Application.Setup;
+using Askwerk.Application.SurveyImports;
 using Askwerk.Application.Telemetry;
 using Askwerk.Domain.Auditing;
 using Askwerk.Domain.Identity;
@@ -43,13 +45,14 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     /// <param name="sort">title, status, responses or changed; a leading minus sorts descending. -changed when empty.</param>
     /// <param name="offset">Rows to skip.</param>
     /// <param name="limit">Rows per page, at most 100; 50 when empty.</param>
+    /// <param name="runner">Woken when a large survey's numbers are refreshed in the background (AWK-122).</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <param name="cards">Also each survey's front page and look, for the Cards view (W32).</param>
     /// <param name="demos">false leaves the demo surveys out of the page and the counts (W48, AWK-78).</param>
     /// <returns>One page of surveys and the number of all that match.</returns>
     [HttpGet]
     [ProducesResponseType<SurveyListResponse>(StatusCodes.Status200OK)]
-    public async Task<ActionResult<SurveyListResponse>> List(string? status, string? search, string? sort, int offset, int? limit, CancellationToken cancellationToken, bool cards = false, bool demos = true)
+    public async Task<ActionResult<SurveyListResponse>> List(string? status, string? search, string? sort, int offset, int? limit, [FromServices] Askwerk.Api.App.Jobs.JobRunner runner, CancellationToken cancellationToken, bool cards = false, bool demos = true)
     {
         if (User.TenantId() is null)
         {
@@ -88,7 +91,6 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             {
                 survey,
                 CreatedBy = context.Users.Where(user => user.Id == survey.CreatedBy).Select(user => user.DisplayName).FirstOrDefault(),
-                Responses = context.Responses.Count(response => response.SurveyId == survey.Id),
                 HasChanges = survey.PublishedVersion != null && context.SurveyVersions.Any(draft =>
                     draft.SurveyId == survey.Id && draft.State == SurveyVersionState.Draft
                     && context.SurveyVersions.Any(published => published.SurveyId == survey.Id && published.Number == survey.PublishedVersion && published.Definition != draft.Definition)),
@@ -96,13 +98,16 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
                 Published = cards && survey.PublishedVersion != null ? context.SurveyVersions.Where(version => version.SurveyId == survey.Id && version.Number == survey.PublishedVersion).Select(version => version.Definition).FirstOrDefault() : null,
             })
             .ToListAsync(cancellationToken);
+        // Responses of large surveys come from their stored overview (AWK-122).
+        var ready = await Askwerk.Api.App.Results.ReadySurveys.LoadAsync(context, [.. rows.Select(row => (row.survey.Id, row.survey.TenantId))], time, runner, cancellationToken);
         var fronts = cards ? await SurveyFronts.LoadAsync(context, cancellationToken) : null;
-        var answers = cards ? await AnswersAsync([.. rows.Select(row => row.survey.Id)], cancellationToken) : null;
+        var answers = cards ? await AnswersAsync([.. rows.Select(row => row.survey.Id)], ready, cancellationToken) : null;
         // Key results (W38): from the version respondents answer, else the draft.
         var keys = cards
             ? await SurveyKeyResults.LoadAsync(
                 context,
                 [.. rows.Where(row => (row.Published ?? row.Draft) is not null).Select(row => (row.survey.Id, JsonSerializer.Deserialize<SurveyDefinition>((row.Published ?? row.Draft)!, SurveyDefinitionJson.Options)!, row.Published is not null))],
+                ready,
                 cancellationToken)
             : null;
         var published = cards
@@ -125,7 +130,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
                 row.survey.Languages,
                 row.CreatedBy ?? "",
                 row.survey.UpdatedAt,
-                row.Responses,
+                ready[row.survey.Id].Responses,
                 fronts?.Of(row.Draft is null ? null : JsonSerializer.Deserialize<SurveyDefinition>(row.Draft, SurveyDefinitionJson.Options), row.survey.Look, row.survey.ThemeId, row.survey.LookBase) is { } front
                     ? front with { Answers = answers?.GetValueOrDefault(row.survey.Id), Code = row.survey.Code, PublishedAt = published?.GetValueOrDefault(row.survey.Id), Keys = keys?.GetValueOrDefault(row.survey.Id) }
                     : null,
@@ -154,7 +159,11 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         {
             "title" => By(survey => survey.Title),
             "status" => By(survey => survey.Status),
-            "responses" => By(survey => context.Responses.Count(response => response.SurveyId == survey.Id)),
+            // A large survey by its stored count, as the list shows it (AWK-122); PostgreSQL then skips counting it.
+            "responses" => By(survey => context.ResultsSummaries
+                .Where(row => row.SurveyId == survey.Id && row.Status == "all" && row.Responses >= Askwerk.Api.App.Results.ResultsController.LiveLimit)
+                .Select(row => (int?)row.Responses)
+                .FirstOrDefault() ?? context.Responses.Count(response => response.SurveyId == survey.Id)),
             _ => By(survey => survey.UpdatedAt),
         };
 
@@ -162,10 +171,12 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     }
 
     /// <summary>How answering goes for each survey on a page of cards (W32): counts, the last response, the last 14 days.</summary>
-    private async Task<Dictionary<Guid, SurveyAnswers>> AnswersAsync(Guid[] surveyIds, CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, SurveyAnswers>> AnswersAsync(Guid[] all, Dictionary<Guid, Askwerk.Api.App.Results.ReadySurveys.Ready> ready, CancellationToken cancellationToken)
     {
         var today = time.GetUtcNow().UtcDateTime.Date;
         var from = new DateTimeOffset(today.AddDays(-13), TimeSpan.Zero);
+        // Large surveys from their stored overview (AWK-122); the others live.
+        var surveyIds = all.Where(id => !ready.TryGetValue(id, out var known) || !known.Large).ToArray();
         var totals = await context.Responses
             .Where(response => surveyIds.Contains(response.SurveyId))
             .GroupBy(response => response.SurveyId)
@@ -182,7 +193,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             .Select(response => new { response.SurveyId, response.StartedAt })
             .ToListAsync(cancellationToken);
 
-        return totals.ToDictionary(
+        var answers = totals.ToDictionary(
             total => total.SurveyId,
             total =>
             {
@@ -196,6 +207,17 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
                 return new SurveyAnswers(total.Complete, total.Partial, total.LastAt, days);
             });
+
+        foreach (var (surveyId, known) in ready)
+        {
+            if (known.Large && known.Data is { } data)
+            {
+                int[] days = [.. Enumerable.Range(0, 14).Select(day => data.Started?.GetValueOrDefault(from.UtcDateTime.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) ?? 0)];
+                answers[surveyId] = new SurveyAnswers(data.Totals.Complete, data.Totals.Partial, data.Totals.LastAt, days);
+            }
+        }
+
+        return answers;
     }
 
     /// <summary>Creates a survey with one empty page in the current organisation (editors, admins, owners).</summary>
@@ -262,19 +284,19 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     /// <summary>What the survey's bar and tabs show (AWK-29, W17): title, status and counts. Every member reads it.</summary>
     /// <param name="id">The survey.</param>
     /// <param name="settings">The instance's time zone, for the closing date.</param>
+    /// <param name="runner">Woken when a large survey's numbers are refreshed in the background (AWK-122).</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The summary; 404 when not found.</returns>
     [HttpGet("{id:guid}/summary")]
     [ProducesResponseType<SurveySummaryResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Summary(Guid id, [FromServices] IInstanceSettingsRepository settings, CancellationToken cancellationToken)
+    public async Task<IActionResult> Summary(Guid id, [FromServices] IInstanceSettingsRepository settings, [FromServices] Askwerk.Api.App.Jobs.JobRunner runner, CancellationToken cancellationToken)
     {
         var row = await context.Surveys
             .Where(survey => survey.Id == id && survey.DeletedAt == null)
             .Select(survey => new
             {
                 survey,
-                Responses = context.Responses.Count(response => response.SurveyId == survey.Id),
                 Participants = context.Participants.Count(participant => participant.SurveyId == survey.Id),
                 TemplateId = context.SurveyTemplates.Where(template => template.SurveyId == survey.Id).Select(template => (Guid?)template.Id).FirstOrDefault(),
                 PublishedAt = context.SurveyVersions.Where(version => version.SurveyId == survey.Id && version.Number == survey.PublishedVersion).Select(version => version.PublishedAt).FirstOrDefault(),
@@ -291,6 +313,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
         var survey = row.survey;
         var happened = await LastChangesAsync(survey, cancellationToken);
+        var responses = (await Askwerk.Api.App.Results.ReadySurveys.LoadAsync(context, [(survey.Id, survey.TenantId)], time, runner, cancellationToken))[survey.Id].Responses;
 
         return Ok(new SurveySummaryResponse(
             survey.Id,
@@ -299,7 +322,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             survey.PublishedVersion,
             row.HasChanges,
             survey.Languages,
-            row.Responses,
+            responses,
             row.Participants,
             survey.ClosesAt,
             (await settings.FindAsync(cancellationToken))?.TimeZone ?? "UTC",
@@ -308,7 +331,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             survey.PublishedVersion == null ? null : row.PublishedAt,
             happened.GetValueOrDefault("survey.published")?.By,
             happened.GetValueOrDefault("survey.closed"),
-            happened.GetValueOrDefault("survey.archived")));
+            happened.GetValueOrDefault("survey.archived"),
+            survey.Anonymous));
     }
 
     /// <summary>The last publish, close and archive from the audit log (AWK-93): when, and the name of who did it.</summary>
@@ -396,6 +420,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
     /// <summary>Stops taking responses (W17 D); the results stay.</summary>
     /// <param name="id">The survey.</param>
+    /// <param name="operations">Closing, shared with the Public API (AWK-125).</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>204; 403; 404; 409 not-published.</returns>
     [HttpPost("{id:guid}/close")]
@@ -404,8 +429,24 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
     [RefusedWhenArchived]
-    public Task<IActionResult> Close(Guid id, CancellationToken cancellationToken) =>
-        ChangeAsync(id, "survey.closed", survey => survey.Close(time.GetUtcNow()), cancellationToken, survey => survey.StatusAt(time.GetUtcNow()) == SurveyStatus.Published ? null : "not-published");
+    public async Task<IActionResult> Close(Guid id, [FromServices] SurveyOperations operations, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operations);
+
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await FindAsync(id, cancellationToken) is not { } survey)
+        {
+            return NotFound();
+        }
+
+        return await operations.CloseAsync(survey, Actor, cancellationToken) is { } refusal
+            ? StatusCode(StatusCodes.Status409Conflict, new PublishProblem(refusal, [], System.Diagnostics.Activity.Current?.TraceId.ToHexString()))
+            : NoContent();
+    }
 
     /// <summary>Takes responses again after closing.</summary>
     /// <param name="id">The survey.</param>
@@ -498,6 +539,39 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             },
             cancellationToken);
 
+    /// <summary>
+    /// Makes responses anonymous or not (W65, AWK-113): no response is then linked to a person. Locked once the first
+    /// response is in: turning it off would make earlier answers look identified, turning it on would not make them
+    /// anonymous.
+    /// </summary>
+    /// <param name="id">The survey.</param>
+    /// <param name="request">On or off.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403; 404; 409 anonymous-locked.</returns>
+    [HttpPut("{id:guid}/anonymous")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [RefusedWhenArchived]
+    [ProducesResponseType<PublishProblem>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetAnonymous(Guid id, SetAnonymousRequest request, CancellationToken cancellationToken)
+    {
+        var on = request?.On ?? false;
+        var answered = await context.Responses.AnyAsync(response => response.SurveyId == id, cancellationToken);
+
+        return await ChangeAsync(
+            id,
+            "survey.anonymous-changed",
+            survey =>
+            {
+                survey.MakeAnonymous(on, time.GetUtcNow());
+
+                return JsonSerializer.Serialize(new { on });
+            },
+            cancellationToken,
+            survey => survey.Anonymous != on && answered ? "anonymous-locked" : null);
+    }
+
     /// <summary>Puts the survey away: out of the list, no responses; its results stay (W17 D).</summary>
     /// <param name="id">The survey.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -548,7 +622,8 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             draft.Number,
             JsonDocument.Parse(draft.Definition).RootElement,
             published is null ? null : JsonDocument.Parse(published.Definition).RootElement,
-            survey.ThemeId);
+            survey.ThemeId,
+            survey.ImportNote is null ? null : JsonSerializer.Deserialize<SurveyImportNote>(survey.ImportNote, JsonSerializerOptions.Web));
     }
 
     /// <summary>Saves the draft (autosave). Checked to be a definition; the publish checks run at publishing.</summary>
@@ -924,6 +999,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     /// <summary>Publishes the draft after the publish checks (M3); renames become variable mappings.</summary>
     /// <param name="id">The survey.</param>
     /// <param name="settings">Instance settings, for the link.</param>
+    /// <param name="operations">Publishing, shared with the Public API (AWK-125).</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The version number and links; 409 with the findings that block it.</returns>
     [HttpPost("{id:guid}/publish")]
@@ -932,9 +1008,10 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [RefusedWhenArchived]
-    public async Task<IActionResult> Publish(Guid id, [FromServices] IInstanceSettingsRepository settings, CancellationToken cancellationToken)
+    public async Task<IActionResult> Publish(Guid id, [FromServices] IInstanceSettingsRepository settings, [FromServices] SurveyOperations operations, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(operations);
 
         if (await RefusedAsync(cancellationToken) is { } refused)
         {
@@ -948,51 +1025,14 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             return NotFound();
         }
 
-        // A template is used, never published (W32).
-        if (await context.SurveyTemplates.AnyAsync(template => template.SurveyId == id, cancellationToken))
+        var outcome = await operations.PublishAsync(survey, Actor, cancellationToken);
+
+        if (outcome.Refusal is { } refusal)
         {
-            return Conflict(new PublishProblem("template-not-publishable", [], System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
+            return Conflict(new PublishProblem(refusal, outcome.Issues, System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
         }
 
-        var draft = await DraftOfAsync(id, cancellationToken);
-        var definition = draft.ReadDefinition();
-        var previous = (await PublishedOfAsync(survey, cancellationToken))?.ReadDefinition();
-        var issues = DefinitionChecks.Check(definition, previous);
-
-        if (issues.Any(issue => issue.Severity == IssueSeverity.Error))
-        {
-            return Conflict(new PublishProblem(
-                "publish-checks-failed",
-                [.. issues.Select(issue => new PublishIssue(issue.Code, Lower(issue.Severity), issue.Path, issue.Language))],
-                System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
-        }
-
-        var now = time.GetUtcNow();
-        var tenantId = survey.TenantId;
-
-        if (previous is not null)
-        {
-            context.VariableMappings.AddRange(DefinitionChecks.VariableRenames(previous, definition)
-                .Select(rename => new VariableMapping(Guid.CreateVersion7(now), tenantId, survey.Id, rename.From, rename.To, draft.Number)));
-        }
-
-        var next = survey.Publish(draft, Guid.CreateVersion7(now), User.UserId()!.Value, now);
-        var index = SurveyIndex.Build(draft, () => Guid.CreateVersion7(now));
-        context.SurveyPages.AddRange(index.Pages);
-        context.SurveyQuestions.AddRange(index.Questions);
-        context.SurveyOptions.AddRange(index.Options);
-
-        // The draft must be published (and stored) before the next draft exists: one draft per survey.
-        // The published version keeps its draft's approvals; the entry says whether there was one (AWK-28, W16 E).
-        var fingerprint = SurveyApproval.FingerprintOf(draft.Definition);
-        var approved = await context.SurveyApprovals.AnyAsync(approval => approval.SurveyId == survey.Id && approval.Fingerprint == fingerprint, cancellationToken);
-        await AuditAsync(survey, "survey.published", cancellationToken, JsonSerializer.Serialize(new { version = draft.Number, fingerprint, approved }));
-        await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, survey.TenantId, "survey.published", new { surveyId = survey.Id, version = draft.Number }, now, cancellationToken, survey.Id);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        context.SurveyVersions.Add(next);
-        await context.SaveChangesAsync(cancellationToken);
-
-        return Ok(new PublishedSurveyResponse(draft.Number, await SurveyLinks.OfAsync(context, settings, Request, survey, cancellationToken)));
+        return Ok(new PublishedSurveyResponse(outcome.Version!.Value, await SurveyLinks.OfAsync(context, settings, Request, survey, cancellationToken)));
     }
 
     private static string Lower<TEnum>(TEnum value)
@@ -1016,6 +1056,151 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         StatusCode(StatusCodes.Status409Conflict, new PublishProblem("organisation-not-chosen", [], System.Diagnostics.Activity.Current?.TraceId.ToHexString()));
 
     /// <summary>Null when the user may change surveys in the current organisation; otherwise the answer to give.</summary>
+    /// <summary>
+    /// New survey → From a file, step 1 (AWK-123, W67 B): what a LimeSurvey or Qualtrics export holds and what would
+    /// change. Nothing is stored.
+    /// </summary>
+    /// <param name="file">The export, at most 10 MB.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>What was found; 400 at the file (file-too-large, not-a-survey-export, file-damaged, too-old, no-questions); 403 for viewers and analysts.</returns>
+    [HttpPost("import/check")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<SurveyImportPreview>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> CheckImport(IFormFile file, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var (import, problem) = await ReadImportAsync(file, cancellationToken);
+
+        return problem ?? Ok(new SurveyImportPreview(
+            SourceName(import!.Source),
+            import.SourceVersion,
+            import.Title,
+            import.Definition.Languages,
+            import.Definition.Pages.Count,
+            import.Questions,
+            import.Taken,
+            import.Simplified,
+            import.LeftOut,
+            Lines(import)));
+    }
+
+    /// <summary>
+    /// New survey → From a file, step 2 (AWK-123, W67 B): makes the draft from the export and keeps the report as the
+    /// note the designer shows until someone closes it. Nothing is published.
+    /// </summary>
+    /// <param name="file">The export, at most 10 MB.</param>
+    /// <param name="title">The internal title; the file's title when empty.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>201 with the id; 400 at the file as for the check; 403 for viewers and analysts.</returns>
+    [HttpPost("import")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<CreatedSurveyResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Import(IFormFile file, [FromForm] string? title, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        var (import, problem) = await ReadImportAsync(file, cancellationToken);
+
+        if (problem is not null)
+        {
+            return problem;
+        }
+
+        var now = time.GetUtcNow();
+        var fileName = Path.GetFileName(file.FileName ?? "");
+        fileName = fileName.Length > 200 ? fileName[..200] : fileName;
+        var name = (title ?? "").Trim() is { Length: > 0 } given ? given : import!.Title is { Length: > 0 } fromFile ? fromFile : Path.GetFileNameWithoutExtension(fileName);
+        name = name.Length > 200 ? name[..200] : name;
+        var definition = import!.Definition;
+        var (survey, draft) = Survey.Create(Guid.CreateVersion7(now), User.TenantId()!.Value, name, definition.Languages, definition.DefaultLanguage, User.UserId()!.Value, now);
+
+        draft.ReplaceDefinition(definition, now);
+        survey.DraftSaved(definition, now);
+        survey.Imported(JsonSerializer.Serialize(new SurveyImportNote(SourceName(import.Source), import.SourceVersion, fileName, Lines(import)), JsonSerializerOptions.Web));
+
+        context.Surveys.Add(survey);
+        context.SurveyVersions.Add(draft);
+        await AuditAsync(survey, "survey.imported", cancellationToken, JsonSerializer.Serialize(new
+        {
+            fileName,
+            source = SourceName(import.Source),
+            version = import.SourceVersion,
+            questions = import.Questions,
+            taken = import.Taken,
+            simplified = import.Simplified,
+            leftOut = import.LeftOut,
+        }));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Created($"/api/app/surveys/{survey.Id}/draft", new CreatedSurveyResponse(survey.Id));
+    }
+
+    /// <summary>Closes the note from importing (W67 C, "Done, close"): it is not shown again, for anyone.</summary>
+    /// <param name="id">The survey.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 403 for viewers and analysts; 404 when not found.</returns>
+    [HttpDelete("{id:guid}/import-note")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CloseImportNote(Guid id, CancellationToken cancellationToken)
+    {
+        if (await RefusedAsync(cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
+        if (await FindAsync(id, cancellationToken) is not { } survey)
+        {
+            return NotFound();
+        }
+
+        if (survey.CloseImportNote(time.GetUtcNow()))
+        {
+            await AuditAsync(survey, "survey.import-note-closed", cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return NoContent();
+    }
+
+    private static string SourceName(ImportSource source) => source == ImportSource.LimeSurvey ? "limesurvey" : "qualtrics";
+
+    private static List<SurveyImportLine> Lines(SurveyImport import) =>
+        [.. import.Lines.Select(line => new SurveyImportLine(line.Question, line.Kind == ImportLineKind.Simplified ? "simplified" : "left-out", line.Code, line.Detail))];
+
+    private async Task<(SurveyImport? Import, IActionResult? Problem)> ReadImportAsync(IFormFile file, CancellationToken cancellationToken)
+    {
+        IActionResult Refuse(string code) => ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["file"] = [code] }));
+
+        if (file.Length > SurveyImporter.MaxBytes)
+        {
+            return (null, Refuse("file-too-large"));
+        }
+
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+        var result = SurveyImporter.Read(buffer, () => Guid.NewGuid().ToString());
+
+        return result.Import is null ? (null, Refuse(result.Error ?? "not-a-survey-export")) : (result.Import, null);
+    }
+
     private async Task<IActionResult?> RefusedAsync(CancellationToken cancellationToken)
     {
         var tenantId = User.TenantId();
@@ -1082,14 +1267,13 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         var diff = change(survey);
         await AuditAsync(survey, action, cancellationToken, diff);
 
-        if (action == "survey.closed")
-        {
-            await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, survey.TenantId, "survey.closed", new { surveyId = survey.Id }, time.GetUtcNow(), cancellationToken, survey.Id);
-        }
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return NoContent();
     }
+
+    /// <summary>The signed-in person, as the actor of a shared survey operation.</summary>
+    private SurveyActor Actor => new(AuditActorKind.User, User.UserId().ToString()!, User.UserId()!.Value);
 
     private Task AuditAsync(Survey survey, string action, CancellationToken cancellationToken, string? diff = null) =>
         audit.WriteAsync(
@@ -1129,7 +1313,12 @@ public sealed record RenameSurveyRequest(string? Title);
 /// <param name="PublishedBy">Who published it last, by name; null when not known (AWK-93).</param>
 /// <param name="Closed">The last time it was closed by hand, and by whom (AWK-93).</param>
 /// <param name="Archived">The last time it was archived, and by whom (AWK-93).</param>
-public sealed record SurveySummaryResponse(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, int Responses, int Participants, DateTimeOffset? ClosesAt, string TimeZone, bool OneResponsePerPerson, string? TemplateId = null, DateTimeOffset? PublishedAt = null, string? PublishedBy = null, SurveyChange? Closed = null, SurveyChange? Archived = null);
+/// <param name="Anonymous">Whether responses are anonymous (W65, AWK-113).</param>
+public sealed record SurveySummaryResponse(Guid Id, string Title, string Status, int? PublishedVersion, bool HasChanges, IReadOnlyList<string> Languages, int Responses, int Participants, DateTimeOffset? ClosesAt, string TimeZone, bool OneResponsePerPerson, string? TemplateId = null, DateTimeOffset? PublishedAt = null, string? PublishedBy = null, SurveyChange? Closed = null, SurveyChange? Archived = null, bool Anonymous = false);
+
+/// <summary>Anonymous responses on or off (W65, AWK-113).</summary>
+/// <param name="On">On or off.</param>
+public sealed record SetAnonymousRequest(bool On);
 
 /// <summary>A change of a survey's state from its audit log (AWK-93).</summary>
 /// <param name="At">When (UTC).</param>
@@ -1172,7 +1361,35 @@ public sealed record SurveyListItem(Guid Id, string Title, string Status, int? P
 /// <param name="Definition">The draft definition.</param>
 /// <param name="Published">The last published definition, if any.</param>
 /// <param name="ThemeId">The survey's theme; null for the organisation's default (AWK-17).</param>
-public sealed record SurveyDraftResponse(Guid SurveyId, string Title, int VersionNumber, JsonElement Definition, JsonElement? Published, Guid? ThemeId);
+/// <param name="ImportNote">What the import from another tool said (AWK-123), until someone closes it.</param>
+public sealed record SurveyDraftResponse(Guid SurveyId, string Title, int VersionNumber, JsonElement Definition, JsonElement? Published, Guid? ThemeId, SurveyImportNote? ImportNote = null);
+
+/// <summary>What a survey file holds and what changes when it is imported (AWK-123, W67 B).</summary>
+/// <param name="Source">limesurvey or qualtrics.</param>
+/// <param name="Version">The tool's major version when the file says it ("6"), else empty.</param>
+/// <param name="Title">The survey's title in the file.</param>
+/// <param name="Languages">Its languages, the default first.</param>
+/// <param name="Pages">Pages it becomes.</param>
+/// <param name="Questions">Questions in the file.</param>
+/// <param name="Taken">Questions taken over as they were.</param>
+/// <param name="Simplified">Questions taken over simplified.</param>
+/// <param name="LeftOut">Questions left out.</param>
+/// <param name="Lines">One line per thing simplified or left out.</param>
+public sealed record SurveyImportPreview(string Source, string Version, string Title, IReadOnlyList<string> Languages, int Pages, int Questions, int Taken, int Simplified, int LeftOut, IReadOnlyList<SurveyImportLine> Lines);
+
+/// <summary>One line of the import report; the app writes the sentence from the code.</summary>
+/// <param name="Question">The question's variable; null for the survey as a whole.</param>
+/// <param name="Kind">simplified or left-out.</param>
+/// <param name="Code">What happened, e.g. dual-scale-first-scale.</param>
+/// <param name="Detail">The name in the file when the sentence needs it, e.g. the original code or type.</param>
+public sealed record SurveyImportLine(string? Question, string Kind, string Code, string? Detail);
+
+/// <summary>The note a survey keeps from its import until someone closes it (W67 C).</summary>
+/// <param name="Source">limesurvey or qualtrics.</param>
+/// <param name="Version">The tool's major version, or empty.</param>
+/// <param name="FileName">The file it came from.</param>
+/// <param name="Lines">What was simplified or left out.</param>
+public sealed record SurveyImportNote(string Source, string Version, string FileName, IReadOnlyList<SurveyImportLine> Lines);
 
 /// <summary>A draft to save.</summary>
 /// <param name="Definition">The definition (packages/schema format).</param>

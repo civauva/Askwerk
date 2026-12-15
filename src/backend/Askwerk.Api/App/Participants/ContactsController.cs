@@ -104,7 +104,7 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
                 row.UnsubscribedAt,
                 row.Bounced,
                 Surveys = context.Participants.Count(participant => participant.ContactId == row.contact.Id),
-                Answered = context.Participants.Count(participant => participant.ContactId == row.contact.Id && context.Responses.Any(response => response.ParticipantId == participant.Id && response.Status == ResponseStatus.Complete)),
+                Answered = context.Participants.Count(participant => participant.ContactId == row.contact.Id && (participant.Answered || context.Responses.Any(response => response.ParticipantId == participant.Id && response.Status == ResponseStatus.Complete))),
                 LastInvited = context.Participants.Where(participant => participant.ContactId == row.contact.Id).Max(participant => (DateTimeOffset?)participant.CreatedAt),
             })
             .ToListAsync(cancellationToken);
@@ -463,7 +463,7 @@ public sealed class ContactsController(AskwerkDbContext context, IAuditWriter au
             ModelState.AddModelError("email", "email-taken");
         }
 
-        if (details.ExternalId is { } externalId && await context.Contacts.AnyAsync(row => row.ExternalId == externalId && row.Id != self, cancellationToken))
+        if (details.ExternalId is { } externalId && await context.Contacts.AnyAsync(row => row.ExternalId == externalId && row.CustomerId == details.CustomerId && row.Id != self, cancellationToken))
         {
             ModelState.AddModelError("externalId", "external-id-taken");
         }

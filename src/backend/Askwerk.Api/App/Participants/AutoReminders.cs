@@ -56,7 +56,7 @@ public static class AutoReminders
     {
         var people = await context.Participants
             .Where(row => row.SurveyId == survey.Id && row.SentAt != null && row.BouncedAt == null && !row.RemindersOff && row.Reminders < survey.ReminderMax)
-            .Where(row => !context.Responses.Any(response => response.ParticipantId == row.Id && response.Status == ResponseStatus.Complete))
+            .Where(row => !row.Answered && !context.Responses.Any(response => response.ParticipantId == row.Id && response.Status == ResponseStatus.Complete))
             .Where(row => !context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.Email))
             .Select(row => new { row.Id, Last = row.RemindedAt ?? row.SentAt!.Value })
             .ToListAsync(cancellationToken);

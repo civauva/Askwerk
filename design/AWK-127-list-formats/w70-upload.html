@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W70 Fetch people: upload a list, in the browser or by API</title>
+<link rel="stylesheet" href="../sketch.css">
+<style>
+body { width: 1380px; }
+.seg { display: inline-flex; border: 1px solid #999; border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.seg span { padding: 3px 10px; font-size: 12px; border-right: 1px solid #ccc; background: #fff; }
+.seg span:last-child { border-right: 0; }
+.seg span.on { background: #555; color: #fff; }
+.sel { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 140px; font-size: 12px; }
+.sel::after { content: " ▾"; float: right; color: #666; }
+.in { display: inline-block; border: 1px solid #999; border-radius: 3px; background: #fff; padding: 3px 8px; min-width: 130px; font-size: 12px; }
+.group { border-top: 1px solid #ddd; padding: 10px 0 8px; }
+.hint { color: #666; font-size: 11.5px; margin: 2px 0 4px; }
+.new { outline: 2px dashed #555; outline-offset: 4px; border-radius: 3px; }
+.btn.small { font-size: 12px; padding: 2px 8px; }
+.act { display: grid; grid-template-columns: 130px 70px 1fr; gap: 4px 10px; font-size: 12px; }
+.act .h { font: 600 10.5px/1.3 "Segoe UI"; text-transform: uppercase; color: #666; }
+.ok { color: #2a7a2a; } .warn { color: #a66a00; }
+code.box { display: block; background: #f3f3f3; border: 1px solid #ddd; padding: 6px 8px; font-size: 11.5px; margin: 4px 0; }
+</style>
+</head>
+<body>
+<h1>W70 · Fetch people: upload a list in the browser, or send it by API (AWK-127)</h1>
+<p class="lead">A Fetch people delivery takes lists three ways, all read with its <b>Columns</b> (W69) and invited the same way: fetched from its SFTP folder, <b>uploaded in the browser</b>, or <b>sent by the lead system's API</b>. A delivery can be <b>Upload only</b>: no server, nothing planned. The dashed parts are new.</p>
+
+<div class="grid2" style="grid-template-columns: 660px 1fr">
+  <div class="box">
+    <h2>A · New file delivery · Fetch people</h2>
+    <div class="group" style="border-top:0">
+      <div class="label">What</div>
+      <span class="seg"><span>Answers</span><span>Personal links</span><span class="on">Fetch people</span></span>
+      <div style="margin-top:8px"><span class="label">Survey</span><br><span class="sel" style="min-width:260px">Customer survey 2027</span></div>
+    </div>
+    <div class="group"><div class="label">Columns</div><p class="hint">As in W69: Show the columns of a sample file… · kdnr → Customer number <i>set</i> · briefanrede → Field · letter_salutation <i>set</i></p></div>
+    <div class="group new">
+      <div class="label">Lists come from</div>
+      <span class="seg"><span>An SFTP folder</span><span class="on">Upload only</span></span>
+      <p class="hint">Upload only: you upload each list here, or your system sends it by API. No server, nothing runs on its own, so <b>When</b> is not shown.</p>
+    </div>
+    <div class="group">
+      <div class="label">Name</div><span class="in" style="min-width:300px">Fetch people · Customer survey 2027</span>
+    </div>
+    <div><span class="btn primary">Save</span> <span class="btn">Cancel</span></div>
+  </div>
+
+  <div class="box">
+    <h2>B · The delivery opened</h2>
+    <p style="margin:0 0 4px"><b>Lists from the CRM</b> · Fetch people · Customer survey 2027 · Upload only</p>
+    <p class="muted" style="margin:0 0 8px">Last: 14 Dec 2026, 17:40 · <span class="ok">● ok</span> · Uploaded people-2027-01.csv: 2 people from 1 list.</p>
+    <div class="new" style="padding:6px 0">
+      <span class="btn primary small">Upload a list…</span> <span class="hint">CSV or Excel, at most 10 MB, read with the columns above.</span>
+      <p class="ok" style="margin:6px 0 0">people-2027-01.csv: 2 people from 1 list.</p>
+    </div>
+    <p style="margin:10px 0 6px"><span class="btn small">Edit</span> <span class="btn small">Pause</span> <span class="btn small">Delete</span> <span class="muted">(Test and Run now only for an SFTP folder)</span></p>
+
+    <div class="group new">
+      <div class="label">By API</div>
+      <p class="hint">Your system sends each list here (scope participants:write). <a href="#">How</a></p>
+      <code class="box">POST https://surveys.example.org/api/v1/file-deliveries/0193a7c2-…-5e/lists</code>
+      <span class="btn small">Copy address</span>
+    </div>
+
+    <div class="group">
+      <div class="label">Activity</div>
+      <div class="act">
+        <span class="h">When</span><span class="h">Status</span><span class="h">What happened</span>
+        <span>14 Dec, 17:40</span><span class="ok">ok</span><span>Uploaded people-2027-01.csv: 2 people from 1 list.</span>
+        <span>14 Dec, 09:12</span><span class="warn">warning</span><span>Uploaded people-2027-00.csv: 41 people from 1 list. 1 line not read (no name).</span>
+      </div>
+      <p class="hint">Uploads by API show the same way; the audit log names the key.</p>
+    </div>
+  </div>
+</div>
+
+<div class="box" style="margin-top:18px">
+  <h2>German texts</h2>
+  <p class="muted" style="margin:0">Listen kommen aus · einem SFTP-Ordner | Nur hochladen · Nur hochladen: Sie laden jede Liste hier hoch, oder Ihr System schickt sie per API. Kein Server, nichts läuft von selbst. · Liste hochladen… · CSV oder Excel, höchstens 10 MB, gelesen mit den Spalten oben. · Per API · Ihr System schickt jede Liste hierher (Berechtigung participants:write). · Adresse kopieren · Hochgeladen people-2027-01.csv: 2 Personen aus 1 Liste.</p>
+</div>
+
+<div class="notes">
+  <p class="open">Open for Dražan</p>
+  <p>1. An SFTP delivery shows <b>Upload a list…</b> and <b>By API</b> too (one place for every list), or only Upload only deliveries?</p>
+</div>
+</body>
+</html>
