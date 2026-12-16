@@ -23,7 +23,7 @@ import { ApiKeysPage } from "./apiKeys/ApiKeysPage";
 import { DevelopersPage } from "./developers/DevelopersPage";
 import { DropInPage } from "./developers/DropInPage";
 import { DomainsPage } from "./domains/DomainsPage";
-import { readHostLook } from "@askwerk/ui";
+import { readHostLook, copyText } from "@askwerk/ui";
 import { EmbeddedApp } from "./embed/EmbeddedApp";
 import { LookPage } from "./look/LookPage";
 import { MembersPage } from "./members/MembersPage";
@@ -303,7 +303,7 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
   }
 
   if (path === "/developers/drop-in") {
-    return shell(<DropInPage domains={domains} locale={locale} onNavigate={onNavigate} writeClipboard={(text) => navigator.clipboard.writeText(text)} />);
+    return shell(<DropInPage domains={domains} locale={locale} onNavigate={onNavigate} writeClipboard={copyText} />);
   }
 
   if (path === "/developers" || path.startsWith("/developers?")) {
@@ -351,13 +351,13 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
         initialTab={(["files", "bridges"] as const).find((tab) => tab === new URLSearchParams(location.search).get("tab")) ?? "systems"}
         locale={locale}
         onNavigate={onNavigate}
-        writeClipboard={(text) => navigator.clipboard.writeText(text)}
+        writeClipboard={copyText}
       />,
     );
   }
 
   if (path === "/connections/new") {
-    return shell(<ConnectPage client={connections} surveys={surveys} locale={locale} onNavigate={onNavigate} writeClipboard={(text) => navigator.clipboard.writeText(text)} />);
+    return shell(<ConnectPage client={connections} surveys={surveys} locale={locale} onNavigate={onNavigate} writeClipboard={copyText} />);
   }
 
   if (path === "/members") {

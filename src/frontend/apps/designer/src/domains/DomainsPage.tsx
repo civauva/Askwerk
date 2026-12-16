@@ -3,7 +3,7 @@ import "../designer/designer.css";
 import "./domains.css";
 import { ApiError, type DomainItem, type DomainList, type DomainsClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { RadioGroup, Skeleton } from "@askwerk/ui";
+import { RadioGroup, Skeleton, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { domainsMessages, type DomainsMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
@@ -30,7 +30,7 @@ const addErrors: Record<string, DomainsMessageKey> = {
  * Organisation → Domains (AWK-7, W12 A), one screen: the system address, the organisation's own domains with their
  * DNS records to copy and their state, one primary, and a field to add another.
  */
-export function DomainsPage({ client, locale, writeClipboard = (text) => navigator.clipboard.writeText(text), now = () => new Date() }: DomainsPageProps) {
+export function DomainsPage({ client, locale, writeClipboard = copyText, now = () => new Date() }: DomainsPageProps) {
   const t: T = useMemo(() => createTranslator(domainsMessages, locale), [locale]);
   const { fail } = useFailure();
   const [list, setList] = useState<DomainList | null | { failed: unknown }>(null);

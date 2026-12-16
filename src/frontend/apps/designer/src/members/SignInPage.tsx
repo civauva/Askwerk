@@ -3,7 +3,7 @@ import "../designer/designer.css";
 import "./members.css";
 import { ApiError, type DirectoryTest, type MappedRole, type SignInSettings, type SignInSettingsChange, type SignInSettingsClient } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, Field, RadioGroup, Switch } from "@askwerk/ui";
+import { ComboBox, Field, RadioGroup, Switch, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { signInMessages, type SignInMessageKey } from "./signInMessages";
 import { PageBar } from "../shell/PageBar";
@@ -19,7 +19,7 @@ const notLetIn = "none";
  * Organisation → Sign-in (AWK-12, W22): owners connect their product's sign-in. Off by default, so the page shows
  * Askwerk accounts and two switches; each switch unfolds only what it needs.
  */
-export function SignInPage({ client, locale, writeClipboard = (text) => navigator.clipboard.writeText(text), origin = location.origin }: { client: SignInSettingsClient; locale: Locale; writeClipboard?: (text: string) => Promise<void>; origin?: string }) {
+export function SignInPage({ client, locale, writeClipboard = copyText, origin = location.origin }: { client: SignInSettingsClient; locale: Locale; writeClipboard?: (text: string) => Promise<void>; origin?: string }) {
   const t: T = useMemo(() => createTranslator(signInMessages, locale), [locale]);
   const [saved, setSaved] = useState<SignInSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);

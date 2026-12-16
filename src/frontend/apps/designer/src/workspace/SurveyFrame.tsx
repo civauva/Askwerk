@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { copyText } from "@askwerk/ui";
 import type { ContactsClient, ParticipantsClient, SurveysClient, SurveySummary } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -156,7 +157,7 @@ type ShareProps = WorkspaceNavigation & {
 };
 
 /** The Share tab (W17 C): the published survey's link, QR code, embed code, PDF and invitations. */
-export function SharePage({ participants, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), saveFile, embedSites, ...navigation }: ShareProps) {
+export function SharePage({ participants, preview, writeClipboard = copyText, saveFile, embedSites, ...navigation }: ShareProps) {
   const { surveys, surveyId, locale } = navigation;
   const designerText = useMemo(() => createTranslator(designerMessages, locale), [locale]);
   const [links, setLinks] = useState<Awaited<ReturnType<WorkspaceSurveys["links"]>> | null>(null);

@@ -4,7 +4,9 @@
 *English: [README.md](README.md)*
 
 Dieselben Texte stehen in der App: **Hilfe** rechts oben auf jeder Seite (oder **F1**) sagt, wo Sie sind, was Sie dort
-tun können, und beantwortet Fragen aus dieser Anleitung.
+tun können, und beantwortet Fragen aus dieser Anleitung. Steht etwas, das Sie tun können, noch nicht auf der Seite, sagt
+die Hilfe, was es braucht (zum Beispiel *Zuerst veröffentlichen* oder *Nur Eigentümer:innen*), und zeigt die Schritte
+dorthin, jeden mit **Zeig es mir** oder **Dorthin**.
 
 ## Umfragen
 

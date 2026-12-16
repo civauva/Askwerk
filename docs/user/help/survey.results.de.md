@@ -6,14 +6,36 @@ Was die Befragten geantwortet haben: eine Zusammenfassung je Frage, jede einzeln
 ## Was Sie hier tun können
 
 - [Ergebnisse filtern](#results-filters): **Status**, **Zeitraum** und, bei mehreren Versionen, **Version** grenzen ein, was gezählt wird.
+  - Braucht: Zuerst veröffentlichen
+  - Warum: Die Umfrage ist noch ein Entwurf.
+  - [Wählen Sie **Veröffentlichen** bei Fragen](page:survey.questions#publish)
 - [Zu einer Frage springen](#results-outline): Die Liste der Fragen neben den Karten führt zur Karte jeder Frage.
+  - Braucht: Zuerst Antworten
+  - Warum: Erscheint in der Übersicht, sobald es Antworten gibt.
+  - [Teilen Sie die Umfrage](page:survey.share#share-copy)
+  - Wählen Sie **Übersicht** über den Ergebnissen.
 - [Einzelne Antworten lesen](#results-head): Wählen Sie **Antworten** neben **Übersicht** und klicken Sie auf eine Zeile.
+  - Braucht: Zuerst veröffentlichen
+  - Warum: Die Umfrage ist noch ein Entwurf.
+  - [Wählen Sie **Veröffentlichen** bei Fragen](page:survey.questions#publish)
 - [Antworten exportieren](#results-export): **Exportieren** speichert sie als Excel, CSV, SPSS, Stata oder Askwerk JSON, so wie gefiltert.
+  - Braucht: Zuerst Antworten
+  - Warum: Die Umfrage ist noch nicht veröffentlicht oder hat noch keine Antworten.
+  - [Wählen Sie **Veröffentlichen** bei Fragen](page:survey.questions#publish)
+  - [Teilen Sie den Link](page:survey.share#share-copy)
+  - Warten Sie auf die erste Antwort.
 
 ## Teile dieser Seite
 
 - [Bisherige Antworten](#results-total): Wie viele Antworten eingegangen sind, wie viele vollständig oder begonnen sind, und die mittlere Dauer.
+  - Braucht: Zuerst veröffentlichen
+  - Warum: Die Umfrage ist noch ein Entwurf.
+  - [Wählen Sie **Veröffentlichen** bei Fragen](page:survey.questions#publish)
 - [Fragekarten](#results-cards): Eine Karte je Frage mit ihren Antworten als Balken, Kennzahlen oder Texte.
+  - Braucht: Zuerst Antworten
+  - Warum: Erscheint in der Übersicht, sobald es Antworten gibt.
+  - [Teilen Sie die Umfrage](page:survey.share#share-copy)
+  - Wählen Sie **Übersicht** über den Ergebnissen.
 
 ## Häufige Fragen
 

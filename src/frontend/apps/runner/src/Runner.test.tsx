@@ -2,7 +2,7 @@
 import { themePresets, type SurveyDefinition, type ThemeTokens } from "@askwerk/schema";
 import { expectNoAxeViolations } from "@askwerk/ui/testing";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Runner } from "./Runner";
 import { ApiError } from "@askwerk/app-client";
 import { FakeRunClient, fieldErrors, sampleDefinition, traceId } from "./testing";
@@ -307,6 +307,18 @@ describe("Preview (AWK-22, W9 B and C)", () => {
     await startSurvey("Umfrage starten");
     await screen.findByText("Seite 1 von 2 · Ihr Besuch");
     expect(screen.getByRole("note").textContent).toBe("Vorschau · Antworten werden nicht gespeichert");
+  });
+
+  it("names the person when a member tests their link, says nothing is saved, and closes the tab (AWK-130)", async () => {
+    const client = new FakeRunClient();
+    client.survey = { ...client.survey!, testAs: "Silvia Maier" };
+    const close = vi.spyOn(window, "close").mockImplementation(() => undefined);
+    render(<Runner client={client} surveyId="s1" initialLocale="en" reducedMotion test />);
+
+    await waitFor(() => expect(screen.getByRole("note").textContent).toBe("Test as Silvia Maier · answers are not saved and the link stays unopened · Close"));
+    fireEvent.click(within(screen.getByRole("note")).getByRole("button", { name: "Close" }));
+    expect(close).toHaveBeenCalled();
+    close.mockRestore();
   });
 
   it("shows no banner to respondents", async () => {

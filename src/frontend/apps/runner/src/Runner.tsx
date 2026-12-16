@@ -23,6 +23,8 @@ type RunnerProps = {
   reducedMotion?: boolean;
   /** The editor's preview of the draft (AWK-22, W9): a banner on every screen says that nothing is saved. */
   preview?: boolean;
+  /** A member tests a person's link (AWK-130, W73): the banner names the person and says that nothing is saved. */
+  test?: boolean;
   /** The preview inside the designer's panel (W26): takes the look being edited and goes where it shows. */
   liveLook?: boolean;
   /** An answer clicked in the invitation email (AWK-17 step 6): the survey opens with it chosen, past the welcome page. */
@@ -36,8 +38,8 @@ type RunnerProps = {
 /** Whether the editor's Play runs an effect (W58): the reduced-motion rules then step aside. */
 const Playing = createContext(false);
 
-/** Whether this is the preview; every Frame then shows the banner. */
-const PreviewMode = createContext(false);
+/** Whether this is the preview, or a test of a person's link with their name; every Frame then shows the banner. */
+const PreviewMode = createContext<boolean | { testAs: string }>(false);
 
 /** The survey's look (AWK-17); null until the survey is loaded, and for the Werkstatt look. */
 const LookContext = createContext<Look | null>(null);
@@ -70,15 +72,22 @@ const isQuestion = (question: Question) => question.type !== "text-block" && que
 const mustAgree = (survey: SurveyDefinition) => privacyNoticeOf(survey)?.privacy?.mode === "required";
 
 /** The runner (AWK-6, W8 rev. 2, M4): welcome, the classic or one-at-a-time layout, errors, the end and other screens. */
-export function Runner({ preview = false, ...props }: RunnerProps) {
+export function Runner({ preview = false, test = false, ...props }: RunnerProps) {
+  const [testAs, setTestAs] = useState("");
+
   return (
-    <PreviewMode.Provider value={preview}>
-      <RunnerScreens {...props} />
+    <PreviewMode.Provider value={test ? { testAs } : preview}>
+      <RunnerScreens {...props} {...(test && { onTestAs: setTestAs })} />
     </PreviewMode.Provider>
   );
 }
 
-function RunnerScreens(props: Omit<RunnerProps, "preview">) {
+type ScreensProps = Omit<RunnerProps, "preview" | "test"> & {
+  /** The person a test opening is for (AWK-130), once the survey is loaded. */
+  onTestAs?: (name: string) => void;
+};
+
+function RunnerScreens(props: ScreensProps) {
   const [look, setLook] = useState<Look | null>(null);
   const [savedHost, setSavedHost] = useState<HostLook | null>(null);
   const { client, surveyId } = props;
@@ -146,7 +155,7 @@ function RunnerScreens(props: Omit<RunnerProps, "preview">) {
   );
 }
 
-function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLook, personal = false, play, onTheme }: Omit<RunnerProps, "preview"> & { onTheme: (theme: ThemeTokens | undefined, own?: SurveyDefinition["headerImage"], host?: HostLook | null) => void }) {
+function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLook, personal = false, play, onTheme, onTestAs }: ScreensProps & { onTheme: (theme: ThemeTokens | undefined, own?: SurveyDefinition["headerImage"], host?: HostLook | null) => void }) {
   const preview = liveLook === true;
   // The survey as opened: its definition, organisation and collecting settings (W24: whether a browser that finished may answer
   // again, the time zone dates are shown in; W65: anonymous). One state, to keep the runner within its budget.
@@ -198,6 +207,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
       }
 
       const survey = opened.survey.definition;
+      onTestAs?.(opened.testAs ?? "");
       await welcomeStylesFor(survey, opened.survey.theme as ThemeTokens | undefined, preview);
       onTheme(opened.survey.theme as ThemeTokens | undefined, survey.headerImage, hostLookOf(opened.hostLook));
 
@@ -1105,7 +1115,7 @@ function Frame({
   children,
 }: {
   organisation: string;
-  t: (key: "language" | "previewBanner" | "savedNote") => string;
+  t: (key: "language" | "previewBanner" | "savedNote" | "testAs" | "testBanner" | "testClose") => string;
   languageSwitch?: ReactNode;
   wide?: boolean;
   /** Question pages: the survey's title and where the respondent is, shown over the picture when the look says so (W28). */
@@ -1134,9 +1144,20 @@ function Frame({
   return (
     <div className={`run${wide ? " run--one" : ""}`} style={{ ...(dark ? { ...look.style, ...look.dark!.style } : look?.style), ...host, ...speed }} {...look?.data} data-mode={dark ? "dark" : undefined} data-screen={screen} {...effectAttributes(motion, playing)}>
       <header className="run-top">
-        {preview && (
+        {preview === true && (
           <p role="note" className="run-preview">
             {t("previewBanner")}
+          </p>
+        )}
+        {typeof preview === "object" && (
+          <p role="note" className="run-preview run-preview--test">
+            <b>
+              {t("testAs")} {preview.testAs}
+            </b>
+            <span> · {t("testBanner")} · </span>
+            <button type="button" onClick={() => window.close()}>
+              {t("testClose")}
+            </button>
           </p>
         )}
         <div className="run-head">

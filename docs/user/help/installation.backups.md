@@ -10,6 +10,10 @@ Backups of this whole Askwerk: make one now, set a schedule, choose where they g
 - [Choose where backups go](#backups-where): **On this server** or **SFTP server**; **Test connection** checks the SFTP server.
 - [Set a password](#backups-password): **Backup password** encrypts every backup; keep it somewhere other than this server.
 - [Download a backup](#backups-download): **Download** in a backup's row.
+  - Needs: Make a backup first
+  - Why: There is no finished backup yet.
+  - [Choose **Back up now**](#backups-now)
+  - Wait until it says it is done.
 
 ## Parts of this page
 

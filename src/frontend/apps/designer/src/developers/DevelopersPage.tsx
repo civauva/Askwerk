@@ -2,7 +2,7 @@
 import "./developers.css";
 import { type DevelopersClient, type DevelopersInfo, type TrialKey } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ConfirmDialog } from "@askwerk/ui";
+import { ConfirmDialog, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useState } from "react";
 import { guides, withBaseUrl } from "./guides";
 import { Markdown } from "./markdown";
@@ -87,7 +87,7 @@ export type DevelopersPageProps = {
  * The Developers hub (AWK-34, W27): this Askwerk's API address, guides to fit it into other systems, the API reference
  * with Try it, SDKs, samples, and downloads with the address built in. Every member reads it.
  */
-export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, onOpenDropIn, initialGuide = null, fetcher = (input, init) => fetch(input, init), writeClipboard = (text) => navigator.clipboard.writeText(text) }: DevelopersPageProps) {
+export function DevelopersPage({ client, locale, canManageKeys, onOpenApiKeys, onOpenDropIn, initialGuide = null, fetcher = (input, init) => fetch(input, init), writeClipboard = copyText }: DevelopersPageProps) {
   const t: T = useMemo(() => createTranslator(developersMessages, locale), [locale]);
   const [info, setInfo] = useState<DevelopersInfo | null>(null);
   const [operations, setOperations] = useState<Operation[] | null>(null);

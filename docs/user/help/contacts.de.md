@@ -6,11 +6,18 @@ Das Adressbuch Ihrer Organisation. Laden Sie dieselben Personen zu vielen Umfrag
 ## Was Sie hier tun können
 
 - [Kontakt hinzufügen](#add-contact): **+ Kontakt hinzufügen** öffnet ein Formular für **E-Mail**, **Name**, **Sprache**, **Externe Personen-ID**, **Gruppen** und eigene Felder.
+  - Rolle: editor
 - [Liste importieren](#contacts-import): **Importieren** liest eine CSV- oder Excel-Datei oder eine aus Excel eingefügte Tabelle.
+  - Rolle: editor
 - [Kontakt finden](#contacts-search): Tippen Sie in **Kontakte suchen…**; die Liste folgt beim Tippen.
 - [Gruppe anlegen](#new-group): **+ Neue Gruppe** fragt nach einem Namen. Wählen Sie dann Kontakte aus und klicken Sie auf **Zu Gruppe hinzufügen**.
+  - Rolle: editor
+  - Braucht: Gruppennamen abschließen
+  - Warum: Während Sie den Namen einer neuen Gruppe tippen, wartet der Knopf.
+  - Drücken Sie **Enter**, um die Gruppe anzulegen, oder **Esc**, um abzubrechen.
 - [Kontakte herunterladen](#contacts-export): **Exportieren** speichert die Kontakte als CSV-Datei; ist eine Gruppe geöffnet, nur diese Gruppe.
 - [Daten einer Person löschen](#erase-person): Inhaber und Admins nutzen **Person löschen…**, wenn jemand vergessen werden möchte.
+  - Rolle: admin
 
 ## Teile dieser Seite
 

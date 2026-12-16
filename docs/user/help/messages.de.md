@@ -9,7 +9,13 @@ Die E-Mails an Teilnehmende, in jeder Sprache der Umfrage. Sie übernehmen das A
 - [Platzhalter einfügen](#message-placeholders): Klicken Sie auf einen Platzhalter wie `{name}` oder `{link}`; er wird am Ende des Texts eingefügt.
 - [Die andere Sprache schreiben](#message-language): Wechseln Sie die **Sprache**, um den deutschen oder den englischen Text zu schreiben.
 - [In der E-Mail antworten lassen](#message-answer-in-email): **Erste Frage in der E-Mail beantworten** setzt die erste Frage der Umfrage in die Einladung oder Erinnerung.
+  - Braucht: Einladung oder Erinnerung wählen
+  - Warum: Die Dankesnachricht kann keine Antworten enthalten.
+  - [Wählen Sie **Einladung** oder **Erinnerung**](#message-kinds)
 - [Test an sich senden](#message-send-test): **Test an mich senden** schickt die Nachricht an Ihre eigene Adresse.
+  - Braucht: Zuerst eine Umfrage anlegen
+  - Warum: Der Test verwendet eine Ihrer Umfragen.
+  - [Legen Sie eine Umfrage an](page:surveys#new-survey)
 
 ## Teile dieser Seite
 

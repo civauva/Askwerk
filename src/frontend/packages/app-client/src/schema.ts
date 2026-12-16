@@ -2524,6 +2524,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/surveys/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A personal link opened to test it (AWK-130, W73): what the person sees now, the published version (the draft
+         *     before the first publish) with their answers so far, for members of the organisation only. Nothing is stored:
+         *     the link is not marked as opened and no response starts.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The personal link's token. */
+                    t?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["RunSurveyResponse"];
+                        "application/json": components["schemas"]["RunSurveyResponse"];
+                        "text/json": components["schemas"]["RunSurveyResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/surveys/{id}/preview/pages/{pageId}": {
         parameters: {
             query?: never;
@@ -2581,6 +2640,74 @@ export interface paths {
                         "text/plain": components["schemas"]["ProblemDetails"];
                         "application/json": components["schemas"]["ProblemDetails"];
                         "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{id}/test/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Checks one page of what a test opening of a personal link shows (AWK-130), without storing anything. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    id: string;
+                    /** @description The page's id in the published version (the draft before the first publish). */
+                    pageId: string;
+                };
+                cookie?: never;
+            };
+            /** @description Cancels the request. */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavePageRequest"];
+                    "text/json": components["schemas"]["SavePageRequest"];
+                    "application/*+json": components["schemas"]["SavePageRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
                 /** @description Not Found */
@@ -8350,7 +8477,12 @@ export interface paths {
          */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Only count (AWK-130): removed is who has not answered, kept is who has; nothing changes. */
+                    check?: boolean;
+                    /** @description Also remove those who answered (AWK-130): their responses stay, but no longer belong to a person. */
+                    answered?: boolean;
+                };
                 header?: never;
                 path: {
                     /** @description The survey. */
@@ -19657,8 +19789,14 @@ export interface components {
         ParticipantSelection: {
             /** @description The chosen ones. */
             participantIds: null | string[];
-            /** @description Every participant of the survey instead. */
+            /** @description Everyone the list shows instead: with no search, status or field, every participant of the survey. */
             all?: null | boolean;
+            /** @description With All: the list's search (AWK-130). */
+            search?: null | string;
+            /** @description With All: the list's status. */
+            status?: null | string;
+            /** @description With All: the list's field, key:value. */
+            field?: null | string;
         };
         /** @description A customer of the partner. */
         PartnerCustomer: {
@@ -20642,6 +20780,8 @@ export interface components {
             survey: components["schemas"]["RunSurvey"];
             response: null | components["schemas"]["RunResponse"];
             hostLook?: null | components["schemas"]["HostLook"];
+            /** @description A test opening of a personal link (AWK-130): the person's name, for the banner; nothing is stored. */
+            testAs?: null | string;
         };
         /** @description The samples to choose from. */
         SampleListResponse: {
@@ -20727,10 +20867,16 @@ export interface components {
         SaveToContactsRequest: {
             /** @description The chosen ones. */
             participantIds: null | string[];
-            /** @description Every participant instead. */
+            /** @description Everyone the list shows instead. */
             all?: null | boolean;
             /** @description The group they join, if any. */
             group?: null | string;
+            /** @description With All: the list's search (AWK-130). */
+            search?: null | string;
+            /** @description With All: the list's status. */
+            status?: null | string;
+            /** @description With All: the list's field, key:value. */
+            field?: null | string;
         };
         /** @description The version whose What's new the person has seen (W51, AWK-84). */
         SeenVersionRequest: {

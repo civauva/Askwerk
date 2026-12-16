@@ -6,7 +6,7 @@ import { KeyRowTools, type MakeConnection } from "./MakeConnection";
 import { OAuthClientsPanel } from "./OAuthClientsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, DataGrid, dataGridTexts, Dialog as SharedDialog, type DataGridColumn, Tabs } from "@askwerk/ui";
+import { ComboBox, DataGrid, dataGridTexts, Dialog as SharedDialog, type DataGridColumn, Tabs, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { apiKeysMessages, type ApiKeysMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
@@ -41,7 +41,7 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
  * Organisation → API (AWK-25, W14 C and D), one screen: the organisation's keys for the Public API on the shared
  * grid, creating a key in two steps (the secret is shown once), and revoking one.
  */
-export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnection, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), initialTab, onTab }: ApiKeysPageProps) {
+export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnection, writeClipboard = copyText, timeZone, now = () => new Date(), initialTab, onTab }: ApiKeysPageProps) {
   const t: T = useMemo(() => createTranslator(apiKeysMessages, locale), [locale]);
   const { fail } = useFailure();
   const [keys, setKeys] = useState<ApiKeyItem[] | null>(null);

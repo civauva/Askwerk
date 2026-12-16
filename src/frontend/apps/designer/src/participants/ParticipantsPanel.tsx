@@ -2,7 +2,7 @@
 import "./participants.css";
 import { type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, DataGrid, dataGridTexts, Menu, MenuItem, MenuLink, MenuSeparator, type DataGridColumn } from "@askwerk/ui";
+import { ComboBox, DataGrid, dataGridTexts, Dialog, DialogActions, Menu, MenuItem, MenuLink, MenuSeparator, type DataGridColumn, copyText } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContactsPicker } from "./ContactsPicker";
 import { ImportDialog } from "./ImportDialog";
@@ -62,7 +62,7 @@ function who(item: ParticipantItem): string {
   return item.email || item.name || item.externalId || "";
 }
 
-export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false, draft = false, onOpenStatus }: ParticipantsPanelProps) {
+export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = copyText, timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false, draft = false, onOpenStatus }: ParticipantsPanelProps) {
   const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
@@ -77,6 +77,8 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [all, setAll] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // More → Remove everyone… (AWK-130, W73): how many have and have not answered, counted before anything goes.
+  const [clearing, setClearing] = useState<{ unanswered: number; answered: number } | null>(null);
   const [grouping, setGrouping] = useState<string | null>(null);
   const [opened, setOpened] = useState<ParticipantItem | null>(null);
   // After the filter editor closes, the focus goes back to "+ Filter", not to the page (AWK-99).
@@ -114,7 +116,8 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
   const day = (at: string) => dayText(locale, at, timeZone);
   const matching = list?.matching ?? list?.total ?? 0;
   const chosenCount = all ? matching : selected.size;
-  const chosen = (): ParticipantSelection => (all ? { all: true } : { participantIds: [...selected] });
+  // With all, the list's filter goes along: the server acts on exactly the people shown (AWK-130).
+  const chosen = (): ParticipantSelection => (all ? { all: true, ...query } : { participantIds: [...selected] });
   const clearChoice = () => {
     setSelected(new Set());
     setAll(false);
@@ -262,6 +265,23 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           <MenuSeparator />
           <MenuLink href={client.linksUrl(surveyId)}>{t("exportLinks")}</MenuLink>
         </Menu>
+        {!readOnly && total > 0 && (
+          <Menu
+            label={t("more")}
+            trigger={(props) => (
+              <button type="button" className="participants__button" {...props}>
+                {t("more")} ▾
+              </button>
+            )}
+          >
+            <MenuItem
+              onSelect={() => void client.remove(surveyId, { all: true }, { check: true }).then(({ removed, kept }) => setClearing({ unanswered: removed, answered: kept }), failure)}
+              description={t("removeEveryoneHint")}
+            >
+              {t("removeEveryone")}
+            </MenuItem>
+          </Menu>
+        )}
         {!readOnly && (
         <Menu
           label={t("addPeople")}
@@ -271,14 +291,14 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
             </button>
           )}
         >
-          <MenuItem onSelect={() => setAdding("typed")} hint={t("addTypedHint")}>
+          <MenuItem onSelect={() => setAdding("typed")} description={t("addTypedHint")}>
             {t("addTyped")}
           </MenuItem>
-          <MenuItem onSelect={() => setAdding("file")} hint={t("addFileHint")}>
+          <MenuItem onSelect={() => setAdding("file")} description={t("addFileHint")}>
             {t("addFile")}
           </MenuItem>
           {contacts !== undefined && (
-            <MenuItem onSelect={() => setAdding("contacts")} hint={t("addContactsHint")}>
+            <MenuItem onSelect={() => setAdding("contacts")} description={t("addContactsHint")}>
               {t("addContacts")}
             </MenuItem>
           )}
@@ -467,7 +487,7 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
               <>
                 {!readOnly && (
                   <>
-                    <button type="button" onClick={() => act(client.remind(surveyId, all ? undefined : chosen()), (sending) => sendingText(t, "reminder", sending), false)}>
+                    <button type="button" onClick={() => act(client.remind(surveyId, chosen()), (sending) => sendingText(t, "reminder", sending), false)}>
                       {t("remindChosen")}
                     </button>
                     <button type="button" onClick={() => act(client.resend(surveyId, chosen()), (sending) => sendingText(t, "invitation", sending))}>
@@ -551,6 +571,20 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           }}
         />
       )}
+      {clearing !== null && (
+        <ClearDialog
+          counts={clearing}
+          locale={locale}
+          t={t}
+          onCancel={() => setClearing(null)}
+          onRemove={(answered) => {
+            setClearing(null);
+            act(client.remove(surveyId, { all: true }, { answered }), ({ removed, kept }) =>
+              answered && clearing.answered > 0 ? t(clearing.answered === 1 ? "removedAllOne" : "removedAll", { removed: number(locale, removed), answered: number(locale, clearing.answered) }) : kept === 0 ? t("removed", { removed: number(locale, removed) }) : t("removedKept", { removed: number(locale, removed), kept: number(locale, kept) }),
+            );
+          }}
+        />
+      )}
       {opened !== null && (
         <PersonPanel
           client={client}
@@ -631,4 +665,58 @@ function download(name: string, file: Blob) {
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const number = (locale: Locale, value: number) => new Intl.NumberFormat(locale).format(value);
+
+/**
+ * Remove everyone… (AWK-130, W73): how many have and have not answered, then three choices. The safer one, only those
+ * who have not answered, is the primary button; with nobody answered, Remove all is the only one.
+ */
+function ClearDialog({ counts, locale, t, onCancel, onRemove }: { counts: { unanswered: number; answered: number }; locale: Locale; t: (key: "clearTitle" | "clearUnanswered" | "clearAnswered" | "clearOnlyLabel" | "clearOnlyText" | "clearOnlyTextOne" | "clearAllLabel" | "clearAllText" | "clearAllTextOne" | "clearUndone" | "clearAll" | "clearOnly" | "cancel", values?: Record<string, string>) => string; onCancel: () => void; onRemove: (answered: boolean) => void }) {
+  const values = { unanswered: number(locale, counts.unanswered), answered: number(locale, counts.answered), total: number(locale, counts.unanswered + counts.answered) };
+  const both = counts.answered > 0 && counts.unanswered > 0;
+
+  return (
+    <Dialog title={t("clearTitle")} onClose={onCancel} className="participants-clear">
+      <div className="participants-clear__counts">
+        {counts.unanswered > 0 && (
+          <p className="participants-clear__count participants-clear__count--go">
+            <b>{values.unanswered}</b>
+            {t("clearUnanswered")}
+          </p>
+        )}
+        {counts.answered > 0 && (
+          <p className="participants-clear__count">
+            <b>{values.answered}</b>
+            {t("clearAnswered")}
+          </p>
+        )}
+      </div>
+      {both && (
+        <p className="participants-clear__text">
+          <b>{t("clearOnlyLabel")}</b> {t(counts.answered === 1 ? "clearOnlyTextOne" : "clearOnlyText", values)}
+        </p>
+      )}
+      {counts.answered > 0 && (
+        <p className="participants-clear__text">
+          <b>{t("clearAllLabel")}</b> {t(counts.answered === 1 ? "clearAllTextOne" : "clearAllText", values)}
+        </p>
+      )}
+      <p className="participants-clear__undone">{t("clearUndone")}</p>
+      <DialogActions>
+        <button type="button" className="aw-button aw-button--secondary participants-clear__cancel" autoFocus onClick={onCancel}>
+          {t("cancel")}
+        </button>
+        <button type="button" className={both ? "aw-button aw-button--secondary" : "aw-button participants-clear__danger"} onClick={() => onRemove(true)}>
+          {t("clearAll", values)}
+        </button>
+        {both && (
+          <button type="button" className="aw-button participants-clear__danger" onClick={() => onRemove(false)}>
+            {t("clearOnly", values)}
+          </button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Telemetry } from "@askwerk/telemetry";
 import { describe, expect, it } from "vitest";
-import { createPreviewClient, createRunClient, surveyIdOf, unsubscribe, unsubscribeInfo } from "./run";
+import { createPreviewClient, createRunClient, createTestClient, surveyIdOf, unsubscribe, unsubscribeInfo } from "./run";
 
 const telemetry: Telemetry = { metric: () => undefined, error: () => undefined, warn: () => undefined, flush: () => undefined };
 
@@ -46,6 +46,28 @@ describe("createRunClient", () => {
     const { fetch } = fakeFetch([Response.json({ status: 404 }, { status: 404 })]);
 
     expect(await createRunClient({ fetch, telemetry }).open("nope")).toBeNull();
+  });
+});
+
+describe("createTestClient (AWK-130)", () => {
+  it("opens a person's link with their answers so far, goes on with them, and stores nothing", async () => {
+    const { requests, fetch } = fakeFetch([
+      Response.json({ survey: { id: "s1", organisation: "Acme GmbH", state: "open", definition: { pages: [{ id: "p1" }, { id: "p2" }] } }, response: { status: "partial", pageId: "p2", language: "de", answers: { q1: { number: 3 } } }, testAs: "Silvia Maier" }),
+      new Response(null, { status: 204 }),
+    ]);
+    const client = createTestClient({ fetch, telemetry }, "tok/1");
+
+    const opened = await client.open("s1");
+    const started = await client.start("s1", "en");
+    await client.savePage("s1", "p2", { q2: { text: "ok" } });
+    await client.complete("s1");
+
+    expect(opened?.testAs).toBe("Silvia Maier");
+    expect(started).toEqual({ status: "partial", pageId: "p2", language: "de", answers: { q1: { number: 3 } } });
+    expect(requests.map((request) => `${request.method} ${new URL(request.url).pathname}${new URL(request.url).search}`)).toEqual([
+      "GET /api/app/surveys/s1/test?t=tok%2F1",
+      "PUT /api/app/surveys/s1/test/pages/p2",
+    ]);
   });
 });
 

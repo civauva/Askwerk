@@ -3,7 +3,7 @@ import type { ParticipantsClient, SurveySummary } from "@askwerk/app-client";
 import "./designer.css";
 import { ApiError } from "@askwerk/app-client";
 import { checkDefinition, createTranslator, privacyNoticeOf, type Locale, type MotionEffectName, type Translate } from "@askwerk/schema";
-import { Skeleton, Dialog, DialogActions } from "@askwerk/ui";
+import { Skeleton, Dialog, DialogActions, copyText } from "@askwerk/ui";
 import { useCallback, useContext, useDeferredValue, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useShellSlot } from "../shell/AppShell";
@@ -69,7 +69,7 @@ export function Designer({
   initialLocale,
   newId,
   autosaveDelayMs = 800,
-  writeClipboard = (text) => navigator.clipboard.writeText(text),
+  writeClipboard = copyText,
   saveFile = downloadFile,
   participants,
   previewInvitation,

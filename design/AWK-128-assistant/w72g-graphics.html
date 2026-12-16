@@ -1,0 +1,275 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W72g · Help with graphics (suggestion)</title>
+<style>
+  :root {
+    --paper: #f6f5f2; --surface: #fff; --ink: #1a1917; --graphite: #4a4640; --muted: #6e6962;
+    --line: #e3dfd8; --line-strong: #c8c2b8; --signal: #d2440f; --signal-soft: #fbe6da; --signal-ink: #8f2c06;
+    --steel: #3e4a56; --success: #2e7d4f; --success-soft: #e3f1e8; --warning: #a86a12;
+    --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px; background: #ecebe7; font: 14px/1.45 var(--font); color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .lead { margin: 0 0 18px; color: var(--graphite); max-width: 1300px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .col { width: 440px; }
+  .label { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); height: 860px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .head b { font-size: 17px; flex: 1; }
+  .kbd { font: 11px var(--mono); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 1px 5px; color: var(--graphite); background: var(--paper); }
+  .body { padding: 16px 18px; flex: 1; overflow: hidden; }
+  .foot { border-top: 1px solid var(--line); padding: 10px 18px; display: flex; gap: 16px; font-size: 13px; color: var(--graphite); }
+  .foot span { display: inline-flex; align-items: center; gap: 5px; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.s { width: 14px; height: 14px; }
+  .new { outline: 2px dashed var(--signal); outline-offset: 3px; }
+
+  /* 1 · Where you are: a tile with the page's own icon */
+  .here { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--paper); border-radius: 4px; }
+  .tile { width: 40px; height: 40px; border-radius: 6px; background: var(--signal-soft); color: var(--signal); display: grid; place-items: center; flex: none; }
+  .tile svg.i { width: 22px; height: 22px; }
+  .crumbs { font-size: 12px; color: var(--muted); }
+  .here h2 { font-size: 16px; margin: 1px 0 4px; }
+  .here p { margin: 0; color: var(--graphite); font-size: 13px; }
+
+  /* 2 · The survey's state as a small track */
+  .track { margin: 14px 0 4px; }
+  .steps { display: flex; align-items: center; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; color: #fff; flex: none; }
+  .dot.done { background: var(--success); border-color: var(--success); }
+  .dot.now { border-color: var(--signal); box-shadow: 0 0 0 4px var(--signal-soft); }
+  .dot.now::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+  .bar { flex: 1; height: 2px; background: var(--line-strong); }
+  .bar.done { background: var(--success); }
+  .names { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+  .names b { color: var(--ink); font-weight: 600; }
+  .next { margin-top: 10px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--signal); border-left-width: 4px; border-radius: 4px; background: #fffaf7; }
+  .next div { flex: 1; font-size: 13px; }
+  .next small { display: block; color: var(--muted); }
+  .btn { font: 600 13px var(--font); border: 1px solid var(--ink); background: var(--surface); padding: 5px 10px; border-radius: 2px; white-space: nowrap; }
+  .btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+
+  /* 3 · Tasks with icons; Show me as a small target */
+  .tasks { list-style: none; margin: 6px 0 0; padding: 0; }
+  .tasks li { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .ti { width: 30px; height: 30px; border-radius: 6px; background: var(--paper); color: var(--steel); display: grid; place-items: center; flex: none; }
+  .tasks li > span:nth-child(2) { flex: 1; }
+  .show { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--signal-ink); }
+  .h3 { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 2px; }
+
+  /* 4 · Ask: a search field and question chips */
+  .ask { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-strong); padding: 9px 12px; margin-top: 8px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chip { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
+  .chip b { color: var(--signal); }
+
+  /* Answer: picture of the spot, numbered steps, controls drawn as controls */
+  .card { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .shot { height: 150px; background: var(--paper); border-bottom: 1px solid var(--line); position: relative; padding: 14px; }
+  .mini { background: var(--surface); border: 1px solid var(--line); height: 100%; padding: 10px; font-size: 11px; color: var(--muted); }
+  .mini .rowx { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
+  .mini .fake { height: 8px; background: var(--line); border-radius: 2px; flex: 1; }
+  .mini .tab { font-size: 10.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; }
+  .mini .tab.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .ring { position: absolute; border: 2px solid var(--signal); border-radius: 4px; box-shadow: 0 0 0 4px rgba(210,68,15,.15); }
+  .pin { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: grid; place-items: center; }
+  .cardbody { padding: 12px 14px; }
+  .from { font: 600 11px var(--mono); letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+  .cardbody h2 { margin: 3px 0 6px; font-size: 16px; }
+  .cardbody p { margin: 0 0 8px; color: var(--graphite); font-size: 13px; }
+  ol.num { list-style: none; padding: 0; margin: 4px 0 10px; counter-reset: n; }
+  ol.num li { counter-increment: n; display: flex; gap: 10px; align-items: baseline; margin-bottom: 7px; font-size: 13px; }
+  ol.num li::before { content: counter(n); width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: inline-grid; place-items: center; flex: none; }
+  .ui { font: 600 12px var(--font); border: 1px solid var(--line-strong); border-radius: 2px; padding: 0 6px; background: var(--surface); white-space: nowrap; }
+  .ui.toggle::before { content: ""; display: inline-block; width: 16px; height: 9px; border-radius: 6px; background: var(--success); margin-right: 5px; vertical-align: -1px; }
+  .tip { display: flex; gap: 8px; padding: 8px 10px; background: #f3f6f9; border-left: 3px solid var(--steel); font-size: 12.5px; color: var(--graphite); margin-bottom: 10px; }
+  .related { list-style: none; padding: 0; margin: 6px 0 0; }
+  .related li { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .related small { color: var(--muted); display: block; font-size: 11.5px; }
+  .notes { margin-top: 14px; font-size: 12.5px; color: var(--graphite); }
+  .notes li { margin-bottom: 3px; }
+
+  /* Parts of this page: a small map */
+  .map { display: grid; grid-template-columns: 1fr 2fr 1.3fr; grid-template-rows: 18px 130px; gap: 5px; background: var(--paper); padding: 10px; border-radius: 4px; }
+  .map div { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; position: relative; font-size: 10.5px; color: var(--muted); padding: 4px; }
+  .map .top { grid-column: 1 / 4; display: flex; justify-content: flex-end; padding: 0 6px; align-items: center; }
+  .map .hot { border: 2px solid var(--signal); background: var(--signal-soft); color: var(--signal-ink); font-weight: 600; }
+  .map .n { position: absolute; top: -8px; left: -8px; width: 18px; height: 18px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 10px var(--font); display: grid; place-items: center; }
+  .parts { list-style: none; padding: 0; margin: 12px 0 0; }
+  .parts li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .parts li.on { background: var(--signal-soft); margin: 0 -8px; padding: 8px; border-radius: 3px; border-bottom-color: transparent; }
+  .parts .n2 { width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: grid; place-items: center; flex: none; }
+  .parts small { display: block; color: var(--graphite); }
+  .keys { margin-top: 16px; display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 13px; align-items: center; }
+</style>
+</head>
+<body>
+<h1>W72g · Help with graphics: a suggestion (AWK-128)</h1>
+<p class="lead">The same Help, the same words; only drawn. Everything uses Askwerk's own line icons, colours and fonts; no pictures to maintain except the screenshots the user guide already has. The dashed parts are what changes.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="questions" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-11 6"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M3 10h6"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="1"/><path d="M6 10h1M10 10h1M14 10h1M18 10h1M7 14h10"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></symbol>
+  <symbol id="hook" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+</svg>
+
+<div class="row">
+  <!-- A: This page -->
+  <div class="col">
+    <p class="label">A · This page</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div class="here new">
+          <div class="tile"><svg class="i"><use href="#questions"/></svg></div>
+          <div>
+            <div class="crumbs">Surveys › Customer satisfaction 2026</div>
+            <h2>Questions</h2>
+            <p>Write the survey here: its pages, questions and what respondents see first and last. Changes save as you type.</p>
+          </div>
+        </div>
+
+        <div class="track new">
+          <div class="steps">
+            <span class="dot done"><svg class="i s"><use href="#check"/></svg></span><span class="bar done"></span>
+            <span class="dot now"></span><span class="bar"></span>
+            <span class="dot"></span><span class="bar"></span>
+            <span class="dot"></span>
+          </div>
+          <div class="names"><span>Draft</span><b>Published · v1</b><span>Collecting</span><span>Results</span></div>
+          <div class="next">
+            <svg class="i" style="color:var(--signal)"><use href="#send"/></svg>
+            <div><b>Next: invite people</b><small>22 questions · German, English · no responses yet</small></div>
+            <span class="btn primary">Go there</span>
+          </div>
+        </div>
+
+        <p class="h3">What you can do here</p>
+        <ul class="tasks new">
+          <li><span class="ti"><svg class="i"><use href="#plus"/></svg></span><span>Add a question</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li><span class="ti"><svg class="i"><use href="#sliders"/></svg></span><span>Change a question's settings</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li><span class="ti"><svg class="i"><use href="#branch"/></svg></span><span>Show a question only for some answers</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li><span class="ti"><svg class="i"><use href="#globe"/></svg></span><span>Translate the survey</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li><span class="ti"><svg class="i"><use href="#play"/></svg></span><span>Try the survey</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+        </ul>
+
+        <p class="h3">Ask</p>
+        <div class="ask"><svg class="i"><use href="#search"/></svg>Ask a question …</div>
+        <div class="chips new">
+          <span class="chip"><b>?</b>Show a question only for some answers</span>
+          <span class="chip"><b>?</b>Translate a survey</span>
+          <span class="chip"><b>?</b>What happens when I publish</span>
+        </div>
+      </div>
+      <div class="foot new">
+        <span><svg class="i s"><use href="#map"/></svg>Parts</span>
+        <span><svg class="i s"><use href="#keyboard"/></svg>Shortcuts</span>
+        <span><svg class="i s"><use href="#spark"/></svg>What's new</span>
+        <span><svg class="i s"><use href="#book"/></svg>Full guide ↗</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- B: An answer -->
+  <div class="col">
+    <p class="label">B · An answer</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div style="font-size:13px;color:var(--signal-ink);font-weight:600;margin-bottom:8px">← This page</div>
+        <div class="ask" style="margin:0 0 12px;color:var(--ink)"><svg class="i" style="color:var(--muted)"><use href="#search"/></svg>how do I send reminders</div>
+        <div class="card">
+          <div class="shot new">
+            <div class="mini">
+              <div class="rowx"><span class="tab on">Not answered</span><span class="tab">All</span><span class="tab">Answered</span><span style="flex:1"></span><span class="tab" style="border-color:var(--signal);color:var(--signal-ink)">Remind now</span></div>
+              <div class="rowx">☑ <span class="fake"></span><span class="fake" style="flex:.5"></span></div>
+              <div class="rowx">☑ <span class="fake"></span><span class="fake" style="flex:.5"></span></div>
+              <div class="rowx">☐ <span class="fake"></span><span class="fake" style="flex:.5"></span></div>
+            </div>
+            <span class="ring" style="left:22px;top:21px;width:78px;height:22px"></span><span class="pin" style="left:12px;top:11px">1</span>
+            <span class="ring" style="left:22px;top:46px;width:20px;height:42px"></span><span class="pin" style="left:12px;top:60px">2</span>
+            <span class="ring" style="right:22px;top:21px;width:72px;height:22px"></span><span class="pin" style="right:84px;top:11px">3</span>
+          </div>
+          <div class="cardbody">
+            <div class="from">From the guide · Participants</div>
+            <h2>Send reminders</h2>
+            <p>Askwerk can remind people by itself: switch on <span class="ui toggle new">Automatic reminders</span>, then choose after how many days.</p>
+            <p style="margin-bottom:4px">To remind people now:</p>
+            <ol class="num new">
+              <li><span>Choose <span class="ui">Not answered</span> above the list.</span></li>
+              <li><span>Tick the people, or all of them.</span></li>
+              <li><span>Choose <span class="ui">Remind now</span>.</span></li>
+            </ol>
+            <div class="tip new"><svg class="i s" style="color:var(--steel);margin-top:2px"><use href="#bulb"/></svg><span>A reminder goes only to people who got the invitation and have not answered.</span></div>
+            <span class="btn">Go there</span> <span style="color:var(--signal-ink);font-weight:600;font-size:13px;margin-left:8px">Open in the guide ↗</span>
+          </div>
+        </div>
+        <p class="h3">Also in the guide</p>
+        <ul class="related new">
+          <li><span class="ti"><svg class="i"><use href="#mail"/></svg></span><div>Send a test<small>Messages</small></div></li>
+          <li><span class="ti"><svg class="i"><use href="#bell"/></svg></span><div>Set up email<small>This Askwerk</small></div></li>
+          <li><span class="ti"><svg class="i"><use href="#hook"/></svg></span><div>Add a webhook<small>API keys, webhooks and OAuth clients</small></div></li>
+        </ul>
+      </div>
+      <div class="foot"><span>Nothing that fits? Ask an owner of Acme GmbH.</span></div>
+    </div>
+  </div>
+
+  <!-- C: Parts and shortcuts -->
+  <div class="col">
+    <p class="label">C · Parts of this page, shortcuts</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px"><span style="color:var(--signal-ink);font-weight:600">← This page</span><span style="color:var(--muted)"><span class="kbd">Esc</span> ends</span></div>
+        <div class="map new">
+          <div class="top">Search <span class="kbd" style="margin-left:4px;font-size:9px">Ctrl K</span><span class="n" style="left:auto;right:-8px">4</span></div>
+          <div class="hot"><span class="n">1</span>Outline</div>
+          <div><span class="n">2</span>The survey</div>
+          <div><span class="n">3</span>Settings</div>
+        </div>
+        <ul class="parts">
+          <li class="on"><span class="n2">1</span><div><b>Outline</b><small>Every page and question; drag one to move it, or use <span class="kbd">Alt</span> <span class="kbd">↑</span> <span class="kbd">↓</span>.</small></div></li>
+          <li><span class="n2">2</span><div><b>The survey</b><small>The questions as respondents will read them; type straight into them.</small></div></li>
+          <li><span class="n2">3</span><div><b>Settings of what you chose</b><small>The settings of the chosen question, page or survey.</small></div></li>
+          <li><span class="n2">4</span><div><b>Find anything</b><small>Search finds a question, a page or a command.</small></div></li>
+        </ul>
+        <p class="h3">Shortcuts</p>
+        <div class="keys new">
+          <span><span class="kbd">F1</span></span><span>Help, open and close</span>
+          <span><span class="kbd">Ctrl</span> <span class="kbd">K</span></span><span>Find anything</span>
+          <span><span class="kbd">/</span></span><span>Search questions</span>
+          <span><span class="kbd">Alt</span> <span class="kbd">↑</span> <span class="kbd">↓</span></span><span>Move the chosen question</span>
+        </div>
+      </div>
+      <div class="foot">
+        <span><svg class="i s"><use href="#map"/></svg>Parts</span>
+        <span><svg class="i s"><use href="#keyboard"/></svg>Shortcuts</span>
+        <span><svg class="i s"><use href="#spark"/></svg>What's new</span>
+        <span><svg class="i s"><use href="#book"/></svg>Full guide ↗</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

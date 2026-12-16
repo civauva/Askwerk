@@ -75,8 +75,7 @@
   font: 600 17px/1.2 var(--aw-font-display);
 }
 
-.help-panel__key,
-.help-keys kbd {
+.help-panel__key {
   padding: 0 5px;
   border: 1px solid var(--aw-line-strong);
   border-radius: 3px;
@@ -116,6 +115,9 @@
 }
 
 .help-foot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 2px 0;
   border: 0;
   background: none;
@@ -144,18 +146,162 @@
   text-transform: uppercase;
 }
 
-.help-here__path {
-  margin: 0 0 4px;
-  color: var(--aw-muted);
-  font-size: 13px;
+/* Help's icons (W72g): the shell's line icons, sized by where they stand. */
+.help-panel .shell-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.6;
 }
 
-.help-here__path b {
-  color: var(--aw-ink);
+/* Where you are (W72g A): the page's own icon on a tile, the path, the page's name and what it is for. */
+.help-here {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-paper);
+}
+
+.help-here__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--aw-signal-soft);
+  color: var(--aw-signal);
+}
+
+.help-panel .help-here__tile .shell-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.help-here__text {
+  min-width: 0;
+}
+
+.help-here__path {
+  margin: 0;
+  overflow: hidden;
+  color: var(--aw-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.help-here__title {
+  margin: 1px 0 4px;
+  font: 600 16px/1.3 var(--aw-font);
 }
 
 .help-here__what {
-  margin: 0 0 8px;
+  margin: 0;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.help-facts {
+  margin: 10px 0 0;
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+/* The survey's way (W72g A): a dot per step on a line, the names under them. */
+.help-track {
+  display: flex;
+  margin: 0 0 30px;
+  padding: 0 0 0 1px;
+  list-style: none;
+}
+
+.help-track__step {
+  position: relative;
+  flex: 1;
+  height: 22px;
+}
+
+.help-track__step:last-child {
+  flex: none;
+  width: 22px;
+}
+
+.help-track__step:not(:last-child)::after {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  left: 22px;
+  height: 2px;
+  background: var(--aw-line-strong);
+  content: "";
+}
+
+.help-track__step--done::after {
+  background: var(--aw-success) !important;
+}
+
+.help-track__dot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid var(--aw-line-strong);
+  border-radius: 50%;
+  background: var(--aw-surface);
+  color: var(--aw-on-signal);
+}
+
+.help-track__step--done .help-track__dot {
+  border-color: var(--aw-success);
+  background: var(--aw-success);
+}
+
+.help-track__step--now .help-track__dot {
+  border-color: var(--aw-signal);
+  box-shadow: 0 0 0 4px var(--aw-signal-soft);
+}
+
+.help-track__step--now .help-track__dot::after {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  content: "";
+}
+
+.help-panel .help-track__dot .shell-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.4;
+}
+
+.help-track__name {
+  position: absolute;
+  top: 27px;
+  left: 11px;
+  color: var(--aw-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.help-track__step:first-child .help-track__name {
+  left: 0;
+  transform: none;
+}
+
+.help-track__step:last-child .help-track__name {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.help-track__step--now .help-track__name {
+  color: var(--aw-ink);
+  font-weight: 600;
 }
 
 .help-chips {
@@ -176,27 +322,55 @@
   font-size: 12px;
 }
 
+/* The next step (W72g A): one box with its button. */
 .help-next {
   display: flex;
+  align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid var(--aw-signal-2);
+  border: 1px solid var(--aw-signal);
+  border-left-width: 4px;
   border-radius: var(--aw-radius-card);
-  background: var(--aw-signal-soft);
+  background: color-mix(in srgb, var(--aw-signal-soft) 35%, var(--aw-surface));
 }
 
-.help-next p {
-  margin: 0 0 6px;
-  color: var(--aw-signal-ink);
-}
-
-.help-next__dot {
+.help-next__icon {
   flex: none;
-  width: 8px;
-  height: 8px;
-  margin-top: 7px;
-  border-radius: 50%;
+  color: var(--aw-signal);
+}
+
+.help-panel .help-next__icon .shell-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.help-next__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.help-next__text small {
+  display: block;
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.help-next__go {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--aw-signal);
+  border-radius: var(--aw-radius-control);
   background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 600 13px var(--aw-font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.help-next__go:hover {
+  background: var(--aw-signal-ink);
 }
 
 .help-link {
@@ -225,9 +399,9 @@
 .help-tasks__item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 40px;
-  padding: 5px 0;
+  padding: 7px 4px;
   border-bottom: 1px solid var(--aw-line);
 }
 
@@ -241,26 +415,47 @@
   flex: 1;
 }
 
+/* A task's or an article's icon on a small tile (W72g). */
+.help-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--aw-paper);
+  color: var(--aw-steel);
+}
+
+.help-panel .help-tile .shell-icon {
+  width: 18px;
+  height: 18px;
+}
+
 .help-tasks__missing {
   display: block;
   color: var(--aw-muted);
   font-size: 12px;
 }
 
+/* Show me as a small target link (W72g A). */
 .help-show {
+  display: inline-flex;
   flex: none;
-  padding: 2px 8px;
-  border: 1px solid var(--aw-line-strong);
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
   border-radius: var(--aw-radius-control);
-  background: var(--aw-surface);
-  color: var(--aw-muted);
+  background: none;
+  color: var(--aw-signal-ink);
   font: 12.5px/1.5 var(--aw-font);
   cursor: pointer;
 }
 
 .help-show:hover {
-  border-color: var(--aw-ink);
-  color: var(--aw-ink);
+  border-color: var(--aw-signal-2);
+  background: var(--aw-signal-soft);
 }
 
 .help-tasks__item--on .help-show {
@@ -297,19 +492,43 @@
 
 .help-ask__lens {
   flex: none;
-  width: 11px;
-  height: 11px;
-  border: 1.6px solid var(--aw-muted);
-  border-radius: 50%;
+  color: var(--aw-muted);
 }
 
+.help-panel .help-ask__lens .shell-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Suggested questions as chips (W72g A). */
 .help-questions {
-  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 9px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.help-question,
+.help-question {
+  display: inline-flex;
+  gap: 5px;
+  align-items: baseline;
+  padding: 4px 10px;
+  border: 1px solid var(--aw-line);
+  border-radius: 999px;
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+  font: 12.5px/1.4 var(--aw-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-question:hover {
+  border-color: var(--aw-line-strong);
+  color: var(--aw-ink);
+}
+
 .help-result {
   display: block;
   width: 100%;
@@ -327,7 +546,6 @@
   font-weight: 600;
 }
 
-.help-question:hover,
 .help-result:hover {
   color: var(--aw-ink);
   text-decoration: underline;
@@ -367,9 +585,101 @@
 
 .help-answer {
   margin-top: 14px;
-  padding: 14px 14px 12px;
+  overflow: hidden;
   border: 1px solid var(--aw-line);
   border-radius: var(--aw-radius-card);
+}
+
+/* The guide's picture of the spot (W72g B). */
+.help-shot {
+  margin: 0;
+  padding: 12px;
+  border-bottom: 1px solid var(--aw-line);
+  background: var(--aw-paper);
+}
+
+.help-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--aw-line);
+}
+
+.help-answer__card {
+  padding: 12px 14px;
+}
+
+/* Steps as numbered circles, the screen's names drawn as its controls (W72g B). */
+.help-answer__body ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.help-answer__body ol li {
+  position: relative;
+  min-height: 20px;
+  margin-bottom: 7px;
+  padding-left: 30px;
+  counter-increment: step;
+}
+
+.help-answer__body ol li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 700 11px/1 var(--aw-font);
+  content: counter(step);
+}
+
+.help-answer__body strong {
+  padding: 0 6px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 2px;
+  background: var(--aw-surface);
+  font: 600 12.5px/1.6 var(--aw-font);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.help-answer__body strong.md-switch::before {
+  display: inline-block;
+  width: 16px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 6px;
+  background: var(--aw-success);
+  vertical-align: -1px;
+  content: "";
+}
+
+/* What is good to know (W72g B): a tip with a bulb. */
+.help-good {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--aw-steel);
+  background: color-mix(in srgb, var(--aw-steel) 7%, var(--aw-surface));
+  color: var(--aw-graphite);
+  font-size: 12.5px;
+}
+
+.help-good > span {
+  flex: none;
+  margin-top: 1px;
+  color: var(--aw-steel);
+}
+
+.help-good p {
+  margin: 0;
 }
 
 .help-answer__body p,
@@ -381,6 +691,10 @@
 .help-answer__body ul,
 .help-answer__body ol {
   padding-left: 20px;
+}
+
+.help-answer__body ol {
+  padding-left: 0;
 }
 
 .help-answer__body h2,
@@ -425,6 +739,9 @@
 }
 
 .help-parts__item--lit {
+  margin: 0 -8px;
+  padding: 9px 8px;
+  border-radius: 3px;
   background: var(--aw-signal-soft);
 }
 
@@ -460,7 +777,79 @@
 
 .help-keys dt {
   flex: none;
-  width: 72px;
+  width: 88px;
+}
+
+/* Keys as keycaps (W72g C). */
+.help-keycaps {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.help-keycaps kbd,
+.help-parts__item code {
+  padding: 0 5px;
+  border: 1px solid var(--aw-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--aw-paper);
+  color: var(--aw-graphite);
+  font: 500 11px/17px var(--aw-font-mono);
+}
+
+/* The page in small (W72g C). */
+.help-map {
+  position: relative;
+  margin: 10px 0 4px;
+  border-radius: var(--aw-radius-card);
+  background: var(--aw-paper);
+}
+
+.help-map--empty {
+  height: 0;
+  margin: 0;
+}
+
+.help-map__part {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: visible;
+  padding: 3px 5px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 3px;
+  background: var(--aw-surface);
+  color: var(--aw-muted);
+  font-size: 10.5px;
+}
+
+.help-map__part--lit {
+  z-index: 1;
+  border: 2px solid var(--aw-signal);
+  background: var(--aw-signal-soft);
+  color: var(--aw-signal-ink);
+  font-weight: 600;
+}
+
+.help-map__number {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 700 10px/1 var(--aw-font);
+}
+
+.help-map__name {
+  display: block;
+  overflow: hidden;
+  padding-left: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .help-keys dd {
@@ -563,4 +952,104 @@
   .help-toggle {
     transition: none;
   }
+}
+
+/* A task whose control is not on the page (AWK-131, W74): what it needs, why, and the steps that bring it. */
+.help-tasks__item--needs {
+  flex-wrap: wrap;
+  margin: 6px 0;
+  padding: 10px 10px 8px;
+  border: 1px solid var(--aw-signal);
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--aw-signal-soft) 30%, var(--aw-surface));
+}
+
+.help-tasks__item--needs .help-tasks__label {
+  font-weight: 600;
+}
+
+.help-flag {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 999px;
+  background: var(--aw-surface);
+  color: var(--aw-muted);
+  font: 600 11px/1.6 var(--aw-font);
+  cursor: pointer;
+}
+
+.help-needs {
+  flex-basis: 100%;
+  padding-left: 42px;
+}
+
+.help-parts .help-needs {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--aw-signal);
+  background: var(--aw-signal-soft);
+}
+
+.help-needs__why {
+  margin: 4px 0 6px;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.help-needs__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+/* Steps keep space above and below their buttons (controls never touch the row lines). */
+.help-needs__steps li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 0 4px 30px;
+  border-bottom: 1px solid var(--aw-line);
+  font-size: 13px;
+  counter-increment: step;
+}
+
+.help-needs__steps li:last-child {
+  border-bottom: 0;
+}
+
+.help-needs__steps li > span {
+  flex: 1;
+}
+
+.help-needs__steps li::before {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 700 11px/1 var(--aw-font);
+  content: counter(step);
+}
+
+.help-needs strong {
+  padding: 0 6px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 2px;
+  background: var(--aw-surface);
+  font: 600 12.5px/1.6 var(--aw-font);
+}
+
+.help-needs .help-show {
+  font-weight: 600;
+  white-space: nowrap;
 }

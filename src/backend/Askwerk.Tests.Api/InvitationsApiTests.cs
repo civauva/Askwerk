@@ -384,6 +384,80 @@ public sealed class InvitationsApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task All_TakesOnlyWhatTheListShows()
+    {
+        // AWK-130: with a search shown, "all" sent everyone, and Remove, Export and Save to Contacts reached the whole survey.
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("max.huber@acme.at"), Person("eva.huber@acme.at"), Person("anna@acme.at"), Person("ben@acme.at") }, send = false }, Cancel);
+
+        var exported = await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants.csv"), new { all = true, search = "huber" }, Cancel);
+        var csv = await exported.Content.ReadAsStringAsync(Cancel);
+        var saved = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/contacts"), new { all = true, search = "huber" }, Cancel));
+        var removed = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remove"), new { all = true, search = "huber" }, Cancel));
+
+        Assert.Contains("max.huber@acme.at", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("anna@acme.at", csv, StringComparison.Ordinal);
+        Assert.Equal(2, saved.GetProperty("added").GetInt32());
+        Assert.Equal((2, 0), (removed.GetProperty("removed").GetInt32(), removed.GetProperty("kept").GetInt32()));
+        Assert.Equal(["anna@acme.at", "ben@acme.at"], Statuses(await ParticipantsAsync(owner, id)).Keys.Order());
+    }
+
+    [Fact]
+    public async Task RemoveEveryone_CountsFirst_ThenOnlyUnanswered_OrAll_WithTheResponsesKeptWithoutThePerson()
+    {
+        // AWK-130, W73: More → Remove everyone… says how many have and have not answered, then removes either.
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { Person("anna@acme.at"), Person("ben@acme.at"), Person("clara@acme.at") }, send = true }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single(sent => sent.Message.To == "anna@acme.at").Message.Body);
+        using var respondent = await factory.CreateReadyClientAsync();
+        (await respondent.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "de", token }, Cancel)).EnsureSuccessStatusCode();
+
+        var counted = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remove?check=true"), new { all = true }, Cancel));
+        var stillThree = Statuses(await ParticipantsAsync(owner, id)).Count;
+        var unanswered = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remove"), new { all = true }, Cancel));
+        var everyone = await JsonAsync(await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/participants/remove?answered=true"), new { all = true }, Cancel));
+
+        Assert.Equal((2, 1), (counted.GetProperty("removed").GetInt32(), counted.GetProperty("kept").GetInt32()));
+        Assert.Equal(3, stillThree);
+        Assert.Equal((2, 1), (unanswered.GetProperty("removed").GetInt32(), unanswered.GetProperty("kept").GetInt32()));
+        Assert.Equal((1, 0), (everyone.GetProperty("removed").GetInt32(), everyone.GetProperty("kept").GetInt32()));
+        Assert.Empty(Statuses(await ParticipantsAsync(owner, id)));
+        // Anna's response stays, without her.
+        Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM response WHERE participant_id IS NULL AND respondent_email IS NULL"));
+    }
+
+    [Fact]
+    public async Task TestOpening_ShowsWhatThePersonSees_AndChangesNothing()
+    {
+        // AWK-130, W73: Test as this person opens the personal link for members only; it is not marked as opened.
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = new[] { new { email = "anna@acme.at", firstName = "Anna", lastName = "Berger" } }, send = true }, Cancel);
+        await RunJobsAsync(factory);
+        var token = TokenOf(factory.Emails.Sent.Single().Message.Body);
+        using var stranger = await factory.CreateReadyClientAsync();
+
+        var test = await JsonAsync(await owner.GetAsync(Url($"/api/app/surveys/{id}/test?t={token}"), Cancel));
+        var wrong = await owner.GetAsync(Url($"/api/app/surveys/{id}/test?t=nobody"), Cancel);
+        var notSignedIn = await stranger.GetAsync(Url($"/api/app/surveys/{id}/test?t={token}"), Cancel);
+        var firstPage = test.GetProperty("survey").GetProperty("definition").GetProperty("pages")[0].GetProperty("id").GetString();
+        var checkedPage = await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/test/pages/{firstPage}"), new { answers = new { } }, Cancel);
+
+        Assert.Equal("Anna Berger", test.GetProperty("testAs").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, notSignedIn.StatusCode);
+        Assert.NotEqual(HttpStatusCode.NotFound, checkedPage.StatusCode);
+        Assert.Equal(0L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM participant WHERE opened_at IS NOT NULL"));
+        Assert.Equal(0L, await SurveysApiTests.ScalarAsync(factory, "SELECT count(*) FROM response"));
+    }
+
+    [Fact]
     public async Task Viewers_DoNotRemove()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);

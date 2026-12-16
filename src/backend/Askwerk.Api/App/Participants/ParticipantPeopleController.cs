@@ -339,7 +339,7 @@ public sealed class ParticipantPeopleController(
             return refused;
         }
 
-        var people = await Chosen(surveyId, new ParticipantSelection(request.ParticipantIds, request.All)).ToListAsync(cancellationToken);
+        var people = await Chosen(surveyId, new ParticipantSelection(request.ParticipantIds, request.All, request.Search, request.Status, request.Field)).ToListAsync(cancellationToken);
         var inputs = people.Select(person => ParticipantInput.From(person.Details())).ToList();
         var book = await ContactBook.MatchAsync(context, inputs, cancellationToken);
         var now = time.GetUtcNow();
@@ -398,7 +398,7 @@ public sealed class ParticipantPeopleController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public Task<IActionResult> ExportChosen(Guid surveyId, ParticipantSelection selection, CancellationToken cancellationToken) =>
-        ExportAsync(surveyId, selection, null, null, null, cancellationToken);
+        ExportAsync(surveyId, selection, selection?.Search, selection?.Status, selection?.Field, cancellationToken);
 
     /// <summary>The automatic reminders (W35): on or off, after how many days (1 to 60), at most how many (1 to 5).</summary>
     /// <param name="surveyId">The survey.</param>
@@ -479,9 +479,9 @@ public sealed class ParticipantPeopleController(
 
     private IQueryable<Participant> Chosen(Guid surveyId, ParticipantSelection selection)
     {
-        var ids = selection.ParticipantIds ?? [];
+        var ids = ParticipantsController.ChosenIds(context, surveyId, selection);
 
-        return context.Participants.Where(row => row.SurveyId == surveyId && (selection.All == true || ids.Contains(row.Id)));
+        return context.Participants.Where(row => row.SurveyId == surveyId && ids.Contains(row.Id));
     }
 
     private async Task<(Survey?, Participant?)> PersonAsync(Guid surveyId, Guid participantId, CancellationToken cancellationToken) =>
@@ -586,9 +586,12 @@ public sealed record RemindersOffRequest(bool Off);
 
 /// <summary>Chosen participants into Contacts.</summary>
 /// <param name="ParticipantIds">The chosen ones.</param>
-/// <param name="All">Every participant instead.</param>
+/// <param name="All">Everyone the list shows instead.</param>
 /// <param name="Group">The group they join, if any.</param>
-public sealed record SaveToContactsRequest(IReadOnlyList<Guid>? ParticipantIds, bool? All = null, string? Group = null);
+/// <param name="Search">With All: the list's search (AWK-130).</param>
+/// <param name="Status">With All: the list's status.</param>
+/// <param name="Field">With All: the list's field, key:value.</param>
+public sealed record SaveToContactsRequest(IReadOnlyList<Guid>? ParticipantIds, bool? All = null, string? Group = null, string? Search = null, string? Status = null, string? Field = null);
 
 /// <summary>What saving to Contacts did.</summary>
 /// <param name="Added">New contacts.</param>

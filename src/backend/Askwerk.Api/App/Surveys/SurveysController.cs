@@ -698,6 +698,49 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         return new RunSurveyResponse(new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(draft.Definition).RootElement, theme), null);
     }
 
+    /// <summary>
+    /// A personal link opened to test it (AWK-130, W73): what the person sees now, the published version (the draft
+    /// before the first publish) with their answers so far, for members of the organisation only. Nothing is stored:
+    /// the link is not marked as opened and no response starts.
+    /// </summary>
+    /// <param name="id">The survey.</param>
+    /// <param name="t">The personal link's token.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The survey as the runner opens it, with the person's name; 404 when the survey or the person is not found.</returns>
+    [HttpGet("{id:guid}/test")]
+    [ProducesResponseType<RunSurveyResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RunSurveyResponse>> Test(Guid id, [FromQuery] string? t, CancellationToken cancellationToken)
+    {
+        if (await FindAsync(id, cancellationToken) is not { } survey || string.IsNullOrEmpty(t) || t.Length > 100)
+        {
+            return NotFound();
+        }
+
+        var person = await context.Participants.Where(row => row.SurveyId == id && (row.OwnToken == t || row.Token == t)).OrderBy(row => row.OwnToken == t ? 0 : 1).FirstOrDefaultAsync(cancellationToken);
+
+        if (person is null)
+        {
+            return NotFound();
+        }
+
+        var version = await PublishedOfAsync(survey, cancellationToken) ?? await DraftOfAsync(id, cancellationToken);
+        var definition = version.ReadDefinition();
+        var organisation = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.Name).SingleAsync(cancellationToken);
+        var theme = SurveyThemes.ToJson(await SurveyThemes.ShownAsync(context, survey, cancellationToken));
+        var response = await context.Responses.Where(row => row.ParticipantId == person.Id)
+            .OrderBy(row => row.Status == ResponseStatus.Complete ? 0 : 1)
+            .ThenByDescending(row => row.StartedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        var answers = response is null ? null : new RunResponse(response.Status.ToString().ToLowerInvariant(), response.PageKey, response.Language, await Run.RunController.AnswersAsync(context, response, definition, cancellationToken));
+        var name = string.Join(' ', new[] { person.FirstName, person.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+        return new RunSurveyResponse(
+            new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(version.Definition).RootElement, theme, OneResponsePerPerson: survey.OneResponsePerPerson, Anonymous: survey.Anonymous),
+            answers,
+            TestAs: name.Length > 0 ? name : person.Name ?? person.Email);
+    }
+
     /// <summary>Checks one page of the draft like the real survey does, without storing anything (preview, W9).</summary>
     /// <param name="id">The survey.</param>
     /// <param name="pageId">The page's id in the draft.</param>
@@ -709,16 +752,33 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CheckPreviewPage(Guid id, string pageId, SavePageRequest request, CancellationToken cancellationToken)
+    public Task<IActionResult> CheckPreviewPage(Guid id, string pageId, SavePageRequest request, CancellationToken cancellationToken) =>
+        CheckPageAsync(id, pageId, request, published: false, cancellationToken);
+
+    /// <summary>Checks one page of what a test opening of a personal link shows (AWK-130), without storing anything.</summary>
+    /// <param name="id">The survey.</param>
+    /// <param name="pageId">The page's id in the published version (the draft before the first publish).</param>
+    /// <param name="request">Answers by question id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>204; 400 with the problems per question; 404 when not found.</returns>
+    [HttpPut("{id:guid}/test/pages/{pageId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> CheckTestPage(Guid id, string pageId, SavePageRequest request, CancellationToken cancellationToken) =>
+        CheckPageAsync(id, pageId, request, published: true, cancellationToken);
+
+    private async Task<IActionResult> CheckPageAsync(Guid id, string pageId, SavePageRequest request, bool published, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (await FindAsync(id, cancellationToken) is null)
+        if (await FindAsync(id, cancellationToken) is not { } survey)
         {
             return NotFound();
         }
 
-        var page = (await DraftOfAsync(id, cancellationToken)).ReadDefinition().Pages.FirstOrDefault(page => page.Id == pageId);
+        var version = (published ? await PublishedOfAsync(survey, cancellationToken) : null) ?? await DraftOfAsync(id, cancellationToken);
+        var page = version.ReadDefinition().Pages.FirstOrDefault(page => page.Id == pageId);
 
         if (page is null)
         {

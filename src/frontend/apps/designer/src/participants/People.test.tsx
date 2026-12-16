@@ -437,3 +437,77 @@ describe("Contacts (W35 d)", () => {
     await waitFor(() => expect(client.calls.find(([name]) => name === "create")).toEqual(["create", { email: "sarah@acme.at", name: null, language: null, externalId: "CRM-11003", fields: {}, groups: ["Key accounts", "Event"] }]));
   });
 });
+
+describe("Clear the list, choose only what is shown, test a person's link (AWK-130, W73)", () => {
+  const renderPanel = (client: FakeParticipantsClient) =>
+    render(
+      <FailureProvider locale="en">
+        <ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" />
+      </FailureProvider>,
+    );
+
+  it("More → Remove everyone… counts first, then removes only who has not answered", async () => {
+    const client = new FakeParticipantsClient();
+    client.total = 4439;
+    renderPanel(client);
+    await screen.findByRole("grid", { name: "Participants" });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^More/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Remove everyone…/ }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Remove people from this survey?" }));
+
+    expect(client.calls).toContainEqual(["remove", "s1", { all: true }, { check: true }]);
+    expect(dialog.getByText("4,438")).toBeTruthy();
+    expect(dialog.getByText("have answered")).toBeTruthy();
+    expect(dialog.getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Remove all 4,439", "Remove only unanswered (4,438)"]);
+    expect(document.activeElement?.textContent).toBe("Cancel");
+    fireEvent.click(dialog.getByRole("button", { name: "Remove only unanswered (4,438)" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["remove", "s1", { all: true }, { answered: false }]));
+    expect(await screen.findByText("4,438 removed. 1 kept, because they have responded.")).toBeTruthy();
+  });
+
+  it("Remove all takes those who answered too and says their responses stay; Cancel removes nobody", async () => {
+    const client = new FakeParticipantsClient();
+    renderPanel(client);
+    await screen.findByRole("grid", { name: "Participants" });
+
+    fireEvent.click(await screen.findByRole("button", { name: /^More/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Remove everyone…/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(client.calls.filter(([name, , , options]) => name === "remove" && options !== undefined && !("check" in (options as object)))).toEqual([]);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^More/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Remove everyone…/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove all 3" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["remove", "s1", { all: true }, { answered: true }]));
+    expect(await screen.findByText("3 removed. 1 response stays in Results without the person.")).toBeTruthy();
+  });
+
+  it("Select all with a search sends the search along, so nobody outside it is reached", async () => {
+    const client = new FakeParticipantsClient();
+    client.total = 640;
+    renderPanel(client);
+    await screen.findByRole("grid", { name: "Participants" });
+
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search name, email, field…" }), { target: { value: "huber" } });
+    await waitFor(() => expect(client.calls).toContainEqual(["list", "s1", expect.objectContaining({ search: "huber" })]));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select this page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select all 640" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, remove" }));
+
+    await waitFor(() => expect(client.calls).toContainEqual(["remove", "s1", { all: true, search: "huber" }]));
+  });
+
+  it("opens the person's link to test it, on this address, in their language", async () => {
+    render(<PersonPanel client={new FakeParticipantsClient()} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" statusText="Started" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} />);
+    const panel = within(await screen.findByRole("dialog", { name: "Josef Huber" }));
+    const test = panel.getByRole("link", { name: "Test as this person ↗" });
+
+    expect(test.getAttribute("href")).toBe("/s/s1?t=bbb&test&lang=de");
+    expect(test.getAttribute("target")).toBe("_blank");
+  });
+});

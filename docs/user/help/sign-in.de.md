@@ -10,12 +10,18 @@ Wie sich Personen bei dieser Organisation anmelden. Nur Inhaber sehen diese Seit
 - [Übergabe aus Ihrem Produkt erlauben](#sign-in-handover): Schalten Sie **Übergabe aus Ihrem Produkt** ein und geben Sie Aussteller und öffentlichen Schlüssel an.
 - [Benutzer von Ihrem System verwalten lassen](#sign-in-provisioning): Schalten Sie **Bereitstellungs-API** ein; bei Mitgliedern steht dann **Verwaltet von …**.
 - [Gruppen zu Rollen machen](#sign-in-roles): Unter **Rollen aus Ihrem System** gilt die erste passende Regel.
+  - Braucht: Eine Anmeldung einschalten
+  - Warum: Rollen kommen aus Single Sign-on, einem Verzeichnis oder der Übergabe.
+  - [Schalten Sie Single Sign-on, ein Verzeichnis oder die Übergabe ein](#sign-in-oidc)
 - [Einstellungen speichern](#sign-in-save): Nichts ändert sich, bis Sie **Speichern** wählen.
 
 ## Teile dieser Seite
 
 - [Askwerk-Konten](#sign-in-accounts): E-Mail, Passwort und zweiter Faktor; für Inhaber immer an, damit niemand ausgesperrt wird.
 - [Rollen aus Ihrem System](#sign-in-roles): Erscheint, sobald eine eigene Anmeldung an ist; Inhaber vergibt Ihr System nie.
+  - Braucht: Eine Anmeldung einschalten
+  - Warum: Rollen kommen aus Single Sign-on, einem Verzeichnis oder der Übergabe.
+  - [Schalten Sie Single Sign-on, ein Verzeichnis oder die Übergabe ein](#sign-in-oidc)
 
 ## Häufige Fragen
 

@@ -6,11 +6,18 @@ Your organisation's address book. Invite the same people to many surveys, keep t
 ## What you can do here
 
 - [Add a contact](#add-contact): **+ Add contact** opens a form for the **Email**, **Name**, **Language**, **External Person ID**, **Groups** and fields of your own.
+  - Role: editor
 - [Import a list](#contacts-import): **Import** reads a CSV or Excel file, or a table pasted from Excel.
+  - Role: editor
 - [Find a contact](#contacts-search): Type into **Search contacts…**; the list follows as you type.
 - [Make a group](#new-group): **+ New group** asks for a name. Then choose contacts and click **Add to group**.
+  - Role: editor
+  - Needs: Finish the group's name
+  - Why: While you type a new group's name, the button waits.
+  - Press **Enter** to make the group, or **Esc** to stop.
 - [Download contacts](#contacts-export): **Export** saves the contacts as a CSV file; with a group open, only that group.
 - [Erase a person's data](#erase-person): Owners and admins use **Erase a person…** when someone asks to be forgotten.
+  - Role: admin
 
 ## Parts of this page
 

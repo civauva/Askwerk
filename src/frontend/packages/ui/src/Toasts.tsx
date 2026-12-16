@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { copyText } from "./copyText";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /** One toast (W71, AWK-129): an error that says why and stays, or a short success that goes away. */
@@ -35,7 +36,7 @@ export const doneToastMs = 5000;
  * The toast stack in the bottom right (W71): errors stay until closed, a success closes itself after 5 seconds; the
  * same toast twice shows once; newest at the bottom.
  */
-export function ToastProvider({ texts, children, writeClipboard = (text) => navigator.clipboard.writeText(text) }: { texts: ToastTexts; children: ReactNode; writeClipboard?: (text: string) => Promise<void> }) {
+export function ToastProvider({ texts, children, writeClipboard = copyText }: { texts: ToastTexts; children: ReactNode; writeClipboard?: (text: string) => Promise<void> }) {
   const [toasts, setToasts] = useState<Shown[]>([]);
   const next = useRef(1);
 

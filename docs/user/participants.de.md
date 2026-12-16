@@ -42,6 +42,30 @@ Umfrage, einen QR-Code oder eine Website zählen in den **Ergebnissen**, nicht h
 Haken Sie die Person an, wählen Sie **Entfernen** und dann **Ja, entfernen**. Ihr Link funktioniert danach nicht mehr.
 Wer schon geantwortet hat, bleibt.
 
+Ist eine Suche, ein Status oder ein Feld gewählt, nimmt **Alle auswählen** nur die Personen, die die Liste zeigt;
+Entfernen, Erneut senden, Export und In Kontakte speichern erreichen dann nur sie.
+
+## Alle entfernen
+<!-- go: survey.participants -->
+
+Wählen Sie **Mehr → Alle entfernen…**. Askwerk zählt zuerst: wie viele nicht geantwortet haben und wie viele schon.
+Dann wählen Sie:
+
+- **Nur ohne Antwort entfernen**: wer nicht geantwortet hat, geht; wer geantwortet hat, bleibt mit seinen Antworten.
+- **Alle entfernen**: alle gehen. Ihre Antworten bleiben in den Ergebnissen, gehören aber keiner Person mehr (kein Name,
+  keine E-Mail, keine External ID).
+- **Abbrechen**: nichts ändert sich.
+
+Das lässt sich nicht rückgängig machen. Bereits verschickte Links öffnen die Umfrage nicht mehr.
+
+## Den Link einer Person testen
+<!-- go: survey.participants -->
+
+Öffnen Sie die Person und wählen Sie **Als diese Person testen ↗**. Ein neuer Tab zeigt, was sie jetzt sieht: die
+veröffentlichte Version, in ihrer Sprache, mit dem, was sie schon beantwortet hat. Ein Banner nennt die Person. Nichts
+wird gespeichert und der Link bleibt ungeöffnet, ihr Status ändert sich also nicht. Nur wer in Ihrer Organisation
+angemeldet ist, kann einen Link so öffnen.
+
 ## E-Mail ist nicht eingerichtet
 <!-- go: survey.participants -->
 

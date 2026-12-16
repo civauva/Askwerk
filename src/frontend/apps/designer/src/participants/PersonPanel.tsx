@@ -63,6 +63,22 @@ function eventText(t: ReturnType<typeof createTranslator<PeopleMessageKey>>, ent
  * One person (W35): email, name, language, fields and External ID to change; the personal link; what happened and the
  * next automatic reminder; a reminder now, no more reminders, remove, save.
  */
+/**
+ * A person's link opened to test it (AWK-130, W73), on the designer's own address where the member is signed in: in
+ * their language, nothing saved, the link not marked as opened.
+ */
+export function testLink(surveyId: string, person: { link: string; language: string | null }): string | null {
+  let token: string | null;
+
+  try {
+    token = new URL(person.link, window.location.origin).searchParams.get("t");
+  } catch {
+    return null;
+  }
+
+  return token === null ? null : `/s/${encodeURIComponent(surveyId)}?t=${encodeURIComponent(token)}&test${person.language === null ? "" : `&lang=${encodeURIComponent(person.language)}`}`;
+}
+
 export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove, onChanged, readOnly = false }: PersonPanelProps) {
   const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
@@ -276,6 +292,11 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
               <button type="button" className="participants__button participants__button--small" aria-describedby={`${id}-link`} onClick={() => setLinkShown(true)}>
                 {t("showLink")}
               </button>
+            )}
+            {testLink(surveyId, person) !== null && (
+              <a className="participants__button participants__button--small" href={testLink(surveyId, person)!} target="_blank" rel="noopener" title={t("testAsPersonHint")}>
+                {t("testAsPerson")}
+              </a>
             )}
           </div>
 

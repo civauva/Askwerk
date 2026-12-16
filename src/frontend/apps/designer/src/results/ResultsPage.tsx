@@ -3,7 +3,7 @@ import "../designer/designer.css";
 import "./results.css";
 import type { ExportItem, FileSummary, QuestionResult, ResponseDetail, ResponsePage, ResponseRow, Results, ResultsClient, ResultsFilter } from "@askwerk/app-client";
 import { createTranslator, formatFileSize, type Locale } from "@askwerk/schema";
-import { ComboBox, Skeleton, DataGrid, dataGridTexts, type DataGridColumn, Tabs as SharedTabs } from "@askwerk/ui";
+import { ComboBox, Skeleton, DataGrid, dataGridTexts, type DataGridColumn, Tabs as SharedTabs, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { SurveyFrame, type SurveyTab, type WorkspaceSurveys } from "../workspace";
 import { ExportDialog, fileSize } from "./ExportDialog";
@@ -355,7 +355,7 @@ function CopyButton({ t, text }: { t: T; text: string }) {
       type="button"
       className="designer-button results-primary"
       onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => setCopied(true));
+        void copyText(text).then(() => setCopied(true), () => undefined);
       }}
     >
       {copied ? t("copied") : t("copyLink")}

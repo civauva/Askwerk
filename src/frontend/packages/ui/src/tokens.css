@@ -1178,6 +1178,31 @@
   color: var(--aw-muted);
 }
 
+/* A name with a line under it saying what it does, in the text's own font. */
+.aw-menu:has(.aw-menu__description) {
+  min-width: 320px;
+}
+
+.aw-menu__text {
+  display: grid;
+  gap: 2px;
+  max-width: 300px;
+}
+
+.aw-menu__name {
+  font-weight: 600;
+}
+
+.aw-menu__description {
+  color: var(--aw-muted);
+  font: 400 12.5px/1.35 var(--aw-font);
+}
+
+.aw-menu__item:hover .aw-menu__description,
+.aw-menu__item:focus-visible .aw-menu__description {
+  color: var(--aw-signal-ink);
+}
+
 .aw-menu__separator {
   height: 1px;
   margin: 4px 6px;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "@askwerk/ui/tokens.css";
-import { createPreviewClient, createRunClient, surveyIdOf, unsubscribe, unsubscribeInfo } from "@askwerk/app-client";
+import { createPreviewClient, createRunClient, createTestClient, surveyIdOf, unsubscribe, unsubscribeInfo } from "@askwerk/app-client";
 import { pickLocale } from "@askwerk/schema";
 import { beaconTransport, createTelemetry, installGlobalErrorHandlers, observeWebVitals } from "@askwerk/telemetry";
 import { StrictMode } from "react";
@@ -40,9 +40,11 @@ async function runSurvey() {
   // /s/{survey}?preview is the editor's preview of the draft (AWK-22): nothing is stored.
   const query = new URLSearchParams(location.search);
   const preview = query.has("preview");
-  const surveyId = preview ? segment : await surveyIdOf({ telemetry }, segment);
+  // /s/{survey}?t={token}&test: a member tests a person's link (AWK-130, W73): nothing is stored, the link stays unopened.
+  const test = !preview && query.has("test") && query.has("t") && window.self === window.top;
+  const surveyId = preview || test ? segment : await surveyIdOf({ telemetry }, segment);
   // In a frame on another website (AWK-7, embed.js or an iframe): events and height go to that page.
-  const embedded = !preview && window.self !== window.top;
+  const embedded = !preview && !test && window.self !== window.top;
   const post = (event: EmbedEvent) => window.parent.postMessage(event, "*");
   // ?t={token}: an invited person's personal link (AWK-7). ?identity={token}: a host product names the respondent
   // (AWK-13); it is used once, so it leaves the address at once.
@@ -71,9 +73,10 @@ async function runSurvey() {
     <StrictMode>
       <HostStyle.Provider value={hostLook}>
       <Runner
-        client={preview ? createPreviewClient({ telemetry }) : embedded ? withEmbedEvents(runClient, segment, post) : runClient}
+        client={preview ? createPreviewClient({ telemetry }) : test ? createTestClient({ telemetry }, query.get("t")!) : embedded ? withEmbedEvents(runClient, segment, post) : runClient}
         // In the designer's side panel, the panel already says so; a tab of its own shows the banner (M5 B, C).
         preview={preview && window.self === window.top}
+        test={test}
         liveLook={preview && window.self !== window.top}
         {...(answerQuestion && answerValue !== undefined && { initialAnswer: { questionId: answerQuestion, value: answerValue } })}
         surveyId={surveyId}

@@ -23,7 +23,13 @@ export function inline(text: string, key: string, onLink?: OnLink): ReactNode[] 
     if (token.startsWith("`")) {
       parts.push(<code key={id}>{token.slice(1, -1)}</code>);
     } else if (token.startsWith("**")) {
-      parts.push(<strong key={id}>{token.slice(2, -2)}</strong>);
+      // A name you switch on or off ("switch on **Automatic reminders**", "schalten Sie **…** ein") is a switch.
+      const toggle = /(switch|turn) (on|off) $/i.test(text.slice(0, match.index)) || /^ (ein|aus)\b/.test(text.slice(match.index + token.length));
+      parts.push(
+        <strong key={id} className={toggle ? "md-switch" : undefined}>
+          {token.slice(2, -2)}
+        </strong>,
+      );
     } else {
       const [, label = "", href = ""] = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token) ?? [];
       parts.push(
@@ -68,7 +74,8 @@ export function Markdown({ source, onLink, className = "dev-doc" }: { source: st
     const line = lines[i]!;
     const key = `b${i}`;
 
-    if (line.startsWith("<!--") || line.trim() === "") {
+    // A picture on its own line is for the guide's own pages; Help draws it apart (W72g).
+    if (line.startsWith("<!--") || line.trim() === "" || /^!\[[^\]]*\]\([^)]+\)\s*$/.test(line)) {
       i++;
     } else if (line.startsWith("```")) {
       const code: string[] = [];

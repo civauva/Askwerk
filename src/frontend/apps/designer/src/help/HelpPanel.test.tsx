@@ -7,7 +7,7 @@ import { AppShell } from "../shell/AppShell";
 import { PageBar } from "../shell/PageBar";
 import { parseGuide } from "./content";
 import { useHelpFacts } from "./HelpContext";
-import { HelpPanel } from "./HelpPanel";
+import { HelpPanel, stepsOf } from "./HelpPanel";
 
 afterEach(cleanup);
 
@@ -84,10 +84,66 @@ describe("Help (AWK-128, W72)", () => {
     fireEvent.click(within(tip).getByRole("button", { name: "Got it" }));
     expect(screen.queryByRole("dialog", { name: "Create a survey" })).toBeNull();
 
-    // The search is not on this test page.
-    fireEvent.click(screen.getByRole("button", { name: "Show me: Find a survey" }));
+    // The search is not on this test page: the task says what brings it, and Show me opens the steps (W74).
+    expect(screen.getAllByText("Create a survey first").length).toBeGreaterThan(0);
+    const find = screen.getByRole("button", { name: "Show me: Find a survey" });
+    expect(find.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(find);
     expect(screen.queryByRole("dialog", { name: "Find a survey" })).toBeNull();
-    expect(screen.getByText("Not on the page right now.")).toBeTruthy();
+    expect(screen.getByText("There is no survey yet.")).toBeTruthy();
+    const steps = screen.getByRole("list", { name: "Steps for Find a survey" });
+    expect(within(steps).getByText(/Create the first survey/)).toBeTruthy();
+    expect(screen.queryByText("Not on the page right now.")).toBeNull();
+
+    // The flag folds it again.
+    fireEvent.click(screen.getByRole("button", { name: "Create a survey first" }));
+    expect(screen.queryByRole("list", { name: "Steps for Find a survey" })).toBeNull();
+  });
+
+  it("shows a missing control's steps with Show me and Go there (AWK-131, W74)", async () => {
+    const onNavigate = vi.fn();
+    render(
+      <>
+        <section data-help="canvas">The survey</section>
+        <HelpPanel id="help" locale="en" page="survey.share" facts={{ where: [], state: [], next: null, track: { step: 0, version: null } }} organisation="Acme" surveyId="s1" onNavigate={onNavigate} onClose={vi.fn()} sections={[]} />
+      </>,
+    );
+
+    // On a draft nothing of Share is on the page.
+    fireEvent.click(screen.getByRole("button", { name: "Show me: Copy the link" }));
+    const steps = screen.getByRole("list", { name: "Steps for Copy the link" });
+    expect(screen.getByText("The survey is still a draft, so it has no link yet.")).toBeTruthy();
+    fireEvent.click(within(steps).getByRole("button", { name: /Go there/ }));
+    expect(onNavigate).toHaveBeenCalledWith("/surveys/s1");
+
+    // When the control comes, the task is an ordinary one again.
+    const link = document.createElement("button");
+    link.dataset.help = "share-copy";
+    document.body.append(link);
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Steps for Copy the link" })).toBeNull());
+    link.remove();
+  });
+
+  it("says when a task takes another role, and whom to ask (AWK-131, W74)", () => {
+    render(<HelpPanel id="help" locale="en" page="organisation" role="admin" facts={{ where: [], state: [], next: null, track: { step: 0, version: null } }} organisation="Acme GmbH" surveyId={null} onNavigate={vi.fn()} onClose={vi.fn()} sections={[]} />);
+
+    expect(screen.getAllByText("Owners only").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Show me: Transfer ownership" }));
+    expect(screen.getByText("Only an owner can do this. Your role in Acme GmbH: Admin.")).toBeTruthy();
+    expect(screen.getByText("Ask an owner of Acme GmbH.")).toBeTruthy();
+    // An admin sees the members, owners among them.
+    expect(within(screen.getByRole("list", { name: "Steps for Transfer ownership" })).getByRole("button", { name: /Go there/ })).toBeTruthy();
+  });
+
+  it("does not stop an owner where the role is enough (AWK-131)", () => {
+    render(
+      <>
+        <button type="button" data-help="organisation-transfer">Transfer</button>
+        <HelpPanel id="help" locale="de" page="organisation" role="owner" facts={{ where: [], state: [], next: null, track: { step: 0, version: null } }} organisation="Acme GmbH" surveyId={null} onNavigate={vi.fn()} onClose={vi.fn()} sections={[]} />
+      </>,
+    );
+
+    expect(screen.queryByText("Nur Eigentümer:innen")).toBeNull();
   });
 
   it("marks the parts of the page and ends with Esc", () => {
@@ -116,7 +172,7 @@ const guide = [
 function panel(locale: "en" | "de" = "en") {
   const onNavigate = vi.fn();
   const onClose = vi.fn();
-  render(<HelpPanel id="help" locale={locale} page="survey.questions" facts={{ where: ["Surveys", "Staff survey", "Questions"], state: ["Draft"], next: { text: "Publish it.", target: "publish" } }} organisation="Acme" surveyId="s1" onNavigate={onNavigate} onClose={onClose} sections={guide} />);
+  render(<HelpPanel id="help" locale={locale} page="survey.questions" facts={{ where: ["Surveys", "Staff survey", "Questions"], state: ["Draft"], next: { text: "Publish it.", target: "publish" }, track: { step: 0, version: null } }} organisation="Acme" surveyId="s1" onNavigate={onNavigate} onClose={onClose} sections={guide} />);
 
   return { onNavigate, onClose };
 }
@@ -143,6 +199,8 @@ describe("Help: Ask the guide (W72 D)", () => {
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "reminders" } });
     fireEvent.submit(screen.getByRole("search"));
+    // The closing line after the steps is drawn as what is good to know (W72g B).
+    expect(screen.getByRole("complementary", { name: "Good to know" }).textContent).toContain("See also");
     fireEvent.click(screen.getByRole("link", { name: "inviting" }));
 
     expect(screen.getByRole("heading", { name: "Invite people" })).toBeTruthy();
@@ -171,11 +229,14 @@ describe("Help: Ask the guide (W72 D)", () => {
     expect(screen.getByRole("heading", { name: "Sie sind hier" })).toBeTruthy();
   });
 
-  it("shows the next step, the shortcuts, and closes with ×", () => {
+  it("shows where you are, the survey's way, the next step, the shortcuts as keycaps, and closes with × (W72g)", () => {
     const { onClose } = panel();
 
+    expect(screen.getByText("Surveys › Staff survey")).toBeTruthy();
+    expect(screen.getByText("Questions")).toBeTruthy();
     expect(screen.getByText("Publish it.")).toBeTruthy();
-    expect(screen.getByText("Surveys")).toBeTruthy();
+    expect(screen.getByText("Draft", { selector: "small" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Where the survey is" }).querySelector("[aria-current=step]")?.textContent).toBe("Draft");
 
     fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
     expect(screen.getAllByText("F1")).toHaveLength(2);
@@ -183,5 +244,21 @@ describe("Help: Ask the guide (W72 D)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close Help" }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("Steps whose own control is missing (AWK-131)", () => {
+  const needs = (steps: { text: string; target?: string }[]) => ({ flag: "x", why: "", steps });
+
+  it("come after the steps that bring it", () => {
+    const missing = (target: string) => (target === "list" ? needs([{ text: "Click a preset", target: "presets" }]) : null);
+
+    expect(stepsOf([{ text: "Click a theme", target: "list" }, { text: "Choose Delete" }], missing, new Set(["delete"])).map((step) => step.text)).toEqual(["Click a preset", "Click a theme", "Choose Delete"]);
+  });
+
+  it("stop when two controls wait for each other", () => {
+    const missing = (target: string) => (target === "a" ? needs([{ text: "Do b", target: "b" }]) : target === "b" ? needs([{ text: "Do a", target: "a" }]) : null);
+
+    expect(stepsOf([{ text: "Do a", target: "a" }], missing, new Set()).map((step) => step.text)).toEqual(["Do a", "Do b", "Do a"]);
   });
 });

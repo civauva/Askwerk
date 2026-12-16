@@ -3,8 +3,20 @@
 // app so they match this version and work without a server or the internet. One source for the guide and the help.
 import type { Locale } from "@askwerk/schema";
 
+/** A step towards a control that is not on the page yet (W74): a control on this page, or a page to go to. */
+export type HelpStep = { text: string; target?: string; page?: string };
+
+/** Who may use a control: at least this role. */
+export type HelpRole = "owner" | "admin" | "editor";
+
+/**
+ * What a control needs before it is on the page (AWK-131, W74): a short flag ("Open a theme first"), why it is not
+ * there, the steps to make it appear, and the role it takes.
+ */
+export type HelpNeeds = { flag: string; why: string; steps: HelpStep[]; role?: HelpRole };
+
 /** Something to do on a page, or one of its parts: its name, the control it points at (data-help) and a short text. */
-export type HelpPoint = { label: string; target: string; tip: string };
+export type HelpPoint = { label: string; target: string; tip: string; needs?: HelpNeeds };
 
 /** One page's help in one language. */
 export type HelpEntry = {
@@ -38,7 +50,40 @@ const partHeadings = new Set(["parts of this page", "teile dieser seite"]);
 const questionHeadings = new Set(["questions people ask", "häufige fragen"]);
 
 /** "- [label](href): text" */
-const item = /^\s*[-*] \[([^\]]+)\]\(([^)]+)\)(?::\s*(.*))?$/;
+const item = /^[-*] \[([^\]]+)\]\(([^)]+)\)(?::\s*(.*))?$/;
+
+/** An indented line under a task or part (W74): "  - Needs: …", "  - Why: …", "  - Role: owner", or a step. */
+const under = /^\s{2,}[-*] (.*)$/;
+const needsKey = /^(needs|braucht):\s*(.*)$/i;
+const whyKey = /^(why|warum):\s*(.*)$/i;
+const roleKey = /^(role|rolle):\s*(owner|admin|editor)\s*$/i;
+/** "[text](#target) more", "If archived: [restore it](page:survey.settings#settings-status)" */
+const stepLink = /^(.*?)\[([^\]]+)\]\(([^)]+)\)(.*)$/;
+
+/** One indented line, added to what the point needs. */
+function addNeed(point: HelpPoint, text: string) {
+  const needs = (point.needs ??= { flag: "", why: "", steps: [] });
+  const [, , flag] = needsKey.exec(text) ?? [];
+  const [, , why] = whyKey.exec(text) ?? [];
+  const [, , role] = roleKey.exec(text) ?? [];
+
+  if (flag !== undefined) {
+    needs.flag = flag.trim();
+  } else if (why !== undefined) {
+    needs.why = why.trim();
+  } else if (role !== undefined) {
+    needs.role = role.toLowerCase() as HelpRole;
+  } else {
+    const [, before = "", label, href = "", rest = ""] = stepLink.exec(text) ?? [];
+
+    if (label === undefined) {
+      needs.steps.push({ text });
+    } else {
+      const [page, target] = href.startsWith("page:") ? href.slice(5).split("#") : [undefined, href.replace(/^#/, "")];
+      needs.steps.push({ text: `${before}${label}${rest}`, ...(target ? { target } : {}), ...(page ? { page } : {}) });
+    }
+  }
+}
 
 /** A help entry from its Markdown. */
 export function parseHelpEntry(page: string, language: Locale, source: string): HelpEntry {
@@ -59,6 +104,12 @@ export function parseHelpEntry(page: string, language: Locale, source: string): 
       part = taskHeadings.has(heading) ? "tasks" : partHeadings.has(heading) ? "parts" : questionHeadings.has(heading) ? "questions" : null;
     } else if (part === "purpose") {
       purpose.push(line.trim());
+    } else if ((part === "tasks" || part === "parts") && under.test(line)) {
+      const last = entry[part].at(-1);
+
+      if (last !== undefined) {
+        addNeed(last, under.exec(line)![1]!.trim());
+      }
     } else if (part !== null) {
       const [, label = "", href = "", tip = ""] = item.exec(line) ?? [];
 
@@ -171,4 +222,14 @@ export function helpEntryOf(page: string, language: Locale): HelpEntry | null {
 /** Where a guide section is on GitHub, for "Open in the guide". */
 export function guideAddress(id: string): string {
   return `https://github.com/civauva/Askwerk/blob/main/docs/user/${id}`;
+}
+
+// The guide's pictures, bundled as files the browser loads only when an answer shows one (W72g B).
+const pictures = import.meta.glob<string>("../../../../../../docs/user/images/*.{png,webp}", { query: "?url", import: "default", eager: true });
+
+/** The address of a guide picture named as in its Markdown ("images/privacy-erase.png"); null if there is none. */
+export function guidePicture(file: string): string | null {
+  const name = file.replace(/^(\.\/)?/, "");
+
+  return Object.entries(pictures).find(([key]) => underUser(key) === name)?.[1] ?? null;
 }

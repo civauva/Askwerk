@@ -11,13 +11,16 @@ Owners also hand on or delete the organisation here.
 - [Switch Contacts on or off](#organisation-contacts): Off, **Contacts** leaves the menu; the contacts are kept.
 - [Choose how long responses are kept](#organisation-privacy): Owners pick a period under **Keep responses**; a shorter one asks first when responses would be deleted.
 - [Transfer ownership](#organisation-transfer): **Transfer…** makes another member the owner; you stay as an admin.
+  - Role: owner
 - [Delete the organisation](#organisation-delete): **Delete…** closes it for everyone at once; the data is removed after 30 days.
+  - Role: owner
 
 ## Parts of this page
 
 - [Short name](#organisation-short-name): Used in sign-in links and by company login; **Save** keeps a change.
 - [Time zone](#organisation-time-zone): Dates and closing times use the time zone of this Askwerk.
 - [Ownership](#organisation-ownership): Only owners see it.
+  - Role: owner
 
 ## Questions people ask
 

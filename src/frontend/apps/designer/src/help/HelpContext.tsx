@@ -4,10 +4,13 @@ import { createContext, useContext, useEffect, useMemo } from "react";
 import { helpMessages } from "./messages";
 
 /** A next step Askwerk knows from its own checks, e.g. missing translations; `target` is a control to show. */
-export type HelpNext = { text: string; target?: string; tip?: string; action?: string };
+export type HelpNext = { text: string; target?: string; tip?: string; action?: string; go?: string };
+
+/** A survey's way (W72g): 0 draft, 1 published, 2 collecting, 3 results; the version once published. */
+export type HelpTrack = { step: 0 | 1 | 2 | 3; version: number | null };
 
 /** What a page tells Help about itself (W72 B): where it is, its state in plain words, a next step. */
-export type HelpFacts = { where?: readonly string[]; state?: readonly string[]; next?: HelpNext | null };
+export type HelpFacts = { where?: readonly string[]; state?: readonly string[]; next?: HelpNext | null; track?: HelpTrack | null };
 
 /** Who tells: the bar (the place and its state) or the page itself (its next step); the page's next step wins. */
 export type HelpSource = "bar" | "page";
@@ -41,12 +44,13 @@ export function useHelpFacts(source: HelpSource, facts: HelpFacts | null) {
   }, [tell, source, key]);
 }
 
-/** The facts of the bar and the page as one: the page's next step first, both states. */
+/** The facts of the bar and the page as one: the page's next step first, both states, the page's first ("22 questions"). */
 export function mergeFacts(bar: HelpFacts | null, page: HelpFacts | null): HelpFacts {
   return {
     where: page?.where ?? bar?.where ?? [],
-    state: [...(bar?.state ?? []), ...(page?.state ?? [])],
+    state: [...(page?.state ?? []), ...(bar?.state ?? [])],
     next: page?.next ?? bar?.next ?? null,
+    track: page?.track ?? bar?.track ?? null,
   };
 }
 

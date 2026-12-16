@@ -10,12 +10,18 @@ How people sign in to this organisation. Only owners see this page. Each switch 
 - [Let your product hand users over](#sign-in-handover): Switch on **Hand-over from your product** and give its issuer and public key.
 - [Let your system manage users](#sign-in-provisioning): Switch on **Provisioning API**; its people show **Managed by …** on Members.
 - [Turn groups into roles](#sign-in-roles): Under **Roles from your system**, the first matching rule wins.
+  - Needs: Switch a sign-in on
+  - Why: Roles come from single sign-on, a directory or hand-over.
+  - [Switch on single sign-on, a directory or hand-over](#sign-in-oidc)
 - [Save the settings](#sign-in-save): Nothing changes until you choose **Save**.
 
 ## Parts of this page
 
 - [Askwerk accounts](#sign-in-accounts): Email, password and two-factor; always on for owners, so nobody is locked out.
 - [Roles from your system](#sign-in-roles): Shown once a sign-in of your own is on; owners are never given by your system.
+  - Needs: Switch a sign-in on
+  - Why: Roles come from single sign-on, a directory or hand-over.
+  - [Switch on single sign-on, a directory or hand-over](#sign-in-oidc)
 
 ## Questions people ask
 

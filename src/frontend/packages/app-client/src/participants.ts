@@ -209,7 +209,11 @@ export type ParticipantQuery = {
 };
 
 /** Chosen participants, or all of the survey's. */
-export type ParticipantSelection = { readonly participantIds: readonly string[] } | { readonly all: true };
+/**
+ * Chosen participants: the ticked ones, or everyone the list shows. With all, the list's search, status and field go
+ * along, so the server acts on exactly the people shown (AWK-130).
+ */
+export type ParticipantSelection = { readonly participantIds: readonly string[] } | { readonly all: true; readonly search?: string; readonly status?: string; readonly field?: string };
 
 /** Invitations of a survey (AWK-7, W12 C and D). Failures are ApiError; 409 email-not-set-up when sending needs email. */
 export interface ParticipantsClient {
@@ -220,7 +224,11 @@ export interface ParticipantsClient {
   /** Reminds those who have not answered: the chosen ones, or everyone. */
   remind(surveyId: string, selection?: ParticipantSelection): Promise<Sending>;
   /** Removes the chosen ones; people with a response are kept. */
-  remove(surveyId: string, selection: ParticipantSelection): Promise<{ removed: number; kept: number }>;
+  /**
+   * Removes the chosen; those who answered stay unless answered is on (AWK-130): then their responses stay without
+   * the person. With check only counts: removed is who has not answered, kept is who has.
+   */
+  remove(surveyId: string, selection: ParticipantSelection, options?: { check?: boolean; answered?: boolean }): Promise<{ removed: number; kept: number }>;
   /** The personal links as CSV, to download. */
   linksUrl(surveyId: string): string;
   /** A file or a pasted table read as columns (W35). */
@@ -270,7 +278,8 @@ export function createParticipantsClient(options: AppClientOptions): Participant
     invite: (surveyId, body) => request<{ invited: number; skipped: number }>("POST", `${at(surveyId)}/invitations`, body),
     list: (surveyId, query = {}) => request<ParticipantList>("GET", `${at(surveyId)}/participants${listQuery(query)}`),
     remind: (surveyId, selection) => request<Sending>("POST", `${at(surveyId)}/participants/remind`, selection),
-    remove: (surveyId, selection) => request<{ removed: number; kept: number }>("POST", `${at(surveyId)}/participants/remove`, selection),
+    remove: (surveyId, selection, options) =>
+      request<{ removed: number; kept: number }>("POST", `${at(surveyId)}/participants/remove${options?.check ? "?check=true" : options?.answered ? "?answered=true" : ""}`, selection),
     linksUrl: (surveyId) => `${at(surveyId)}/participants/links.csv`,
     table: (surveyId, source) => {
       if (typeof source === "string") {

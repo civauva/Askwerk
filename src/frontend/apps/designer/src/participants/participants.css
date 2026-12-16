@@ -1502,3 +1502,51 @@
   flex: none;
   margin-left: auto;
 }
+
+/* Remove everyone… (AWK-130, W73): the two counts, what each choice does, and Cancel apart on the left. */
+.participants-clear__counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.participants-clear__count {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-rule);
+  border-radius: var(--aw-radius, 4px);
+  color: var(--aw-ink);
+}
+
+.participants-clear__count b {
+  display: block;
+  font: 700 22px/1.2 var(--aw-font-display);
+  color: var(--aw-success);
+}
+
+.participants-clear__count--go b {
+  color: var(--aw-error);
+}
+
+.participants-clear__text {
+  margin: 0 0 6px;
+  color: var(--aw-graphite, var(--aw-ink));
+  font-size: 13px;
+}
+
+.participants-clear__undone {
+  margin: 8px 0 0;
+  color: var(--aw-muted, var(--aw-graphite));
+  font-size: 12.5px;
+}
+
+.participants-clear .participants-clear__cancel {
+  margin-right: auto;
+}
+
+.participants-clear__danger {
+  border-color: var(--aw-error);
+  background: var(--aw-error);
+  color: var(--aw-paper);
+}

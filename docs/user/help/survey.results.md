@@ -6,14 +6,36 @@ What respondents answered: a summary per question, every single response, and ex
 ## What you can do here
 
 - [Filter the results](#results-filters): **Status**, **Time** and, with several versions, **Version** narrow what is counted.
+  - Needs: Publish first
+  - Why: The survey is still a draft.
+  - [Choose **Publish** on Questions](page:survey.questions#publish)
 - [Jump to a question](#results-outline): The list of questions beside the cards leads to each question's card.
+  - Needs: Responses first
+  - Why: Shown on the overview once there are responses.
+  - [Share the survey](page:survey.share#share-copy)
+  - Choose **Overview** above the results.
 - [Read single responses](#results-head): Choose **Responses** beside **Overview**, then click a row.
+  - Needs: Publish first
+  - Why: The survey is still a draft.
+  - [Choose **Publish** on Questions](page:survey.questions#publish)
 - [Export the responses](#results-export): **Export** saves them as Excel, CSV, SPSS, Stata or Askwerk JSON, as filtered.
+  - Needs: Responses first
+  - Why: The survey is not published yet, or has no responses yet.
+  - [Choose **Publish** on Questions](page:survey.questions#publish)
+  - [Share the link](page:survey.share#share-copy)
+  - Wait for the first response.
 
 ## Parts of this page
 
 - [Responses so far](#results-total): How many responses came in, how many are complete or partial, and the median time.
+  - Needs: Publish first
+  - Why: The survey is still a draft.
+  - [Choose **Publish** on Questions](page:survey.questions#publish)
 - [Question cards](#results-cards): One card per question with its answers as bars, figures or texts.
+  - Needs: Responses first
+  - Why: Shown on the overview once there are responses.
+  - [Share the survey](page:survey.share#share-copy)
+  - Choose **Overview** above the results.
 
 ## Questions people ask
 

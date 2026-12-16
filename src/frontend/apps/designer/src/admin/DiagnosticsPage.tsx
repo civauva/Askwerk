@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { copyText } from "@askwerk/ui";
 import "./admin.css";
 import "./diagnostics.css";
 import { ApiError, type Diagnostics, type DiagnosticsClient, type PartState, type RequestError } from "@askwerk/app-client";
@@ -79,7 +80,7 @@ function Tile({ name, value, note, bad = false, spark }: { name: string; value: 
  * parts, the last hour, background work and recent errors of this instance since it started; read again every 30
  * seconds. Installation administrators only.
  */
-export function DiagnosticsPage({ client, locale, copy = (text) => navigator.clipboard.writeText(text) }: { client: DiagnosticsClient; locale: Locale; copy?: (text: string) => Promise<void> }) {
+export function DiagnosticsPage({ client, locale, copy = copyText }: { client: DiagnosticsClient; locale: Locale; copy?: (text: string) => Promise<void> }) {
   const t: T = useMemo(() => createTranslator(diagnosticsMessages, locale), [locale]);
   const id = useId();
   const [data, setData] = useState<Diagnostics | null>(null);

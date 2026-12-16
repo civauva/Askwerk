@@ -270,23 +270,49 @@ export function Menu({ label, trigger, children, alignEnd = true, className }: M
   );
 }
 
-/** An item of a Menu that does something. */
-export function MenuItem({ onSelect, children, hint, disabled = false }: { onSelect: () => void; children: ReactNode; hint?: ReactNode; disabled?: boolean }) {
+/**
+ * An item of a Menu that does something. `description` says in a line under the name what it does, in the text's own
+ * font; `hint` is for a key or a code beside the name ("Ctrl K", "DE", "✓"), in mono.
+ */
+export function MenuItem({ onSelect, children, hint, description, disabled = false }: { onSelect: () => void; children: ReactNode; hint?: ReactNode; description?: ReactNode; disabled?: boolean }) {
+  const id = useId();
+
   return (
-    <button type="button" role="menuitem" tabIndex={-1} className="aw-menu__item" onClick={onSelect} disabled={disabled} aria-disabled={disabled || undefined}>
-      <span>{children}</span>
+    <button type="button" role="menuitem" tabIndex={-1} className="aw-menu__item" onClick={onSelect} disabled={disabled} aria-disabled={disabled || undefined} aria-describedby={description === undefined ? undefined : id}>
+      <MenuText description={description} id={id}>
+        {children}
+      </MenuText>
       {hint !== undefined && <span className="aw-menu__hint" aria-hidden="true">{hint}</span>}
     </button>
   );
 }
 
 /** An item of a Menu that is a link, e.g. a download. */
-export function MenuLink({ href, children, newTab = false, hint }: { href: string; children: ReactNode; newTab?: boolean; hint?: ReactNode }) {
+export function MenuLink({ href, children, newTab = false, hint, description }: { href: string; children: ReactNode; newTab?: boolean; hint?: ReactNode; description?: ReactNode }) {
+  const id = useId();
+
   return (
-    <a role="menuitem" tabIndex={-1} className="aw-menu__item" href={href} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>
-      <span>{children}</span>
+    <a role="menuitem" tabIndex={-1} className="aw-menu__item" href={href} aria-describedby={description === undefined ? undefined : id} {...(newTab ? { target: "_blank", rel: "noopener" } : {})}>
+      <MenuText description={description} id={id}>
+        {children}
+      </MenuText>
       {hint !== undefined && <span className="aw-menu__hint" aria-hidden="true">{hint}</span>}
     </a>
+  );
+}
+
+function MenuText({ children, description, id }: { children: ReactNode; description: ReactNode; id: string }) {
+  if (description === undefined) {
+    return <span>{children}</span>;
+  }
+
+  return (
+    <span className="aw-menu__text">
+      <span className="aw-menu__name">{children}</span>
+      <span id={id} className="aw-menu__description">
+        {description}
+      </span>
+    </span>
   );
 }
 

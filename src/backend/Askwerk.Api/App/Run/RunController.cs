@@ -936,9 +936,13 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
     private Task<Dictionary<string, Guid>> QuestionIndexAsync(Guid versionId, CancellationToken cancellationToken) =>
         context.SurveyQuestions.Where(question => question.SurveyVersionId == versionId).ToDictionaryAsync(question => question.QuestionKey, question => question.Id, cancellationToken);
 
-    private async Task<Dictionary<string, AnswerValue>> AnswersOfAsync(SurveyResponse response, SurveyDefinition definition, CancellationToken cancellationToken)
+    private Task<Dictionary<string, AnswerValue>> AnswersOfAsync(SurveyResponse response, SurveyDefinition definition, CancellationToken cancellationToken) =>
+        AnswersAsync(context, response, definition, cancellationToken);
+
+    /// <summary>A response's answers by question id in the definition; also for a test opening of a personal link (AWK-130).</summary>
+    internal static async Task<Dictionary<string, AnswerValue>> AnswersAsync(AskwerkDbContext context, SurveyResponse response, SurveyDefinition definition, CancellationToken cancellationToken)
     {
-        var index = await QuestionIndexAsync(response.SurveyVersionId, cancellationToken);
+        var index = await context.SurveyQuestions.Where(question => question.SurveyVersionId == response.SurveyVersionId).ToDictionaryAsync(question => question.QuestionKey, question => question.Id, cancellationToken);
         var questions = definition.Pages.SelectMany(page => page.Questions).ToDictionary(question => index[question.Id]);
         var answers = await context.Answers.Where(answer => answer.ResponseId == response.Id).ToListAsync(cancellationToken);
 
@@ -951,7 +955,8 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
 /// <param name="Survey">The survey for respondents.</param>
 /// <param name="Response">The response so far in this browser, if any.</param>
 /// <param name="HostLook">The organisation's host look (W37), for a survey shown by &lt;askwerk-survey look="host"&gt;.</param>
-public sealed record RunSurveyResponse(RunSurvey Survey, RunResponse? Response, Askwerk.Api.App.Domains.HostLook? HostLook = null);
+/// <param name="TestAs">A test opening of a personal link (AWK-130): the person's name, for the banner; nothing is stored.</param>
+public sealed record RunSurveyResponse(RunSurvey Survey, RunResponse? Response, Askwerk.Api.App.Domains.HostLook? HostLook = null, string? TestAs = null);
 
 /// <summary>A survey as respondents see it: no internal title, only what the definition shows.</summary>
 /// <param name="Id">The survey.</param>

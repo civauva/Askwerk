@@ -1,0 +1,133 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W73 · Participants: clear the list, test a person's link (AWK-130)</title>
+<style>
+  :root { --paper:#f6f5f2; --surface:#fff; --ink:#1a1917; --graphite:#4a4640; --muted:#6e6962; --line:#e3dfd8; --line-strong:#c8c2b8; --signal:#d2440f; --signal-soft:#fbe6da; --signal-ink:#8f2c06; --steel:#3e4a56; --success:#2e7d4f; --error:#b42318; --warn-soft:#fdf3d8;
+    --font:"IBM Plex Sans","Segoe UI",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 32px; background:#ecebe7; font:14px/1.45 var(--font); color:var(--ink); }
+  h1 { font-size:21px; margin:0 0 4px; }
+  .lead { margin:0 0 18px; color:var(--graphite); max-width:1320px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .box { background:var(--surface); border:1px solid var(--line); padding:16px 18px 18px; }
+  .box h2 { font-size:15px; margin:0 0 10px; }
+  .note { font-size:12.5px; color:var(--graphite); margin:10px 0 0; }
+  .new { outline:2px dashed var(--signal); outline-offset:3px; }
+  .btn { font:600 13px var(--font); border:1px solid var(--ink); background:var(--surface); padding:6px 12px; border-radius:2px; white-space:nowrap; display:inline-flex; gap:6px; align-items:center; }
+  .btn.primary { background:var(--signal); border-color:var(--signal); color:#fff; }
+  .btn.danger { background:var(--error); border-color:var(--error); color:#fff; }
+  .btn.small { padding:3px 9px; font-size:12.5px; }
+  .bar { display:flex; gap:8px; justify-content:flex-end; align-items:center; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .bar .hint { margin-right:auto; color:var(--graphite); font-size:13px; }
+  .menu { position:absolute; right:0; top:36px; width:310px; background:var(--surface); border:1px solid var(--line-strong); box-shadow:0 6px 18px rgba(0,0,0,.12); z-index:2; }
+  .menu div { padding:9px 12px; border-bottom:1px solid var(--line); }
+  .menu small { display:block; color:var(--muted); font-size:12px; }
+  .menu .danger { color:var(--error); font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th { text-align:left; font:600 11px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:6px 8px; border-bottom:1px solid var(--line); }
+  td { padding:9px 8px; border-bottom:1px solid var(--line); }
+  .dialog { border:1px solid var(--line-strong); box-shadow:0 8px 24px rgba(0,0,0,.14); background:var(--surface); max-width:470px; }
+  .dialog header { padding:14px 18px; border-bottom:1px solid var(--line); font-weight:700; font-size:16px; }
+  .dialog .body { padding:14px 18px; }
+  .dialog footer { padding:12px 18px; border-top:1px solid var(--line); display:flex; gap:8px; justify-content:flex-end; }
+  .counts { display:flex; gap:10px; margin:10px 0; }
+  .count { flex:1; border:1px solid var(--line); padding:8px 10px; }
+  .count b { font-size:20px; display:block; }
+  .count.go b { color:var(--error); }
+  .count.keep b { color:var(--success); }
+  .selbar { display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--signal-soft); font-size:13px; flex-wrap:wrap; }
+  .selbar .sp { flex:1; }
+  .filter { display:inline-flex; gap:6px; align-items:center; font-size:12.5px; border:1px solid var(--line-strong); border-radius:999px; padding:2px 10px; background:var(--surface); }
+  .label { font:600 11.5px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:0 0 6px; }
+  .link { display:flex; gap:8px; align-items:center; }
+  .link code { flex:1; background:var(--paper); padding:9px 12px; border-radius:4px; font:13px var(--mono); }
+  .tag { font:700 11px var(--mono); background:var(--signal-soft); color:var(--signal-ink); padding:3px 8px; border-radius:999px; }
+  .browser { border:1px solid var(--line-strong); margin-top:14px; }
+  .chrome { background:#e9e7e2; padding:6px 10px; font:12px var(--mono); color:var(--graphite); }
+  .banner { background:var(--steel); color:#fff; padding:8px 14px; font-size:13px; display:flex; gap:10px; align-items:center; }
+  .banner b { font-weight:600; }
+  .survey { padding:18px 22px; background:#fff8f3; }
+  .survey h3 { margin:0 0 6px; font-size:18px; }
+  .survey p { margin:0 0 10px; color:var(--graphite); }
+  ul.rules { margin:6px 0 0; padding-left:18px; font-size:12.5px; color:var(--graphite); }
+</style>
+</head>
+<body>
+<h1>W73 · Participants: clear the list in one go, choose all only of what is shown, test a person's link (AWK-130)</h1>
+<p class="lead">Three things the owner found on stage. The dashed parts are new. Copy on stage gets fixed without any change to how it looks (it failed because stage runs on http).</p>
+
+<div class="grid">
+  <div class="box">
+    <h2>A · Clear the list: one menu item, said plainly</h2>
+    <div class="bar" style="position:relative">
+      <span class="hint">Everyone invited by email, with their own link.</span>
+      <span class="btn">Export ▾</span>
+      <span class="btn new">More ▾</span>
+      <span class="btn primary">+ Add people ▾</span>
+      <div class="menu new">
+        <div class="danger">Remove everyone…<small style="font-weight:400">Clears the list: everyone, or only who has not answered</small></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Name</th><th>Email</th><th>Status</th></tr>
+      <tr><td>Silvia Maier</td><td>silvia.maier@example.org</td><td>Invited</td></tr>
+      <tr><td>Karin Gruber</td><td>karin.gruber@example.org</td><td>Not sent</td></tr>
+      <tr><td>Stefan Huber</td><td>stefan.huber@example.org</td><td>Answered</td></tr>
+    </table>
+    <p class="note">More sits beside Export, where it is found without choosing anything first; for now it holds only this. Only owners, admins and editors see Remove everyone… (as Remove today).</p>
+  </div>
+
+  <div class="box">
+    <h2>B · Three choices, each says what it does</h2>
+    <div class="dialog new" style="max-width:560px">
+      <header>Remove people from this survey?</header>
+      <div class="body">
+        <div class="counts">
+          <div class="count go"><b>4,427</b>have not answered</div>
+          <div class="count keep"><b>12</b>have answered</div>
+        </div>
+        <p style="margin:0 0 6px;color:var(--graphite);font-size:13px"><b>Remove only unanswered:</b> the 4,427 go; the 12 who answered stay with their responses.</p>
+        <p style="margin:0 0 6px;color:var(--graphite);font-size:13px"><b>Remove all:</b> all 4,439 go. The 12 responses stay in Results, but no longer belong to a person (no name, email or External ID).</p>
+        <p style="margin:0;color:var(--muted);font-size:12.5px">This cannot be undone. Links already sent no longer open the survey.</p>
+      </div>
+      <footer><span class="btn">Cancel</span><span style="flex:1"></span><span class="btn">Remove all 4,439</span><span class="btn danger">Remove only unanswered (4,427)</span></footer>
+    </div>
+    <p class="note">The safer choice is the coloured one. Afterwards a toast says how many went; the audit log has it. When nobody has answered, the dialog shows one count and two buttons: Cancel and Remove all.</p>
+  </div>
+
+  <div class="box">
+    <h2>C · Choosing all takes only what is shown (bug)</h2>
+    <div style="display:flex;gap:8px;margin-bottom:8px"><span class="filter">Search: Huber ×</span><span class="filter">Not answered ×</span></div>
+    <div class="selbar new">
+      <span>☑ 12 chosen of the 12 that match</span><span class="sp"></span>
+      <span class="btn small">Remind</span><span class="btn small">Export</span><span class="btn small">Remove</span>
+    </div>
+    <ul class="rules">
+      <li><b>Today:</b> “Select all” with a search, a status or a field shown sends “everyone”, and Remove, Send again, Export and Save to Contacts then act on the <b>whole survey</b>, while the question said 12.</li>
+      <li><b>Fixed:</b> “all” carries what the list shows (search, status, field); the server acts on exactly those, and the confirmation counts the same people.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>D · Open a person's link to test it, nothing is saved</h2>
+    <p class="label">Personal link</p>
+    <div class="link">
+      <code>campgn-stage02:8090/s/6pn7e954?t=e…</code><span class="tag">OWN TOKEN</span><span class="btn small">Copy</span><span class="btn small new">Test as this person ↗</span>
+    </div>
+    <div class="browser new">
+      <div class="chrome">campgn-stage02:8090/s/6pn7e954?t=e…&amp;test</div>
+      <div class="banner"><b>Test as Silvia Maier</b> · answers are not saved and the link stays unopened · <u>Close</u></div>
+      <div class="survey"><h3>Customer satisfaction 2026</h3><p>Thank you for taking part. About six minutes.</p><span class="btn primary">Start</span></div>
+    </div>
+    <ul class="rules">
+      <li>Opens in a new tab what this person would see now: the published version, in their language, with what they already answered.</li>
+      <li>Nothing changes: no response, not marked as opened, no reminder logic touched. Only signed-in people of the organisation can open it this way; the same link without sign-in is the person's real link.</li>
+      <li>On a draft survey it opens the draft (as Play does).</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

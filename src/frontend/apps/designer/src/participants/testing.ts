@@ -101,10 +101,10 @@ export class FakeParticipantsClient implements ParticipantsClient {
     return this.emailReady ? Promise.resolve(this.sending) : Promise.reject(new ApiError(409, undefined, "conflict", { code: "email-not-set-up" }));
   };
 
-  remove = (surveyId: string, selection: ParticipantSelection) => {
-    this.calls.push(["remove", surveyId, selection]);
+  remove = (surveyId: string, selection: ParticipantSelection, options?: { check?: boolean; answered?: boolean }) => {
+    this.calls.push(options === undefined ? ["remove", surveyId, selection] : ["remove", surveyId, selection, options]);
     const chosen = "all" in selection ? this.total : selection.participantIds.length;
-    return Promise.resolve({ removed: chosen - 1, kept: 1 });
+    return Promise.resolve(options?.answered ? { removed: chosen, kept: 0 } : { removed: chosen - 1, kept: 1 });
   };
 
   linksUrl = (surveyId: string) => `/api/app/surveys/${surveyId}/participants/links.csv`;

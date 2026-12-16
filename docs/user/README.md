@@ -4,7 +4,8 @@
 *Deutsch: [README.de.md](README.de.md)*
 
 The same texts are in the app: **Help** at the top right of every page (or **F1**) says where you are, what you can do
-there and answers questions from this guide.
+there and answers questions from this guide. When something you can do is not on the page yet, Help says what it needs
+(for example *Publish first* or *Owners only*) and lists the steps that bring it, each with **Show me** or **Go there**.
 
 ## Surveys
 

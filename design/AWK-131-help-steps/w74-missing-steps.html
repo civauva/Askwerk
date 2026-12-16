@@ -1,0 +1,256 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W74 · Help: what to do first</title>
+<style>
+  :root {
+    --paper: #f6f5f2; --surface: #fff; --ink: #1a1917; --graphite: #4a4640; --muted: #6e6962;
+    --line: #e3dfd8; --line-strong: #c8c2b8; --signal: #d2440f; --signal-soft: #fbe6da; --signal-ink: #8f2c06;
+    --steel: #3e4a56; --success: #2e7d4f; --success-soft: #e3f1e8; --warning: #a86a12;
+    --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px; background: #ecebe7; font: 14px/1.45 var(--font); color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .lead { margin: 0 0 18px; color: var(--graphite); max-width: 1300px; }
+  .row { display: flex; gap: 22px; align-items: flex-start; }
+  .col { width: 440px; }
+  .label { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); height: 860px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .head b { font-size: 17px; flex: 1; }
+  .kbd { font: 11px var(--mono); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 3px; padding: 1px 5px; color: var(--graphite); background: var(--paper); }
+  .body { padding: 16px 18px; flex: 1; overflow: hidden; }
+  .foot { border-top: 1px solid var(--line); padding: 10px 18px; display: flex; gap: 16px; font-size: 13px; color: var(--graphite); }
+  .foot span { display: inline-flex; align-items: center; gap: 5px; }
+  svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.s { width: 14px; height: 14px; }
+  .new { outline: 2px dashed var(--signal); outline-offset: 3px; }
+
+  /* 1 · Where you are: a tile with the page's own icon */
+  .here { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: var(--paper); border-radius: 4px; }
+  .tile { width: 40px; height: 40px; border-radius: 6px; background: var(--signal-soft); color: var(--signal); display: grid; place-items: center; flex: none; }
+  .tile svg.i { width: 22px; height: 22px; }
+  .crumbs { font-size: 12px; color: var(--muted); }
+  .here h2 { font-size: 16px; margin: 1px 0 4px; }
+  .here p { margin: 0; color: var(--graphite); font-size: 13px; }
+
+  /* 2 · The survey's state as a small track */
+  .track { margin: 14px 0 4px; }
+  .steps { display: flex; align-items: center; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; color: #fff; flex: none; }
+  .dot.done { background: var(--success); border-color: var(--success); }
+  .dot.now { border-color: var(--signal); box-shadow: 0 0 0 4px var(--signal-soft); }
+  .dot.now::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); }
+  .bar { flex: 1; height: 2px; background: var(--line-strong); }
+  .bar.done { background: var(--success); }
+  .names { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 5px; }
+  .names b { color: var(--ink); font-weight: 600; }
+  .next { margin-top: 10px; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--signal); border-left-width: 4px; border-radius: 4px; background: #fffaf7; }
+  .next div { flex: 1; font-size: 13px; }
+  .next small { display: block; color: var(--muted); }
+  .btn { font: 600 13px var(--font); border: 1px solid var(--ink); background: var(--surface); padding: 5px 10px; border-radius: 2px; white-space: nowrap; }
+  .btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+
+  /* 3 · Tasks with icons; Show me as a small target */
+  .tasks { list-style: none; margin: 6px 0 0; padding: 0; }
+  .tasks li { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  .ti { width: 30px; height: 30px; border-radius: 6px; background: var(--paper); color: var(--steel); display: grid; place-items: center; flex: none; }
+  .tasks li > span:nth-child(2) { flex: 1; }
+  .show { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--signal-ink); }
+  .h3 { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 2px; }
+
+  /* 4 · Ask: a search field and question chips */
+  .ask { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-strong); padding: 9px 12px; margin-top: 8px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chip { display: inline-flex; gap: 5px; align-items: center; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
+  .chip b { color: var(--signal); }
+
+  /* Answer: picture of the spot, numbered steps, controls drawn as controls */
+  .card { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .shot { height: 150px; background: var(--paper); border-bottom: 1px solid var(--line); position: relative; padding: 14px; }
+  .mini { background: var(--surface); border: 1px solid var(--line); height: 100%; padding: 10px; font-size: 11px; color: var(--muted); }
+  .mini .rowx { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
+  .mini .fake { height: 8px; background: var(--line); border-radius: 2px; flex: 1; }
+  .mini .tab { font-size: 10.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; }
+  .mini .tab.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  .ring { position: absolute; border: 2px solid var(--signal); border-radius: 4px; box-shadow: 0 0 0 4px rgba(210,68,15,.15); }
+  .pin { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: grid; place-items: center; }
+  .cardbody { padding: 12px 14px; }
+  .from { font: 600 11px var(--mono); letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+  .cardbody h2 { margin: 3px 0 6px; font-size: 16px; }
+  .cardbody p { margin: 0 0 8px; color: var(--graphite); font-size: 13px; }
+  ol.num { list-style: none; padding: 0; margin: 4px 0 10px; counter-reset: n; }
+  ol.num li { counter-increment: n; display: flex; gap: 10px; align-items: baseline; margin-bottom: 7px; font-size: 13px; }
+  ol.num li::before { content: counter(n); width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: inline-grid; place-items: center; flex: none; }
+  .ui { font: 600 12px var(--font); border: 1px solid var(--line-strong); border-radius: 2px; padding: 0 6px; background: var(--surface); white-space: nowrap; }
+  .ui.toggle::before { content: ""; display: inline-block; width: 16px; height: 9px; border-radius: 6px; background: var(--success); margin-right: 5px; vertical-align: -1px; }
+  .tip { display: flex; gap: 8px; padding: 8px 10px; background: #f3f6f9; border-left: 3px solid var(--steel); font-size: 12.5px; color: var(--graphite); margin-bottom: 10px; }
+  .related { list-style: none; padding: 0; margin: 6px 0 0; }
+  .related li { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .related small { color: var(--muted); display: block; font-size: 11.5px; }
+  .notes { margin-top: 14px; font-size: 12.5px; color: var(--graphite); }
+  .notes li { margin-bottom: 3px; }
+
+  /* Parts of this page: a small map */
+  .map { display: grid; grid-template-columns: 1fr 2fr 1.3fr; grid-template-rows: 18px 130px; gap: 5px; background: var(--paper); padding: 10px; border-radius: 4px; }
+  .map div { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; position: relative; font-size: 10.5px; color: var(--muted); padding: 4px; }
+  .map .top { grid-column: 1 / 4; display: flex; justify-content: flex-end; padding: 0 6px; align-items: center; }
+  .map .hot { border: 2px solid var(--signal); background: var(--signal-soft); color: var(--signal-ink); font-weight: 600; }
+  .map .n { position: absolute; top: -8px; left: -8px; width: 18px; height: 18px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 10px var(--font); display: grid; place-items: center; }
+  .parts { list-style: none; padding: 0; margin: 12px 0 0; }
+  .parts li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .parts li.on { background: var(--signal-soft); margin: 0 -8px; padding: 8px; border-radius: 3px; border-bottom-color: transparent; }
+  .parts .n2 { width: 20px; height: 20px; border-radius: 50%; background: var(--signal); color: #fff; font: 700 11px var(--font); display: grid; place-items: center; flex: none; }
+  .parts small { display: block; color: var(--graphite); }
+  .keys { margin-top: 16px; display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: 13px; align-items: center; }
+
+  .col { width: 430px; }
+  .panel { height: auto; min-height: 760px; }
+  .body { overflow: visible; }
+  .tasks li.need { flex-wrap: wrap; background: #fffaf7; border: 1px solid var(--signal); border-left-width: 4px; border-radius: 4px; margin: 6px 0; padding: 10px 10px 8px; }
+  .tasks li.need > span:nth-child(2) { font-weight: 600; }
+  .later { font-size: 12px; color: var(--muted); display: block; font-weight: 400; }
+  .why { flex-basis: 100%; margin: 6px 0 4px 42px; font-size: 13px; color: var(--graphite); }
+  ol.num.steps2 { flex-basis: 100%; margin: 4px 0 2px 42px; }
+  ol.num.steps2 li { justify-content: space-between; }
+  ol.num.steps2 li > span { flex: 1; }
+  .go { font: 600 12.5px var(--font); color: var(--signal-ink); white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+  .dim > span:nth-child(2) { color: var(--graphite); }
+  .flag { font: 600 11px var(--font); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+  .page { margin-top: 18px; display: flex; gap: 14px; }
+  .md { background: #1f1e1c; color: #e8e4dc; font: 12px/1.5 var(--mono); padding: 12px 14px; border-radius: 4px; white-space: pre; overflow: hidden; }
+  .md i { color: #f0a27e; font-style: normal; }
+</style>
+</head>
+<body>
+<h1>W74 · Help says what to do when a control is not there yet (AWK-128)</h1>
+<p class="lead">Today Show me on a control that is not on the page says only “Not on the page right now.” Help now knows it before you click: such a task is marked with what it needs, and Show me opens the steps to get it, each with its own Show me or Go there. The dashed parts are new.</p>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="questions" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7v10M18 11c0 4-6 3-11 6"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="map" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M3 10h6"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="1"/><path d="M6 10h1M10 10h1M14 10h1M18 10h1M7 14h10"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM4 21V5"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></symbol>
+  <symbol id="hook" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4"/></symbol>
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+</svg>
+
+<div class="row">
+  <!-- A -->
+  <div class="col">
+    <p class="label">A · Something to do first, on this page</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div class="here"><div class="tile"><svg class="i"><use href="#bulb"/></svg></div><div><div class="crumbs">Administration</div><h2>Themes</h2><p>How your surveys look. A change to a theme reaches every survey and kit that uses it.</p></div></div>
+        <p class="h3">What you can do here</p>
+        <ul class="tasks">
+          <li><span class="ti"><svg class="i"><use href="#plus"/></svg></span><span>Make a new theme</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li class="dim"><span class="ti"><svg class="i"><use href="#sliders"/></svg></span><span>Set the name, logo and colour<span class="later new">Open a theme first</span></span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li class="need new"><span class="ti"><svg class="i"><use href="#questions"/></svg></span><span>Delete a theme</span><span class="flag">Open a theme first</span>
+            <p class="why">Delete is in a theme, under its settings. No theme is open yet.</p>
+            <ol class="num steps2">
+              <li><span>Click a theme in <span class="ui">Your themes</span>.</span><span class="go"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+              <li><span>Choose <span class="ui">Delete</span> below its settings.</span></li>
+            </ol>
+          </li>
+          <li><span class="ti"><svg class="i"><use href="#check"/></svg></span><span>Make it the default<span class="later new">Open a theme first</span></span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+        </ul>
+        <ul class="notes">
+          <li>A task whose control is not on the page says in grey what it needs, before anyone clicks.</li>
+          <li>Show me on it opens the steps instead of “Not on the page right now.” The first step's Show me rings <i>Your themes</i>.</li>
+          <li>Once the control appears (a theme opened), the row goes back to normal and Show me rings it.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <p class="label">B · Something to do first, on another page</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div class="here"><div class="tile"><svg class="i"><use href="#bell"/></svg></div><div><div class="crumbs">Surveys › Customer satisfaction 2026</div><h2>Participants</h2><p>Everyone invited with their own link, and how far each of them got.</p></div></div>
+        <p class="h3">What you can do here</p>
+        <ul class="tasks">
+          <li><span class="ti"><svg class="i"><use href="#plus"/></svg></span><span>Add people</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li class="need new"><span class="ti"><svg class="i"><use href="#bell"/></svg></span><span>Remind who has not answered</span><span class="flag">Add people first</span>
+            <p class="why">Nobody is invited to this survey yet, so there is no one to remind.</p>
+            <ol class="num steps2">
+              <li><span>Choose <span class="ui">+ Add people</span> and add them.</span><span class="go"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+              <li><span>Send them their invitation.</span></li>
+              <li><span>Later choose <span class="ui">Not answered</span>, tick them, then <span class="ui">Remind now</span>.</span></li>
+            </ol>
+          </li>
+          <li><span class="ti"><svg class="i"><use href="#search"/></svg></span><span>Find a person<span class="later new">Add people first</span></span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+        </ul>
+        <div class="tasks" style="margin-top:14px">
+          <li class="need new" style="list-style:none;display:flex"><span class="ti"><svg class="i"><use href="#send"/></svg></span><span>Copy the link</span><span class="flag">Publish first</span>
+            <p class="why">This survey is still a draft, so it has no link yet. You are on Share.</p>
+            <ol class="num steps2">
+              <li><span>On <span class="ui">Questions</span>, choose <span class="ui">Publish</span>.</span><span class="go">Go there →</span></li>
+              <li><span>Back on Share, <span class="ui">Copy</span> is next to the link.</span></li>
+            </ol>
+          </li>
+              
+        </div>
+        <ul class="notes">
+          <li>The second example is from Share on a draft: a step on another page has <i>Go there</i>, which opens that page with Help on it and rings the control there.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <p class="label">C · Your role does not allow it</p>
+    <div class="panel">
+      <div class="head"><b>Help</b><span class="kbd">F1</span><span style="font-size:18px;color:var(--muted)">×</span></div>
+      <div class="body">
+        <div class="here"><div class="tile"><svg class="i"><use href="#sliders"/></svg></div><div><div class="crumbs">Administration</div><h2>Organisation</h2><p>Your organisation's name, logo and rules.</p></div></div>
+        <p class="h3">What you can do here</p>
+        <ul class="tasks">
+          <li><span class="ti"><svg class="i"><use href="#questions"/></svg></span><span>Rename the organisation</span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+          <li class="need new"><span class="ti"><svg class="i"><use href="#send"/></svg></span><span>Transfer ownership</span><span class="flag">Owners only</span>
+            <p class="why">Only an owner can pass the organisation on. You are an <b>admin</b> of Acme GmbH.</p>
+            <ol class="num steps2">
+              <li><span>Ask an owner: <b>Anna Berger</b>.</span><span class="go">Members →</span></li>
+            </ol>
+          </li>
+          <li class="dim"><span class="ti"><svg class="i"><use href="#questions"/></svg></span><span>Delete the organisation<span class="later new">Owners only</span></span><span class="show"><svg class="i s"><use href="#target"/></svg>Show me</span></li>
+        </ul>
+        <p class="h3">Where it comes from</p>
+        <div class="md new">## What you can do here
+
+- [Delete a theme](#theme-delete): <i>…</i>
+  - <i>Needs:</i> Open a theme first
+  - <i>Why:</i> Delete is in a theme, under
+    its settings. No theme is open yet.
+  - [Click a theme in Your themes](#themes-list)
+  - Choose **Delete** below its settings.</div>
+        <ul class="notes">
+          <li>The steps live in the same help files (EN and DE), under each task. A step with a link gets Show me (same page) or Go there (another page).</li>
+          <li>Roles Askwerk knows itself: “Owners only” and who the owners are come from the organisation, no text to write.</li>
+          <li>Every task of every page gets its steps; a test fails when a task's control can be missing and it has none.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

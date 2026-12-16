@@ -33,6 +33,24 @@ body {
 }
 
 /* The editor's preview (AWK-22, M5 C): on every screen, so nobody mistakes it for the real survey. */
+/* A test of a person's link (AWK-130, W73): the name in full, the rest as the preview says it. */
+.run-preview.run-preview--test {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--aw-font-display);
+  font-weight: 500;
+}
+
+.run-preview.run-preview--test button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .run-preview {
   margin: 0;
   padding: 10px 16px;

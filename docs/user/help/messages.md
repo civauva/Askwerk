@@ -9,7 +9,13 @@ The emails respondents get, in each survey language. They take the look of the s
 - [Add a placeholder](#message-placeholders): Click a placeholder such as `{name}` or `{link}`; it is added at the end of the text.
 - [Write the other language](#message-language): Switch **Language** to write the German or the English text.
 - [Let people answer in the email](#message-answer-in-email): **Answer the first question in the email** puts the survey's first question into the invitation or reminder.
+  - Needs: Choose Invitation or Reminder
+  - Why: The thank-you message cannot hold answers.
+  - [Choose **Invitation** or **Reminder**](#message-kinds)
 - [Send yourself a test](#message-send-test): **Send test to me** sends the message to your own address.
+  - Needs: Create a survey first
+  - Why: The test uses one of your surveys.
+  - [Create a survey](page:surveys#new-survey)
 
 ## Parts of this page
 

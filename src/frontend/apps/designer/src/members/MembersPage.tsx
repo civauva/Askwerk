@@ -4,7 +4,7 @@ import "./members.css";
 import "../partners/partners.css";
 import { ApiError, type CustomerRole, type Invited, type Member, type MemberInvitation, type MemberRole, type MembersClient, type MembersPage as Page, type PartnerAccess, type PartnerClient, type PartnerTeam, type PartnerTeamMember } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
-import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog as SharedDialog, DialogActions, RadioGroup, RowTools, type DataGridColumn } from "@askwerk/ui";
+import { ComboBox, ConfirmDialog, DataGrid, dataGridTexts, Dialog as SharedDialog, DialogActions, RadioGroup, RowTools, type DataGridColumn, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { membersMessages, type MembersMessageKey } from "./messages";
 import { PageBar } from "../shell/PageBar";
@@ -39,7 +39,7 @@ type MembersPageProps = {
  * Organisation → Members (AWK-30, W18 A and B): the members with their role in the row, the open invitations under
  * them, inviting in one step, and removal after asking. Owners are managed by owners only; there is always an owner.
  */
-export function MembersPage({ client, locale, organisation, writeClipboard = (text) => navigator.clipboard.writeText(text), timeZone, now = () => new Date(), partner, isPartner = false, onPartnershipEnded }: MembersPageProps) {
+export function MembersPage({ client, locale, organisation, writeClipboard = copyText, timeZone, now = () => new Date(), partner, isPartner = false, onPartnershipEnded }: MembersPageProps) {
   const t: T = useMemo(() => createTranslator(membersMessages, locale), [locale]);
   const { fail, done } = useFailure();
   const [page, setPage] = useState<Page | null>(null);

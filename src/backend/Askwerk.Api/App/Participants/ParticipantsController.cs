@@ -218,24 +218,7 @@ public sealed class ParticipantsController(
             return NotFound();
         }
 
-        // The status is worked out in the database, so the list can sort and count by it.
-        var rows = context.Participants
-            .Where(row => row.SurveyId == surveyId)
-            .Join(context.Invitations, participant => participant.InvitationId, invitation => invitation.Id, (participant, invitation) => new { participant, invitation.Send, invitation.Host, invitation.SendAt })
-            .Select(row => new ListedParticipant
-            {
-                Participant = row.participant,
-                Host = row.Host,
-                SendAt = row.SendAt,
-                Rank = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.participant.Email) ? 7
-                : row.participant.BouncedAt != null ? 6
-                : row.participant.Answered || context.Responses.Any(response => response.ParticipantId == row.participant.Id && response.Status == ResponseStatus.Complete) ? 5
-                : context.Responses.Any(response => response.ParticipantId == row.participant.Id) ? 4
-                : row.participant.OpenedAt != null ? 3
-                : row.participant.SentAt != null ? 2
-                : row.Send ? 0
-                : 1,
-            });
+        var rows = ListedRows(context, surveyId);
         var counts = await rows.GroupBy(row => row.Rank).Select(group => new { group.Key, Count = group.Count() }).ToListAsync(cancellationToken);
         // Everyone the invitation went to (AWK-100), also those who unsubscribed or bounced since.
         var sent = await context.Participants.CountAsync(row => row.SurveyId == surveyId && row.SentAt != null, cancellationToken);
@@ -360,7 +343,12 @@ public sealed class ParticipantsController(
         }
 
         var now = time.GetUtcNow();
-        var chosen = selection is { All: not true, ParticipantIds: { } ids } ? ids : null;
+        var chosen = selection switch
+        {
+            { All: not true, ParticipantIds: { } ids } => ids,
+            { All: true } when selection.Filters => await ChosenIds(context, surveyId, selection).ToListAsync(cancellationToken),
+            _ => null,
+        };
         // Who the reminder job will write to (AWK-100), so the answer says what really happens: those who got the
         // invitation and have not answered; the unsubscribed and those not sent anything yet are counted apart.
         var people = await context.Participants
@@ -391,6 +379,8 @@ public sealed class ParticipantsController(
     /// <param name="surveyId">The survey.</param>
     /// <param name="selection">The chosen participants, or all.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
+    /// <param name="check">Only count (AWK-130): removed is who has not answered, kept is who has; nothing changes.</param>
+    /// <param name="answered">Also remove those who answered (AWK-130): their responses stay, but no longer belong to a person.</param>
     /// <returns>How many were removed and kept; 403 for analysts and viewers; 404.</returns>
     [HttpPost("participants/remove")]
     [ProducesResponseType<RemovedResponse>(StatusCodes.Status200OK)]
@@ -398,7 +388,7 @@ public sealed class ParticipantsController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [RefusedWhenArchived]
     [ProducesResponseType<ParticipantProblem>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Remove(Guid surveyId, ParticipantSelection selection, CancellationToken cancellationToken)
+    public async Task<IActionResult> Remove(Guid surveyId, ParticipantSelection selection, CancellationToken cancellationToken, [FromQuery] bool check = false, [FromQuery] bool answered = false)
     {
         ArgumentNullException.ThrowIfNull(selection);
 
@@ -412,16 +402,38 @@ public sealed class ParticipantsController(
             return refused;
         }
 
-        var ids = selection.ParticipantIds ?? [];
-        var chosen = context.Participants.Where(row => row.SurveyId == surveyId && (selection.All == true || ids.Contains(row.Id)));
-        var kept = await chosen.CountAsync(row => row.Answered || context.Responses.Any(response => response.ParticipantId == row.Id), cancellationToken);
-        var removed = await chosen.Where(row => !row.Answered && !context.Responses.Any(response => response.ParticipantId == row.Id)).ExecuteDeleteAsync(cancellationToken);
+        var chosenIds = ChosenIds(context, surveyId, selection);
+        var chosen = context.Participants.Where(row => row.SurveyId == surveyId && chosenIds.Contains(row.Id));
+        var responded = chosen.Where(row => row.Answered || context.Responses.Any(response => response.ParticipantId == row.Id));
+        var kept = await responded.CountAsync(cancellationToken);
+
+        if (check)
+        {
+            return Ok(new RemovedResponse(await chosen.CountAsync(cancellationToken) - kept, kept));
+        }
+
+        int removed;
+
+        if (answered)
+        {
+            // Their responses stay in Results without the person (AWK-130): no participant, email or External ID.
+            var respondedIds = responded.Select(row => row.Id);
+            await context.Responses
+                .Where(response => response.ParticipantId != null && respondedIds.Contains(response.ParticipantId.Value))
+                .ExecuteUpdateAsync(set => set.SetProperty(response => response.ParticipantId, (Guid?)null).SetProperty(response => response.RespondentEmail, (string?)null).SetProperty(response => response.RespondentExternalId, (string?)null), cancellationToken);
+            removed = await chosen.ExecuteDeleteAsync(cancellationToken);
+        }
+        else
+        {
+            removed = await chosen.Where(row => !row.Answered && !context.Responses.Any(response => response.ParticipantId == row.Id)).ExecuteDeleteAsync(cancellationToken);
+        }
+
         await audit.WriteAsync(
-            new AuditContent(time.GetUtcNow(), survey.TenantId, AuditActorKind.User, User.UserId().ToString(), "participants.removed", "Survey", survey.Id.ToString(), $"{removed} removed, {kept} kept", trace.CurrentTraceId),
+            new AuditContent(time.GetUtcNow(), survey.TenantId, AuditActorKind.User, User.UserId().ToString(), "participants.removed", "Survey", survey.Id.ToString(), answered ? $"{removed} removed, {kept} of them with a response, kept without the person" : $"{removed} removed, {kept} kept", trace.CurrentTraceId),
             cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Ok(new RemovedResponse(removed, kept));
+        return Ok(new RemovedResponse(removed, answered ? 0 : kept));
     }
 
     /// <summary>Every participant's personal link as CSV, to send another way (W12 D, email not set up).</summary>
@@ -465,6 +477,42 @@ public sealed class ParticipantsController(
     /// without email), sent, opened, started, answered; then bounced and unsubscribed, which outrank the rest.
     /// </summary>
     private static readonly string[] Statuses = ["waiting", "link-only", "sent", "opened", "started", "answered", "bounced", "unsubscribed"];
+
+    /// <summary>The survey's participants with their status worked out in the database, so the list can sort, count and filter by it.</summary>
+    internal static IQueryable<ListedParticipant> ListedRows(AskwerkDbContext context, Guid surveyId) =>
+        context.Participants
+            .Where(row => row.SurveyId == surveyId)
+            .Join(context.Invitations, participant => participant.InvitationId, invitation => invitation.Id, (participant, invitation) => new { participant, invitation.Send, invitation.Host, invitation.SendAt })
+            .Select(row => new ListedParticipant
+            {
+                Participant = row.participant,
+                Host = row.Host,
+                SendAt = row.SendAt,
+                Rank = context.Unsubscribes.Any(unsubscribe => unsubscribe.Email == row.participant.Email) ? 7
+                : row.participant.BouncedAt != null ? 6
+                : row.participant.Answered || context.Responses.Any(response => response.ParticipantId == row.participant.Id && response.Status == ResponseStatus.Complete) ? 5
+                : context.Responses.Any(response => response.ParticipantId == row.participant.Id) ? 4
+                : row.participant.OpenedAt != null ? 3
+                : row.participant.SentAt != null ? 2
+                : row.Send ? 0
+                : 1,
+            });
+
+    /// <summary>
+    /// The ids a selection chooses (AWK-130): the ticked ones, or with All everyone the list shows, through the same
+    /// search, status and field as the list, so an action never reaches people the list did not show.
+    /// </summary>
+    internal static IQueryable<Guid> ChosenIds(AskwerkDbContext context, Guid surveyId, ParticipantSelection selection)
+    {
+        if (selection.All == true)
+        {
+            return Filtered(context, ListedRows(context, surveyId), selection.Search, selection.Status, selection.Field).Select(row => row.Participant.Id);
+        }
+
+        var ids = selection.ParticipantIds ?? [];
+
+        return context.Participants.Where(row => row.SurveyId == surveyId && ids.Contains(row.Id)).Select(row => row.Id);
+    }
 
     /// <summary>Only the people a search (name, email, External ID or a field's value), a status and a field choose (W35).</summary>
     private static IQueryable<ListedParticipant> Filtered(AskwerkDbContext context, IQueryable<ListedParticipant> rows, string? search, string? status, string? field)
@@ -725,8 +773,16 @@ public sealed class ListedParticipant
 
 /// <summary>Chosen participants (W13 C).</summary>
 /// <param name="ParticipantIds">The chosen ones.</param>
-/// <param name="All">Every participant of the survey instead.</param>
-public sealed record ParticipantSelection(IReadOnlyList<Guid>? ParticipantIds, bool? All = null);
+/// <param name="All">Everyone the list shows instead: with no search, status or field, every participant of the survey.</param>
+/// <param name="Search">With All: the list's search (AWK-130).</param>
+/// <param name="Status">With All: the list's status.</param>
+/// <param name="Field">With All: the list's field, key:value.</param>
+public sealed record ParticipantSelection(IReadOnlyList<Guid>? ParticipantIds, bool? All = null, string? Search = null, string? Status = null, string? Field = null)
+{
+    /// <summary>Whether All is narrowed by what the list shows.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Filters => !string.IsNullOrWhiteSpace(Search) || !string.IsNullOrWhiteSpace(Status) || !string.IsNullOrWhiteSpace(Field);
+}
 
 /// <summary>What a reminder or a repeated invitation does (AWK-100).</summary>
 /// <param name="Sending">People who get the email.</param>

@@ -42,6 +42,28 @@ or a website count in **Results**, not here.
 Tick the person, choose **Remove**, then **Yes, remove**. Their link stops working. People who have already responded
 are kept.
 
+With a search, a status or a field chosen, **Select all** takes only the people the list shows; Remove, Send again,
+Export and Save to Contacts then reach only them.
+
+## Remove everyone
+<!-- go: survey.participants -->
+
+Choose **More → Remove everyone…**. Askwerk counts first: how many have not answered and how many have. Then choose:
+
+- **Remove only unanswered**: those who have not answered go; those who answered stay with their responses.
+- **Remove all**: everyone goes. Their responses stay in Results, but no longer belong to a person (no name, email or
+  External ID).
+- **Cancel**: nothing changes.
+
+This cannot be undone. Links already sent no longer open the survey.
+
+## Test a person's link
+<!-- go: survey.participants -->
+
+Open the person and choose **Test as this person ↗**. A new tab shows what they see now: the published version, in
+their language, with what they have already answered. A banner names the person. Nothing is saved and the link stays
+unopened, so their status does not change. Only people signed in to your organisation can open a link this way.
+
 ## Email is not set up
 <!-- go: survey.participants -->
 

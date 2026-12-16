@@ -56,6 +56,8 @@ export interface RunSurvey<TDefinition = unknown> {
     readonly anonymous?: boolean;
   };
   readonly response: RunResponse | null;
+  /** A test opening of a personal link (AWK-130): the person's name, for the banner. */
+  readonly testAs?: string | null;
   /** The organisation's host look (W37), for <askwerk-survey look="host">. */
   readonly hostLook?: { readonly accent?: string | null; readonly background?: string | null; readonly font?: string | null; readonly radius?: number | null } | null;
 }
@@ -159,6 +161,44 @@ export function unsubscribeInfo(options: AppClientOptions, token: string): Promi
 /** No more invitations from that organisation to that address. */
 export function unsubscribe(options: AppClientOptions, token: string): Promise<void> {
   return createRequest(options)("POST", `/api/app/run/unsubscribe/${encodeURIComponent(token)}`);
+}
+
+/**
+ * A personal link opened to test it (AWK-130, W73): what the person sees now, with their answers so far, for members
+ * of the organisation only. Pages are checked, but nothing is stored and the link is not marked as opened.
+ */
+export function createTestClient(options: AppClientOptions, token: string): RunClient {
+  const request = createRequest(options);
+  const at = (surveyId: string) => `/api/app/surveys/${encodeURIComponent(surveyId)}/test`;
+  let firstPage = "";
+  let answered: RunResponse | null = null;
+
+  return {
+    open: async <TDefinition>(surveyId: string) => {
+      try {
+        const opened = await request<RunSurvey<TDefinition>>("GET", `${at(surveyId)}?t=${encodeURIComponent(token)}`);
+        firstPage = (opened.survey.definition as { pages?: { id: string }[] }).pages?.[0]?.id ?? "";
+        answered = opened.response;
+
+        return opened;
+      } catch (error) {
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+          return null;
+        }
+
+        throw error;
+      }
+    },
+    // Goes on with the person's answers so far, like their link does; nothing is started.
+    start: (_surveyId, language, answers) =>
+      Promise.resolve<RunResponse>(answered?.status === "partial" ? { ...answered, answers: { ...answered.answers, ...answers } } : { status: "partial", pageId: firstPage, language, answers: answers ?? {} }),
+    savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/pages/${encodeURIComponent(pageId)}`, { answers }),
+    complete: () => Promise.resolve(),
+    withdraw: () => Promise.resolve(),
+    assetUrl: (_surveyId, assetId, width) => `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    uploadFile: (_surveyId, _questionId, file, onProgress) => uploads().then((loaded) => loaded.previewFile(file, onProgress)),
+    removeFile: () => Promise.resolve(),
+  };
 }
 
 /**

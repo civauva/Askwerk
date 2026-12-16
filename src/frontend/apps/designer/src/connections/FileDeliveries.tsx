@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ApiError, type FileDeliveriesClient, type FileDeliveryItem, type FileDeliveryKind, type FileDeliveryRequest, type FileDeliveryRun, type FileDeliverySchedule, type FileDeliveryStatus, type LinkColumn, type LinksFile, type ParticipantsClient, type PeopleColumn, type SurveysClient } from "@askwerk/app-client";
 import { createTranslator, type Locale, type Translate } from "@askwerk/schema";
-import { ComboBox, ConfirmDialog, TimeField } from "@askwerk/ui";
+import { ComboBox, ConfirmDialog, TimeField, copyText } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { deliveryMessages, type DeliveryMessageKey } from "./deliveryMessages";
 import { PeopleColumns } from "./PeopleColumns";
@@ -36,7 +36,7 @@ const kindKey: Record<FileDeliveryKind, DeliveryMessageKey> = { answers: "kindAn
  * them on an SFTP server or sends them by email, or fetches lists of people, on a schedule. Mockup:
  * design/AWK-104-bridge/w48b-files.png. A list on the left; the form or one delivery with its activity on the right.
  */
-export function FileDeliveriesTab({ client, surveys, participants, locale, guideUrl = guideOf(locale), pollMs = 1500, writeClipboard = (text) => navigator.clipboard.writeText(text), baseUrl = location.origin }: FileDeliveriesTabProps) {
+export function FileDeliveriesTab({ client, surveys, participants, locale, guideUrl = guideOf(locale), pollMs = 1500, writeClipboard = copyText, baseUrl = location.origin }: FileDeliveriesTabProps) {
   const t = useMemo(() => createTranslator(deliveryMessages, locale), [locale]);
   const [items, setItems] = useState<FileDeliveryItem[] | null>(null);
   const [failed, setFailed] = useState<unknown>(null);

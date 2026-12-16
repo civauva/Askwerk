@@ -3432,6 +3432,76 @@
         }
       }
     },
+    "/api/app/surveys/{id}/test": {
+      "get": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "A personal link opened to test it (AWK-130, W73): what the person sees now, the published version (the draft\r\nbefore the first publish) with their answers so far, for members of the organisation only. Nothing is stored:\r\nthe link is not marked as opened and no response starts.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "t",
+            "in": "query",
+            "description": "The personal link\u0027s token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSurveyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSurveyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunSurveyResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/surveys/{id}/preview/pages/{pageId}": {
       "put": {
         "tags": [
@@ -3520,6 +3590,101 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/surveys/{id}/test/pages/{pageId}": {
+      "put": {
+        "tags": [
+          "Surveys"
+        ],
+        "summary": "Checks one page of what a test opening of a personal link shows (AWK-130), without storing anything.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "description": "The page\u0027s id in the published version (the draft before the first publish).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePageRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePageRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -10946,6 +11111,24 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "check",
+            "in": "query",
+            "description": "Only count (AWK-130): removed is who has not answered, kept is who has; nothing changes.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "answered",
+            "in": "query",
+            "description": "Also remove those who answered (AWK-130): their responses stay, but no longer belong to a person.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -30030,7 +30213,28 @@
               "null",
               "boolean"
             ],
-            "description": "Every participant of the survey instead."
+            "description": "Everyone the list shows instead: with no search, status or field, every participant of the survey."
+          },
+          "search": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s search (AWK-130)."
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s status."
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s field, key:value."
           }
         },
         "description": "Chosen participants (W13 C)."
@@ -32517,6 +32721,13 @@
                 "$ref": "#/components/schemas/HostLook"
               }
             ]
+          },
+          "testAs": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A test opening of a personal link (AWK-130): the person\u0027s name, for the banner; nothing is stored."
           }
         },
         "description": "What the runner gets when it opens a link."
@@ -32777,7 +32988,7 @@
               "null",
               "boolean"
             ],
-            "description": "Every participant instead."
+            "description": "Everyone the list shows instead."
           },
           "group": {
             "type": [
@@ -32785,6 +32996,27 @@
               "string"
             ],
             "description": "The group they join, if any."
+          },
+          "search": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s search (AWK-130)."
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s status."
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With All: the list\u0027s field, key:value."
           }
         },
         "description": "Chosen participants into Contacts."

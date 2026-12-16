@@ -10,6 +10,10 @@ Sicherungen des ganzen Askwerk: jetzt eine erstellen, einen Zeitplan festlegen, 
 - [Wählen, wohin Sicherungen gehen](#backups-where): **Auf diesem Server** oder **SFTP-Server**; **Verbindung testen** prüft den SFTP-Server.
 - [Ein Passwort festlegen](#backups-password): **Passwort für Sicherungen** verschlüsselt jede Sicherung; bewahren Sie es nicht nur auf diesem Server auf.
 - [Eine Sicherung herunterladen](#backups-download): **Herunterladen** in der Zeile einer Sicherung.
+  - Braucht: Zuerst eine Sicherung machen
+  - Warum: Es gibt noch keine fertige Sicherung.
+  - [Wählen Sie **Jetzt sichern**](#backups-now)
+  - Warten Sie, bis sie als fertig angezeigt wird.
 
 ## Teile dieser Seite
 

@@ -12,6 +12,7 @@ import { Logo } from "../designer/Logo";
 import { HelpContext, mergeFacts, type HelpFacts, type HelpSource } from "../help/HelpContext";
 import { HelpPanel } from "../help/HelpPanel";
 import type { HelpPage } from "../help/pages";
+import { icons } from "./icons";
 import { shellMessages, type ShellMessageKey } from "./messages";
 import { BarLocale, BarNavigate, BarSlot } from "./PageBar";
 
@@ -113,32 +114,6 @@ export function useShellTemplate(on: boolean) {
 
 type Item = { place: Place; label: ShellMessageKey; icon: ReactNode };
 
-const icon = (paths: ReactNode) => (
-  <svg className="shell-icon" viewBox="0 0 24 24" aria-hidden="true">
-    {paths}
-  </svg>
-);
-
-const icons = {
-  surveys: icon(<><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M8 8h8M8 12h8M8 16h5" /></>),
-  templates: icon(<><rect x="4" y="3" width="12" height="15" rx="1" /><path d="M8 21h12V7" /></>),
-  organisation: icon(<path d="M4 21V4h10v17M14 9h6v12M3 21h18M7 8h3M7 12h3M7 16h3" />),
-  members: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4.5-6.2" /></>),
-  contacts: icon(<><rect x="5" y="3" width="14" height="18" rx="1" /><circle cx="12" cy="10" r="2.6" /><path d="M8 17a4 4 0 0 1 8 0M3 7h2M3 12h2M3 17h2" /></>),
-  connections: icon(<><circle cx="6" cy="12" r="3" /><circle cx="18" cy="6" r="3" /><circle cx="18" cy="18" r="3" /><path d="M8.7 10.7l6.6-3.4M8.7 13.3l6.6 3.4" /></>),
-  signIn: icon(<><rect x="5" y="11" width="14" height="10" rx="1" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>),
-  look: icon(<><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /></>),
-  messages: icon(<><rect x="3" y="5" width="18" height="14" rx="1" /><path d="M3 6l9 7 9-7" /></>),
-  domains: icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>),
-  developers: icon(<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />),
-  organisations: icon(<><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></>),
-  administrators: icon(<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" />),
-  installation: icon(<path d="M3 12h4l3-8 4 16 3-8h4" />),
-  audit: icon(<path d="M9 4h6v3H9zM7 5.5H5V21h14V5.5h-2M8.5 12l2 2 4-4M8.5 17h7" />),
-  backups: icon(<><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></>),
-  diagnostics: icon(<path d="M4 17a8 8 0 1 1 16 0M12 17l4-5" />),
-  back: icon(<path d="M15 5l-7 7 7 7" />),
-};
 
 export type AppShellProps = {
   client: Pick<AuthClient, "signOut" | "switchOrganisation">;
@@ -373,7 +348,7 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
               <div key="partner-head" className="shell-menu__head" role="presentation">
                 {t("yourOrganisation")}
               </div>,
-              <MenuItem key={partner.id} hint={roleName(a, partner.role)} onSelect={() => switchTo(partner.id)}>
+              <MenuItem key={partner.id} description={roleName(a, partner.role)} onSelect={() => switchTo(partner.id)}>
                 <MarkedName name={partner.name} note={t("yourOrganisationNote")} />
               </MenuItem>,
               <div key="customers-head" className="shell-menu__head shell-menu__head--row" role="presentation">
@@ -506,6 +481,7 @@ export function AppShell({ client, locale, me, active, onNavigate, onSignedOut, 
             page={help.page}
             facts={mergeFacts(facts.bar, facts.page)}
             organisation={current?.name ?? ""}
+            role={current?.role ?? null}
             surveyId={help.surveyId}
             onNavigate={go}
             onClose={() => {

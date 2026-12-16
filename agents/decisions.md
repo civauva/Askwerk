@@ -552,3 +552,11 @@ Owner approval of W72 as proposed: Help sits at the right end of every page bar 
 - Vitest's file-system module cache is off for the designer, as for packages/schema: it kept the expanded glob of an unchanged file and missed new help files.
 - Alternatives rejected: an AI answering (owner: later, if at all), a tour that starts by itself, help texts in the message catalogs (not readable as a guide).
 Work item: AWK-128.
+
+## 2026-12-15 — Help says what a missing control needs (AWK-131)
+Owner approval of W74 ("Build it"): instead of "Not on the page right now.", a task or part whose control is missing says what it needs, why, and the steps that bring it.
+- Content as data, under each task in `docs/user/help/<page>.md`: indented `Needs:`, `Why:`, `Role:` (owner, admin, editor) and steps; a step links `#target` on the same page or `page:<help page>#target` on another (Go there, then Show me there).
+- Help watches the page (MutationObserver) for which controls are there; a task becomes ordinary again as soon as its control appears.
+- Roles are said by Askwerk from the person's role in the organisation, not written per page; the help names whom to ask by role, not by name (Help does not load the member list).
+- A test lists the controls that are always on their page; every other task must say what it needs, in both languages alike, and every step must point at a control and a page that exist.
+Work item: AWK-131.
