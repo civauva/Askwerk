@@ -18,14 +18,14 @@ public sealed class SurveyLogicCorpusTests
     {
         var corpusCase = JsonSerializer.Deserialize<CorpusCase>(File.ReadAllText(Path.Combine(CorpusDirectory, file)), SurveyDefinitionJson.Options)!;
 
-        var way = SurveyLogic.Route(corpusCase.Definition, corpusCase.Answers);
+        var way = SurveyLogic.Route(corpusCase.Definition, corpusCase.Answers, corpusCase.Person);
 
         Assert.Equal(
             corpusCase.Expected.Select(page => $"{page.Page}: {string.Join(",", page.Questions)}"),
             way.Select(page => $"{page.Page.Id}: {string.Join(",", page.Questions.Select(question => question.Id))}"));
     }
 
-    private sealed record CorpusCase(string Name, SurveyDefinition Definition, Dictionary<string, AnswerValue> Answers, IReadOnlyList<ExpectedPage> Expected);
+    private sealed record CorpusCase(string Name, SurveyDefinition Definition, Dictionary<string, AnswerValue> Answers, IReadOnlyList<ExpectedPage> Expected, Dictionary<string, string>? Person = null);
 
     private sealed record ExpectedPage(string Page, IReadOnlyList<string> Questions);
 }

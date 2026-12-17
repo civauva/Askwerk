@@ -71,7 +71,8 @@ public sealed record PageAfter(LogicGroup? When = null, string? GoTo = null, boo
 /// <summary>A page on a respondent's way with the questions shown on it.</summary>
 /// <param name="Page">The page.</param>
 /// <param name="Questions">Its questions that are shown.</param>
-public sealed record RoutedPage(Page Page, IReadOnlyList<Question> Questions);
+/// <param name="Kept">Answers kept without asking (AWK-132): hidden starting answers the person has, by question id.</param>
+public sealed record RoutedPage(Page Page, IReadOnlyList<Question> Questions, IReadOnlyDictionary<string, AnswerValue>? Kept = null);
 
 /// <summary>
 /// Survey logic (AWK-31, W19): which pages and questions a respondent sees, and where the survey ends. Twin of
@@ -144,13 +145,14 @@ public static class SurveyLogic
     /// </summary>
     /// <param name="definition">The survey.</param>
     /// <param name="answers">Answers by question id.</param>
+    /// <param name="person">The person's field values (AWK-132): known from the start as "person:Key".</param>
     /// <returns>The pages on the way.</returns>
-    public static IReadOnlyList<RoutedPage> Route(SurveyDefinition definition, IReadOnlyDictionary<string, AnswerValue> answers)
+    public static IReadOnlyList<RoutedPage> Route(SurveyDefinition definition, IReadOnlyDictionary<string, AnswerValue> answers, IReadOnlyDictionary<string, string>? person = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(answers);
         var routed = new List<RoutedPage>();
-        var known = new Dictionary<string, AnswerValue>();
+        var known = PersonFields.Answers(person);
         var index = 0;
         var notice = PrivacyNotice.Of(definition);
         var hidden = notice?.Privacy?.Mode == PrivacyMode.Contact && !PrivacyNotice.Agreed(notice, answers)
@@ -165,9 +167,19 @@ public static class SurveyLogic
             if (Holds(page.ShowWhen, known))
             {
                 var questions = new List<Question>();
+                var keptHere = new Dictionary<string, AnswerValue>(StringComparer.Ordinal);
 
                 foreach (var question in page.Questions.Where(question => !hidden.Contains(question.Id) && Holds(question.ShowWhen, known)))
                 {
+                    // A hidden starting answer the person has is kept, not shown (AWK-132).
+                    if (question.StartsWith is { Hidden: true } start && known.TryGetValue(PersonFields.Prefix + start.Field, out var value)
+                        && PersonFields.StartingAnswer(question, value) is { IsEmpty: false } kept)
+                    {
+                        known[question.Id] = kept;
+                        keptHere[question.Id] = kept;
+                        continue;
+                    }
+
                     questions.Add(question);
 
                     if (answers.TryGetValue(question.Id, out var answer))
@@ -176,7 +188,7 @@ public static class SurveyLogic
                     }
                 }
 
-                routed.Add(new RoutedPage(page, questions));
+                routed.Add(new RoutedPage(page, questions, keptHere.Count == 0 ? null : keptHere));
 
                 if (page.After is { } after && Holds(after.When, known))
                 {

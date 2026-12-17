@@ -255,6 +255,38 @@ export interface SurveysClient {
   approve(surveyId: string, note: string | null): Promise<string>;
   /** Withdraws one's own approval; 403 for someone else's. */
   withdrawApproval(surveyId: string, approvalId: string): Promise<void>;
+  /** The fields the survey's people have (AWK-132, W73), for Insert field, logic, starting answers and results. */
+  personFields(surveyId: string): Promise<PersonFields>;
+}
+
+/** A survey's fields (AWK-132): the person's details first, then the fields from your system. */
+export interface PersonFields {
+  readonly fields: readonly PersonField[];
+  /** How many people the survey has; 0 offers the organisation's field names without values. */
+  readonly people: number;
+  /** An anonymous survey keeps no link to its people: fields stay empty in it. */
+  readonly anonymous: boolean;
+  /** The first people (at most 20) with their values, for the preview of texts with fields. */
+  readonly samples: readonly { readonly name: string; readonly values: Readonly<Record<string, string>> }[];
+}
+
+export interface PersonField {
+  /** The key in texts and logic, e.g. first_name or Vbpk. */
+  readonly key: string;
+  /** person: the built-in details; system: the fields from your system. */
+  readonly group: "person" | "system";
+  /** The first person's value. */
+  readonly example?: string | null;
+  /** How many people have a value. */
+  readonly filled: number;
+  /** Every value is a number. */
+  readonly numeric: boolean;
+  /** How many different values there are. */
+  readonly distinct: number;
+  /** The most common values, most common first (at most 20). */
+  readonly values: readonly { readonly value: string; readonly count: number }[];
+  /** The survey's draft uses it in a text, a condition or a starting answer. */
+  readonly used?: boolean;
 }
 
 export function createSurveysClient(options: AppClientOptions): SurveysClient {
@@ -288,6 +320,7 @@ export function createSurveysClient(options: AppClientOptions): SurveysClient {
       return request<{ id: string }>("POST", "/api/app/surveys/import", form).then((created) => created.id);
     },
     closeImportNote: (surveyId) => request("DELETE", `${at(surveyId)}/import-note`),
+    personFields: (surveyId) => request<PersonFields>("GET", `${at(surveyId)}/person-fields`),
     loadDraft: <TDefinition>(surveyId: string) => request<SurveyDraftResponse<TDefinition>>("GET", `${at(surveyId)}/draft`),
     saveDraft: (surveyId, definition, leaving) => request("PUT", `${at(surveyId)}/draft`, { definition }, leaving === true ? { keepalive: true } : undefined),
     publish: (surveyId) => request<PublishedSurvey>("POST", `${at(surveyId)}/publish`),

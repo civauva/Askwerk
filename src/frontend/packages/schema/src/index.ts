@@ -8,3 +8,4 @@ export * from "./theme-checks";
 export * from "./counts";
 export * from "./privacy";
 export * from "./files";
+export * from "./person-fields";

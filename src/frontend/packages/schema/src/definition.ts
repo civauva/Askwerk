@@ -201,6 +201,17 @@ export interface Question {
   readonly minuteStep?: number;
   /** Shown only when these hold (AWK-31); always when not given. Conditions use earlier questions only. */
   readonly showWhen?: LogicGroup;
+  /** Starts with a person's field (AWK-132, W73 C): shown filled in, or kept without asking when hidden and the person has it. */
+  readonly startsWith?: StartingAnswer;
+}
+
+/** The question types that take a starting answer (AWK-132). */
+export const startingAnswerTypes = ["single", "dropdown", "yes-no", "slider", "rating", "nps", "short-text", "long-text", "number", "date"] as const;
+
+/** A question's starting answer from a person's field (AWK-132): the field's key; hidden keeps it without showing the question. */
+export interface StartingAnswer {
+  readonly field: string;
+  readonly hidden?: boolean;
 }
 
 /** What a condition says about an earlier answer (AWK-31, W19 E). */
@@ -217,7 +228,10 @@ export type LogicOperator =
   | "answered"
   | "not-answered";
 
-/** One condition on an earlier question: an option code (value), codes (values), or a number (number, and to for between). */
+/**
+ * One condition on an earlier question: an option code (value), codes (values), or a number (number, and to for between).
+ * A question of "person:Key" tests a person's field instead (AWK-132): its text as the value, its number when it is one.
+ */
 export interface LogicCondition {
   readonly question: string;
   readonly op: LogicOperator;

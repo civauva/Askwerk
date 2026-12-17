@@ -14,6 +14,7 @@ dorthin, jeden mit **Zeig es mir** oder **Dorthin**.
 - [Das Theme einer Umfrage](theme.de.md)
 - [Eine Umfrage teilen](sharing.de.md)
 - [Teilnehmende](participants.de.md)
+- [Was Sie über die Personen wissen](person-fields.de.md)
 - [Ergebnisse](results.de.md)
 - [Umfrageeinstellungen](survey-settings.de.md)
 - [Eine Umfrage aus LimeSurvey oder Qualtrics importieren](import.de.md)

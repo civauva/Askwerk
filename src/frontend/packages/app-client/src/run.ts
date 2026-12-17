@@ -54,6 +54,8 @@ export interface RunSurvey<TDefinition = unknown> {
     readonly oneResponsePerPerson?: boolean;
     /** Whether responses are anonymous (W65, AWK-113): the welcome page says so, also behind a personal link. */
     readonly anonymous?: boolean;
+    /** A personal link's own field values (AWK-132), only for the fields the survey uses; absent when anonymous. */
+    readonly person?: Readonly<Record<string, string>> | null;
   };
   readonly response: RunResponse | null;
   /** A test opening of a personal link (AWK-130): the person's name, for the banner. */

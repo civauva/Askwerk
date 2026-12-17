@@ -462,6 +462,9 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
     /// <param name="limit">Responses per page (at most 200).</param>
     /// <param name="order">oldest for oldest first; newest first when empty.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
+    /// <param name="field">A person's field to filter by (AWK-132, W73 D), e.g. Mannr; with fieldValue.</param>
+    /// <param name="fieldValue">The value the person's field has.</param>
+    /// <param name="fields">Person's fields to show as columns, comma-separated.</param>
     /// <returns>One page; 404 when the survey is not in this organisation.</returns>
     [HttpGet("responses")]
     [ProducesResponseType<ResponseListResponse>(StatusCodes.Status200OK)]
@@ -474,7 +477,10 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
         string? cursor,
         int? limit,
         string? order,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? field = null,
+        string? fieldValue = null,
+        string? fields = null)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
@@ -489,10 +495,16 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
         var pattern = string.IsNullOrWhiteSpace(search)
             ? ""
             : "%" + search.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
-        const string Search = " AND (@search = '' OR EXISTS (SELECT 1 FROM answer s WHERE s.response_id = r.id AND (s.text_value ILIKE @search OR s.detail ->> 'other' ILIKE @search)))";
+        const string Search = " AND (@search = '' OR EXISTS (SELECT 1 FROM answer s WHERE s.response_id = r.id AND (s.text_value ILIKE @search OR s.detail ->> 'other' ILIKE @search)))"
+            + " AND (NOT @byPerson OR r.participant_id = ANY(@people))";
+
+        // A person's field (AWK-132): the responses of the people whose field has the value.
+        var byPerson = !string.IsNullOrWhiteSpace(field);
+        var people = byPerson ? await PeopleWithAsync(surveyId, field!.Trim(), fieldValue?.Trim() ?? "", cancellationToken) : [];
+        NpgsqlParameter[] PersonParameters() => [new("byPerson", byPerson), new("people", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = people.ToArray() }];
         var size = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
         var (after, afterId) = ReadCursor(cursor);
-        var total = await TotalAsync(surveyId, filter, pattern, Search, cancellationToken);
+        var total = await TotalAsync(surveyId, filter, pattern, Search, byPerson ? $"{field}={fieldValue}" : "", PersonParameters(), cancellationToken);
         var ids = (await QueryAsync<IdRow>(
             "SELECT r.id AS \"Value\"" + Responses + Search
             + (order == "oldest"
@@ -500,23 +512,33 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
                 : " AND (NOT @paged OR (r.started_at, r.id) < (@after, @afterId)) ORDER BY r.started_at DESC, r.id DESC LIMIT @take"),
             filter,
             cancellationToken,
-            new NpgsqlParameter("search", pattern),
-            new NpgsqlParameter("paged", after is not null),
-            new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
-            new NpgsqlParameter("afterId", afterId),
-            new NpgsqlParameter("take", size + 1))).Select(row => row.Value).ToList();
+            [
+                new NpgsqlParameter("search", pattern),
+                new NpgsqlParameter("paged", after is not null),
+                new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
+                new NpgsqlParameter("afterId", afterId),
+                new NpgsqlParameter("take", size + 1),
+                .. PersonParameters(),
+            ])).Select(row => row.Value).ToList();
         var page = ids.Take(size).ToList();
         var responses = (await context.Responses.Where(response => page.Contains(response.Id)).ToListAsync(cancellationToken)).ToDictionary(response => response.Id);
         var answers = await AnswersOfAsync(page, cancellationToken);
         var definitions = versions.ToDictionary(version => version.Id, version => version.ReadDefinition());
         var fallback = shown?.ReadDefinition().DefaultLanguage ?? "en";
         var chosen = language ?? fallback;
+        var wanted = (fields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).Take(50).ToList();
+        var participantIds = responses.Values.Where(response => response.ParticipantId is not null).Select(response => response.ParticipantId!.Value).Distinct().ToList();
+        var persons = participantIds.Count == 0
+            ? []
+            : (await context.Participants.Where(row => participantIds.Contains(row.Id)).ToListAsync(cancellationToken)).ToDictionary(row => row.Id, PersonValuesOf);
 
         var items = page.Select(id =>
         {
             var response = responses[id];
             var questions = Questions(definitions[response.SurveyVersionId]).ToDictionary(question => question.Id, StringComparer.Ordinal);
             var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            var person = response.ParticipantId is { } participantId ? persons.GetValueOrDefault(participantId) : null;
+            var changed = new Dictionary<string, string>(StringComparer.Ordinal);
             bool? agreed = null;
 
             foreach (var column in columns)
@@ -533,9 +555,17 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
                     texts[column.Variable] = text;
                     agreed = question.Type == QuestionType.Privacy ? value?.Option == PrivacyNotice.AgreedCode : agreed;
                 }
+
+                // A starting answer the person changed (AWK-132, W73 D): what it started with.
+                if (question.StartsWith is { Hidden: not true } start && person is not null && StartedWith(question, start, person, chosen, fallback) is var was && was != (texts.GetValueOrDefault(column.Variable) ?? ""))
+                {
+                    changed[column.Variable] = was;
+                }
             }
 
-            return new ResponseRow(response.Id, Lower(response.Status), versions.Single(version => version.Id == response.SurveyVersionId).Number, response.Language, response.StartedAt, response.CompletedAt, Duration(response), texts, agreed);
+            var shownPerson = person is null || wanted.Count == 0 ? null : wanted.Where(person.ContainsKey).ToDictionary(key => key, key => person[key], StringComparer.Ordinal);
+
+            return new ResponseRow(response.Id, Lower(response.Status), versions.Single(version => version.Id == response.SurveyVersionId).Number, response.Language, response.StartedAt, response.CompletedAt, Duration(response), texts, agreed, shownPerson, changed.Count == 0 ? null : changed);
         });
         var last = page.Count > 0 && ids.Count > size ? responses[page[^1]] : null;
 
@@ -551,21 +581,47 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
     /// is kept while nothing changed: the key holds the survey's newest response change and how often responses were
     /// removed from it, since a removal leaves no newer change.
     /// </summary>
-    private async Task<int> TotalAsync(Guid surveyId, ResultsFilter filter, string pattern, string search, CancellationToken cancellationToken)
+    private async Task<int> TotalAsync(Guid surveyId, ResultsFilter filter, string pattern, string search, string personKey, NpgsqlParameter[] personParameters, CancellationToken cancellationToken)
     {
         var latest = await LatestChangeAsync(context, surveyId, cancellationToken);
-        var key = $"results-total:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{pattern}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
+        var key = $"results-total:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{pattern}:{personKey}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
 
         if (cache.TryGetValue(key, out int known))
         {
             return known;
         }
 
-        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + search, filter, cancellationToken, new NpgsqlParameter("search", pattern))).Single().Value;
+        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + search, filter, cancellationToken, [new NpgsqlParameter("search", pattern), .. personParameters])).Single().Value;
         cache.Set(key, total, TimeSpan.FromMinutes(10));
 
         return total;
     }
+
+    /// <summary>A person's field values (AWK-132): the details, the fields from your system and the External Person ID.</summary>
+    private static Dictionary<string, string> PersonValuesOf(Askwerk.Domain.Participants.Participant participant)
+    {
+        var values = new Dictionary<string, string>(Askwerk.Api.App.Participants.PersonPlaceholders.PersonFields(participant), StringComparer.OrdinalIgnoreCase);
+
+        if (participant.ExternalId is { } externalId)
+        {
+            values["external_id"] = externalId;
+        }
+
+        return values;
+    }
+
+    /// <summary>The people of the survey whose field has the value; an empty value finds those without it.</summary>
+    private async Task<List<Guid>> PeopleWithAsync(Guid surveyId, string field, string value, CancellationToken cancellationToken) =>
+        (await context.Participants.Where(row => row.SurveyId == surveyId).ToListAsync(cancellationToken))
+            .Where(participant => (PersonValuesOf(participant).GetValueOrDefault(field)?.Trim() ?? "") == value)
+            .Select(participant => participant.Id)
+            .ToList();
+
+    /// <summary>What a starting answer began with for the person, as the answer would read; empty when it did not suit.</summary>
+    private static string StartedWith(Question question, StartingAnswer start, IReadOnlyDictionary<string, string> person, string language, string fallback) =>
+        PersonFields.Answer(person.GetValueOrDefault(start.Field)) is { } value && PersonFields.StartingAnswer(question, value) is { IsEmpty: false } started
+            ? Text(question, started, language, fallback) ?? ""
+            : "";
 
     /// <summary>One response with every question of its version, in the language it was answered in.</summary>
     /// <param name="surveyId">The survey.</param>
@@ -977,7 +1033,10 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
 /// <param name="To">Started before (UTC).</param>
 /// <param name="Version">One published version; all when empty. Its codebook is used; the latest otherwise.</param>
 /// <param name="Language">The language of labels; the survey's default when it does not offer it.</param>
-public sealed record ExportRequest(string Format, string? Layout = null, string? Values = null, string? Status = null, DateTimeOffset? From = null, DateTimeOffset? To = null, int? Version = null, string? Language = null);
+/// <param name="PersonFields">Include the person's fields (AWK-132, W73 D) and whether starting answers were changed.</param>
+/// <param name="Field">Only the responses of the people whose field has FieldValue (AWK-132), as Responses filters.</param>
+/// <param name="FieldValue">The field's value; empty for the people without it.</param>
+public sealed record ExportRequest(string Format, string? Layout = null, string? Values = null, string? Status = null, DateTimeOffset? From = null, DateTimeOffset? To = null, int? Version = null, string? Language = null, bool? PersonFields = null, string? Field = null, string? FieldValue = null);
 
 /// <summary>Why the results refused a request.</summary>
 /// <param name="Code">role-not-allowed, not-published or too-many-rows-for-excel.</param>
@@ -1130,7 +1189,9 @@ public sealed record ResponseColumn(string Id, string Variable, string Type, str
 /// <param name="DurationSeconds">Time to finish.</param>
 /// <param name="Answers">Answers as text, by the column's variable name.</param>
 /// <param name="Agreed">Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101).</param>
-public sealed record ResponseRow(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyDictionary<string, string> Answers, bool? Agreed);
+/// <param name="Person">The person's fields asked for (AWK-132), by key; null without a person or without fields asked for.</param>
+/// <param name="Changed">Starting answers the person changed (AWK-132), by variable: what they started with.</param>
+public sealed record ResponseRow(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyDictionary<string, string> Answers, bool? Agreed, IReadOnlyDictionary<string, string>? Person = null, IReadOnlyDictionary<string, string>? Changed = null);
 
 /// <summary>One response with all its answers.</summary>
 /// <param name="Id">The response.</param>

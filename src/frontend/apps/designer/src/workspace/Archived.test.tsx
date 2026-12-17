@@ -38,7 +38,8 @@ describe("An archived survey is read-only (AWK-95)", () => {
     const canvas = within(screen.getByRole("main", { name: "Canvas" }));
     const fields = [...canvas.getAllByRole("textbox"), ...within(screen.getByRole("complementary", { name: "Question settings" })).getAllByRole("textbox")];
     expect(fields.length).toBeGreaterThan(0);
-    fields.forEach((field) => expect(field.matches(":disabled")).toBe(true));
+    // A text box with fields (AWK-132) is not an input: it says it is disabled and takes no typing.
+    fields.forEach((field) => expect(field.matches(":disabled") || (field.getAttribute("aria-disabled") === "true" && field.getAttribute("contenteditable") === "false")).toBe(true));
     canvas.getAllByRole("button").forEach((button) => expect(button.matches(":disabled")).toBe(true));
 
     // Keyboard moves and the palette's add commands change nothing, and nothing is saved.

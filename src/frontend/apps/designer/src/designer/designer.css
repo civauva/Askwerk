@@ -2889,3 +2889,438 @@ button.designer-grip:focus-visible {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ── Participant fields (AWK-132, W73) ─────────────────────────────────────────────────────────────────────────── */
+
+/* A text box that shows fields as pills: it keeps the look of the input it replaces. */
+.designer-fieldtext {
+  display: block;
+  position: relative;
+  min-width: 0;
+  flex: 1;
+}
+
+.designer-fieldtext__box {
+  display: block;
+  min-height: 1.4em;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.designer-fieldtext__box:focus-visible {
+  outline: 2px solid var(--aw-signal);
+  outline-offset: 2px;
+}
+
+.designer-fieldtext__box:empty::before {
+  content: attr(data-placeholder);
+  color: var(--aw-muted);
+  pointer-events: none;
+}
+
+/* An empty question text in the editing language stays an obvious field to fill in (M2 translating). */
+.designer-card__title-input.designer-fieldtext__box:empty {
+  border: 1px solid var(--aw-signal);
+  border-radius: var(--aw-radius-control);
+  box-shadow: 0 0 0 3px var(--aw-signal-soft);
+  padding: 8px 10px;
+  font: 400 15px/1.4 var(--aw-font);
+}
+
+.designer-fieldbox {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* The text takes the room; the Insert field icon stays beside it. */
+.designer-fieldbox > .designer-fieldtext {
+  flex: 1 1 auto;
+  min-width: 8em;
+}
+
+.designer-fieldbox > .designer-fieldinsert {
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.designer-fieldbox:hover > .designer-fieldinsert,
+.designer-fieldbox:focus-within > .designer-fieldinsert,
+.designer-fieldbox > .designer-fieldinsert:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+
+/* A field in a text: a pill with the person icon, never typed braces. */
+.designer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 1px;
+  padding: 0 7px 0 5px;
+  border: 1px solid color-mix(in srgb, var(--aw-steel, #3e4a56) 25%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--aw-steel, #3e4a56) 12%, var(--aw-surface));
+  color: var(--aw-steel, #3e4a56);
+  font-family: var(--aw-font);
+  font-size: 0.86em;
+  font-weight: 600;
+  line-height: 1.55;
+  white-space: nowrap;
+  vertical-align: 0.08em;
+  cursor: pointer;
+  user-select: none;
+}
+
+.designer-pill--static {
+  cursor: default;
+}
+
+.designer-pill svg,
+.designer-person-icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* Insert field: above the question text, and as a small icon beside other texts. */
+.designer-card__toolbar {
+  display: flex;
+  margin: 0 0 6px;
+}
+
+.designer-fieldinsert {
+  position: relative;
+  display: inline-flex;
+}
+
+.designer-fieldinsert__button,
+.designer-start__button,
+.designer-subject__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-surface);
+  color: var(--aw-graphite);
+  font: 600 12.5px/1.2 var(--aw-font);
+  cursor: pointer;
+}
+
+.designer-fieldinsert__button:hover,
+.designer-fieldinsert__button[aria-expanded="true"],
+.designer-start__button[aria-expanded="true"],
+.designer-subject__button[aria-expanded="true"] {
+  border-color: var(--aw-signal);
+  color: var(--aw-signal-ink);
+}
+
+.designer-fieldinsert--compact .designer-fieldinsert__button {
+  min-height: 26px;
+  padding: 3px 6px;
+}
+
+.designer-fieldinsert__button .designer-person-icon,
+.designer-start__button .designer-person-icon,
+.designer-subject__button .designer-person-icon {
+  color: var(--aw-steel, #3e4a56);
+}
+
+/* The popup the lists open in, like the app's menus. */
+.designer-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  width: 320px;
+  padding: 6px 0;
+  background: var(--aw-surface);
+  border: 1px solid var(--aw-ink);
+  border-radius: var(--aw-radius-control);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--aw-ink) 12%, transparent);
+  text-align: left;
+}
+
+.designer-fieldinsert--compact .designer-popup {
+  left: auto;
+  right: 0;
+}
+
+.designer-popup--values {
+  width: 250px;
+}
+
+/* The field list (W73): a search, groups, and an example value on the right. */
+.designer-fields {
+  display: grid;
+  font: 400 13.5px/1.35 var(--aw-font);
+  color: var(--aw-ink);
+}
+
+.designer-fields__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 10px 6px;
+  padding: 0 8px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: var(--aw-radius-control);
+  color: var(--aw-muted);
+}
+
+.designer-fields__search svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.designer-fields__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: 7px 0;
+  background: transparent;
+  font: inherit;
+  color: var(--aw-ink);
+  outline: none;
+}
+
+.designer-fields__list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.designer-fields__group {
+  margin: 0;
+  padding: 8px 14px 3px;
+  color: var(--aw-muted);
+  font: 600 11px/1.3 var(--aw-font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.designer-fields__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--aw-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.designer-fields__item b {
+  font-weight: 600;
+}
+
+.designer-fields__item span {
+  max-width: 150px;
+  overflow: hidden;
+  color: var(--aw-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.designer-fields__item:hover,
+.designer-fields__item:focus-visible,
+.designer-fields__item--current {
+  background: var(--aw-signal-soft);
+  outline: none;
+}
+
+.designer-fields__item:hover b,
+.designer-fields__item:focus-visible b,
+.designer-fields__item--current b {
+  color: var(--aw-signal-ink);
+}
+
+.designer-fields__empty {
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.designer-fields__foot {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 7px 14px 3px;
+  border-top: 1px solid var(--aw-line);
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.designer-fields__anonymous {
+  color: var(--aw-warning, #a86a12);
+}
+
+/* Clicking a pill: the text when it is empty, and Remove field. */
+.designer-pilledit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  gap: 10px;
+  width: 300px;
+  padding: 12px 14px;
+}
+
+.designer-pilledit__label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.designer-pilledit__label input {
+  font: inherit;
+}
+
+.designer-pilledit__label small {
+  color: var(--aw-muted);
+  font-size: 12px;
+}
+
+.designer-pilledit__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The preview under a question with a field (W73 A). */
+.designer-fieldpreview {
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-control);
+  background: var(--aw-paper);
+}
+
+.designer-fieldpreview__who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.designer-fieldpreview__who b {
+  color: var(--aw-ink);
+}
+
+.designer-fieldpreview__step {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.designer-fieldpreview__step button {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--aw-line-strong);
+  border-radius: 4px;
+  background: var(--aw-surface);
+  color: var(--aw-graphite);
+  cursor: pointer;
+}
+
+.designer-fieldpreview__text {
+  margin: 0;
+  font: 600 15px/1.35 var(--aw-font);
+  color: var(--aw-ink);
+}
+
+/* Starts with (W73 C). */
+.designer-start {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.designer-start__pick {
+  position: relative;
+  display: inline-flex;
+}
+
+.designer-start__who {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.designer-start__who legend {
+  margin-bottom: 4px;
+  color: var(--aw-graphite);
+  font-size: 13px;
+}
+
+.designer-start__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.designer-start__choice input {
+  margin-top: 3px;
+  accent-color: var(--aw-signal);
+}
+
+.designer-start__choice small {
+  display: block;
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.designer-start__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  color: var(--aw-steel, #3e4a56);
+}
+
+/* Logic on fields (W73 B). */
+.designer-subject,
+.designer-fieldvalue {
+  position: relative;
+  display: inline-flex;
+}
+
+.designer-subject__button {
+  min-height: 38px;
+  min-width: 140px;
+  justify-content: space-between;
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--aw-ink);
+}
+
+.designer-fieldvalue__input {
+  width: 140px;
+  font: inherit;
+}

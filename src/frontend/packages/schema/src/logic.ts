@@ -2,6 +2,7 @@
 // Survey logic (AWK-31, W19): which pages and questions a respondent sees, and where the survey ends. The C# twin in
 // Askwerk.Domain (SurveyLogic) gives the same results; both run the golden corpus in tests/corpus/logic.
 import type { LogicCondition, LogicGroup, Page, Question, SurveyDefinition } from "./definition";
+import { personAnswers, type PersonValues } from "./person-fields";
 import { contactQuestionIds, privacyAgreed, privacyNoticeOf } from "./privacy-notice";
 
 /** An answer as the runner keeps it; the same shape the App API stores. */
@@ -31,6 +32,8 @@ export type LogicAnswers = Readonly<Record<string, LogicAnswer>>;
 export interface RoutedPage {
   readonly page: Page;
   readonly questions: readonly Question[];
+  /** Answers kept without asking (AWK-132): hidden starting answers the person has, by question id. */
+  readonly kept?: Readonly<Record<string, LogicAnswer>>;
 }
 
 const answered = (answer: LogicAnswer | undefined) =>
@@ -101,9 +104,10 @@ export function groupHolds(group: LogicGroup | undefined, answers: LogicAnswers)
  * Jumps go only forward; one to an unknown or earlier page is ignored. With a privacy notice in "May agree to contact"
  * that was not agreed to, the contact questions are not shown (AWK-101).
  */
-export function route(definition: SurveyDefinition, answers: LogicAnswers): RoutedPage[] {
+export function route(definition: SurveyDefinition, answers: LogicAnswers, person?: PersonValues): RoutedPage[] {
   const routed: RoutedPage[] = [];
-  const known: Record<string, LogicAnswer> = {};
+  // A person's fields are known from the start (AWK-132); a question with a hidden starting answer the person has is kept, not shown.
+  const known: Record<string, LogicAnswer> = { ...personAnswers(person) };
   let index = 0;
   const notice = privacyNoticeOf(definition);
   const hidden = new Set(notice?.privacy?.mode === "contact" && !privacyAgreed(notice, answers) ? contactQuestionIds(definition, notice) : []);
@@ -114,9 +118,19 @@ export function route(definition: SurveyDefinition, answers: LogicAnswers): Rout
 
     if (groupHolds(page.showWhen, known)) {
       const questions: Question[] = [];
+      const keptHere: Record<string, LogicAnswer> = {};
 
       for (const question of page.questions) {
         if (!hidden.has(question.id) && groupHolds(question.showWhen, known)) {
+          const value = question.startsWith?.hidden === true ? known[`person:${question.startsWith.field}`] : undefined;
+          const kept = value === undefined ? undefined : startingAnswer(question, value);
+
+          if (kept !== undefined && Object.keys(kept).length > 0) {
+            known[question.id] = kept;
+            keptHere[question.id] = kept;
+            continue;
+          }
+
           questions.push(question);
 
           if (answers[question.id] !== undefined) {
@@ -125,7 +139,7 @@ export function route(definition: SurveyDefinition, answers: LogicAnswers): Rout
         }
       }
 
-      routed.push({ page, questions });
+      routed.push(Object.keys(keptHere).length === 0 ? { page, questions } : { page, questions, kept: keptHere });
 
       if (page.after !== undefined && groupHolds(page.after.when, known)) {
         if (page.after.end === true) {
@@ -146,6 +160,36 @@ export function route(definition: SurveyDefinition, answers: LogicAnswers): Rout
   return routed;
 }
 
+/**
+ * A question's starting answer from a person's field value (AWK-132): the text for texts, the number for numbers,
+ * the option whose code or label matches for choices; none when it does not suit the question.
+ */
+export function startingAnswer(question: Question, value: LogicAnswer): LogicAnswer {
+  const text = value.text ?? "";
+
+  switch (question.type) {
+    case "single":
+    case "dropdown": {
+      const option = question.options?.find((each) => each.code === text || Object.values(each.label).some((label) => label.trim().toLowerCase() === text.toLowerCase()));
+      return option === undefined ? {} : { option: option.code };
+    }
+    case "yes-no": {
+      const yes = question.yes?.code ?? "1";
+      const no = question.no?.code ?? "0";
+      return text === yes ? { option: yes } : text === no ? { option: no } : {};
+    }
+    case "number":
+    case "rating":
+    case "nps":
+    case "slider":
+      return value.number === undefined ? {} : { number: value.number };
+    case "date":
+      return { date: text };
+    default:
+      return { text };
+  }
+}
+
 /** Every condition of the definition with where it is, for checks and the overview (W19 C). */
 export function logicRules(definition: SurveyDefinition) {
   return definition.pages.flatMap((page, pageIndex) => [
@@ -159,5 +203,5 @@ export function logicRules(definition: SurveyDefinition) {
 
 /** The questions a question's or page's logic depends on (its conditions' questions). */
 export function dependsOn(group: LogicGroup | undefined): string[] {
-  return [...new Set((group?.conditions ?? []).map((condition) => condition.question))];
+  return [...new Set((group?.conditions ?? []).map((condition) => condition.question).filter((question) => !question.startsWith("person:")))];
 }

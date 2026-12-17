@@ -30,6 +30,7 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
         FROM response r JOIN survey_version v ON v.id = r.survey_version_id
         WHERE r.survey_id = @survey AND (@status = 'all' OR r.status = @status)
           AND r.started_at >= @from AND r.started_at < @to AND (@version = 0 OR v.number = @version)
+          AND (NOT @byPerson OR r.participant_id = ANY(@people))
         """;
 
     /// <summary>The exporter of a format's name, or null for an unknown one.</summary>
@@ -62,8 +63,32 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
     /// <param name="filter">The filter.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
     /// <returns>The count.</returns>
-    public async Task<int> CountAsync(Guid surveyId, ResultsFilter filter, CancellationToken cancellationToken) =>
-        (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses, surveyId, filter, cancellationToken)).Single().Value;
+    /// <param name="people">Only the responses of these people (a filter on a person's field, AWK-132); all when null.</param>
+    public async Task<int> CountAsync(Guid surveyId, ResultsFilter filter, CancellationToken cancellationToken, Guid[]? people = null) =>
+        (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses, surveyId, filter, people, cancellationToken)).Single().Value;
+
+    /// <summary>
+    /// The people of a survey whose field has a value (AWK-132), as Results → Responses filters them; null without a
+    /// field. An empty value finds the people without the field. Field names are matched without regard to case.
+    /// </summary>
+    /// <param name="surveyId">The survey.</param>
+    /// <param name="field">The field, e.g. mannr.</param>
+    /// <param name="value">Its value.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <returns>The people's ids.</returns>
+    public async Task<Guid[]?> PeopleWithAsync(Guid surveyId, string? field, string? value, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(field))
+        {
+            return null;
+        }
+
+        var wanted = value?.Trim() ?? "";
+
+        return [.. (await PeopleAsync(surveyId, cancellationToken))
+            .Where(person => (person.Value.GetValueOrDefault(field.Trim())?.Trim() ?? "") == wanted)
+            .Select(person => person.Key)];
+    }
 
     /// <summary>Writes the export.</summary>
     /// <param name="survey">The survey.</param>
@@ -100,8 +125,20 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
             Enum.TryParse<ExportLayout>(request.Layout, ignoreCase: true, out var layout) ? layout : ExportLayout.Wide,
             Enum.TryParse<ExportValues>(request.Values, ignoreCase: true, out var values) ? values : ExportValues.Labels);
         var filter = new ResultsFilter(request.Status, request.From, request.To, request.Version);
+        var only = await PeopleWithAsync(survey.Id, request.Field, request.FieldValue, cancellationToken);
         var fileName = Slug(survey.Title);
-        var data = new ExportData(survey.Id, survey.Title, fileName, Codebook.Of(definition, language, fileLink), exportedAt, ReadAsync(survey.Id, filter, versions, questions, progress, completed, cancellationToken));
+        var codebook = Codebook.Of(definition, language, fileLink);
+        var people = request.PersonFields == true && !survey.Anonymous ? await PeopleAsync(survey.Id, cancellationToken) : null;
+
+        // The person's fields (AWK-132, W73 D): one column per field the survey's people have, after the questions.
+        if (people is not null)
+        {
+            var keys = people.Values.SelectMany(values => values.Keys).Distinct(StringComparer.Ordinal).ToList();
+            var ordered = PersonFields.DetailKeys.Where(keys.Contains).Concat(keys.Where(key => !PersonFields.DetailKeys.Contains(key)).Order(StringComparer.OrdinalIgnoreCase));
+            codebook = codebook.WithPerson([.. ordered.Select(key => (key, key, people.Values.Select(values => values.GetValueOrDefault(key)).OfType<string>().All(IsNumber)))]);
+        }
+
+        var data = new ExportData(survey.Id, survey.Title, fileName, codebook, exportedAt, ReadAsync(survey.Id, filter, only, versions, questions, progress, completed, people, definition, cancellationToken));
 
         await exporter.WriteAsync(data, options, target, cancellationToken);
 
@@ -114,6 +151,24 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
 
         return fileName + suffix + exporter.Extension;
     }
+
+    /// <summary>The survey's people and their field values (AWK-132), by participant id.</summary>
+    private async Task<Dictionary<Guid, Dictionary<string, string>>> PeopleAsync(Guid surveyId, CancellationToken cancellationToken) =>
+        (await context.Participants.AsNoTracking().Where(row => row.SurveyId == surveyId).ToListAsync(cancellationToken)).ToDictionary(
+            participant => participant.Id,
+            participant =>
+            {
+                var values = Participants.PersonPlaceholders.PersonFields(participant);
+
+                if (participant.ExternalId is { } externalId)
+                {
+                    values["external_id"] = externalId;
+                }
+
+                return values.Where(value => !string.IsNullOrWhiteSpace(value.Value)).ToDictionary(StringComparer.OrdinalIgnoreCase);
+            });
+
+    private static bool IsNumber(string value) => decimal.TryParse(value.Replace(',', '.'), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out _);
 
     /// <summary>A file name from a title: lower-case letters and digits, joined by hyphens.</summary>
     private static string Slug(string title)
@@ -141,12 +196,16 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
     private async IAsyncEnumerable<ExportResponse> ReadAsync(
         Guid surveyId,
         ResultsFilter filter,
+        Guid[]? only,
         List<SurveyVersion> versions,
         Dictionary<Guid, (string QuestionKey, QuestionType Type)> questions,
         Func<int, Task> progress,
         (DateTimeOffset After, DateTimeOffset Until)? completed,
+        Dictionary<Guid, Dictionary<string, string>>? people,
+        SurveyDefinition definition,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var started = definition.Pages.SelectMany(page => page.Questions).Where(question => question.StartsWith is { Hidden: not true }).ToList();
         var numbers = versions.ToDictionary(version => version.Id, version => version.Number);
         DateTimeOffset? after = null;
         var afterId = Guid.Empty;
@@ -158,6 +217,7 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
                 "SELECT r.id AS \"Value\"" + Responses + " AND (NOT @paged OR (r.started_at, r.id) > (@after, @afterId)) AND (NOT @window OR (r.completed_at > @completedAfter AND r.completed_at <= @completedUntil)) ORDER BY r.started_at, r.id LIMIT @take",
                 surveyId,
                 filter,
+                only,
                 cancellationToken,
                 new NpgsqlParameter("paged", after is not null),
                 new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
@@ -189,6 +249,23 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
                     }
                 }
 
+                // The person's fields and whether starting answers were changed (AWK-132).
+                if (people is not null && response.ParticipantId is { } participantId && people.TryGetValue(participantId, out var person))
+                {
+                    foreach (var question in started)
+                    {
+                        if (PersonFields.Answer(person.GetValueOrDefault(question.StartsWith!.Field)) is { } field && PersonFields.StartingAnswer(question, field) is { IsEmpty: false } start)
+                        {
+                            values[PersonFields.ChangedPrefix + question.Id] = new AnswerValue(Option: PersonFields.Changed(start, values.GetValueOrDefault(question.Id)) ? "1" : "0");
+                        }
+                    }
+
+                    foreach (var (key, value) in person)
+                    {
+                        values[PersonFields.Prefix + key] = new AnswerValue(Text: value);
+                    }
+                }
+
                 yield return new ExportResponse(response.Id, response.Status.ToString().ToLowerInvariant(), numbers[response.SurveyVersionId], response.Language, response.StartedAt, response.CompletedAt, values);
             }
 
@@ -199,10 +276,12 @@ public sealed class ExportWriter(AskwerkDbContext context, IEnumerable<IExporter
         }
     }
 
-    private Task<List<T>> QueryAsync<T>(string sql, Guid surveyId, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
+    private Task<List<T>> QueryAsync<T>(string sql, Guid surveyId, ResultsFilter filter, Guid[]? people, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
     {
         NpgsqlParameter[] parameters =
         [
+            new("byPerson", people is not null),
+            new("people", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = people ?? [] },
             new("survey", surveyId),
             new("status", filter.Status is "complete" or "partial" ? filter.Status : "all"),
             new("from", NpgsqlDbType.TimestampTz) { Value = filter.From?.ToUniversalTime() ?? Beginning },

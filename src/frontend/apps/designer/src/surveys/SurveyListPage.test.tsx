@@ -160,6 +160,7 @@ class FakeSurveys implements SurveysClient {
     return Promise.resolve("s8");
   };
   closeImportNote = () => Promise.reject(new Error("not used"));
+  personFields = () => Promise.reject(new Error("not used"));
 }
 
 /** Picks an option of a shared combo box (AWK-19): open it by its label, then click the option. */

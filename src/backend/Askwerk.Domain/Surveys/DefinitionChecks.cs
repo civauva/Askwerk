@@ -129,6 +129,19 @@ public static partial class DefinitionChecks
 
                 seenVariables.Add(question.Variable);
 
+                // A starting answer (AWK-132) names a field and suits the question.
+                if (question.StartsWith is { } start)
+                {
+                    if (string.IsNullOrWhiteSpace(start.Field))
+                    {
+                        Error("start-field-missing", $"{path}/startsWith/field");
+                    }
+                    else if (!PersonFields.StartingAnswerTypes.Contains(question.Type))
+                    {
+                        Error("start-type", $"{path}/startsWith");
+                    }
+                }
+
                 if (question.Type == QuestionType.Privacy)
                 {
                     if (privacySeen)
@@ -340,6 +353,17 @@ public static partial class DefinitionChecks
             {
                 var condition = group!.Conditions[conditionIndex];
                 var at = $"{path}/conditions/{conditionIndex}";
+
+                // A person's field (AWK-132): known from the start, with any values; only its key must be given.
+                if (PersonFields.IsPersonField(condition.Question))
+                {
+                    if (condition.Question.Length == PersonFields.Prefix.Length)
+                    {
+                        Error("logic-question-missing", $"{at}/question");
+                    }
+
+                    continue;
+                }
 
                 if (!positions.TryGetValue(condition.Question, out var found))
                 {

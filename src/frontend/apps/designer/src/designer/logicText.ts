@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Logic in words and the conditions each question type offers (AWK-31, W19).
 import { allQuestionsOf } from "./logicModel";
-import type { LanguageCode, LogicCondition, LogicGroup, LogicOperator, PageAfter, Question, QuestionType, SurveyDefinition } from "@askwerk/schema";
+import { isPersonField, personKey, type LanguageCode, type LogicCondition, type LogicGroup, type LogicOperator, type PageAfter, type Question, type QuestionType, type SurveyDefinition } from "@askwerk/schema";
 import type { DesignerMessageKey } from "./messages";
+import { fieldName } from "./personFields";
 import { displayText } from "./text";
 
 type T = (key: DesignerMessageKey, values?: Record<string, string | number>) => string;
@@ -12,6 +13,14 @@ const several: readonly LogicOperator[] = ["includes", "includes-any", "includes
 const numeric: readonly LogicOperator[] = ["is", "at-least", "at-most", "between", "answered", "not-answered"];
 const yesNo: readonly LogicOperator[] = ["is", "answered", "not-answered"];
 const any: readonly LogicOperator[] = ["answered", "not-answered"];
+
+/** The conditions a person's field offers (AWK-132): its text, its number when every value is one, empty or not. */
+export function fieldOperators(numeric: boolean): readonly LogicOperator[] {
+  return numeric ? ["is", "is-not", "is-one-of", "at-least", "at-most", "between", "not-answered", "answered"] : ["is", "is-not", "is-one-of", "not-answered", "answered"];
+}
+
+/** A field's condition names: "is empty" and "is not empty" instead of answered. */
+export const fieldOperatorKey = (op: LogicOperator): DesignerMessageKey => (op === "answered" ? "opNotEmpty" : op === "not-answered" ? "opEmpty" : operatorKey[op]);
 
 /** The conditions a question offers (W19 E). */
 export function operatorsFor(type: QuestionType): readonly LogicOperator[] {
@@ -66,6 +75,23 @@ export function choicesOf(t: T, question: Question, language: LanguageCode, defi
 }
 
 function conditionText(t: T, condition: LogicCondition, definition: SurveyDefinition, language: LanguageCode) {
+  if (isPersonField(condition.question)) {
+    const name = fieldName(t as Parameters<typeof fieldName>[0], personKey(condition.question));
+    const op = t(fieldOperatorKey(condition.op));
+
+    switch (condition.op) {
+      case "is-one-of":
+        return `${name} ${op} ${(condition.values ?? []).join(", ")}`;
+      case "between":
+        return `${name} ${t("opBetweenText", { from: condition.number ?? "", to: condition.to ?? "" })}`;
+      case "answered":
+      case "not-answered":
+        return `${name} ${op}`;
+      default:
+        return `${name} ${op} ${condition.number !== undefined ? String(condition.number) : (condition.value ?? "")}`;
+    }
+  }
+
   const question = allQuestionsOf(definition).find((each) => each.id === condition.question);
   const variable = question?.variable ?? condition.question;
   const labels = question === undefined ? [] : choicesOf(t, question, language, definition);

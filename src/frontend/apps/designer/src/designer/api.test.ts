@@ -13,6 +13,7 @@ describe("designerApi", () => {
       checkImport: () => Promise.reject(new Error("not used")),
       importSurvey: () => Promise.reject(new Error("not used")),
       closeImportNote: () => Promise.reject(new Error("not used")),
+      personFields: () => Promise.reject(new Error("not used")),
       summary: () => Promise.reject(new Error("not used")),
       rename: () => Promise.reject(new Error("not used")),
       duplicate: () => Promise.reject(new Error("not used")),

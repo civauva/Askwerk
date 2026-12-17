@@ -973,7 +973,7 @@ describe("More settings (W50, AWK-83): one view for everyone, the rarer settings
 
     const more = inspector().getByRole("button", { name: "More settings" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(inspector().getByText("variable name, key question, order, “Don't know”, when to show")).toBeTruthy();
+    expect(inspector().getByText("variable name, key question, order, “Don't know”, starting answer, when to show")).toBeTruthy();
     expect(inspector().getByRole("switch", { name: "Required" })).toBeTruthy();
     expect(inspector().queryByRole("textbox", { name: "Variable name" })).toBeNull();
     expect(inspector().queryByRole("switch", { name: /Key question/ })).toBeNull();

@@ -214,7 +214,7 @@ public sealed class PrepareExportJob(AskwerkDbContext context, ExportWriter writ
         var survey = await context.Surveys.SingleAsync(row => row.Id == export.SurveyId, cancellationToken);
         var request = JsonSerializer.Deserialize<ExportRequest>(export.Options, JsonSerializerOptions.Web)!;
         var exporter = writer.ExporterOf(export.Format) ?? throw new InvalidOperationException($"Unknown export format {export.Format}.");
-        export.Start(await writer.CountAsync(survey.Id, new ResultsFilter(request.Status, request.From, request.To, request.Version), cancellationToken));
+        export.Start(await writer.CountAsync(survey.Id, new ResultsFilter(request.Status, request.From, request.To, request.Version), cancellationToken, await writer.PeopleWithAsync(survey.Id, request.Field, request.FieldValue, cancellationToken)));
         await context.SaveChangesAsync(cancellationToken);
 
         await using var file = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 64 * 1024, FileOptions.DeleteOnClose | FileOptions.Asynchronous);

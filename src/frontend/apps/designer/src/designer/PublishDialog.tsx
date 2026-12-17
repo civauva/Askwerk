@@ -341,6 +341,10 @@ export function describeError(t: Translate<DesignerMessageKey>, issue: Definitio
       return t("errorFileKindUnknown", { reference });
     case "file-count-invalid":
       return t("errorFileCount", { reference });
+    case "start-field-missing":
+      return t("errorStartField", { reference });
+    case "start-type":
+      return t("errorStartType", { reference });
     case "minute-step-invalid":
       return t("errorMinuteStep", { reference });
     case "privacy-not-first":

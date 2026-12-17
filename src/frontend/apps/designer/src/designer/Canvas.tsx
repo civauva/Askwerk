@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ConfirmDialog } from "@askwerk/ui";
-import { createTranslator, fileKindNames, joinWithOr, privacyNoticeOf, uploadCount, uploadKinds, type Question, type QuestionType } from "@askwerk/schema";
+import { createTranslator, fileKindNames, joinWithOr, privacyNoticeOf, uploadCount, uploadKinds, type Question, type QuestionType, type Translate } from "@askwerk/schema";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { DropLine, Lift, useMoves } from "./drag";
-import { designerMessages } from "./messages";
+import { designerMessages, type DesignerMessageKey } from "./messages";
+import { FieldInline, FieldPreview, FieldText, FieldTextBox, fieldName, InsertField, PersonIcon, type FieldTextHandle } from "./personFields";
 import { rulesUsing } from "./logicModel";
 import { conditionsText } from "./logicText";
 import { allQuestions, questionNumbers } from "./state";
@@ -156,13 +157,15 @@ export function Canvas({ t, typeNames, state, dispatch, newId, grid, onGridChang
                 {state.selectedPageId === page.id ? (
                   <div className="designer-page__progress designer-page__progress--selected">
                     <span>{t("pageProgress", { number: pageIndex + 1, total: definition.pages.length })}</span>
-                    <input
+                    <FieldTextBox
+                      t={t}
+                      language={language}
                       className="designer-page__title"
                       data-page-title={page.id}
                       aria-label={t("pageTitle")}
                       placeholder={t("page", { number: pageIndex + 1 })}
                       value={page.title?.[language] ?? ""}
-                      onChange={(event) => dispatch({ type: "setPageTitle", pageId: page.id, language, value: event.target.value })}
+                      onChange={(value) => dispatch({ type: "setPageTitle", pageId: page.id, language, value })}
                     />
                     <span className="designer-page__tools">
                       <button
@@ -290,20 +293,24 @@ function WelcomePage({ t, state, dispatch }: RegionProps) {
         </div>
         {welcomeOn ? (
           <>
-            <input
+            <FieldTextBox
+              t={t}
+              language={language}
               className="designer-welcome__title"
               aria-label={t("welcomeTitle")}
               placeholder={standard("welcomeTitlePlaceholder")}
               value={definition.welcome?.title?.[language] ?? ""}
-              onChange={(event) => text("welcomeTitle", event.target.value)}
+              onChange={(value) => text("welcomeTitle", value)}
             />
-            <textarea
+            <FieldTextBox
+              t={t}
+              language={language}
+              multiline
               className="designer-welcome__text"
               aria-label={t("welcomeText")}
               placeholder={standard("welcomeTextPlaceholder")}
-              rows={2}
               value={definition.welcome?.text?.[language] ?? ""}
-              onChange={(event) => text("welcomeText", event.target.value)}
+              onChange={(value) => text("welcomeText", value)}
             />
             <div>
               <span className="designer-welcome__start" aria-hidden="true">
@@ -328,12 +335,14 @@ function ThankYouPage({ t, state, dispatch }: RegionProps) {
     <div className="designer-page">
       <section className="designer-thanks" aria-label={t("endKick")}>
         <span className="designer-welcome__kick">{t("endKick")}</span>
-        <input
+        <FieldTextBox
+          t={t}
+          language={language}
           className="designer-thanks__text"
           aria-label={t("endText")}
           placeholder={standard("endDefault")}
           value={definition.endPage?.text[language] ?? ""}
-          onChange={(event) => dispatch({ type: "setSurveyText", field: "endText", language, value: event.target.value })}
+          onChange={(value) => dispatch({ type: "setSurveyText", field: "endText", language, value })}
         />
         <p className="designer-note">{t("endNote")}</p>
       </section>
@@ -440,6 +449,11 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
         {untranslated && <span className="designer-badge">{t("translationMissing")}</span>}
         {!untranslated && question.required && <span>★ {t("required")}</span>}
       </div>
+      {question.startsWith !== undefined && (
+        <p className="designer-logic__badge designer-start__badge">
+          <PersonIcon /> {t("startsBadge", { field: fieldName(t, question.startsWith.field) })}
+        </p>
+      )}
       {question.showWhen !== undefined && <p className="designer-logic__badge">{t("logicBadge", { conditions: conditionsText(t, question.showWhen, definition, language) })}</p>}
       {untranslated && <p className="designer-card__source">{t("sourceText", { language: languageName(t, definition.defaultLanguage), text: source })}</p>}
       {isPrivacy ? (
@@ -448,17 +462,21 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
         <ImageCardBody t={t} state={state} dispatch={dispatch} question={question} selected={selected} />
       ) : selected ? (
         isBlock ? (
-          <textarea
+          <FieldTextBox
+            t={t}
+            language={language}
+            multiline
             className="designer-card__block-input"
             aria-label={t("blockText")}
             autoFocus={focus}
-            rows={3}
             value={own ?? ""}
-            onChange={(event) => dispatch({ type: "setText", questionId: question.id, field: "text", language, value: event.target.value })}
+            onChange={(value) => dispatch({ type: "setText", questionId: question.id, field: "text", language, value })}
           />
         ) : (
         <>
           <TitleInput
+            t={t}
+            language={language}
             aria-label={t("questionText")}
             placeholder={t("questionTextIn", { language: languageName(t, language) })}
             autoFocus={focus}
@@ -470,29 +488,40 @@ function QuestionCardView({ t, typeNames, state, dispatch, question, number, foc
             value={own ?? ""}
             onChange={(value) => dispatch({ type: "setText", questionId: question.id, field: "text", language, value })}
           />
-          <input
+          <FieldPreview t={t} text={own ?? ""} />
+          <FieldTextBox
+            t={t}
+            language={language}
             className="designer-card__help-input"
             aria-label={t("helpText")}
             placeholder={t("helpPlaceholder")}
             value={textIn(question.help, language) ?? ""}
-            onChange={(event) => dispatch({ type: "setText", questionId: question.id, field: "help", language, value: event.target.value })}
+            onChange={(value) => dispatch({ type: "setText", questionId: question.id, field: "help", language, value })}
           />
         </>
         )
       ) : isBlock ? (
-        !untranslated && <p className="designer-card__block">{own}</p>
+        !untranslated && (
+          <p className="designer-card__block">
+            <FieldInline t={t} text={own} />
+          </p>
+        )
       ) : (
         !untranslated && (
           <>
             <h3 className="designer-card__title">
-              {own ?? t("untitled")}
+              {own === undefined ? t("untitled") : <FieldInline t={t} text={own} />}
               {question.required && (
                 <span className="designer-card__required" aria-hidden="true">
                   {" *"}
                 </span>
               )}
             </h3>
-            {textIn(question.help, language) !== undefined && <p className="designer-card__help">{textIn(question.help, language)}</p>}
+            {textIn(question.help, language) !== undefined && (
+              <p className="designer-card__help">
+                <FieldInline t={t} text={textIn(question.help, language)} />
+              </p>
+            )}
           </>
         )
       )}
@@ -570,34 +599,17 @@ const faces = ["☹", "🙁", "😐", "🙂", "😀"];
  * The question's text on the selected card (AWK-100): it wraps and grows with the text, so a long question can be
  * read while it is edited. One paragraph: Enter adds no line break.
  */
-function TitleInput({ value, onChange, onKeyDown, ...rest }: { value: string; onChange: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void; "aria-label": string; placeholder: string; autoFocus: boolean }) {
-  const field = useRef<HTMLTextAreaElement>(null);
+function TitleInput({ t, language, value, onChange, onKeyDown, ...rest }: { t: Translate<DesignerMessageKey>; language: string; value: string; onChange: (value: string) => void; onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void; "aria-label": string; placeholder: string; autoFocus: boolean }) {
+  const text = useRef<FieldTextHandle>(null);
 
-  useEffect(() => {
-    const element = field.current;
-
-    if (element !== null) {
-      element.style.height = "auto";
-      element.style.height = `${element.scrollHeight}px`;
-    }
-  }, [value]);
-
+  // W73 A: Insert field above the question puts a field where the caret is; the field shows as a pill.
   return (
-    <textarea
-      ref={field}
-      className="designer-card__title-input"
-      rows={1}
-      value={value}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-        }
-
-        onKeyDown(event);
-      }}
-      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
-      {...rest}
-    />
+    <>
+      <div className="designer-card__toolbar">
+        <InsertField t={t} language={language} onPick={(key) => text.current?.insert(key)} />
+      </div>
+      <FieldText ref={text} t={t} className="designer-card__title-input" value={value} onKeyDown={onKeyDown} onChange={onChange} {...rest} />
+    </>
   );
 }
 
@@ -669,7 +681,7 @@ function AnswerPreview({ t, state, question }: RegionProps & { question: Questio
           {question.options?.map((option, index) => (
             <li key={option.code}>
               <b>{index + 1}</b>
-              {text(option.label)}
+              <FieldInline t={t} text={text(option.label)} />
               <span className="designer-options__handle">⋮⋮</span>
             </li>
           ))}
@@ -711,7 +723,7 @@ function AnswerPreview({ t, state, question }: RegionProps & { question: Questio
               <i className={question.type === "single" ? "designer-options__round" : ""} />
               {/* Picture choices show their pictures where they are edited, as respondents see them (AWK-100). */}
               {option.image !== undefined && option.image.asset !== "" && <img className="designer-options__picture" src={url(option.image.asset, 160)} alt="" />}
-              {text(option.label)}
+              <FieldInline t={t} text={text(option.label)} />
             </li>
           ))}
           {question.other !== undefined && (

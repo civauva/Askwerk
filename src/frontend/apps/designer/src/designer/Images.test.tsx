@@ -153,7 +153,9 @@ describe("The selected card (AWK-100)", () => {
     await open(api, "Q1");
 
     const title = canvas().getByRole("textbox", { name: "Question text" });
-    expect(title.tagName).toBe("TEXTAREA");
+    // It wraps and grows with the text, and shows fields as pills (AWK-132): an editable box, one paragraph.
+    expect(title.getAttribute("contenteditable")).toBe("true");
+    expect(title.getAttribute("aria-multiline")).toBe("false");
     fireEvent.change(title, { target: { value: "A very long question\nthat goes on" } });
     await waitFor(() => expect(saved(api)?.[0]?.text).toEqual({ en: "A very long question that goes on" }));
     expect(canvas().getByRole("article", { name: "Q1" })).toBeTruthy();

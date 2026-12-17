@@ -18,6 +18,20 @@ Hier schreiben Sie die Umfrage: ihre Seiten, ihre Fragen und was Befragte zuerst
   - Warum: Regeln stehen in den Einstellungen einer Frage, im Reiter Frage.
   - [Klicken Sie eine Frage in der Umfrage an](#canvas)
   - Wählen Sie in ihren Einstellungen den Reiter **Frage**.
+- [Ein Feld der Person in einem Text verwenden](#insert-field): **Feld einfügen** neben einem Text setzt ein, was Sie über die Person wissen, z. B. den Vornamen oder ein Feld aus Ihrem System. Klicken Sie das Feld an, um festzulegen, was Personen ohne es sehen.
+  - Braucht: Eine Frage wählen
+  - Warum: Der Knopf steht neben den Texten der gewählten Frage.
+  - [Klicken Sie eine Frage in der Umfrage an](#canvas)
+- [Eine Frage nur für bestimmte Personen zeigen](#more-settings): Unter **Weitere Einstellungen** bietet **Logik** neben den Fragen auch die Felder der Person an, z. B. *Mannr ist 611*.
+  - Braucht: Eine Frage wählen
+  - Warum: Regeln stehen in den Einstellungen einer Frage, im Reiter Frage.
+  - [Klicken Sie eine Frage in der Umfrage an](#canvas)
+  - Wählen Sie in ihren Einstellungen den Reiter **Frage**.
+- [Eine Antwort mit dem beginnen, was Sie wissen](#starts-with): Unter **Weitere Einstellungen** füllt **Startantwort** die Antwort aus einem Feld; die Person kann sie ändern oder sieht die Frage nicht.
+  - Braucht: Weitere Einstellungen öffnen
+  - Warum: Es steht in den Einstellungen der gewählten Frage.
+  - [Klicken Sie eine Frage in der Umfrage an](#canvas)
+  - [Öffnen Sie **Weitere Einstellungen**](#more-settings)
 - [Die Umfrage übersetzen](#language): Wählen Sie hier eine andere Sprache der Umfrage und überschreiben Sie die Texte. **Tab** springt zum nächsten fehlenden Text.
   - Braucht: Zuerst eine Sprache hinzufügen
   - Warum: Die Umfrage hat eine Sprache.
@@ -44,3 +58,4 @@ Hier schreiben Sie die Umfrage: ihre Seiten, ihre Fragen und was Befragte zuerst
 - [Wie zeige ich eine Frage nur bei bestimmten Antworten?](../surveys.de.md#eine-frage-nur-bei-bestimmten-antworten-zeigen)
 - [Wie übersetze ich eine Umfrage?](../surveys.de.md#eine-umfrage-übersetzen)
 - [Was passiert beim Veröffentlichen?](../surveys.de.md#eine-umfrage-veröffentlichen)
+- [Wie nutze ich, was ich über die Personen weiß?](../person-fields.de.md#beispiele-was-möglich-ist)

@@ -217,7 +217,7 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
       (view === undefined || view === "look") && canEdit ? (
         <Designer key={id} api={designer} surveyId={id} initialLocale={locale} newId={() => newId()} onBack={navigation.onBack} onTab={onTab} onOpenSurvey={navigation.onOpenSurvey} onTemplates={navigation.onTemplates} participants={participants} previewInvitation={previewInvitation} previewEmail={previewEmail} initialLook={view === "look"} initialPublish={view === undefined && publish !== undefined} />
       ) : (
-        <ResultsPage key={id} client={results} {...navigation} surveyLink={`${location.origin}/s/${encodeURIComponent(id)}`} />
+        <ResultsPage key={id} client={results} {...navigation} personFields={surveys.personFields} surveyLink={`${location.origin}/s/${encodeURIComponent(id)}`} />
       ),
     );
   }

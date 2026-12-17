@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The logic editor (AWK-31, W19): conditions built from earlier questions and read back as sentences.
-import type { LogicCondition, LogicGroup, LogicOperator, Page, PageAfter, Question, SurveyDefinition } from "@askwerk/schema";
+import type { PersonField } from "@askwerk/app-client";
+import { isPersonField, personKey, personPrefix, type LogicCondition, type LogicGroup, type LogicOperator, type Page, type PageAfter, type Question, type SurveyDefinition } from "@askwerk/schema";
 import { ComboBox } from "@askwerk/ui";
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
+import { FieldList, fieldItems, fieldName, PersonIcon, Popup, usePersonFields } from "./personFields";
 import { allQuestionsOf, defaultCondition, pageCandidates, questionCandidates } from "./logicModel";
-import { afterText, choicesOf, conditionsText, isNumeric, operatorKey, operatorsFor } from "./logicText";
+import { afterText, choicesOf, conditionsText, fieldOperatorKey, fieldOperators, isNumeric, operatorKey, operatorsFor } from "./logicText";
 import { pageName } from "./Outline";
 import type { RegionProps } from "./text";
 
@@ -17,6 +19,7 @@ function LogicBuilder({ t, state, group, candidates, onChange }: Pick<RegionProp
   const id = useId();
   const { definition, language } = state;
   const update = (index: number, condition: LogicCondition) => onChange({ ...group, conditions: group.conditions.map((each, at) => (at === index ? condition : each)) });
+  const fields = usePersonFields().fields;
 
   return (
     <div className="designer-logic">
@@ -42,11 +45,12 @@ function LogicBuilder({ t, state, group, candidates, onChange }: Pick<RegionProp
           number={index + 1}
           condition={condition}
           candidates={candidates}
+          fields={fields}
           onChange={(next) => update(index, next)}
           onRemove={() => onChange(group.conditions.length === 1 ? null : { ...group, conditions: group.conditions.filter((_, at) => at !== index) })}
         />
       ))}
-      <button type="button" className="designer-link-button" onClick={() => onChange({ ...group, conditions: [...group.conditions, defaultCondition(candidates[candidates.length - 1]!)] })}>
+      <button type="button" className="designer-link-button" onClick={() => onChange({ ...group, conditions: [...group.conditions, firstCondition(candidates, fields)] })}>
         {t("logicAdd")}
       </button>
     </div>
@@ -60,6 +64,7 @@ function ConditionRow({
   number,
   condition,
   candidates,
+  fields,
   onChange,
   onRemove,
 }: {
@@ -69,10 +74,16 @@ function ConditionRow({
   number: number;
   condition: LogicCondition;
   candidates: readonly Question[];
+  fields: readonly PersonField[];
   onChange: (condition: LogicCondition) => void;
   onRemove: () => void;
 }) {
   const id = useId();
+
+  if (isPersonField(condition.question) || candidates.length === 0) {
+    return <FieldConditionRow t={t} definition={definition} language={language} number={number} condition={condition} candidates={candidates} fields={fields} onChange={onChange} onRemove={onRemove} />;
+  }
+
   const question = allQuestionsOf(definition).find((each) => each.id === condition.question) ?? candidates[0]!;
   const choices = choicesOf(t, question, language, definition);
   const multi = condition.op === "is-one-of" || condition.op === "includes-any" || condition.op === "includes-none";
@@ -99,13 +110,17 @@ function ConditionRow({
       <span id={`${id}-question`} className="designer-visually-hidden">
         {t("logicConditionQuestion", { number })}
       </span>
-      <ComboBox
-        labelledBy={`${id}-question`}
-        options={candidates.map((each) => ({ value: each.id, label: each.variable }))}
-        value={question.id}
-        onChange={(questionId) => onChange(defaultCondition(candidates.find((each) => each.id === questionId)!))}
-        texts={comboTexts(t, t("logicConditionQuestion", { number }))}
-      />
+      {fields.length > 0 ? (
+        <SubjectPicker t={t} labelledBy={`${id}-question`} value={question.id} label={question.variable} candidates={candidates} fields={fields} onPick={(subject) => onChange(subjectCondition(subject, candidates, fields))} />
+      ) : (
+        <ComboBox
+          labelledBy={`${id}-question`}
+          options={candidates.map((each) => ({ value: each.id, label: each.variable }))}
+          value={question.id}
+          onChange={(questionId) => onChange(defaultCondition(candidates.find((each) => each.id === questionId)!))}
+          texts={comboTexts(t, t("logicConditionQuestion", { number }))}
+        />
+      )}
       <span id={`${id}-op`} className="designer-visually-hidden">
         {t("logicConditionOp", { number })}
       </span>
@@ -172,10 +187,199 @@ function ConditionRow({
   );
 }
 
+/** A first condition: on the last earlier question, else on the first field (AWK-132). */
+export function firstCondition(candidates: readonly Question[], fields: readonly PersonField[]): LogicCondition {
+  const last = candidates[candidates.length - 1];
+  return last !== undefined ? defaultCondition(last) : fieldCondition(fields[0]!);
+}
+
+/** A first condition on a field: is its most common value, or is not empty when it has none yet. */
+function fieldCondition(field: PersonField): LogicCondition {
+  const top = field.values[0]?.value;
+  return top === undefined ? { question: personPrefix + field.key, op: "answered" } : { question: personPrefix + field.key, op: "is", value: top };
+}
+
+function subjectCondition(subject: string, candidates: readonly Question[], fields: readonly PersonField[]): LogicCondition {
+  const field = isPersonField(subject) ? fields.find((each) => each.key === personKey(subject)) : undefined;
+
+  if (field !== undefined) {
+    return fieldCondition(field);
+  }
+
+  const question = candidates.find((each) => each.id === subject);
+  return question === undefined ? { question: subject, op: "answered" } : defaultCondition(question);
+}
+
+/** The first part of a condition when the survey has fields (W73 B): one list with the questions, then the fields. */
+function SubjectPicker({ t, labelledBy, value, label, candidates, fields, onPick }: { t: T; labelledBy: string; value: string; label: string; candidates: readonly Question[]; fields: readonly PersonField[]; onPick: (subject: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const items = [
+    ...candidates.map((question) => ({ value: question.id, label: question.variable, group: "questions" as const })),
+    ...fieldItems(t, fields).map((item) => ({ ...item, value: personPrefix + item.value, note: undefined })),
+  ];
+
+  return (
+    <span className="designer-subject">
+      <button ref={button} type="button" className="designer-subject__button" aria-labelledby={`${labelledBy} ${labelledBy}-shown`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((was) => !was)}>
+        {isPersonField(value) && <PersonIcon />}
+        <span id={`${labelledBy}-shown`}>{label}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      <Popup
+        open={open}
+        onClose={(refocus) => {
+          setOpen(false);
+          refocus && button.current?.focus();
+        }}
+      >
+        <FieldList
+          t={t}
+          items={items}
+          current={value}
+          searchLabel={t("fieldsSearchAll")}
+          onPick={(subject) => {
+            setOpen(false);
+            onPick(subject);
+            button.current?.focus();
+          }}
+        />
+      </Popup>
+    </span>
+  );
+}
+
+/** A condition on a person's field (W73 B): the field, a test, and a value from the values the people have. */
+function FieldConditionRow({ t, number, condition, candidates, fields, onChange, onRemove }: { t: T; definition: SurveyDefinition; language: string; number: number; condition: LogicCondition; candidates: readonly Question[]; fields: readonly PersonField[]; onChange: (condition: LogicCondition) => void; onRemove: () => void }) {
+  const id = useId();
+  const key = personKey(condition.question);
+  const field = fields.find((each) => each.key === key);
+  const numeric = field?.numeric === true;
+  const ops = fieldOperators(numeric);
+  const base = { question: condition.question };
+  const values = field?.values ?? [];
+
+  const setOp = (op: LogicOperator) => {
+    if (op === "answered" || op === "not-answered") {
+      onChange({ ...base, op });
+    } else if (op === "at-least" || op === "at-most" || op === "between") {
+      const start = condition.number ?? Number(values[0]?.value.replace(",", ".") ?? 0);
+      onChange(op === "between" ? { ...base, op, number: start, to: condition.to ?? start } : { ...base, op, number: start });
+    } else if (op === "is-one-of") {
+      onChange({ ...base, op, values: condition.values ?? (condition.value !== undefined ? [condition.value] : []) });
+    } else {
+      onChange({ ...base, op, value: condition.value ?? values[0]?.value ?? "" });
+    }
+  };
+
+  return (
+    <div className="designer-logic__row">
+      <span id={`${id}-question`} className="designer-visually-hidden">
+        {t("logicConditionQuestion", { number })}
+      </span>
+      <SubjectPicker t={t} labelledBy={`${id}-question`} value={condition.question} label={fieldName(t, key)} candidates={candidates} fields={fields} onPick={(subject) => onChange(subjectCondition(subject, candidates, fields))} />
+      <span id={`${id}-op`} className="designer-visually-hidden">
+        {t("logicConditionOp", { number })}
+      </span>
+      <ComboBox labelledBy={`${id}-op`} options={ops.map((op) => ({ value: op, label: t(fieldOperatorKey(op)) }))} value={condition.op} onChange={(op) => setOp(op as LogicOperator)} texts={comboTexts(t, t("logicConditionOp", { number }))} />
+      {(condition.op === "is" || condition.op === "is-not") && <FieldValue t={t} number={number} field={field} value={condition.value ?? ""} onChange={(value) => onChange({ ...base, op: condition.op, value })} />}
+      {condition.op === "is-one-of" && (
+        <fieldset className="designer-logic__values">
+          <legend className="designer-visually-hidden">{t("logicConditionValue", { number })}</legend>
+          {[...new Set([...values.map((each) => each.value), ...(condition.values ?? [])])].map((value) => (
+            <label key={value} className="designer-check">
+              <input
+                type="checkbox"
+                checked={(condition.values ?? []).includes(value)}
+                onChange={(event) => onChange({ ...base, op: "is-one-of", values: event.target.checked ? [...(condition.values ?? []), value] : (condition.values ?? []).filter((each) => each !== value) })}
+              />
+              {value}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {(condition.op === "at-least" || condition.op === "at-most" || condition.op === "between") && (
+        <input
+          type="number"
+          className="designer-input designer-logic__number"
+          aria-label={t("logicConditionNumber", { number })}
+          value={condition.number ?? ""}
+          onChange={(event) => event.target.value !== "" && onChange({ ...condition, number: Number(event.target.value) })}
+        />
+      )}
+      {condition.op === "between" && (
+        <input
+          type="number"
+          className="designer-input designer-logic__number"
+          aria-label={t("logicConditionTo", { number })}
+          value={condition.to ?? ""}
+          onChange={(event) => event.target.value !== "" && onChange({ ...condition, to: Number(event.target.value) })}
+        />
+      )}
+      <button type="button" className="designer-icon-button" aria-label={t("logicRemove", { number })} onClick={onRemove}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
+/** A field's value: typed, or picked from the values the people have, most common first, with how many have each. */
+function FieldValue({ t, number, field, value, onChange }: { t: T; number: number; field: PersonField | undefined; value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const values = field?.values ?? [];
+  const shown = values.filter((each) => each.value.toLowerCase().includes(value.trim().toLowerCase()) || value === values.find((one) => one.value === value)?.value);
+
+  return (
+    <span ref={box} className="designer-fieldvalue">
+      <input
+        className="designer-input designer-fieldvalue__input"
+        aria-label={t("logicConditionValue", { number })}
+        aria-expanded={open && values.length > 0}
+        aria-haspopup="listbox"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
+      />
+      <Popup open={open && values.length > 0} onClose={() => setOpen(false)} className="designer-popup--values">
+        <div className="designer-fields">
+          <p className="designer-fields__group">{t("fieldValues")}</p>
+          <div className="designer-fields__list" role="listbox" aria-label={t("fieldValues")}>
+            {(shown.length > 0 ? shown : values).map((each) => (
+              <button
+                key={each.value}
+                type="button"
+                role="option"
+                aria-selected={each.value === value}
+                className={`designer-fields__item${each.value === value ? " designer-fields__item--current" : ""}`}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  onChange(each.value);
+                  setOpen(false);
+                }}
+              >
+                <b>{each.value}</b>
+                <span>{t("fieldValuesCount", { count: each.count.toLocaleString() })}</span>
+              </button>
+            ))}
+          </div>
+          <p className="designer-fields__foot">{t("fieldValuesMore", { count: String(field?.distinct ?? values.length) })}</p>
+        </div>
+      </Popup>
+    </span>
+  );
+}
+
 /** "Show this question: Always / Only when …" in the question's settings (W19 A). */
 export function QuestionLogic({ t, state, dispatch, question }: RegionProps & { question: Question }) {
   const id = useId();
   const candidates = questionCandidates(state.definition, question.id);
+  const fields = usePersonFields().fields;
+  const usable = candidates.length > 0 || fields.length > 0;
   const group = question.showWhen;
   const set = (next: LogicGroup | null) =>
     dispatch(next === null ? { type: "patch", questionId: question.id, patch: {}, remove: ["showWhen"] } : { type: "patch", questionId: question.id, patch: { showWhen: next } });
@@ -188,11 +392,11 @@ export function QuestionLogic({ t, state, dispatch, question }: RegionProps & { 
         {t("logicAlways")}
       </label>
       <label className="designer-radio">
-        <input type="radio" name={`${id}-show`} checked={group !== undefined} disabled={candidates.length === 0} onChange={() => set({ match: "all", conditions: [defaultCondition(candidates[candidates.length - 1]!)] })} />
+        <input type="radio" name={`${id}-show`} checked={group !== undefined} disabled={!usable} onChange={() => set({ match: "all", conditions: [firstCondition(candidates, fields)] })} />
         {t("logicOnlyWhen")}
       </label>
-      {candidates.length === 0 && <p className="designer-note">{t("logicNone")}</p>}
-      {group !== undefined && candidates.length > 0 && (
+      {!usable && <p className="designer-note">{t("logicNone")}</p>}
+      {group !== undefined && usable && (
         <>
           <LogicBuilder t={t} state={state} group={group} candidates={candidates} onChange={set} />
           <p className="designer-logic__reads">{t("logicReads", { sentence: t("logicShownWhen", { conditions: conditionsText(t, group, state.definition, state.language) }) })}</p>
@@ -208,6 +412,7 @@ export function PageLogic({ t, state, dispatch, page, pageIndex }: RegionProps &
   const { definition, language } = state;
   const earlier = pageCandidates(definition, pageIndex, false);
   const ownAndEarlier = pageCandidates(definition, pageIndex, true);
+  const fields = usePersonFields().fields;
   const later = definition.pages.slice(pageIndex + 1);
   const after = page.after;
   const mode = after === undefined ? "next" : after.when === undefined && after.end === true ? "end" : "jump";
@@ -228,11 +433,11 @@ export function PageLogic({ t, state, dispatch, page, pageIndex }: RegionProps &
           {t("logicAlways")}
         </label>
         <label className="designer-radio">
-          <input type="radio" name={`${id}-show`} checked={page.showWhen !== undefined} disabled={earlier.length === 0} onChange={() => setShow({ match: "all", conditions: [defaultCondition(earlier[earlier.length - 1]!)] })} />
+          <input type="radio" name={`${id}-show`} checked={page.showWhen !== undefined} disabled={earlier.length === 0 && fields.length === 0} onChange={() => setShow({ match: "all", conditions: [firstCondition(earlier, fields)] })} />
           {t("logicOnlyWhen")}
         </label>
-        {earlier.length === 0 && <p className="designer-note">{t("logicNonePage")}</p>}
-        {page.showWhen !== undefined && earlier.length > 0 && (
+        {earlier.length === 0 && fields.length === 0 && <p className="designer-note">{t("logicNonePage")}</p>}
+        {page.showWhen !== undefined && (earlier.length > 0 || fields.length > 0) && (
           <>
             <LogicBuilder t={t} state={state} group={page.showWhen} candidates={earlier} onChange={setShow} />
             <p className="designer-logic__reads">{t("logicReads", { sentence: t("logicShownWhen", { conditions: conditionsText(t, page.showWhen, definition, language) }) })}</p>
@@ -250,8 +455,8 @@ export function PageLogic({ t, state, dispatch, page, pageIndex }: RegionProps &
             type="radio"
             name={`${id}-after`}
             checked={mode === "jump"}
-            disabled={ownAndEarlier.length === 0}
-            onChange={() => setAfter({ when: { match: "all", conditions: [defaultCondition(ownAndEarlier[0]!)] }, ...(later[0] === undefined ? { end: true } : { goTo: later[later.length - 1]!.id }) })}
+            disabled={ownAndEarlier.length === 0 && fields.length === 0}
+            onChange={() => setAfter({ when: { match: "all", conditions: [ownAndEarlier[0] === undefined ? firstCondition([], fields) : defaultCondition(ownAndEarlier[0])] }, ...(later[0] === undefined ? { end: true } : { goTo: later[later.length - 1]!.id }) })}
           />
           {t("afterJump")}
         </label>
@@ -260,7 +465,7 @@ export function PageLogic({ t, state, dispatch, page, pageIndex }: RegionProps &
             <LogicBuilder
               t={t}
               state={state}
-              group={after.when ?? { match: "all", conditions: [defaultCondition(ownAndEarlier[0]!)] }}
+              group={after.when ?? { match: "all", conditions: [ownAndEarlier[0] === undefined ? firstCondition([], fields) : defaultCondition(ownAndEarlier[0])] }}
               candidates={ownAndEarlier}
               onChange={(when) => (when === null ? setAfter(null) : setAfter({ ...after, when }))}
             />

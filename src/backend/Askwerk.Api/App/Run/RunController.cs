@@ -59,6 +59,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         var response = await CurrentResponseAsync(surveyId, t, cancellationToken);
         var definition = version.ReadDefinition();
         var now = time.GetUtcNow();
+        var person = PersonValues(survey, await ParticipantAsync(surveyId, t, cancellationToken), definition);
         var hostLook = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.HostLook).SingleOrDefaultAsync(cancellationToken);
 
         return new RunSurveyResponse(
@@ -71,7 +72,8 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
                 survey.ClosesAt <= now ? survey.ClosesAt : null,
                 (await settings.FindAsync(cancellationToken))?.TimeZone ?? "UTC",
                 survey.OneResponsePerPerson,
-                survey.Anonymous),
+                survey.Anonymous,
+                person),
             response is null ? null : new RunResponse(Lower(response.Status), response.PageKey, response.Language, await AnswersOfAsync(response, definition, cancellationToken)),
             Askwerk.Api.App.Domains.HostLook.Read(hostLook));
     }
@@ -191,7 +193,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
             }
         }
 
-        foreach (var (questionId, problem) in StartAnswerProblems(definition, given, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)))
+        foreach (var (questionId, problem) in StartAnswerProblems(definition, given, DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime), PersonValues(survey, participant, definition)))
         {
             ModelState.AddModelError(questionId, problem);
         }
@@ -250,14 +252,14 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
     /// The problems with answers given at the start, by question id: each must be a question that the respondent's way
     /// shows with these answers, and fit it. Nothing else on its page is required yet.
     /// </summary>
-    private static Dictionary<string, string> StartAnswerProblems(SurveyDefinition definition, IReadOnlyDictionary<string, AnswerValue> given, DateOnly today)
+    private static Dictionary<string, string> StartAnswerProblems(SurveyDefinition definition, IReadOnlyDictionary<string, AnswerValue> given, DateOnly today, IReadOnlyDictionary<string, string>? person)
     {
         if (given.Count == 0)
         {
             return [];
         }
 
-        var shown = SurveyLogic.Route(definition, given).SelectMany(page => page.Questions).ToDictionary(question => question.Id);
+        var shown = SurveyLogic.Route(definition, given, person).SelectMany(page => page.Questions).ToDictionary(question => question.Id);
         var problems = new Dictionary<string, string>();
 
         foreach (var (questionId, value) in given)
@@ -383,8 +385,9 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
             }
         }
 
-        var way = SurveyLogic.Route(definition, known);
+        var way = SurveyLogic.Route(definition, known, await ResponsePersonAsync(survey, response, definition, cancellationToken));
         var here = way.ToList().FindIndex(routed => routed.Page.Id == pageId);
+        var keptHere = here >= 0 ? way[here].Kept : null;
 
         // Without agreement to be contacted (AWK-101) the contact questions are never stored, on or off the way.
         var notice = PrivacyNotice.Of(definition);
@@ -440,7 +443,8 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         foreach (var question in questions)
         {
             var questionId = index[question.Id];
-            var value = shown.Contains(question) ? answers.GetValueOrDefault(question.Id) : null;
+            // A hidden starting answer the person has (AWK-132) is stored as kept, never taken from the request.
+            var value = shown.Contains(question) ? answers.GetValueOrDefault(question.Id) : keptHere?.GetValueOrDefault(question.Id);
             stored.TryGetValue(questionId, out var existing);
 
             if (value is null || value.IsEmpty)
@@ -666,7 +670,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         var definition = version.ReadDefinition();
         var answers = await AnswersOfAsync(response, definition, cancellationToken);
 
-        foreach (var question in SurveyLogic.Route(definition, answers).SelectMany(page => page.Questions).Where(question => question.Required && question.Type != QuestionType.Privacy && !answers.ContainsKey(question.Id)))
+        foreach (var question in SurveyLogic.Route(definition, answers, await ResponsePersonAsync(survey, response, definition, cancellationToken)).SelectMany(page => page.Questions).Where(question => question.Required && question.Type != QuestionType.Privacy && !answers.ContainsKey(question.Id)))
         {
             ModelState.AddModelError(question.Id, "required");
         }
@@ -820,6 +824,42 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
     /// <summary>"a***@acme.at": enough to recognise one's own address, not enough to learn someone else's.</summary>
     private static string Masked(string email) => email.IndexOf('@', StringComparison.Ordinal) is > 0 and var at ? $"{email[0]}***{email[at..]}" : "***";
 
+    /// <summary>
+    /// A person's field values for the survey (AWK-132, W73): only the fields its definition uses. None for an anonymous
+    /// survey (W65), which keeps no link to the person, and none without a personal link.
+    /// </summary>
+    internal static Dictionary<string, string>? PersonValues(Survey survey, Participant? participant, SurveyDefinition definition)
+    {
+        if (participant is null || survey.Anonymous)
+        {
+            return null;
+        }
+
+        var used = PersonFields.Used(definition);
+
+        if (used.Count == 0)
+        {
+            return null;
+        }
+
+        // Field names are matched without regard to case: they are stored in lower case (mannr), and a definition
+        // may name them as they read (Mannr). The values go back under the definition's names.
+        var all = new Dictionary<string, string>(Askwerk.Api.App.Participants.PersonPlaceholders.PersonFields(participant), StringComparer.OrdinalIgnoreCase);
+
+        if (participant.ExternalId is { } externalId)
+        {
+            all["external_id"] = externalId;
+        }
+
+        return used.Where(all.ContainsKey).ToDictionary(key => key, key => all[key], StringComparer.Ordinal);
+    }
+
+    /// <summary>The field values of the person a response belongs to (AWK-132); none for a response without one.</summary>
+    private async Task<Dictionary<string, string>?> ResponsePersonAsync(Survey survey, SurveyResponse response, SurveyDefinition definition, CancellationToken cancellationToken) =>
+        response.ParticipantId is { } participantId
+            ? PersonValues(survey, await context.Participants.FirstOrDefaultAsync(row => row.Id == participantId, cancellationToken), definition)
+            : null;
+
     /// <summary>The invited person of a personal link to this survey; null without one. The survey's organisation is set.</summary>
     private async Task<Participant?> ParticipantAsync(Guid surveyId, string? token, CancellationToken cancellationToken) =>
         string.IsNullOrEmpty(token) || token.Length > 100
@@ -968,7 +1008,8 @@ public sealed record RunSurveyResponse(RunSurvey Survey, RunResponse? Response, 
 /// <param name="TimeZone">The instance's time zone, for showing that date.</param>
 /// <param name="OneResponsePerPerson">Whether a browser that finished may not answer again (W24).</param>
 /// <param name="Anonymous">Whether responses are anonymous (W65, AWK-113): the welcome page says so.</param>
-public sealed record RunSurvey(Guid Id, string Organisation, string State, JsonElement Definition, JsonElement Theme, DateTimeOffset? ClosedAt = null, string TimeZone = "UTC", bool OneResponsePerPerson = true, bool Anonymous = false);
+/// <param name="Person">A personal link's own field values (AWK-132), only for the fields the survey uses; none when anonymous.</param>
+public sealed record RunSurvey(Guid Id, string Organisation, string State, JsonElement Definition, JsonElement Theme, DateTimeOffset? ClosedAt = null, string TimeZone = "UTC", bool OneResponsePerPerson = true, bool Anonymous = false, IReadOnlyDictionary<string, string>? Person = null);
 
 /// <summary>A response in progress or finished.</summary>
 /// <param name="Status">partial or complete.</param>

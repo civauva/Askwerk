@@ -108,6 +108,7 @@ public sealed record Page(string Id, IReadOnlyList<Question> Questions, Translat
 /// <param name="Notice">Privacy notices: the notice itself; the question's text is its heading (AWK-101).</param>
 /// <param name="Privacy">Privacy notices: what the respondent does (AWK-101).</param>
 /// <param name="Upload">File uploads: which kinds of files and how many (AWK-102); pictures and PDF, one file, when null.</param>
+/// <param name="StartsWith">Starts with a person's field (AWK-132, W73 C); kept without asking when hidden and the person has it.</param>
 public sealed record Question(
     string Id,
     string Variable,
@@ -136,7 +137,13 @@ public sealed record Question(
     bool? Key = null,
     TranslatedText? Notice = null,
     PrivacySettings? Privacy = null,
-    UploadSettings? Upload = null);
+    UploadSettings? Upload = null,
+    StartingAnswer? StartsWith = null);
+
+/// <summary>A question's starting answer from a person's field (AWK-132).</summary>
+/// <param name="Field">The field's key, e.g. "Telefonnummer" or "first_name".</param>
+/// <param name="Hidden">Kept with the answers without showing the question, when the person has the field.</param>
+public sealed record StartingAnswer(string Field, bool? Hidden = null);
 
 /// <summary>A file upload's settings (AWK-102). Kinds are kept as written, so a check can name one it does not know.</summary>
 /// <param name="Kinds">pictures, pdf, office; pictures and pdf when null.</param>

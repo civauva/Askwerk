@@ -18,6 +18,10 @@ What respondents answered: a summary per question, every single response, and ex
   - Needs: Publish first
   - Why: The survey is still a draft.
   - [Choose **Publish** on Questions](page:survey.questions#publish)
+- [Show and filter by the person's fields](#results-person-fields): Under **Responses**, **Columns** adds the person's fields beside the answers and **Filter** shows the responses of the people with a value, e.g. *Mannr is 611*.
+  - Needs: Choose Responses
+  - Why: The fields are columns of the responses list.
+  - Choose **Responses** beside **Overview**.
 - [Export the responses](#results-export): **Export** saves them as Excel, CSV, SPSS, Stata or Askwerk JSON, as filtered.
   - Needs: Responses first
   - Why: The survey is not published yet, or has no responses yet.
@@ -41,5 +45,6 @@ What respondents answered: a summary per question, every single response, and ex
 
 - [How do I filter the results?](../results.md#filter-the-results)
 - [How do I read one person's answers?](../results.md#read-single-responses)
+- [How do I see which person answered what?](../person-fields.md#in-results-and-exports)
 - [How do I export the responses?](../results.md#export-responses)
 - [Why are there no results?](../results.md#why-are-there-no-results)

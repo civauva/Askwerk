@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "../designer/designer.css";
 import "./results.css";
-import type { ExportItem, FileSummary, QuestionResult, ResponseDetail, ResponsePage, ResponseRow, Results, ResultsClient, ResultsFilter } from "@askwerk/app-client";
+import type { ExportItem, FileSummary, PersonFields, QuestionResult, ResponseDetail, ResponsePage, ResponseRow, Results, ResultsClient, ResultsFilter } from "@askwerk/app-client";
 import { createTranslator, formatFileSize, type Locale } from "@askwerk/schema";
 import { ComboBox, Skeleton, DataGrid, dataGridTexts, type DataGridColumn, Tabs as SharedTabs, copyText } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { SurveyFrame, type SurveyTab, type WorkspaceSurveys } from "../workspace";
+import { usePersonFieldsLoader, type FieldsState } from "../designer/personFields";
 import { ExportDialog, fileSize } from "./ExportDialog";
+import { ChangedAnswer, ColumnsPicker, defaultFieldColumns, FieldFilter, fieldName, personName, useFieldWords, type PersonFilter } from "./PersonColumns";
 import { resultsMessages, type ResultsMessageKey } from "./messages";
 import { dateLocale } from "../participants/peopleFormat";
 import { LoadFailed, useFailure } from "../shell/failure";
@@ -37,6 +39,8 @@ type ResultsPageProps = {
   openWindow?: (url: string) => void;
   timeZone?: string;
   now?: () => Date;
+  /** The person's fields the survey's people have (AWK-132): columns, a filter and exports. */
+  personFields?: ((surveyId: string) => Promise<PersonFields>) | undefined;
 };
 
 type Status = "" | "complete" | "partial";
@@ -71,8 +75,13 @@ function fromOf(time: Time, now: Date): string | undefined {
  * Results of a survey (AWK-24, W11), stupid simple: totals, filters as preset chips, and two tabs. Overview shows a
  * card per question; Responses lists them newest first, loading more at the end, one response in a side panel.
  */
-export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onTab, onBack, onOpenSurvey, profile, searchDelayMs = 250, pollMs = 1500, canEdit = true, openWindow = (url) => void window.open(url, "_blank", "noopener"), timeZone, now = () => new Date() }: ResultsPageProps) {
+export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onTab, onBack, onOpenSurvey, profile, searchDelayMs = 250, pollMs = 1500, canEdit = true, openWindow = (url) => void window.open(url, "_blank", "noopener"), timeZone, now = () => new Date(), personFields }: ResultsPageProps) {
   const t: T = useMemo(() => createTranslator(resultsMessages, locale), [locale]);
+  const loadFields = useMemo(() => (personFields === undefined ? undefined : () => personFields(surveyId)), [personFields, surveyId]);
+  const fields = usePersonFieldsLoader(loadFields);
+  // A filter on a person's field (AWK-132) narrows Responses and the export alike; its count comes from the list.
+  const [personFilter, setPersonFilter] = useState<PersonFilter | null>(null);
+  const [filteredTotal, setFilteredTotal] = useState<number | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   // Labels start in the user's language; the server falls back to the survey's default when it does not offer it.
@@ -171,10 +180,12 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
           surveyId={surveyId}
           filter={{ ...base, ...(status === "" ? {} : { status }) }}
           language={shownLanguage}
-          count={status === "complete" ? results.totals.complete : status === "partial" ? results.totals.partial : results.totals.responses}
+          count={personFilter !== null && filteredTotal !== null ? filteredTotal : status === "complete" ? results.totals.complete : status === "partial" ? results.totals.partial : results.totals.responses}
+          fieldFilter={personFilter ?? undefined}
           locale={locale === "de" ? "de" : "en"}
           timeZone={timeZone}
           pollMs={pollMs}
+          personFields={fields.anonymous || fields.fields.length === 0 ? undefined : fields.fields.some((field) => field.used === true)}
           onClose={(stillPreparing) => {
             setExporting(false);
             setWaiting(stillPreparing);
@@ -325,6 +336,10 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
                   language={shownLanguage}
                   searchDelayMs={searchDelayMs}
                   timeZone={timeZone}
+                  fields={fields}
+                  personFilter={personFilter}
+                  onPersonFilter={setPersonFilter}
+                  onTotal={setFilteredTotal}
                 />
               </div>
             )}
@@ -627,6 +642,10 @@ function ResponseList({
   language,
   searchDelayMs,
   timeZone,
+  fields,
+  personFilter,
+  onPersonFilter: setPersonFilter,
+  onTotal,
 }: {
   t: T;
   locale: Locale;
@@ -636,7 +655,18 @@ function ResponseList({
   language: string;
   searchDelayMs: number;
   timeZone: string | undefined;
+  fields: FieldsState;
+  personFilter: PersonFilter | null;
+  onPersonFilter: (filter: PersonFilter | null) => void;
+  onTotal: (total: number | null) => void;
 }) {
+  const words = useFieldWords(locale);
+  // The person's fields (AWK-132, W73 D): the ones the survey uses start as columns.
+  const [chosenFields, setChosenFields] = useState<string[] | null>(null);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const withPeople = fields.loaded && !fields.anonymous && fields.fields.some((field) => field.filled > 0);
+  const fieldColumns = withPeople ? (chosenFields ?? defaultFieldColumns(fields.fields)) : [];
+  const asked = fieldColumns.length > 0 ? [...new Set(["first_name", "last_name", ...fieldColumns])] : [];
   const { fail } = useFailure();
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
@@ -646,8 +676,14 @@ function ResponseList({
   const [order, setOrder] = useState<"newest" | "oldest">("newest");
   const [attempt, setAttempt] = useState(0);
   // One key for what the list shows; a new one starts it again from the top.
-  const key = JSON.stringify([filter, language, search, order, attempt]);
-  const query = { ...filter, ...(search === "" ? {} : { search }), ...(order === "oldest" ? { order } : {}) };
+  const key = JSON.stringify([filter, language, search, order, attempt, personFilter, asked]);
+  const query = {
+    ...filter,
+    ...(search === "" ? {} : { search }),
+    ...(order === "oldest" ? { order } : {}),
+    ...(personFilter === null ? {} : { field: personFilter.field, fieldValue: personFilter.value }),
+    ...(asked.length === 0 ? {} : { fields: asked }),
+  };
   const searchId = useId();
 
   useEffect(() => {
@@ -669,6 +705,10 @@ function ResponseList({
     };
   }, [key]);
 
+  // The export counts what the field filter selects; a search is not part of an export.
+  const listTotal = list.page?.total ?? null;
+  useEffect(() => onTotal(search === "" ? listTotal : null), [listTotal, search]);
+
   const more = () => {
     const cursor = list.page?.next;
 
@@ -688,7 +728,8 @@ function ResponseList({
 
   const dateTime = new Intl.DateTimeFormat(dateLocale(locale), { dateStyle: "medium", timeStyle: "short", ...(timeZone === undefined ? {} : { timeZone }) });
   const duration = (seconds: number | null) => (seconds === null ? "—" : seconds < 60 ? t("seconds", { count: seconds }) : t("minutes", { count: Math.round(seconds / 60) }));
-  const columns = list.page?.columns ?? [];
+  const allColumns = list.page?.columns ?? [];
+  const columns = allColumns.filter((column) => !hidden.has(column.id));
   const index = open === null ? -1 : list.rows.findIndex((row) => row.id === open);
   const statusText = (status: ResponseRow["status"]) => (status === "complete" ? t("statusComplete") : t("statusPartial"));
   const gridColumns: DataGridColumn<ResponseRow>[] = [
@@ -696,6 +737,12 @@ function ResponseList({
     { key: "status", header: t("status"), cell: (row) => statusText(row.status) },
     { key: "duration", header: t("duration"), align: "end", cell: (row) => duration(row.durationSeconds) },
     { key: "language", header: t("lang"), cell: (row) => row.language.toUpperCase() },
+    ...(fieldColumns.length === 0
+      ? []
+      : [
+          { key: "person:name", header: t("person"), cell: (row: ResponseRow) => personName(row.person) },
+          ...fieldColumns.map((field): DataGridColumn<ResponseRow> => ({ key: `person:${field}`, header: fieldName(words, field), phone: "hidden", cell: (row) => row.person?.[field] ?? "" })),
+        ]),
     // On phones only the first three answers show; the card opens the whole response (W13 D).
     ...columns.map((column, position): DataGridColumn<ResponseRow> => ({
       key: column.id,
@@ -704,6 +751,8 @@ function ResponseList({
       cell: (row) =>
         column.type === "privacy" ? (
           <Agreement agreed={row.agreed} text={row.answers[column.variable] ?? ""} />
+        ) : row.changed?.[column.variable] !== undefined ? (
+          <ChangedAnswer t={t} text={column.type === "date" ? dateAnswer(row.answers[column.variable] ?? "", locale) : (row.answers[column.variable] ?? "")} was={column.type === "date" ? dateAnswer(row.changed[column.variable] ?? "", locale) : (row.changed[column.variable] ?? "")} />
         ) : column.type === "date" ? (
           dateAnswer(row.answers[column.variable] ?? "", locale)
         ) : (
@@ -720,6 +769,10 @@ function ResponseList({
             {t("search")}
           </label>
           <input id={searchId} type="search" placeholder={`${t("search")}…`} value={typed} onChange={(event) => setTyped(event.target.value)} />
+          <span className="results-personbar" data-help="results-person-fields">
+            {withPeople && <FieldFilter t={t} locale={locale} state={fields} current={personFilter} onChange={setPersonFilter} />}
+            <ColumnsPicker t={t} locale={locale} questions={allColumns} hidden={hidden} onHidden={setHidden} state={withPeople ? fields : { ...fields, fields: [] }} fields={fieldColumns} onFields={setChosenFields} />
+          </span>
         </p>
         <DataGrid
           label={t("responses")}

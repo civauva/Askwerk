@@ -233,7 +233,7 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
         ) : tab === "build" && canEdit ? (
           <Designer api={clients.designer} surveyId={surveyId} initialLocale={locale} newId={() => newId()} onBack={navigation.onBack} onTab={navigation.onTab} onOpenSurvey={navigation.onOpenSurvey} participants={clients.participants} previewInvitation={preview} saveFile={saveFile} />
         ) : (
-          <ResultsPage client={clients.results} {...navigation} surveyLink={`${location.origin}/s/${encodeURIComponent(surveyId)}`} />
+          <ResultsPage client={clients.results} {...navigation} personFields={clients.surveys.personFields} surveyLink={`${location.origin}/s/${encodeURIComponent(surveyId)}`} />
         )}
       </>
     );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AnswerValue } from "@askwerk/app-client";
-import { privacyAgreedCode, type AnswerOption, type Question, type SurveyDefinition, type Translate, type TranslatedText } from "@askwerk/schema";
+import { fillPerson, personAnswer, privacyAgreedCode, startingAnswer, type AnswerOption, type PersonValues, type Question, type SurveyDefinition, type Translate, type TranslatedText } from "@askwerk/schema";
 import { ComboBox, DatePicker, LineIcon, TimeField } from "@askwerk/ui";
 import { createContext, lazy, Suspense, useContext, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { FileTransferCalls } from "./fileTransfer";
@@ -37,8 +37,40 @@ export const AssetUrl = createContext<(assetId: string, width?: number) => strin
 /** Image sizes for srcset: phones get the small copy, wide screens the larger ones. */
 const srcSet = (url: (assetId: string, width?: number) => string, asset: string) => [480, 960, 1600].map((width) => `${url(asset, width)} ${width}w`).join(", ");
 
+/** The person's field values per opened survey (AWK-132); texts fill their {person:…} placeholders from them. */
+const persons = new WeakMap<SurveyDefinition, PersonValues>();
+
+/** Registers the person's values for a survey as opened; none for an anonymous link, whose texts show their fallbacks. */
+export function withPerson(definition: SurveyDefinition, person: PersonValues | null | undefined): void {
+  if (person) {
+    persons.set(definition, person);
+  } else {
+    persons.delete(definition);
+  }
+}
+
+/** The person's values registered for a survey. */
+export const personOf = (definition: SurveyDefinition): PersonValues | undefined => persons.get(definition);
+
 export function textOf(text: TranslatedText | undefined, language: string, definition: SurveyDefinition): string {
-  return text?.[language]?.trim() || text?.[definition.defaultLanguage] || "";
+  const raw = text?.[language]?.trim() || text?.[definition.defaultLanguage] || "";
+  return raw.includes("{person:") ? fillPerson(raw, persons.get(definition)) : raw;
+}
+
+/** The starting answers a new response begins with (AWK-132): shown questions whose field the person has. */
+export function startingAnswers(definition: SurveyDefinition, person: PersonValues | null | undefined): Record<string, AnswerValue> {
+  const answers: Record<string, AnswerValue> = {};
+
+  for (const question of definition.pages.flatMap((page) => page.questions)) {
+    const value = question.startsWith === undefined || question.startsWith.hidden === true ? undefined : personAnswer(person?.[question.startsWith.field] ?? "");
+    const start = value === undefined ? undefined : startingAnswer(question, value);
+
+    if (start !== undefined && Object.keys(start).length > 0) {
+      answers[question.id] = start as AnswerValue;
+    }
+  }
+
+  return answers;
 }
 
 /** Whether an answer holds anything; an emptied one counts as not answered. */
@@ -123,6 +155,8 @@ export function QuestionField(props: FieldProps) {
   const id = `q-${question.id}`;
   const text = textOf(question.text, language, definition);
   const help = textOf(question.help, language, definition);
+  // A starting answer from the person's details (AWK-132, W73 C) says where it came from while it is unchanged.
+  const fromDetails = question.startsWith !== undefined && question.startsWith.hidden !== true && (personOf(definition)?.[question.startsWith.field]?.trim() ?? "") !== "";
   const rise = order === undefined ? undefined : ({ "--i": order } as CSSProperties);
 
   if (question.type === "image" && question.image !== undefined) {
@@ -185,6 +219,15 @@ export function QuestionField(props: FieldProps) {
         </p>
       )}
       <Answer {...props} />
+      {fromDetails && (
+        <p className="run-q__from">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c1-4.5 4.3-7 8-7s7 2.5 8 7" />
+          </svg>
+          {t("fromYourDetails")}
+        </p>
+      )}
       {question.dontKnow === true && (
         <label className="run-choice run-choice--quiet">
           <input type="checkbox" checked={value?.dontKnow === true} onChange={(event) => onChange(event.target.checked ? { dontKnow: true } : undefined)} />

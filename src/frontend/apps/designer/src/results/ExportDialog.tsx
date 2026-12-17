@@ -23,6 +23,10 @@ type ExportDialogProps = {
   pollMs: number;
   /** Closes the dialog; with the export when it is still being prepared, so the page can say when it is ready. */
   onClose: (waiting: ExportItem | null) => void;
+  /** The person's fields (AWK-132): undefined when the survey has none; otherwise whether they start included. */
+  personFields?: boolean | undefined;
+  /** A filter on a person's field from Responses (AWK-132): the export takes only those responses. */
+  fieldFilter?: { field: string; value: string } | undefined;
 };
 
 type State = { kind: "choosing" } | { kind: "starting" } | { kind: "export"; item: ExportItem };
@@ -49,12 +53,13 @@ const running = (item: ExportItem) => item.status === "queued" || item.status ==
  * behind More; the survey's recent exports below. A job prepares the file: the dialog shows how far it is, may be
  * closed meanwhile, and offers the download once it is ready.
  */
-export function ExportDialog({ t, locale, client, surveyId, filter, language, count, timeZone, pollMs, onClose }: ExportDialogProps) {
+export function ExportDialog({ t, locale, client, surveyId, filter, language, count, timeZone, pollMs, onClose, personFields, fieldFilter }: ExportDialogProps) {
   const titleId = useId();
   const [format, setFormat] = useState<ExportFormat>("excel");
   const [layout, setLayout] = useState<"wide" | "long">("wide");
   const [values, setValues] = useState<"labels" | "codes" | "both">("labels");
   const [more, setMore] = useState(false);
+  const [withFields, setWithFields] = useState(personFields === true);
   const [state, setState] = useState<State>({ kind: "choosing" });
   const [recent, setRecent] = useState<ExportItem[] | null>(null);
   const { fail } = useFailure();
@@ -94,7 +99,7 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
   }, [client, watched, pollMs]);
 
   const start = () => {
-    const request: ExportRequest = { ...filter, format, language, ...(table ? { layout, values } : {}) };
+    const request: ExportRequest = { ...filter, format, language, ...(table ? { layout, values } : {}), ...(personFields !== undefined && withFields ? { personFields: true } : {}), ...(fieldFilter === undefined ? {} : { field: fieldFilter.field, fieldValue: fieldFilter.value }) };
     setState({ kind: "starting" });
     client.startExport(surveyId, request).then(
       (item) => setState({ kind: "export", item }),
@@ -157,6 +162,15 @@ export function ExportDialog({ t, locale, client, surveyId, filter, language, co
             </fieldset>
             <p className="results-dialog__label">{t("exportResponses")}</p>
             <p>{count === 1 ? t("exportOne") : t("exportMany", { count })}</p>
+            {personFields !== undefined && (
+              <label className="results-check" data-help="export-person-fields">
+                <input type="checkbox" checked={withFields} onChange={(event) => setWithFields(event.target.checked)} />
+                <span>
+                  {t("exportPersonFields")}
+                  <small>{t("exportPersonFieldsHint")}</small>
+                </span>
+              </label>
+            )}
             <button type="button" className="results-link-button" aria-expanded={more} onClick={() => setMore((open) => !open)}>
               {t("more")}
               <span aria-hidden="true"> {more ? "▴" : "▾"}</span>

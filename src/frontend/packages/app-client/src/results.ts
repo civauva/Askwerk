@@ -90,6 +90,10 @@ export interface ResponseRow {
   readonly answers: Readonly<Record<string, string>>;
   /** Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101). */
   readonly agreed: boolean | null;
+  /** The person's fields asked for (AWK-132), by key; absent without a person. */
+  readonly person?: Readonly<Record<string, string>> | null;
+  /** Starting answers the person changed (AWK-132), by variable: what they started with. */
+  readonly changed?: Readonly<Record<string, string>> | null;
 }
 
 export interface ResponsePage {
@@ -114,7 +118,17 @@ export interface ResponseDetail extends Omit<ResponseRow, "answers" | "agreed"> 
 }
 
 /** order: oldest for oldest first; newest first when left out. */
-export type ResponseQuery = ResultsFilter & { readonly search?: string; readonly cursor?: string; readonly limit?: number; readonly order?: "newest" | "oldest" };
+export type ResponseQuery = ResultsFilter & {
+  readonly search?: string;
+  readonly cursor?: string;
+  readonly limit?: number;
+  readonly order?: "newest" | "oldest";
+  /** A person's field and its value to filter by (AWK-132). */
+  readonly field?: string;
+  readonly fieldValue?: string;
+  /** The person's fields to show as columns. */
+  readonly fields?: readonly string[];
+};
 
 export type ExportFormat = "excel" | "csv" | "spss" | "stata" | "json";
 
@@ -124,6 +138,11 @@ export type ExportRequest = ResultsFilter & {
   readonly layout?: "wide" | "long";
   readonly values?: "labels" | "codes" | "both";
   readonly language?: string;
+  /** Include the person's fields and whether starting answers were changed (AWK-132). */
+  readonly personFields?: boolean;
+  /** Only the responses of the people whose field has the value, as Responses filters them (AWK-132). */
+  readonly field?: string;
+  readonly fieldValue?: string;
 };
 
 /** An export prepared by a job (AWK-25, W14 A). */
@@ -187,7 +206,10 @@ export function createResultsClient(options: AppClientOptions): ResultsClient {
   return {
     overview: (surveyId, query, language) => request<Results>("GET", `${at(surveyId)}/results?${queryOf({ ...filter(query), language })}`),
     responses: (surveyId, query, language) =>
-      request<ResponsePage>("GET", `${at(surveyId)}/responses?${queryOf({ ...filter(query), search: query.search, cursor: query.cursor, limit: query.limit, order: query.order === "oldest" ? "oldest" : undefined, language })}`),
+      request<ResponsePage>(
+        "GET",
+        `${at(surveyId)}/responses?${queryOf({ ...filter(query), search: query.search, cursor: query.cursor, limit: query.limit, order: query.order === "oldest" ? "oldest" : undefined, language, field: query.field, fieldValue: query.field === undefined ? undefined : (query.fieldValue ?? ""), fields: query.fields?.length ? query.fields.join(",") : undefined })}`,
+      ),
     response: (surveyId, responseId) => request<ResponseDetail>("GET", `${at(surveyId)}/responses/${encodeURIComponent(responseId)}`),
     startExport: (surveyId, body) => request<ExportItem>("POST", `${at(surveyId)}/exports`, body),
     exportOf: (exportId) => request<ExportItem>("GET", `/api/app/exports/${encodeURIComponent(exportId)}`),

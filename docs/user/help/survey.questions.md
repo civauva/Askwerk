@@ -18,6 +18,20 @@ Write the survey here: its pages, its questions and what respondents see first a
   - Why: Rules are in a question's settings, on the Question tab.
   - [Click a question in the survey](#canvas)
   - Choose the **Question** tab in its settings.
+- [Use a person's field in a text](#insert-field): **Insert field** beside a text puts in what you know about the person, e.g. their first name or a field from your system. Click the field to say what people without it see.
+  - Needs: Choose a question
+  - Why: The button is beside the texts of the chosen question.
+  - [Click a question in the survey](#canvas)
+- [Show a question only for some people](#more-settings): Under **More settings**, **Logic** offers the person's fields beside the questions, e.g. *Mannr is 611*.
+  - Needs: Choose a question
+  - Why: Rules are in a question's settings, on the Question tab.
+  - [Click a question in the survey](#canvas)
+  - Choose the **Question** tab in its settings.
+- [Start an answer with what you know](#starts-with): Under **More settings**, **Starts with** fills the answer from a field; the person can change it, or does not see the question.
+  - Needs: Open More settings
+  - Why: It is in the settings of the chosen question.
+  - [Click a question in the survey](#canvas)
+  - [Open **More settings**](#more-settings)
 - [Translate the survey](#language): Choose another survey language here and type over the texts. **Tab** jumps to the next text still missing.
   - Needs: Add a language first
   - Why: The survey has one language.
@@ -43,4 +57,5 @@ Write the survey here: its pages, its questions and what respondents see first a
 
 - [How do I show a question only for some answers?](../surveys.md#show-a-question-only-for-some-answers)
 - [How do I translate a survey?](../surveys.md#translate-a-survey)
+- [How do I use what I know about the people?](../person-fields.md#examples-of-what-you-can-do)
 - [What happens when I publish?](../surveys.md#publish-a-survey)

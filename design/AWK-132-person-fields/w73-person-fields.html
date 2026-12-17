@@ -1,0 +1,338 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W73 · Participant fields in surveys (suggestion)</title>
+<style>
+  :root {
+    --paper: #f6f5f2; --surface: #fff; --ink: #1a1917; --graphite: #4a4640; --muted: #6e6962;
+    --line: #e3dfd8; --line-strong: #c8c2b8; --signal: #d2440f; --signal-soft: #fbe6da; --signal-ink: #8f2c06;
+    --steel: #3e4a56; --steel-soft: #e6eaee; --success: #2e7d4f; --success-soft: #e3f1e8; --warning: #a86a12; --warning-soft: #fbf0dc;
+    --font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px; background: #ecebe7; font: 14px/1.45 var(--font); color: var(--ink); }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .lead { margin: 0 0 22px; color: var(--graphite); max-width: 1320px; }
+  .grid { display: grid; grid-template-columns: 1346px; gap: 26px; }
+  .cols { display: grid; grid-template-columns: 560px 330px 1fr; gap: 28px; align-items: start; }
+  .offer .menu { position: static; box-shadow: 0 6px 18px rgba(26,25,23,.12); }
+  .offer .menu + .cap { margin-top: 14px; }
+  .cap { font-size: 12px; color: var(--muted); margin: 0 0 6px; display: flex; gap: 6px; align-items: center; }
+  .notes .note:first-child { margin-top: 0; }
+  .num { white-space: nowrap; }
+  .shot { background: #ecebe7; padding: 4px; }
+  .label { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .sub { margin: -2px 0 10px; color: var(--graphite); font-size: 13px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); position: relative; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+  .head b { font-size: 15px; flex: 1; }
+  .crumbs { font-size: 12px; color: var(--muted); }
+  .body { padding: 16px 18px; }
+  .new { outline: 2px dashed var(--signal); outline-offset: 3px; }
+  .note { margin: 10px 0 0; font-size: 12.5px; color: var(--graphite); display: flex; gap: 8px; }
+  .note b.n { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--signal); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .btn { font: 600 13px var(--font); border: 1px solid var(--line-strong); background: var(--surface); padding: 5px 10px; border-radius: 2px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+  .btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+  .btn.small { font-size: 12.5px; padding: 3px 8px; }
+  .input { border: 1px solid var(--line-strong); border-radius: 4px; padding: 7px 10px; background: var(--surface); min-height: 34px; }
+  .select { border: 1px solid var(--line-strong); border-radius: 4px; padding: 6px 28px 6px 10px; background: var(--surface); position: relative; display: inline-block; min-width: 120px; }
+  .select::after { content: "▾"; position: absolute; right: 9px; top: 6px; font-size: 11px; color: var(--graphite); }
+  .select.open { border-color: var(--signal); box-shadow: 0 0 0 3px var(--signal-soft); }
+  .field-label { font-size: 12.5px; color: var(--graphite); margin: 12px 0 4px; display: block; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* The field as it sits in a text: a pill with a person icon, never raw braces */
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px 0 5px; border-radius: 10px; background: var(--steel-soft); color: var(--steel); font-weight: 600; font-size: .92em; line-height: 1.55; border: 1px solid #cdd5dc; white-space: nowrap; }
+  .chip svg.i { width: 13px; height: 13px; }
+  .chip i { font-style: normal; font-weight: 400; color: var(--muted); }
+
+  /* The field list the app offers: a menu like the app's, with a search, two groups, and an example value */
+  .menu { position: absolute; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 10px 28px rgba(26,25,23,.16); width: 330px; z-index: 2; padding: 6px 0; }
+  .menu .search { margin: 4px 10px 6px; display: flex; gap: 6px; align-items: center; border: 1px solid var(--line-strong); border-radius: 4px; padding: 5px 8px; color: var(--muted); font-size: 13px; }
+  .menu .group { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 14px 3px; }
+  .menu .item { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 5px 14px; font-size: 13.5px; align-items: baseline; }
+  .menu .item span { color: var(--muted); font-size: 12.5px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu .item.hover { background: var(--signal-soft); }
+  .menu .item.hover b { color: var(--signal-ink); }
+  .menu .item b { font-weight: 600; }
+  .menu .foot { border-top: 1px solid var(--line); margin-top: 6px; padding: 7px 14px 3px; font-size: 12px; color: var(--muted); }
+
+  /* A: question editor + preview */
+  .toolbar { display: flex; gap: 4px; align-items: center; padding: 4px; border: 1px solid var(--line-strong); border-bottom: 0; border-radius: 4px 4px 0 0; background: var(--paper); }
+  .toolbar .tb { padding: 3px 7px; font-size: 13px; color: var(--graphite); border-radius: 3px; }
+  .toolbar .tb.on { background: var(--surface); border: 1px solid var(--signal); color: var(--signal-ink); font-weight: 600; }
+  .editor { border: 1px solid var(--line-strong); border-radius: 0 0 4px 4px; padding: 10px 12px; font-size: 15px; min-height: 64px; }
+  .caret { display: inline-block; width: 1.5px; height: 17px; background: var(--ink); vertical-align: -3px; }
+  .preview { margin-top: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); padding: 12px 14px; }
+  .preview .who { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+  .preview .q { font-size: 16px; font-weight: 600; }
+  .preview .scale { display: flex; gap: 6px; margin-top: 10px; }
+  .preview .scale span { width: 34px; height: 30px; border: 1px solid var(--line-strong); border-radius: 4px; display: grid; place-items: center; background: var(--surface); font-size: 13px; }
+  .popover { position: absolute; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 10px 28px rgba(26,25,23,.16); padding: 12px 14px; width: 300px; }
+  .popover h4 { margin: 0 0 6px; font-size: 13.5px; }
+  .popover .row { display: flex; gap: 8px; margin-top: 10px; justify-content: flex-end; }
+
+  /* B: logic */
+  .rule { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; background: var(--paper); }
+  .rule .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rule .num { font-size: 12.5px; color: var(--muted); width: 86px; }
+  .reads { margin-top: 12px; font-size: 13px; color: var(--graphite); }
+  .badge { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--steel); background: var(--steel-soft); border-radius: 3px; padding: 2px 8px; }
+  .values .item span { color: var(--muted); }
+
+  /* C: starting answer */
+  .settings { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; }
+  .settings > label { font-size: 13px; color: var(--graphite); }
+  .radio { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; margin: 4px 0; }
+  .radio i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--line-strong); flex: none; margin-top: 2px; }
+  .radio i.on { border: 5px solid var(--signal); }
+  .radio small { display: block; color: var(--muted); font-size: 12.5px; }
+  .runner { margin-top: 16px; border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; }
+  .runner .q { font-weight: 600; font-size: 15.5px; margin-bottom: 8px; }
+  .runner .from { font-size: 12.5px; color: var(--muted); margin-top: 5px; display: flex; gap: 6px; align-items: center; }
+
+  /* D: results */
+  .filters { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .fchip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 12px; background: var(--signal-soft); color: var(--signal-ink); font-size: 12.5px; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--graphite); font-size: 12.5px; padding: 7px 8px; border-bottom: 1px solid var(--line-strong); background: var(--paper); white-space: nowrap; }
+  th.person { color: var(--steel); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td.changed { background: var(--warning-soft); }
+  td.changed small { display: block; color: var(--warning); font-size: 11.5px; }
+  .check { width: 14px; height: 14px; border: 1.5px solid var(--line-strong); border-radius: 3px; display: inline-grid; place-items: center; flex: none; }
+  .check.on { background: var(--signal); border-color: var(--signal); color: #fff; font-size: 10px; }
+  .menu .citem { display: flex; gap: 9px; align-items: center; padding: 4px 14px; font-size: 13.5px; }
+  .export { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+
+  .privacy { margin-top: 22px; max-width: 1346px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--steel); padding: 12px 16px; font-size: 13.5px; color: var(--graphite); }
+  .privacy b { color: var(--ink); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.3-7 8-7s7 2.5 8 7"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></symbol>
+    <symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M9 4v16M15 4v16"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="pencil" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z"/></symbol>
+  </defs>
+</svg>
+
+<h1>W73 · Participant fields in surveys</h1>
+<p class="lead">The fields a participant comes with (About the person and From your system, e.g. Vbpk, Mannr, Branrede) can be used in texts, in logic, as a starting answer, and in results. The app always offers them in a list with an example value from the list of people, so nothing has to be typed or remembered. Dashed outlines mark what is new.</p>
+
+<div class="grid">
+
+<!-- ───────────────────────── A · Texts ───────────────────────── -->
+<section class="shot" id="w73a">
+  <p class="label">A · In any text</p>
+  <p class="sub">Every survey text gets <b>Insert field</b>. The field sits in the text as a pill; the preview fills it in for a real person.</p>
+  <div class="panel">
+    <div class="head"><div><div class="crumbs">Surveys › Spender:innen 2027 › Questions</div><b>Question 3 · Rating</b></div></div>
+    <div class="body cols">
+      <div>
+        <span class="field-label" style="margin-top:0">Question</span>
+        <div class="toolbar">
+          <span class="tb"><b>B</b></span><span class="tb"><i>I</i></span><span class="tb">Link</span>
+          <span class="tb on new"><svg class="i"><use href="#person"/></svg> Insert field ▾</span>
+        </div>
+        <div class="editor">
+          <span class="chip new"><svg class="i"><use href="#person"/></svg>Branrede</span>, how happy are you with how we thank you for your gift?<span class="caret"></span>
+        </div>
+        <div class="preview">
+          <div class="who"><span>Preview as <b style="color:var(--ink)">Astrid Kloibhofer</b> ▾</span><span>Anonymous link: “Dear donor”</span></div>
+          <div class="q">e Frau Kloibhofer, how happy are you with how we thank you for your gift?</div>
+          <div class="scale"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+        </div>
+        <span class="field-label">Clicking the pill: when it is empty</span>
+        <div style="display:flex; gap:8px; align-items:center"><div class="input new" style="flex:1">Dear donor</div><span class="btn small">Remove field</span></div>
+      </div>
+      <div class="offer">
+        <p class="cap">Insert field opens</p>
+        <div class="menu new">
+          <div class="search"><svg class="i"><use href="#search"/></svg>Search fields</div>
+          <div class="group">About the person</div>
+          <div class="item"><b>First name</b><span>Astrid</span></div>
+          <div class="item"><b>Last name</b><span>Kloibhofer</span></div>
+          <div class="item"><b>City</b><span>Stattegg</span></div>
+          <div class="group">From your system</div>
+          <div class="item"><b>External Person ID</b><span>6292616</span></div>
+          <div class="item"><b>Vbpk</b><span>1</span></div>
+          <div class="item"><b>Mannr</b><span>611</span></div>
+          <div class="item hover"><b>Branrede</b><span>e Frau Kloibhofer</span></div>
+          <div class="item"><b>Unterstuetz</b><span>in</span></div>
+          <div class="item"><b>Telefonnummer</b><span>0650/2101713</span></div>
+          <div class="foot">7 fields from 20,184 people</div>
+        </div>
+      </div>
+      <div class="notes">
+        <p class="note"><b class="n">1</b><span>The list shows every field the survey's people have, grouped as on the person's page, each with a value from the first person as an example. Search narrows it.</span></p>
+        <p class="note"><b class="n">2</b><span>In the text the field is a pill, never typed braces. Clicking it sets the text for a person without the field and for anonymous links, or removes it.</span></p>
+        <p class="note"><b class="n">3</b><span>The same list is in choices, page texts, the welcome and thank-you pages, and the email messages, which today offer only a fixed set.</span></p>
+        <p class="note"><b class="n">4</b><span>The preview switches between people from the list, so you see real values before sending.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── B · Logic ───────────────────────── -->
+<section class="shot" id="w73b">
+  <p class="label">B · In logic</p>
+  <p class="sub">A condition can test a field as well as an answer. The values offered are the ones the people actually have.</p>
+  <div class="panel">
+    <div class="head"><div><div class="crumbs">Surveys › Spender:innen 2027 › Questions</div><b>Page 2 · Monthly giving</b></div></div>
+    <div class="body cols">
+      <div>
+        <span class="field-label" style="margin-top:0"><svg class="i" style="vertical-align:-3px"><use href="#branch"/></svg> Show this page when</span>
+        <div class="rule">
+          <div class="line">
+            <span class="num">Condition 1</span>
+            <span class="select new" style="min-width: 150px"><svg class="i" style="width:13px;height:13px;vertical-align:-2px;color:var(--steel)"><use href="#person"/></svg> Mannr</span>
+            <span class="select" style="min-width: 70px">is</span>
+            <span class="select open new" style="min-width: 130px">611</span>
+          </div>
+          <div class="line" style="margin-top:8px">
+            <span class="num">and</span>
+            <span class="select" style="min-width: 150px">Q2 Gave before</span>
+            <span class="select" style="min-width: 70px">is</span>
+            <span class="select" style="min-width: 130px">Yes</span>
+          </div>
+          <div style="margin-top:10px; font-size:13px; color:var(--signal-ink); font-weight:600">+ Add a condition</div>
+        </div>
+        <div class="reads">Reads: <span class="badge"><svg class="i" style="width:13px;height:13px"><use href="#branch"/></svg> Shown when Mannr is 611 and Q2 Gave before is Yes</span></div>
+        <div class="reads" style="margin-top:16px">In the logic overview: <span class="badge"><svg class="i" style="width:13px;height:13px"><use href="#person"/></svg> Mannr</span> is listed as used, like a question.</div>
+      </div>
+      <div class="offer">
+        <p class="cap">The first list</p>
+        <div class="menu new">
+          <div class="search"><svg class="i"><use href="#search"/></svg>Search</div>
+          <div class="group">Questions</div>
+          <div class="item"><b>Q1 How did you hear of us</b></div>
+          <div class="item"><b>Q2 Gave before</b></div>
+          <div class="group">From your system</div>
+          <div class="item"><b>Vbpk</b></div>
+          <div class="item hover"><b>Mannr</b></div>
+          <div class="item"><b>Branrede</b></div>
+        </div>
+        <p class="cap">The value list for Mannr</p>
+        <div class="menu values new">
+          <div class="group">Values the people have</div>
+          <div class="item hover"><b>611</b><span>8,412 people</span></div>
+          <div class="item"><b>612</b><span>5,077 people</span></div>
+          <div class="item"><b>540</b><span>3,960 people</span></div>
+          <div class="item"><b>701</b><span>2,735 people</span></div>
+          <div class="foot">4 values · type for another</div>
+        </div>
+      </div>
+      <div class="notes">
+        <p class="note"><b class="n">1</b><span>The first list has the questions first, then <b>About the person</b> and <b>From your system</b>, marked with the person icon.</span></p>
+        <p class="note"><b class="n">2</b><span>For a field, the value list shows the values the survey's people have, most common first, with how many people have each. Another value can still be typed.</span></p>
+        <p class="note"><b class="n">3</b><span>Fields get the same tests as text answers (is, is not, is one of, is empty), and number tests (at least, at most, between) when every value is a number.</span></p>
+        <p class="note"><b class="n">4</b><span>Works for <b>Show when</b> on pages and questions, and for <b>After this page</b> jumps.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── C · Starting answer ───────────────────────── -->
+<section class="shot" id="w73c">
+  <p class="label">C · As a starting answer</p>
+  <p class="sub">A question can start with the person's value. They see it filled in and correct it when it changed.</p>
+  <div class="panel">
+    <div class="head"><div><div class="crumbs">Surveys › Spender:innen 2027 › Questions</div><b>Question 7 · Short text</b></div></div>
+    <div class="body cols">
+      <div>
+        <div class="settings">
+          <label>Question</label><div class="input">Is this still your phone number?</div>
+          <label>Starts with</label><div><span class="select open new" style="min-width: 220px"><svg class="i" style="width:13px;height:13px;vertical-align:-2px;color:var(--steel)"><use href="#person"/></svg> Telefonnummer</span></div>
+          <label style="align-self:start; margin-top:4px">The person</label>
+          <div class="new">
+            <div class="radio"><i class="on"></i><span>Can change it<small>Shown filled in. A changed value is marked in the results.</small></span></div>
+            <div class="radio"><i></i><span>Does not see it<small>Kept with the answers without asking, e.g. a region for the results.</small></span></div>
+          </div>
+        </div>
+        <div class="runner">
+          <div style="font-size:12px; color:var(--muted); margin-bottom:8px">What Astrid Kloibhofer sees</div>
+          <div class="q">7. Is this still your phone number?</div>
+          <div class="input" style="max-width: 300px">0650/2101713</div>
+          <div class="from"><svg class="i" style="width:13px;height:13px"><use href="#person"/></svg> From your details. Change it if it is no longer right.</div>
+        </div>
+      </div>
+      <div class="offer">
+        <p class="cap">Starts with opens</p>
+        <div class="menu new">
+          <div class="item"><b>Nothing</b></div>
+          <div class="group">About the person</div>
+          <div class="item"><b>First name</b><span>Astrid</span></div>
+          <div class="item"><b>City</b><span>Stattegg</span></div>
+          <div class="group">From your system</div>
+          <div class="item"><b>Branrede</b><span>e Frau Kloibhofer</span></div>
+          <div class="item hover"><b>Telefonnummer</b><span>0650/2101713</span></div>
+          <div class="foot">Fields that suit a short text</div>
+        </div>
+      </div>
+      <div class="notes">
+        <p class="note"><b class="n">1</b><span><b>Starts with</b> offers the same field list, but only fields that suit the question: any field for a text, fields whose values match a choice for choice questions, number fields for numbers.</span></p>
+        <p class="note"><b class="n">2</b><span>Anonymous links and people without the field start with an empty answer.</span></p>
+        <p class="note"><b class="n">3</b><span><b>Does not see it</b> hides the question for people who have the value; it is still asked of those who don't.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── D · Results ───────────────────────── -->
+<section class="shot" id="w73d">
+  <p class="label">D · In results and exports</p>
+  <p class="sub">Fields can be columns and filters in the answers table, and go with every file export.</p>
+  <div class="panel">
+    <div class="head"><div><div class="crumbs">Surveys › Spender:innen 2027 › Results</div><b>Answers · 1,206</b></div></div>
+    <div class="body cols">
+      <div>
+        <div class="filters">
+          <span class="btn small"><svg class="i"><use href="#filter"/></svg>Filter</span>
+          <span class="btn small new"><svg class="i"><use href="#columns"/></svg>Columns</span>
+          <span class="btn small"><svg class="i"><use href="#download"/></svg>Export</span>
+        </div>
+        <div class="filters"><span class="fchip new"><svg class="i" style="width:13px;height:13px"><use href="#person"/></svg>Mannr is 611 ✕</span><span style="font-size:12.5px;color:var(--muted)">412 of 1,206 answers</span></div>
+        <table>
+          <tr><th>Person</th><th class="person new">Mannr</th><th class="person new">Vbpk</th><th>Q3 Thanks</th><th>Q7 Phone</th></tr>
+          <tr><td>Astrid Kloibhofer</td><td>611</td><td>1</td><td>5</td><td class="changed">0664/5512090<small>✎ was 0650/2101713</small></td></tr>
+          <tr><td>Josef Lechner</td><td>611</td><td>2</td><td>4</td><td>0316/481122</td></tr>
+          <tr><td>Maria Hödl</td><td>611</td><td>1</td><td>5</td><td>0676/3380114</td></tr>
+          <tr><td>Franz Url</td><td>611</td><td>3</td><td>3</td><td class="changed">0699/1200007<small>✎ was empty</small></td></tr>
+        </table>
+        <div class="export new"><span class="check on">✓</span><span>Include the person's fields in exports <span style="color:var(--muted)">(CSV, Excel, SPSS, Stata, JSON)</span></span></div>
+      </div>
+      <div class="offer">
+        <p class="cap">Columns opens</p>
+        <div class="menu new">
+          <div class="group">Questions</div>
+          <div class="citem"><span class="check on">✓</span>Q3 Thanks</div>
+          <div class="citem"><span class="check on">✓</span>Q7 Phone</div>
+          <div class="group">From your system</div>
+          <div class="citem"><span class="check on">✓</span>Mannr</div>
+          <div class="citem"><span class="check on">✓</span>Vbpk</div>
+          <div class="citem"><span class="check"></span>Branrede</div>
+          <div class="citem"><span class="check"></span>Telefonnummer</div>
+        </div>
+      </div>
+      <div class="notes">
+        <p class="note"><b class="n">1</b><span><b>Columns</b> lists the questions and the person's fields with checkboxes; fields the survey uses are switched on.</span></p>
+        <p class="note"><b class="n">2</b><span><b>Filter</b> offers the same fields with the values the people have, as in B.</span></p>
+        <p class="note"><b class="n">3</b><span>A changed starting answer is shaded and shows what it was. The export gets an extra column, e.g. <b>Q7 changed</b>.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<div class="privacy"><b>Privacy.</b> A personal link loads only that person's own values, and only for the fields this survey uses. Anonymous links load none. The examples in the lists come from the people already added, and only people who may see participants see them.</div>
+</body>
+</html>

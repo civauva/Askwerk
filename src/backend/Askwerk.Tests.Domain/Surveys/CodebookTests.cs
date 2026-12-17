@@ -91,4 +91,49 @@ public sealed class CodebookTests
             ["Spende-Maerz.pdf; IMG_2041.jpg", "https://surveys.example.org/files/0199a0b0000070008000000000000001; https://surveys.example.org/files/0199a0b0000070008000000000000002"],
             cells);
     }
+
+    [Fact]
+    public void WithPerson_AddsAFieldColumnEach_AndWhetherAChangeableStartWasChanged()
+    {
+        var definition = JsonSerializer.Deserialize<SurveyDefinition>(
+            """
+            {"schemaVersion":1,"languages":["en"],"defaultLanguage":"en","pages":[{"id":"p1","questions":[
+              {"id":"q1","variable":"PHONE","type":"short-text","text":{"en":"Phone?"},"required":false,"startsWith":{"field":"Telefonnummer"}},
+              {"id":"q2","variable":"REGION","type":"short-text","text":{"en":"Region?"},"required":false,"startsWith":{"field":"Region","hidden":true}}
+            ]}]}
+            """,
+            SurveyDefinitionJson.Options)!;
+        var book = Codebook.Of(definition, "en").WithPerson([("Mannr", "Mannr", true), ("first_name", "first_name", false), ("Mann-r", "Mann-r", false)]);
+
+        Assert.Equal(["PHONE", "REGION", "PHONE_changed", "p_Mannr", "p_first_name", "p_Mann_r"], book.Variables.Select(variable => variable.Name));
+        var changed = book.Variables.Single(variable => variable.Name == "PHONE_changed");
+        Assert.Equal("Phone? – starting answer changed", changed.Label);
+        Assert.Equal("Changed", book.Cell(changed, new AnswerValue(Option: "1"), labels: true));
+        Assert.Equal("0", book.Cell(changed, new AnswerValue(Option: "0"), labels: false));
+        var mannr = book.Variables.Single(variable => variable.Name == "p_Mannr");
+        Assert.True(mannr.Numeric);
+        Assert.Equal("611", book.Cell(mannr, new AnswerValue(Text: "611"), labels: true));
+        Assert.Null(book.Cell(mannr, null, labels: true));
+    }
+
+    [Fact]
+    public void Changed_ComparesTheAnswerWithItsStart()
+    {
+        Assert.False(PersonFields.Changed(new AnswerValue(Text: "0664/1"), new AnswerValue(Text: " 0664/1 ")));
+        Assert.True(PersonFields.Changed(new AnswerValue(Text: "0664/1"), new AnswerValue(Text: "0650/2")));
+        Assert.True(PersonFields.Changed(new AnswerValue(Option: "s"), null));
+        Assert.False(PersonFields.Changed(new AnswerValue(Number: 3), new AnswerValue(Number: 3)));
+    }
+
+    [Fact]
+    public void Used_ReadsStartsAndRulesFromJson()
+    {
+        var definition = JsonSerializer.Deserialize<SurveyDefinition>(
+            """
+            {"schemaVersion":1,"languages":["en"],"defaultLanguage":"en","pages":[{"id":"p1","title":{"en":"Your year with us"},"questions":[{"id":"q1","text":{"en":"How was your year with us? {person:first_name}"},"type":"rating","scale":{"max":5,"min":1},"required":false,"variable":"Q1"},{"id":"q2","text":{"en":"Your phone number"},"type":"short-text","required":false,"variable":"Q2","startsWith":{"field":"Telefonnummer"}}]},{"id":"p2","showWhen":{"match":"all","conditions":[{"op":"is","value":"611","question":"person:Mannr"}]},"questions":[{"id":"q3","text":{"en":"What should your branch do next?"},"type":"long-text","required":false,"variable":"Q3"}]}]}
+            """,
+            SurveyDefinitionJson.Options)!;
+
+        Assert.Equal(["Mannr", "Telefonnummer", "first_name"], PersonFields.Used(definition));
+    }
 }

@@ -4,6 +4,7 @@ import type { Catalogs } from "@askwerk/schema";
 const en = {
   language: "Language",
   welcome: "Welcome",
+  fromYourDetails: "From your details. Change it if it is no longer right.",
   previewBanner: "Preview · answers are not saved",
   testAs: "Test as",
   testBanner: "answers are not saved and the link stays unopened",
@@ -113,6 +114,7 @@ export const runnerMessages: Catalogs<RunnerMessageKey> = {
   de: {
     language: "Sprache",
     welcome: "Willkommen",
+    fromYourDetails: "Aus Ihren Angaben. Ändern Sie es, wenn es nicht mehr stimmt.",
     previewBanner: "Vorschau · Antworten werden nicht gespeichert",
     testAs: "Test als",
     testBanner: "Antworten werden nicht gespeichert, der Link bleibt ungeöffnet",

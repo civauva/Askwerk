@@ -13,6 +13,7 @@ there and answers questions from this guide. When something you can do is not on
 - [A survey's theme](theme.md)
 - [Sharing a survey](sharing.md)
 - [Participants](participants.md)
+- [What you know about the people](person-fields.md)
 - [Results](results.md)
 - [Survey settings](survey-settings.md)
 - [Import a survey from LimeSurvey or Qualtrics](import.md)

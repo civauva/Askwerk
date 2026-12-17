@@ -20,7 +20,12 @@ export function textIn(text: TranslatedText | undefined, language: LanguageCode)
 
 /** What the designer shows for a text: the editing language first, then the default language. */
 export function displayText(text: TranslatedText | undefined, language: LanguageCode, definition: SurveyDefinition): string | undefined {
-  return textIn(text, language) ?? textIn(text, definition.defaultLanguage);
+  return readableFields(textIn(text, language) ?? textIn(text, definition.defaultLanguage));
+}
+
+/** A person's field in a short text (outline, rules, search) as [Field name] instead of its token (AWK-132). */
+function readableFields(text: string | undefined): string | undefined {
+  return text?.replace(/\{person:([^{}|]+)(?:\|[^{}]*)?\}/g, (_, key: string) => `[${key.charAt(0).toUpperCase()}${key.slice(1).replace(/_/g, " ")}]`);
 }
 
 export function languageName(t: Translate<DesignerMessageKey>, language: LanguageCode): string {

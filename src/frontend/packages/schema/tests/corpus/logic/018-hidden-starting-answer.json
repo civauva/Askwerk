@@ -1,0 +1,113 @@
+{
+  "name": "A hidden starting answer the person has is kept, not shown (AWK-132)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "en"
+    ],
+    "defaultLanguage": "en",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "REGION",
+            "type": "single",
+            "text": {
+              "en": "REGION"
+            },
+            "required": false,
+            "options": [
+              {
+                "code": "n",
+                "label": {
+                  "en": "North"
+                }
+              },
+              {
+                "code": "s",
+                "label": {
+                  "en": "South"
+                }
+              }
+            ],
+            "startsWith": {
+              "field": "Region",
+              "hidden": true
+            }
+          },
+          {
+            "id": "q2",
+            "variable": "PHONE",
+            "type": "short-text",
+            "text": {
+              "en": "PHONE"
+            },
+            "required": false,
+            "startsWith": {
+              "field": "Telefonnummer",
+              "hidden": true
+            }
+          },
+          {
+            "id": "q3",
+            "variable": "SHOWN",
+            "type": "short-text",
+            "text": {
+              "en": "SHOWN"
+            },
+            "required": false,
+            "startsWith": {
+              "field": "City"
+            }
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "questions": [
+          {
+            "id": "q4",
+            "variable": "SOUTH",
+            "type": "short-text",
+            "text": {
+              "en": "SOUTH"
+            },
+            "required": false
+          }
+        ],
+        "showWhen": {
+          "match": "all",
+          "conditions": [
+            {
+              "question": "q1",
+              "op": "is",
+              "value": "s"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "person": {
+    "Region": "south",
+    "City": "Graz"
+  },
+  "answers": {},
+  "expected": [
+    {
+      "page": "p1",
+      "questions": [
+        "q2",
+        "q3"
+      ]
+    },
+    {
+      "page": "p2",
+      "questions": [
+        "q4"
+      ]
+    }
+  ]
+}

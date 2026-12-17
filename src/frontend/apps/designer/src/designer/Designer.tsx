@@ -2,9 +2,10 @@
 import type { ParticipantsClient, SurveySummary } from "@askwerk/app-client";
 import "./designer.css";
 import { ApiError } from "@askwerk/app-client";
-import { checkDefinition, createTranslator, privacyNoticeOf, type Locale, type MotionEffectName, type Translate } from "@askwerk/schema";
+import { checkDefinition, createTranslator, personFieldsUsed, privacyNoticeOf, type Locale, type MotionEffectName, type Translate } from "@askwerk/schema";
 import { Skeleton, Dialog, DialogActions, copyText } from "@askwerk/ui";
 import { useCallback, useContext, useDeferredValue, useEffect, useId, useMemo, useReducer, useState, type ReactNode } from "react";
+import { PersonFieldsContext, usePersonFieldsLoader } from "./personFields";
 import { createPortal } from "react-dom";
 import { useShellSlot } from "../shell/AppShell";
 import { HelpContext, useHelpFacts } from "../help/HelpContext";
@@ -189,6 +190,9 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
   }, [api, draft.surveyId]);
 
   useEffect(loadSummary, [loadSummary]);
+  // The fields the survey's people have (AWK-132): offered wherever a field can be used.
+  const loadFields = useMemo(() => (api.personFields === undefined ? undefined : () => api.personFields!(draft.surveyId)), [api, draft.surveyId]);
+  const fields = usePersonFieldsLoader(loadFields);
   const [approvals, reloadApprovals] = useApprovals(api, draft.surveyId);
   // An archived survey opens read-only (AWK-95): looking around still works, nothing changes it and nothing is saved.
   const readOnly = isArchived(summary);
@@ -322,9 +326,16 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
   const helpLocale = useContext(HelpContext)?.locale ?? locale;
   const ht = createTranslator(helpMessages, helpLocale);
   const questionCount = state.definition.pages.reduce((sum, page) => sum + page.questions.length, 0);
+  // The people have fields from your system the survey does not use yet (AWK-132): Help points to Insert field.
+  const unusedFields = !fields.anonymous && !readOnly && personFieldsUsed(deferredDefinition).length === 0 ? fields.fields.filter((field) => field.filled > 0 && field.group === "system").length : 0;
   useHelpFacts("page", {
     state: [questionCount === 1 ? ht("stateQuestionsOne") : ht("stateQuestions", { count: questionCount })],
-    next: missing > 0 ? { text: missing === 1 ? ht("nextMissingOne") : ht("nextMissing", { count: missing }), target: "language", tip: ht("nextMissingTip"), action: ht("showThem") } : null,
+    next:
+      missing > 0
+        ? { text: missing === 1 ? ht("nextMissingOne") : ht("nextMissing", { count: missing }), target: "language", tip: ht("nextMissingTip"), action: ht("showThem") }
+        : unusedFields > 0
+          ? { text: unusedFields === 1 ? ht("nextFieldsOne") : ht("nextFields", { count: unusedFields }), target: "insert-field", tip: ht("nextFieldsTip"), action: ht("showMe") }
+          : null,
   });
 
   // Until the summary comes, the draft gives the name; edits since the last publish are changes to publish (W17).
@@ -428,6 +439,7 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
         )
       )}
       {readOnly && <ArchivedNote t={w} title={shown.title} onRestore={() => api.restore(draft.surveyId).then(loadSummary)} onDuplicate={(title) => api.duplicate(draft.surveyId, title).then((copy) => onOpenSurvey?.(copy))} />}
+      <PersonFieldsContext.Provider value={fields}>
       <Images.Provider value={images}>
       {state.settings ? (
         // Create → Look (W26): the look definition, with the one Preview docked beside it.
@@ -509,6 +521,7 @@ function Workspace({ api, draft, locale, newId, autosaveDelayMs, writeClipboard,
         </div>
       )}
       </Images.Provider>
+      </PersonFieldsContext.Provider>
       {previewing && !state.settings && <PreviewPanel t={t} surveyId={draft.surveyId} play={play} onClose={() => setPreviewing(false)} {...(readOnly ? {} : { approval: approvalSlot })} />}
       {savingTemplate && (
         <SaveTemplateDialog

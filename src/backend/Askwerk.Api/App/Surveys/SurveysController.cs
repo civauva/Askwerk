@@ -695,7 +695,11 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
 
         var theme = SurveyThemes.ToJson(await SurveyThemes.ShownAsync(context, survey, cancellationToken));
 
-        return new RunSurveyResponse(new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(draft.Definition).RootElement, theme), null);
+        // Fields in texts and logic (AWK-132) show the first person's values, so the preview reads as it will.
+        var first = await context.Participants.Where(row => row.SurveyId == id).OrderBy(row => row.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+        var person = Run.RunController.PersonValues(survey, first, draft.ReadDefinition());
+
+        return new RunSurveyResponse(new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(draft.Definition).RootElement, theme, Anonymous: survey.Anonymous, Person: person), null);
     }
 
     /// <summary>
@@ -736,7 +740,7 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         var name = string.Join(' ', new[] { person.FirstName, person.LastName }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
         return new RunSurveyResponse(
-            new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(version.Definition).RootElement, theme, OneResponsePerPerson: survey.OneResponsePerPerson, Anonymous: survey.Anonymous),
+            new RunSurvey(survey.Id, organisation, "open", JsonDocument.Parse(version.Definition).RootElement, theme, OneResponsePerPerson: survey.OneResponsePerPerson, Anonymous: survey.Anonymous, Person: Run.RunController.PersonValues(survey, person, definition)),
             answers,
             TestAs: name.Length > 0 ? name : person.Name ?? person.Email);
     }

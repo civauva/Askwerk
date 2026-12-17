@@ -2,6 +2,8 @@
 import { checkDefinition, createTranslator, fileCounts, fileKinds, optionIcons, uploadCount, uploadKinds, variableNamePattern, type FileKind, type Question, type QuestionType, type TranslatedText, type WelcomeFigure, type WelcomePage } from "@askwerk/schema";
 import { ComboBox, DatePicker, LineIcon, Menu, MenuItem, TimeField, Switch, Tabs, RadioGroup as SharedRadioGroup } from "@askwerk/ui";
 import { useId, useRef, useState, type ReactNode } from "react";
+import { FieldTextBox } from "./personFields";
+import { StartingAnswer } from "./startingAnswer";
 import { designerMessages, type DesignerMessageKey } from "./messages";
 import { ImageButton, useImages } from "./images";
 import { LogicOverview, PageLogic, QuestionLogic } from "./LogicEditor";
@@ -213,6 +215,7 @@ function QuestionSettings({
           <Switch label={t("dontKnow")} checked={question.dontKnow === true} onChange={(value) => dispatch({ type: "setFlag", questionId: question.id, flag: "dontKnow", value })} />
         )}
         {extrasTypes.includes(question.type) && <OptionExtras t={t} state={state} dispatch={dispatch} question={question} />}
+        <StartingAnswer t={t} state={state} dispatch={dispatch} question={question} />
         <QuestionLogic t={t} state={state} dispatch={dispatch} question={question} />
       </MoreSettings>
     </>
@@ -234,6 +237,7 @@ function MoreSettings({ t, id, question, children }: Pick<RegionProps, "t"> & { 
     question.randomize === true ||
     question.dontKnow === true ||
     question.showWhen !== undefined ||
+    question.startsWith !== undefined ||
     question.options?.some((option) => option.icon !== undefined || option.note !== undefined) === true;
   const [remembered, remember] = useRememberedOpen("askwerk.inspector.more", false);
   // Settings already made open it for this question; a click then folds it, and is remembered like any other.
@@ -783,14 +787,14 @@ function ItemSettings({ t, state, dispatch, question, list }: RegionProps & { qu
         return (
           <div key={index} className={pictures ? "designer-items__row designer-items__row--picture" : "designer-items__row"}>
             {pictures && <OptionPicture t={t} dispatch={dispatch} question={question} index={index} n={n} asset={item.image?.asset} onProblem={setPictureProblem} />}
-            <input
+            <FieldTextBox
+              t={t}
+              language={state.language}
               className="designer-input designer-input--text"
               aria-label={isRows ? t("rowLabel", { n }) : t("optionLabel", { n })}
               value={item.label[state.language] ?? ""}
               placeholder={item.label[state.definition.defaultLanguage] ?? ""}
-              onChange={(event) =>
-                dispatch({ type: "setItemLabel", questionId: question.id, list, index, language: state.language, value: event.target.value })
-              }
+              onChange={(value) => dispatch({ type: "setItemLabel", questionId: question.id, list, index, language: state.language, value })}
             />
             <input
               className="designer-input designer-input--text designer-mono designer-items__code"

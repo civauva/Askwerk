@@ -1708,6 +1708,68 @@
         }
       }
     },
+    "/api/app/surveys/{surveyId}/person-fields": {
+      "get": {
+        "tags": [
+          "PersonFields"
+        ],
+        "summary": "The survey\u0027s fields: the person\u0027s details first, then the fields from your system.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonFieldsResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonFieldsResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonFieldsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/surveys/{id}/approvals": {
       "get": {
         "tags": [
@@ -7938,6 +8000,30 @@
             "name": "order",
             "in": "query",
             "description": "oldest for oldest first; newest first when empty.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "description": "A person\u0027s field to filter by (AWK-132, W73 D), e.g. Mannr; with fieldValue.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldValue",
+            "in": "query",
+            "description": "The value the person\u0027s field has.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "description": "Person\u0027s fields to show as columns, comma-separated.",
             "schema": {
               "type": "string"
             }
@@ -26738,6 +26824,27 @@
               "string"
             ],
             "description": "The language of labels; the survey\u0027s default when it does not offer it."
+          },
+          "personFields": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Include the person\u0027s fields (AWK-132, W73 D) and whether starting answers were changed."
+          },
+          "field": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only the responses of the people whose field has FieldValue (AWK-132), as Responses filters."
+          },
+          "fieldValue": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The field\u0027s value; empty for the people without it."
           }
         },
         "description": "An export (W11 C)."
@@ -30820,6 +30927,132 @@
         },
         "description": "A question with the person\u0027s answer."
       },
+      "PersonField": {
+        "required": [
+          "key",
+          "group",
+          "example",
+          "filled",
+          "numeric",
+          "distinct",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The key used in texts and logic, e.g. first_name or Vbpk."
+          },
+          "group": {
+            "type": "string",
+            "description": "person for the built-in details, system for the fields from your system."
+          },
+          "example": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value of the first person who has it."
+          },
+          "filled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many people have a value.",
+            "format": "int32"
+          },
+          "numeric": {
+            "type": "boolean",
+            "description": "Every value is a number: number tests are offered."
+          },
+          "distinct": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many different values there are.",
+            "format": "int32"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonFieldValue"
+            },
+            "description": "The most common values (at most 20), most common first."
+          },
+          "used": {
+            "type": "boolean",
+            "description": "The survey\u0027s draft uses it in a text, a condition or a starting answer.",
+            "default": false
+          }
+        },
+        "description": "One field."
+      },
+      "PersonFieldsResponse": {
+        "required": [
+          "fields",
+          "people",
+          "anonymous",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonField"
+            },
+            "description": "The person\u0027s details first (first_name, \u2026), then the fields from your system by name."
+          },
+          "people": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many people the survey has.",
+            "format": "int32"
+          },
+          "anonymous": {
+            "type": "boolean",
+            "description": "An anonymous survey (W65) keeps no link to its people: fields stay empty in it."
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonSample"
+            },
+            "description": "The first people (at most 20) with their values, for the preview of texts with fields."
+          }
+        },
+        "description": "A survey\u0027s fields (AWK-132)."
+      },
+      "PersonFieldValue": {
+        "required": [
+          "value",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The value."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many people.",
+            "format": "int32"
+          }
+        },
+        "description": "A value and how many people have it."
+      },
       "PersonResponse": {
         "required": [
           "id",
@@ -30963,6 +31196,27 @@
           }
         },
         "description": "One person\u0027s responses (W48)."
+      },
+      "PersonSample": {
+        "required": [
+          "name",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Their name, or address."
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Their field values by key."
+          }
+        },
+        "description": "A person for the preview."
       },
       "PersonScale": {
         "required": [
@@ -32101,6 +32355,26 @@
               "boolean"
             ],
             "description": "Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101)."
+          },
+          "person": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The person\u0027s fields asked for (AWK-132), by key; null without a person or without fields asked for."
+          },
+          "changed": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Starting answers the person changed (AWK-132), by variable: what they started with."
           }
         },
         "description": "A response in the list."
@@ -32685,6 +32959,16 @@
             "type": "boolean",
             "description": "Whether responses are anonymous (W65, AWK-113): the welcome page says so.",
             "default": false
+          },
+          "person": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A personal link\u0027s own field values (AWK-132), only for the fields the survey uses; none when anonymous."
           }
         },
         "description": "A survey as respondents see it: no internal title, only what the definition shows."
@@ -35934,6 +36218,9 @@
     },
     {
       "name": "KeyResult"
+    },
+    {
+      "name": "PersonFields"
     },
     {
       "name": "SurveyApprovals"

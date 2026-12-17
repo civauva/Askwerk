@@ -7,7 +7,7 @@ import { hostLookVariables, type HostLook, LanguageMenu } from "@askwerk/ui";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { FileTransferCalls } from "./fileTransfer";
 import { runnerMessages } from "./messages";
-import { answerForKey, AssetUrl, choosesOnce, isAnswered, QuestionField, textOf } from "./QuestionField";
+import { answerForKey, AssetUrl, choosesOnce, isAnswered, QuestionField, startingAnswers, textOf, withPerson } from "./QuestionField";
 import { themeLook, ThemeFonts, usePrefersDark, type Look } from "./theme";
 import { startPicking } from "./lookPick";
 import { changePage, effectAttributes, Motion, motionFor, nearestMiddle, scrollToMiddle, speedFactor, type PlayableEffect } from "./motion";
@@ -207,6 +207,9 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
       }
 
       const survey = opened.survey.definition;
+      // Fields in texts (AWK-132) fill from the person's own values; an anonymous link shows the texts for empty fields.
+      withPerson(survey, opened.survey.person);
+      const starts = startingAnswers(survey, opened.survey.person);
       onTestAs?.(opened.testAs ?? "");
       await welcomeStylesFor(survey, opened.survey.theme as ThemeTokens | undefined, preview);
       onTheme(opened.survey.theme as ThemeTokens | undefined, survey.headerImage, hostLookOf(opened.hostLook));
@@ -230,11 +233,11 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
         const { question, value } = fromEmail;
         const page = Math.max(0, survey.pages.findIndex((each) => each.questions.includes(question)));
         const begun = opened.response?.language;
-        setValues({ ...opened.response?.answers, [question.id]: value });
+        setValues({ ...starts, ...opened.response?.answers, [question.id]: value });
         client.start(surveyId, begun ?? (survey.languages.includes(initialLocale) ? initialLocale : survey.defaultLanguage), { [question.id]: value }).then(
           (response) => {
             started.current = true;
-            setValues({ ...opened.response?.answers, ...response.answers, [question.id]: value });
+            setValues({ ...starts, ...opened.response?.answers, ...response.answers, [question.id]: value });
             setScreen({ kind: "answering", page, step: Math.max(0, survey.pages.slice(0, page).reduce((count, each) => count + each.questions.length, 0) + survey.pages[page]!.questions.indexOf(question)) });
           },
           (error: unknown) => failed(error, load),
@@ -246,8 +249,10 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
       } else if (opened.survey.state === "closed") {
         setScreen({ kind: "closed", closedAt: opened.survey.closedAt ?? undefined });
       } else if (survey.welcome?.enabled === false) {
+        setValues(starts);
         setScreen({ kind: "answering", page: 0, step: 0 });
       } else {
+        setValues(starts);
         setScreen({ kind: "welcome" });
       }
     }, (error: unknown) => failed(error, load));
@@ -427,7 +432,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
   const surveyTitle = textOf(definition.welcome?.title, language, definition) || t("welcome");
   const oneAtATime = survey.layout === "one-at-a-time";
   // Logic (AWK-31): the respondent's way with the answers so far; hidden questions and skipped pages are left out.
-  const way = route(survey, values);
+  const way = route(survey, values, info?.person ?? undefined);
   const pages = way.map((routed) => routed.page);
   const shownOn = (pageIndex: number) => way[pageIndex]?.questions ?? [];
   const steps = way.flatMap((routed, pageIndex) => routed.questions.map((question, index) => ({ pageIndex, index, question })));

@@ -18,6 +18,10 @@ Was die Befragten geantwortet haben: eine Zusammenfassung je Frage, jede einzeln
   - Braucht: Zuerst veröffentlichen
   - Warum: Die Umfrage ist noch ein Entwurf.
   - [Wählen Sie **Veröffentlichen** bei Fragen](page:survey.questions#publish)
+- [Felder der Person zeigen und danach filtern](#results-person-fields): Unter **Antworten** fügt **Spalten** die Felder der Person neben den Antworten hinzu, und **Filter** zeigt die Antworten der Personen mit einem Wert, z. B. *Mannr ist 611*.
+  - Braucht: Antworten wählen
+  - Warum: Die Felder sind Spalten der Antwortliste.
+  - Wählen Sie **Antworten** neben **Übersicht**.
 - [Antworten exportieren](#results-export): **Exportieren** speichert sie als Excel, CSV, SPSS, Stata oder Askwerk JSON, so wie gefiltert.
   - Braucht: Zuerst Antworten
   - Warum: Die Umfrage ist noch nicht veröffentlicht oder hat noch keine Antworten.
@@ -41,5 +45,6 @@ Was die Befragten geantwortet haben: eine Zusammenfassung je Frage, jede einzeln
 
 - [Wie filtere ich die Ergebnisse?](../results.de.md#ergebnisse-filtern)
 - [Wie lese ich die Antworten einer Person?](../results.de.md#einzelne-antworten-lesen)
+- [Wie sehe ich, welche Person was geantwortet hat?](../person-fields.de.md#in-ergebnissen-und-exporten)
 - [Wie exportiere ich die Antworten?](../results.de.md#antworten-exportieren)
 - [Warum gibt es keine Ergebnisse?](../results.de.md#warum-gibt-es-keine-ergebnisse)

@@ -1,0 +1,123 @@
+{
+  "name": "A person's field steers a page (AWK-132)",
+  "definition": {
+    "schemaVersion": 1,
+    "languages": [
+      "en"
+    ],
+    "defaultLanguage": "en",
+    "pages": [
+      {
+        "id": "p1",
+        "questions": [
+          {
+            "id": "q1",
+            "variable": "A",
+            "type": "short-text",
+            "text": {
+              "en": "A"
+            },
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "questions": [
+          {
+            "id": "q2",
+            "variable": "B",
+            "type": "short-text",
+            "text": {
+              "en": "B"
+            },
+            "required": false
+          }
+        ],
+        "showWhen": {
+          "match": "all",
+          "conditions": [
+            {
+              "question": "person:Mannr",
+              "op": "is",
+              "value": "611"
+            }
+          ]
+        }
+      },
+      {
+        "id": "p3",
+        "questions": [
+          {
+            "id": "q3",
+            "variable": "C",
+            "type": "short-text",
+            "text": {
+              "en": "C"
+            },
+            "required": false
+          }
+        ],
+        "showWhen": {
+          "match": "all",
+          "conditions": [
+            {
+              "question": "person:Vbpk",
+              "op": "at-least",
+              "number": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "p4",
+        "questions": [
+          {
+            "id": "q4",
+            "variable": "D",
+            "type": "short-text",
+            "text": {
+              "en": "D"
+            },
+            "required": false
+          }
+        ],
+        "showWhen": {
+          "match": "all",
+          "conditions": [
+            {
+              "question": "person:Telefonnummer",
+              "op": "not-answered"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "person": {
+    "Mannr": "611",
+    "Vbpk": "1",
+    "Telefonnummer": ""
+  },
+  "answers": {},
+  "expected": [
+    {
+      "page": "p1",
+      "questions": [
+        "q1"
+      ]
+    },
+    {
+      "page": "p2",
+      "questions": [
+        "q2"
+      ]
+    },
+    {
+      "page": "p4",
+      "questions": [
+        "q4"
+      ]
+    }
+  ]
+}

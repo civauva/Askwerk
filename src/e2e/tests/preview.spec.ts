@@ -49,7 +49,7 @@ test("an editor sets up the welcome page and tries the draft in a side panel", a
   await page.goto(`/surveys/${id}`);
   // The welcome page heads the page list (W23).
   await page.getByRole("navigation", { name: "Outline" }).getByRole("button", { name: /^Welcome page/ }).click();
-  await expect(page.getByRole("textbox", { name: "Welcome title" })).toHaveValue("Customer satisfaction 2026");
+  await expect(page.getByRole("textbox", { name: "Welcome title" })).toHaveText("Customer satisfaction 2026");
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("welcome.png") });
 

@@ -21,6 +21,12 @@ public enum VariablePart
 
     /// <summary>File uploads (AWK-102): the links to the files, beside the variable with their names.</summary>
     Links,
+
+    /// <summary>A person's field (AWK-132): its value for the response's person.</summary>
+    Person,
+
+    /// <summary>A starting answer (AWK-132): 1 when the person changed it, 0 when they kept it.</summary>
+    Changed,
 }
 
 /// <summary>A code and what it means.</summary>
@@ -53,6 +59,10 @@ public sealed class Codebook
     private static readonly TranslatedText Agreed = new(new Dictionary<string, string> { ["de"] = "Zugestimmt", ["en"] = "Agreed" });
     private static readonly TranslatedText MustAgree = new(new Dictionary<string, string> { ["de"] = "Datenschutzhinweis: Muss zustimmen", ["en"] = "Privacy notice: must agree" });
     private static readonly TranslatedText MayAgree = new(new Dictionary<string, string> { ["de"] = "Datenschutzhinweis: Kann der Kontaktaufnahme zustimmen", ["en"] = "Privacy notice: may agree to contact" });
+
+    private static readonly TranslatedText ChangedLabel = new(new Dictionary<string, string> { ["de"] = "Startantwort geändert", ["en"] = "starting answer changed" });
+    private static readonly TranslatedText ChangedYes = new(new Dictionary<string, string> { ["de"] = "Geändert", ["en"] = "Changed" });
+    private static readonly TranslatedText ChangedNo = new(new Dictionary<string, string> { ["de"] = "Behalten", ["en"] = "Kept" });
 
     private static readonly TranslatedText LinksLabel = new(new Dictionary<string, string> { ["de"] = "Links", ["en"] = "Links" });
 
@@ -150,6 +160,17 @@ public sealed class Codebook
             return null;
         }
 
+        // A person's field and a changed starting answer (AWK-132) are not answers to a question.
+        if (variable.Part == VariablePart.Person)
+        {
+            return string.IsNullOrWhiteSpace(value.Text) ? null : value.Text;
+        }
+
+        if (variable.Part == VariablePart.Changed)
+        {
+            return value.Option is { } changed ? (labels ? variable.Values.FirstOrDefault(each => each.Code == changed)?.Label ?? changed : changed) : null;
+        }
+
         if (value.DontKnow == true)
         {
             return variable.Part == VariablePart.Other ? null : labels ? AnswerText.In(DontKnow, language, fallback) : DontKnowCode;
@@ -184,6 +205,45 @@ public sealed class Codebook
     private static bool IsNumber(string code) => decimal.TryParse(code, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out _);
 
     /// <summary>A code as part of a variable name: letters, digits and underscores only.</summary>
+    /// <summary>
+    /// The codebook with a person's fields (AWK-132, W73 D): one variable per field after the questions, named p_ and the
+    /// field, and for each starting answer the person can change a 1/0 variable named after the question and _changed.
+    /// Their answers are keyed "person:Key" and "changed:QuestionId".
+    /// </summary>
+    /// <param name="fields">The fields: key, label and whether every value is a number.</param>
+    /// <returns>The codebook with the person's variables.</returns>
+    public Codebook WithPerson(IReadOnlyList<(string Key, string Label, bool Numeric)> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        var variables = Variables.ToList();
+        var taken = variables.Select(variable => variable.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var question in questions.Values.Where(question => question.StartsWith is { Hidden: not true }))
+        {
+            var name = $"{question.Variable}_changed";
+
+            if (taken.Add(name))
+            {
+                var text = AnswerText.In(question.Text, language, fallback);
+                variables.Add(new CodebookVariable(name, $"{text} – {AnswerText.In(ChangedLabel, language, fallback)}", PersonFields.ChangedPrefix + question.Id, VariablePart.Changed, null, true, [new ValueLabel("1", AnswerText.In(ChangedYes, language, fallback)), new ValueLabel("0", AnswerText.In(ChangedNo, language, fallback))]));
+            }
+        }
+
+        foreach (var (key, label, numeric) in fields)
+        {
+            var name = $"p_{Safe(key)}";
+
+            for (var suffix = 2; !taken.Add(name); suffix++)
+            {
+                name = $"p_{Safe(key)}_{suffix}";
+            }
+
+            variables.Add(new CodebookVariable(name, label, PersonFields.Prefix + key, VariablePart.Person, key, numeric, []));
+        }
+
+        return new Codebook(variables, questions, language, fallback, fileLink);
+    }
+
     private static string Safe(string code)
     {
         var name = new StringBuilder(code.Length);

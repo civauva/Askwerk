@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { privacyPlaceholders } from "./privacy";
-import { fileCounts, fileKinds, optionIcons, type AnswerOption, type LogicGroup, type Question, type QuestionType, type SurveyDefinition, type TranslatedText } from "./definition";
+import { fileCounts, fileKinds, optionIcons, startingAnswerTypes, type AnswerOption, type LogicGroup, type Question, type QuestionType, type SurveyDefinition, type TranslatedText } from "./definition";
 
 export type IssueSeverity = "error" | "warning";
 
@@ -47,6 +47,7 @@ const datePatterns = {
 /** The checks that run before publishing (M3 in AWK-5); the C# twin in Askwerk.Domain gives the same results. */
 export function checkDefinition(definition: SurveyDefinition, previous?: SurveyDefinition): DefinitionIssue[] {
   const issues: DefinitionIssue[] = [];
+  const startTypes = new Set<string>(startingAnswerTypes);
   const error = (code: string, path: string) => issues.push({ code, severity: "error", path });
   const has = (text: TranslatedText | undefined, language: string) => (text?.[language] ?? "").trim() !== "";
 
@@ -109,6 +110,15 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
       }
 
       seenVariables.add(question.variable);
+
+      // A starting answer (AWK-132) names a field and suits the question.
+      if (question.startsWith !== undefined) {
+        if (question.startsWith.field.trim() === "") {
+          error("start-field-missing", `${path}/startsWith/field`);
+        } else if (!startTypes.has(question.type)) {
+          error("start-type", `${path}/startsWith`);
+        }
+      }
 
       if (question.type === "privacy") {
         if (privacySeen) {
@@ -266,6 +276,16 @@ export function checkDefinition(definition: SurveyDefinition, previous?: SurveyD
   const checkGroup = (group: LogicGroup | undefined, path: string, earlier: (at: { page: number; index: number }) => boolean) =>
     group?.conditions.forEach((condition, conditionIndex) => {
       const at = `${path}/conditions/${conditionIndex}`;
+
+      // A person's field (AWK-132): known from the start, with any values; only its key must be given.
+      if (condition.question.startsWith("person:")) {
+        if (condition.question.length === "person:".length) {
+          error("logic-question-missing", `${at}/question`);
+        }
+
+        return;
+      }
+
       const found = positions.get(condition.question);
 
       if (found === undefined) {

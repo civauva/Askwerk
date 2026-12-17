@@ -503,6 +503,29 @@
                   },
                   "additionalProperties": false,
                   "default": null
+                },
+                "startsWith": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "hidden": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "field"
+                  ],
+                  "additionalProperties": false,
+                  "default": null
                 }
               },
               "required": [
