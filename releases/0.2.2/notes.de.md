@@ -1,7 +1,10 @@
 ---
 version: 0.2.2
-date: 2026-12-16
-title: Die Hilfe zeigt den Weg zu dem, was fehlt
+date: 2026-12-17
+title: Nutzen, was Sie über die Personen wissen, und eine Hilfe, die den Weg zeigt
 ---
+- **Nutzen Sie, was Sie über die Personen wissen.** Umfragen bieten die Angaben der Personen und die Felder aus Ihrem System an, etwa eine Mitgliedsnummer oder eine Region, immer aus einer Liste mit Beispielwerten. Setzen Sie ein Feld in jeden Text, mit dem, was Personen ohne das Feld lesen; „Vorschau als“ zeigt den Text so, wie eine Ihrer Personen ihn liest. Zeigen Sie eine Frage oder Seite nur bestimmten Personen, etwa *Mannr ist 611*. Beginnen Sie eine Antwort mit dem, was Sie wissen: Die Person kann sie ändern oder sieht die Frage nicht. Ein persönlicher Link lädt nur die Werte dieser Person, anonyme Links keine. ![](person-fields.webp)
+- **Die Felder der Personen in Ergebnissen und Exporten.** Unter „Antworten“ fügt „Spalten“ die Felder neben den Antworten hinzu, „Filter“ zeigt die Antworten der Personen mit einem Wert, und eine Startantwort, die die Person geändert hat, sagt, was sie war. Exporte nehmen auf Wunsch die Felder mit und ob jede Startantwort geändert wurde, und folgen dem Feldfilter.
 - **Die Hilfe sagt, was fehlt.** Steht etwas, das Sie tun können, noch nicht auf der Seite, sagt die Hilfe, was es braucht, etwa *Zuerst veröffentlichen*, *Zuerst ein Theme öffnen* oder *Nur Eigentümer:innen*. „Zeig es mir“ erklärt, warum, und zeigt die Schritte dorthin, jeden mit „Zeig es mir“ auf dieser Seite oder „Dorthin“ auf einer anderen. ![](help-steps.webp)
-- **Nutzen Sie, was Sie über die Personen wissen.** Umfragen bieten die Angaben der Personen und die Felder aus Ihrem System an, immer aus einer Liste. Setzen Sie ein Feld in jeden Text, zeigen Sie eine Frage nur bestimmten Personen, beginnen Sie eine Antwort mit dem, was Sie wissen, und sehen Sie die Felder als Spalten und Filter in Ergebnissen und Exporten. Ein persönlicher Link lädt nur die Werte dieser Person, anonyme Links keine. ![](person-fields.webp)
+- **Die Hilfe, gezeichnet.** Die Hilfe zeigt den Weg der Umfrage vom Entwurf bis zu den Ergebnissen mit dem einen nächsten Schritt, ein Symbol für jede Aufgabe, Antworten mit nummerierten Schritten, die Knöpfe des Bildschirms als Knöpfe gezeichnet und das Bild der Stelle aus der Anleitung. Sie schlägt außerdem die Felder der Personen vor, wenn eine Umfrage keine nutzt, und die Anleitung hat eine neue Seite mit Beispielen. ![](help-drawn.webp)
+- Behoben: Menüeinträge sagen in der Schrift des Textes, was sie tun; die schmale Code-Schrift bleibt für Tasten und Codes.
