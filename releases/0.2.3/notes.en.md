@@ -1,0 +1,11 @@
+---
+version: 0.2.3
+date: 2026-12-21
+title: A Responses grid that sorts and groups, and a person's answers at a glance
+---
+- **A Responses grid that sorts, groups and keeps your columns.** Click any column to sort all responses by it, highest first, then lowest; empty answers come last. Headers show the question under its variable, and a column's edge drags wider. Group shows the responses by status, the day, week or month they started, language, a choice or a person's field, with how many and the averages. Columns finds, hides and moves columns; Askwerk keeps your view for each survey. ![](responses-grid.webp)
+- **See what a person answered.** A person's panel in Participants starts with their answers in short. See all answers opens their response in Results, and Open in Participants goes back to them. Anonymous surveys show none. ![](see-answers.webp)
+- **Faces drawn by Askwerk.** A rating shown as faces looks the same on every device and in the survey's theme; the chosen face takes its mood's colour and says its word. ![](faces.webp)
+- **Dialogs close beside them and ask first.** Escape or a click beside a dialog closes it; when something was typed or chosen, it asks *Discard your changes?* first.
+- Fixed: a personal link no longer says *You have already answered* in a browser where someone else finished the survey.
+- Fixed: no coloured shading behind the filters in Results, and the Columns menu is a list again.
