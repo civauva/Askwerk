@@ -345,8 +345,14 @@
   gap: var(--aw-space-4);
 }
 
+/* The open response is a pane on the window's right edge, under the bar (W76): it scrolls on its own, beside the
+   page, never inside it; the grid keeps room for it. */
 .results-responses--open {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
+  grid-template-columns: minmax(0, 1fr) calc(var(--aw-results-pane) - 32px - var(--aw-space-4));
+}
+
+.results {
+  --aw-results-pane: min(440px, 42vw);
 }
 
 .results-search {
@@ -373,14 +379,19 @@
 }
 
 .results-panel {
-  position: sticky;
-  top: 72px;
-  max-height: calc(100vh - 96px);
+  position: fixed;
+  top: var(--aw-bar-height, 56px);
+  right: 0;
+  bottom: 0;
+  z-index: 15;
+  width: var(--aw-results-pane);
+  box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--aw-surface);
-  border: 1px solid var(--aw-ink);
-  border-radius: var(--aw-radius-card);
-  padding: var(--aw-space-4);
+  border-left: 1px solid var(--aw-line-strong);
+  box-shadow: -10px 0 28px rgb(0 0 0 / 6%);
+  padding: var(--aw-space-4) 24px var(--aw-space-6);
 }
 
 .results-panel__head {
@@ -679,9 +690,11 @@
   .results-panel {
     position: fixed;
     inset: 0;
+    width: auto;
     max-height: none;
     border: 0;
     border-radius: 0;
+    box-shadow: none;
     z-index: 25; /* above the phone top bar of the sidebar (AWK-38) */
   }
 }
