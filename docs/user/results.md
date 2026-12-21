@@ -24,6 +24,16 @@ An export takes the responses as filtered.
 2. **Search answers** finds responses by what was answered.
 3. Click a row to open the response. **‹** and **›** step to the previous and the next one.
 
+### See a response as the person saw it
+
+In the open response, **Answers | As they saw it** switches between the list of answers and the survey's own pages: in its look, in the language the person answered in, in the version they answered, their answers chosen. Nothing can be clicked or changed.
+
+- Each page says when the person saved it (*seen 13:37*). Older responses show their pages without times.
+- A starting answer the person changed says what it was (*✎ was Graz Center*).
+- A page the logic skipped is one grey line saying why. A partial response ends with *Stopped here*.
+- **Full size ↗** opens it wide over the list, page by page: the pages on the left with their times, **‹** and **›** to step, **Computer | Phone** for the size. **✕** or Escape goes back.
+- Askwerk keeps your choice for the next response, in this browser.
+
 ### Sort, group and choose columns
 
 - Click a column's name to sort by it: first the highest (or newest, Z–A), then the lowest. Responses without an answer come last.

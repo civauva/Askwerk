@@ -110,6 +110,11 @@ const en = {
   faceOkay: "Okay",
   faceGood: "Good",
   faceVeryGood: "Very good",
+  seenAt: "seen {time}",
+  seenSkipped: "Page {page} was not shown",
+  seenSkippedTitled: "Page {page} · “{title}” was not shown",
+  seenStopped: "Stopped here",
+  seenWas: "was {answer}",
 } as const;
 
 export type RunnerMessageKey = keyof typeof en;
@@ -225,5 +230,10 @@ export const runnerMessages: Catalogs<RunnerMessageKey> = {
     faceOkay: "Okay",
     faceGood: "Gut",
     faceVeryGood: "Sehr gut",
+    seenAt: "gesehen {time}",
+    seenSkipped: "Seite {page} wurde nicht gezeigt",
+    seenSkippedTitled: "Seite {page} · „{title}“ wurde nicht gezeigt",
+    seenStopped: "Hier aufgehört",
+    seenWas: "war {answer}",
   },
 };

@@ -44,6 +44,7 @@ import {
   type FieldsState,
 } from "../designer/personFields";
 import { ExportDialog, fileSize } from "./ExportDialog";
+import { ResponseViewSwitch, SeenFrame, SeenFull, useResponseView } from "./SeenResponse";
 import {
   ChangedAnswer,
   FieldFilter,
@@ -1762,6 +1763,8 @@ function ResponsePanel({
   const [detail, setDetail] = useState<ResponseDetail | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
   const panel = useRef<HTMLElement>(null);
+  const [view, setView] = useResponseView();
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -1872,36 +1875,65 @@ function ResponsePanel({
               .filter((part) => part !== "—")
               .join(" · ")}
           </p>
-          <dl className="results-answers">
-            {detail.answers.map((answer, position) => (
-              <div key={`${answer.id}-${position}`}>
-                <dt>{answer.text}</dt>
-                <dd>
-                  {answer.files !== undefined &&
-                  answer.files !== null &&
-                  answer.files.length > 0 ? (
-                    <span className="results-answer-files">
-                      {answer.files.map((file) => (
-                        <a
-                          key={file.id}
-                          href={client.fileUrl(surveyId, file.id)}
-                          download={file.name}
-                        >
-                          {file.name}
-                        </a>
-                      ))}
-                    </span>
-                  ) : answer.value === null ? (
-                    "—"
-                  ) : answer.agreed === true || answer.agreed === false ? (
-                    <Agreement agreed={answer.agreed} text={answer.value} />
-                  ) : (
-                    answerText(answer.id, answer.value)
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <ResponseViewSwitch t={t} view={view} onChange={setView} />
+          {view === "seen" ? (
+            <>
+              <SeenFrame t={t} surveyId={surveyId} responseId={responseId} />
+              <p className="results-seen__more">
+                <button type="button" className="results-link-button" onClick={() => setFull(true)}>
+                  {t("fullSize")} <span aria-hidden="true">↗</span>
+                </button>
+              </p>
+            </>
+          ) : (
+            <dl className="results-answers">
+              {detail.answers.map((answer, position) => (
+                <div key={`${answer.id}-${position}`}>
+                  <dt>{answer.text}</dt>
+                  <dd>
+                    {answer.files !== undefined &&
+                    answer.files !== null &&
+                    answer.files.length > 0 ? (
+                      <span className="results-answer-files">
+                        {answer.files.map((file) => (
+                          <a
+                            key={file.id}
+                            href={client.fileUrl(surveyId, file.id)}
+                            download={file.name}
+                          >
+                            {file.name}
+                          </a>
+                        ))}
+                      </span>
+                    ) : answer.value === null ? (
+                      "—"
+                    ) : answer.agreed === true || answer.agreed === false ? (
+                      <Agreement agreed={answer.agreed} text={answer.value} />
+                    ) : (
+                      answerText(answer.id, answer.value)
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {full && (
+            <SeenFull
+              t={t}
+              locale={locale}
+              client={client}
+              surveyId={surveyId}
+              responseId={responseId}
+              heading={{
+                title: detail.person?.name || detail.person?.email || t("response"),
+                line: [statusText(detail.status), detail.language.toUpperCase(), t("versionShort", { number: detail.version })].join(" · "),
+              }}
+              onClose={() => {
+                setFull(false);
+                panel.current?.focus();
+              }}
+            />
+          )}
         </>
       )}
     </aside>

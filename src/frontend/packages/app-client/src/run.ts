@@ -98,6 +98,45 @@ const surveyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
  * The survey id behind the link's segment (AWK-7): links carry a short code (/s/kz26b7mq), older ones the id. An
  * unknown code comes back unchanged, so the runner answers "not found" as for any unknown survey.
  */
+/** A page of a response as the person saw it (W77, AWK-139). */
+export interface SeenPage {
+  readonly id: string;
+  /** Its title in the response's language; empty when it has none. */
+  readonly title: string;
+  /** shown; skipped by the logic; not-reached: where a partial response stopped, and after it. */
+  readonly state: "shown" | "skipped" | "not-reached";
+  /** When the person saved it, ISO 8601; null for responses from before this was kept. */
+  readonly savedAt: string | null;
+  /** Why the logic skipped it, in words; null otherwise. */
+  readonly why: string | null;
+}
+
+/** A response as the person saw it (W77, AWK-139): the version they answered, its look, their answers and pages. */
+export interface ResponseSeen<TDefinition = unknown> extends RunSurvey<TDefinition> {
+  readonly response: RunResponse;
+  readonly version: number;
+  readonly pages: readonly SeenPage[];
+  /** Starting answers the person changed (AWK-132), by question id: what they started with. */
+  readonly changed: Readonly<Record<string, string>>;
+  /** The person's name; null for anonymous responses. */
+  readonly name: string | null;
+  /** When the person sent it, ISO 8601; null for a partial response. */
+  readonly completedAt?: string | null;
+}
+
+/** One response as the person saw it (W77), for members of the organisation; null when not found. */
+export async function responseSeen<TDefinition = unknown>(options: AppClientOptions, surveyId: string, responseId: string): Promise<ResponseSeen<TDefinition> | null> {
+  try {
+    return await createRequest(options)<ResponseSeen<TDefinition>>("GET", `/api/app/surveys/${encodeURIComponent(surveyId)}/responses/${encodeURIComponent(responseId)}/seen`);
+  } catch (error) {
+    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 export async function surveyIdOf(options: AppClientOptions, segment: string): Promise<string> {
   if (surveyIdPattern.test(segment)) {
     return segment;

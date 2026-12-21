@@ -11,6 +11,7 @@ import {
   type ResponsePage,
   type ResponseQuery,
   type ResponseRow,
+  type ResponseSeen,
   type Results,
   type ResultsClient,
   type ResultsFilter,
@@ -263,6 +264,28 @@ export class FakeResultsClient implements ResultsClient {
     };
 
     return Promise.resolve(detail);
+  };
+
+  /** The pages of every response as the person saw it (W77); all shown unless set. */
+  seenPages: ResponseSeen["pages"] = [
+    { id: "p1", title: "Your visit", state: "shown", savedAt: "2026-12-21T12:37:00Z", why: null },
+    { id: "p2", title: "Parking", state: "skipped", savedAt: null, why: "“Came by car” is No" },
+  ];
+
+  responseSeen = (surveyId: string, responseId: string) => {
+    this.calls.push(["responseSeen", surveyId, responseId]);
+    const found = rows.find((each) => each.id === responseId)!;
+    const seen: ResponseSeen = {
+      survey: { id: surveyId, organisation: "Acme", state: "open", definition: { pages: [] } },
+      response: { status: found.status, pageId: "p1", language: found.language, answers: {} },
+      version: found.version,
+      pages: this.seenPages,
+      changed: {},
+      name: this.people[responseId]?.name ?? null,
+      completedAt: found.completedAt,
+    };
+
+    return Promise.resolve(seen);
   };
 
   startExport = (surveyId: string, request: ExportRequest) => {

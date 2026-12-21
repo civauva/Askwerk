@@ -6375,6 +6375,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/surveys/{surveyId}/responses/{responseId}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One response as the person saw it (W77, AWK-139): the version they answered with the survey's look, their answers
+         *     by question, and the pages in order: shown and when saved, skipped by the logic and why, or not reached.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                    /** @description The response. */
+                    responseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ResponseSeen"];
+                        "application/json": components["schemas"]["ResponseSeen"];
+                        "text/json": components["schemas"]["ResponseSeen"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/releases": {
         parameters: {
             query?: never;
@@ -20792,6 +20849,31 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description A response as the person saw it (W77). */
+        ResponseSeen: {
+            /** @description The version they answered, with the survey's look, as the runner opens it. */
+            survey: components["schemas"]["RunSurvey"];
+            /** @description Their answers by question id, the language and where a partial response stopped. */
+            response: components["schemas"]["RunResponse"];
+            /**
+             * Format: int32
+             * @description The version's number.
+             */
+            version: number | string;
+            /** @description Every page of the version in order, with what happened to it. */
+            pages: components["schemas"]["SeenPage"][];
+            /** @description Starting answers the person changed (AWK-132), by question id: what they started with. */
+            changed: {
+                [key: string]: string;
+            };
+            /** @description The person's name; null for anonymous responses. */
+            name: null | string;
+            /**
+             * Format: date-time
+             * @description When the person sent it; null for a partial response.
+             */
+            completedAt: null | string;
+        };
         /** @description What is in a backup (W61 C). */
         RestoreFacts: {
             /** @description The Askwerk that made it. */
@@ -21158,6 +21240,22 @@ export interface components {
             status?: null | string;
             /** @description With All: the list's field, key:value. */
             field?: null | string;
+        };
+        /** @description A page of a response as the person saw it (W77). */
+        SeenPage: {
+            /** @description The page's id. */
+            id: string;
+            /** @description Its title in the response's language; empty when it has none. */
+            title: string;
+            /** @description shown, skipped (the logic left it out) or not-reached (where a partial response stopped, and after it: not saved yet). */
+            state: string;
+            /**
+             * Format: date-time
+             * @description When the person saved it; null for responses before this was kept, and for pages not saved.
+             */
+            savedAt: null | string;
+            /** @description Why the logic skipped it, in words; null otherwise or when a jump skipped it. */
+            why: null | string;
         };
         /** @description The version whose What's new the person has seen (W51, AWK-84). */
         SeenVersionRequest: {

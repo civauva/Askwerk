@@ -24,6 +24,16 @@ Ein Export enthält die Antworten so, wie sie gefiltert sind.
 2. **Antworten durchsuchen** findet Antworten nach ihrem Inhalt.
 3. Klicken Sie auf eine Zeile, um die Antwort zu öffnen. **‹** und **›** blättern zur vorherigen und zur nächsten.
 
+### Eine Antwort so sehen, wie die Person sie gesehen hat
+
+In der geöffneten Antwort wechselt **Antworten | Wie gesehen** zwischen der Liste der Antworten und den Seiten der Umfrage selbst: in ihrem Aussehen, in der Sprache, in der die Person geantwortet hat, in der Version, die sie beantwortet hat, mit ihren Antworten gewählt. Nichts lässt sich anklicken oder ändern.
+
+- Jede Seite zeigt, wann die Person sie gespeichert hat (*gesehen 13:37*). Ältere Antworten zeigen ihre Seiten ohne Zeiten.
+- Eine Startantwort, die die Person geändert hat, sagt, was sie war (*✎ war Graz Zentrum*).
+- Eine Seite, die die Logik übersprungen hat, ist eine graue Zeile mit dem Grund. Eine begonnene Antwort endet mit *Hier aufgehört*.
+- **Groß ↗** öffnet sie breit über der Liste, Seite für Seite: links die Seiten mit ihren Zeiten, **‹** und **›** zum Blättern, **Computer | Handy** für die Größe. **✕** oder Escape geht zurück.
+- Askwerk merkt sich Ihre Wahl für die nächste Antwort, in diesem Browser.
+
 ### Sortieren, gruppieren und Spalten wählen
 
 - Klicken Sie auf den Namen einer Spalte, um danach zu sortieren: zuerst die höchsten (oder neuesten, Z–A), dann die niedrigsten. Antworten ohne Wert kommen zuletzt.

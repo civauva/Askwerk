@@ -116,12 +116,34 @@ public sealed class SurveyResponse
         RespondentEmail = email;
     }
 
+    /// <summary>
+    /// Gets when each page was last saved (W77, AWK-139), as JSON: page id → time. Null for responses saved before it
+    /// was kept.
+    /// </summary>
+    public string? PageTimes { get; private set; }
+
+    /// <summary>When each page was last saved (W77): page id → time; empty for older responses.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> SavedPages =>
+        PageTimes is null ? new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal) : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, DateTimeOffset>>(PageTimes) ?? [];
+
     /// <summary>A page was saved; the respondent continues on the given page.</summary>
-    public void PageSaved(string nextPage, DateTimeOffset now)
+    public void PageSaved(string nextPage, DateTimeOffset now) => PageSaved(null, nextPage, now);
+
+    /// <summary>A page was saved, and when (W77); the respondent continues on the given page.</summary>
+    /// <param name="savedPage">The page saved; null when not known.</param>
+    /// <param name="nextPage">The page to continue on.</param>
+    /// <param name="now">The time.</param>
+    public void PageSaved(string? savedPage, string nextPage, DateTimeOffset now)
     {
         EnsurePartial();
         PageKey = nextPage;
         UpdatedAt = now;
+
+        if (savedPage is not null)
+        {
+            var times = new Dictionary<string, DateTimeOffset>(SavedPages, StringComparer.Ordinal) { [savedPage] = now };
+            PageTimes = System.Text.Json.JsonSerializer.Serialize(times);
+        }
     }
 
     /// <summary>Finishes the response.</summary>

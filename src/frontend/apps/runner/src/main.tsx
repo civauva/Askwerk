@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "@askwerk/ui/tokens.css";
-import { createPreviewClient, createRunClient, createTestClient, surveyIdOf, unsubscribe, unsubscribeInfo } from "@askwerk/app-client";
+import { createPreviewClient, createRunClient, createTestClient, responseSeen, surveyIdOf, unsubscribe, unsubscribeInfo, type ResponseSeen } from "@askwerk/app-client";
+import type { SurveyDefinition } from "@askwerk/schema";
 import { pickLocale } from "@askwerk/schema";
 import { beaconTransport, createTelemetry, installGlobalErrorHandlers, observeWebVitals } from "@askwerk/telemetry";
 import { StrictMode } from "react";
@@ -56,6 +57,9 @@ async function runSurvey() {
   }
 
   const runClient = createRunClient({ telemetry }, query.get("t") ?? undefined, identity);
+  // /s/{survey}?seen={response}: a response as the person saw it (W77, AWK-139), in the Results pane of a member.
+  const seenId = query.get("seen");
+  const seen = seenId === null ? undefined : await responseSeen<SurveyDefinition>({ telemetry }, segment, seenId).catch(() => null);
 
   if (embedded) {
     postHeight(segment, post);
@@ -85,6 +89,7 @@ async function runSurvey() {
         // ?play=rise: the editor's Play runs one motion effect in its preview (W58).
         {...(preview && isPlayableEffect(query.get("play")) && { play: query.get("play") as PlayableEffect })}
         personal={query.has("t") || identity !== undefined}
+        {...(seen && { seen, ...(query.get("page") !== null && { seenPage: query.get("page")! }) })}
       />
       </HostStyle.Provider>
     </StrictMode>,

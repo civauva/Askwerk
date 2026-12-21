@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createRequest, type AppClientOptions } from "./client";
+import type { ResponseSeen } from "./run";
 
 /** Which responses count (W11, the filter chips); empty means all. */
 export interface ResultsFilter {
@@ -263,6 +264,8 @@ export interface ResultsClient {
     language: string,
   ): Promise<ResponsePage>;
   response(surveyId: string, responseId: string): Promise<ResponseDetail>;
+  /** The response as the person saw it (W77, AWK-139): its version, look, answers and pages. */
+  responseSeen(surveyId: string, responseId: string): Promise<ResponseSeen>;
   /** Responses in groups with counts and averages (AWK-137); 400 group-invalid. */
   responseGroups(
     surveyId: string,
@@ -324,6 +327,11 @@ export function createResultsClient(options: AppClientOptions): ResultsClient {
       request<ResponseDetail>(
         "GET",
         `${at(surveyId)}/responses/${encodeURIComponent(responseId)}`,
+      ),
+    responseSeen: (surveyId, responseId) =>
+      request<ResponseSeen>(
+        "GET",
+        `${at(surveyId)}/responses/${encodeURIComponent(responseId)}/seen`,
       ),
     startExport: (surveyId, body) =>
       request<ExportItem>("POST", `${at(surveyId)}/exports`, body),

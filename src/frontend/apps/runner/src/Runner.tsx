@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./runner.css";
 import "./runner-motion.css";
-import { ApiError, type AnswerValue, type Answers, type RunClient, type RunResponse, type RunSurvey } from "@askwerk/app-client";
+import { ApiError, type AnswerValue, type Answers, type ResponseSeen, type RunClient, type RunResponse, type RunSurvey } from "@askwerk/app-client";
 import { contactQuestionIds, createTranslator, privacyAgreedCode, privacyNoticeOf, route, surveyMinutes, surveyQuestions, type Question, type SurveyDefinition, type ThemeTokens, type TranslatedText } from "@askwerk/schema";
 import { hostLookVariables, type HostLook, LanguageMenu } from "@askwerk/ui";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import type { FileTransferCalls } from "./fileTransfer";
 import { runnerMessages } from "./messages";
 import { answerForKey, AssetUrl, choosesOnce, isAnswered, QuestionField, startingAnswers, textOf, withPerson } from "./QuestionField";
@@ -33,7 +33,14 @@ type RunnerProps = {
   personal?: boolean;
   /** The editor's Play (W58): the preview opens where this effect shows and runs it, even with reduced motion. */
   play?: PlayableEffect;
+  /** A response as the person saw it (W77, AWK-139): its pages, read-only, with their answers; nothing is stored. */
+  seen?: ResponseSeen<SurveyDefinition>;
+  /** With seen: only this page (W77 B, page by page). */
+  seenPage?: string;
 };
+
+/** A response as the person saw it (W77): loaded only in a member's Results pane, so the survey's first page stays small. */
+const SeenScreens = lazy(() => import("./Seen"));
 
 /** Whether the editor's Play runs an effect (W58): the reduced-motion rules then step aside. */
 const Playing = createContext(false);
@@ -146,7 +153,13 @@ function RunnerScreens(props: ScreensProps) {
         {look !== null && <ThemeFonts look={look} />}
         <Motion.Provider value={motionFor(look?.motion, look?.motionEffects, props.reducedMotion === true, props.play)}>
           <Playing.Provider value={props.play !== undefined}>
-            <SurveyScreens {...props} onTheme={onTheme} />
+            {props.seen !== undefined ? (
+              <Suspense fallback={null}>
+                <SeenScreens seen={props.seen} page={props.seenPage} onTheme={onTheme} Frame={Frame} welcomeStylesFor={welcomeStylesFor} />
+              </Suspense>
+            ) : (
+              <SurveyScreens {...props} onTheme={onTheme} />
+            )}
           </Playing.Provider>
         </Motion.Provider>
       </AssetUrl.Provider>
@@ -1440,3 +1453,4 @@ function playEffect(effect: PlayableEffect, survey: SurveyDefinition, setScreen:
       return;
   }
 }
+

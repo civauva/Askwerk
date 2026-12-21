@@ -1335,6 +1335,7 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             response.Property(row => row.Status).HasColumnName("status").HasConversion(LowerCase<ResponseStatus>()).HasMaxLength(16);
             response.Property(row => row.Language).HasColumnName("language").HasMaxLength(16);
             response.Property(row => row.PageKey).HasColumnName("page_key").HasMaxLength(100);
+            response.Property(row => row.PageTimes).HasColumnName("page_times").HasColumnType("jsonb");
             response.Property(row => row.ResumeTokenHash).HasColumnName("resume_token_hash").HasMaxLength(64);
             response.Property(row => row.StartedAt).HasColumnName("started_at");
             response.Property(row => row.CompletedAt).HasColumnName("completed_at");

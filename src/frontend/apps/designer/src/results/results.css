@@ -394,6 +394,128 @@
   padding: var(--aw-space-4) 24px var(--aw-space-6);
 }
 
+/* A response as the person saw it (W77, AWK-139): the survey's own pages, as tall as they are; the pane scrolls. */
+.results-view-switch {
+  margin: var(--aw-space-3) 0 var(--aw-space-4);
+}
+
+.results-seen {
+  overflow: hidden;
+  border: 1px solid var(--aw-line);
+  border-radius: var(--aw-radius-card, 8px);
+}
+
+.results-seen__frame {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+
+.results-seen__more {
+  margin: var(--aw-space-3) 0 0;
+  text-align: right;
+}
+
+/* Full size (W77 B): over the list, the pages on the left. */
+.results-seen-full {
+  position: fixed;
+  top: var(--aw-bar-height, 56px);
+  right: 0;
+  bottom: 0;
+  /* Over the list and the pane, beside the app's menu. */
+  left: 232px;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  background: var(--aw-surface);
+  outline: none;
+}
+
+.results-seen-full__pages {
+  overflow-y: auto;
+  padding: var(--aw-space-4);
+  border-right: 1px solid var(--aw-line);
+}
+
+.results-seen-full__pages h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.results-seen-full__pages ol {
+  display: grid;
+  gap: 2px;
+  margin: var(--aw-space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results-seen-full__pages button,
+.results-seen-full__off,
+.results-seen-full__end {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--aw-space-2);
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.results-seen-full__pages button {
+  cursor: pointer;
+}
+
+.results-seen-full__pages button:hover {
+  background: var(--aw-paper);
+}
+
+.results-seen-full__pages button[aria-current="page"] {
+  background: var(--aw-signal-soft);
+  font-weight: 600;
+}
+
+.results-seen-full__pages time,
+.results-seen-full__off,
+.results-seen-full__end {
+  color: var(--aw-muted);
+}
+
+.results-seen-full__main {
+  overflow-y: auto;
+  background: var(--aw-paper);
+}
+
+.results-seen-full__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--aw-space-2);
+  padding: var(--aw-space-3) var(--aw-space-4);
+  background: var(--aw-surface);
+  border-bottom: 1px solid var(--aw-line);
+}
+
+.results-seen-full .results-seen {
+  border: 0;
+  border-radius: 0;
+}
+
+.results-seen--phone {
+  width: 390px;
+  max-width: 100%;
+  margin: var(--aw-space-4) auto !important;
+  border: 1px solid var(--aw-line-strong) !important;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
 .results-panel__head {
   display: flex;
   align-items: center;
@@ -687,6 +809,19 @@
   }
 
   /* One response is a full-screen sheet; ✕ or Escape closes it. */
+  .results-seen-full {
+    top: 0;
+    left: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .results-seen-full__pages {
+    max-height: 30vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--aw-line);
+  }
+
   .results-panel {
     position: fixed;
     inset: 0;

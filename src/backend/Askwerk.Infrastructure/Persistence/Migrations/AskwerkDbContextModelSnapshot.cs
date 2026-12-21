@@ -3188,6 +3188,10 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("page_key");
 
+                    b.Property<string>("PageTimes")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("page_times");
+
                     b.Property<Guid?>("ParticipantId")
                         .HasColumnType("uuid")
                         .HasColumnName("participant_id");

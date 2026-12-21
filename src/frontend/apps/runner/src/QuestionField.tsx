@@ -28,6 +28,9 @@ export type FieldProps = {
   transfer?: FileTransferCalls;
 };
 
+/** A response as the person saw it (W77): no notes that ask to change an answer. */
+export const ReadOnly = createContext(false);
+
 /** File uploads (AWK-102) load when a survey has one, so the first page stays within its budget. */
 const FileAnswer = lazy(() => import("./FileAnswer"));
 
@@ -179,7 +182,8 @@ export function QuestionField(props: FieldProps) {
   const text = textOf(question.text, language, definition);
   const help = textOf(question.help, language, definition);
   // A starting answer from the person's details (AWK-132, W73 C) says where it came from while it is unchanged.
-  const fromDetails = question.startsWith !== undefined && question.startsWith.hidden !== true && (personOf(definition)?.[question.startsWith.field]?.trim() ?? "") !== "";
+  const readOnly = useContext(ReadOnly);
+  const fromDetails = !readOnly && question.startsWith !== undefined && question.startsWith.hidden !== true && (personOf(definition)?.[question.startsWith.field]?.trim() ?? "") !== "";
   const rise = order === undefined ? undefined : ({ "--i": order } as CSSProperties);
 
   if (question.type === "image" && question.image !== undefined) {

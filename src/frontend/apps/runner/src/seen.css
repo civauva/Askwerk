@@ -1,0 +1,86 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* A response as the person saw it (W77, AWK-139): read-only, as tall as its pages inside the Results pane. */
+[data-run-seen="on"] .run {
+  min-height: 0;
+}
+
+.run-seen__page {
+  display: grid;
+  gap: 24px;
+}
+
+.run-seen__answers {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Disabled only so nothing can change: the answers keep the look the person had. */
+.run-seen__answers :disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+/* A disabled box or circle is drawn grey by the browser; here it is drawn as the person had it, chosen in the ink. */
+:where(.run-seen__answers) input:is([type="radio"], [type="checkbox"]):disabled {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  box-sizing: border-box;
+  border: 2px solid var(--aw-line-strong);
+  border-radius: 50%;
+  background: var(--aw-surface, #fff);
+}
+
+:where(.run-seen__answers) input[type="checkbox"]:disabled {
+  border-radius: 4px;
+}
+
+:where(.run-seen__answers) input:is([type="radio"], [type="checkbox"]):disabled:checked {
+  border-color: var(--aw-ink);
+}
+
+:where(.run-seen__answers) input[type="radio"]:disabled:checked::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--aw-ink);
+}
+
+:where(.run-seen__answers) input[type="checkbox"]:disabled:checked {
+  background: var(--aw-ink);
+}
+
+:where(.run-seen__answers) input[type="checkbox"]:disabled:checked::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid var(--aw-surface, #fff);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+.run-seen__time {
+  color: var(--aw-muted);
+  font-weight: 400;
+}
+
+.run-seen__was {
+  margin: -20px 0 0;
+  color: var(--aw-muted);
+  font-size: 0.93em;
+}
+
+.run-seen__skipped,
+.run-seen__stopped {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--aw-muted) 10%, transparent);
+  color: var(--aw-muted);
+}

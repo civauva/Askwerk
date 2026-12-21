@@ -489,7 +489,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         var dropped = uploads.Where(file => onPage.Contains(file.QuestionKey) && !kept.Contains(file.Id)).ToList();
         context.ResponseFiles.RemoveRange(dropped);
 
-        response.PageSaved(nextPageId, now);
+        response.PageSaved(pageId, nextPageId, now);
         await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, response.TenantId, "response.updated", new { surveyId, responseId = response.Id }, now, cancellationToken, surveyId);
         await context.SaveChangesAsync(cancellationToken);
         DeleteStored(dropped.Select(file => file.StorageKey));

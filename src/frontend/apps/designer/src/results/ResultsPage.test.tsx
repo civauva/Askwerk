@@ -522,6 +522,45 @@ describe("Results (AWK-24, W11): responses", () => {
     ).toBeNull();
   });
 
+  it("shows a response as the person saw it, remembers the view, and opens it full size page by page (W77)", async () => {
+    localStorage.removeItem("askwerk.results.responseView");
+    const { client } = await shown();
+    fireEvent.click(screen.getByRole("tab", { name: "Responses" }));
+    const grid = await screen.findByRole("grid", { name: "Responses" });
+    await within(grid).findByText("Advertising");
+    fireEvent.click(within(grid).getAllByRole("row")[1]!);
+    const panel = await screen.findByRole("complementary", { name: "Response" });
+    await within(panel).findByText("Advertising");
+
+    fireEvent.click(within(panel).getByRole("tab", { name: "As they saw it" }));
+    const frame = within(panel).getByTitle("The response as the person saw it");
+    expect(frame.getAttribute("src")).toMatch(/^\/s\/s1\?seen=r\d+$/);
+    expect(within(panel).queryByText("How did you hear about us?")).toBeNull();
+
+    // The view stays for the next response.
+    fireEvent.click(within(panel).getByRole("button", { name: "Next response" }));
+    await waitFor(() => expect(within(panel).getByTitle("The response as the person saw it").getAttribute("src")).not.toBe(frame.getAttribute("src")));
+    expect(localStorage.getItem("askwerk.results.responseView")).toBe("seen");
+
+    fireEvent.click(within(panel).getByRole("button", { name: /Full size/ }));
+    const full = await screen.findByRole("dialog", { name: "The response as the person saw it" });
+    const pages = within(full).getByRole("navigation", { name: "Pages" });
+    await within(pages).findByText("1 · Your visit");
+    expect(within(pages).getByText("skipped")).toBeTruthy();
+    expect(within(full).getByTitle("The response as the person saw it").getAttribute("src")).toMatch(/&page=p1$/);
+    expect(within(full).getByRole("button", { name: "Next page" }).hasAttribute("disabled")).toBe(true);
+    expect(client.calls.some(([name]) => name === "responseSeen")).toBe(true);
+
+    fireEvent.click(within(full).getByRole("tab", { name: "Phone" }));
+    expect(full.querySelector(".results-seen--phone")).not.toBeNull();
+
+    // Escape goes back to the pane, which stays open.
+    fireEvent.keyDown(full, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Response" })).toBeTruthy();
+    localStorage.removeItem("askwerk.results.responseView");
+  });
+
   it("marks the open response in the grid", async () => {
     await shown();
     fireEvent.click(screen.getByRole("tab", { name: "Responses" }));

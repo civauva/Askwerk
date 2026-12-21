@@ -8364,6 +8364,78 @@
         }
       }
     },
+    "/api/app/surveys/{surveyId}/responses/{responseId}/seen": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "summary": "One response as the person saw it (W77, AWK-139): the version they answered with the survey\u0027s look, their answers\r\nby question, and the pages in order: shown and when saved, skipped by the logic and why, or not reached.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "responseId",
+            "in": "path",
+            "description": "The response.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseSeen"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseSeen"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseSeen"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/releases": {
       "get": {
         "tags": [
@@ -32722,6 +32794,67 @@
         },
         "description": "A response in the list."
       },
+      "ResponseSeen": {
+        "required": [
+          "survey",
+          "response",
+          "version",
+          "pages",
+          "changed",
+          "name",
+          "completedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "survey": {
+            "description": "The version they answered, with the survey\u0027s look, as the runner opens it.",
+            "$ref": "#/components/schemas/RunSurvey"
+          },
+          "response": {
+            "description": "Their answers by question id, the language and where a partial response stopped.",
+            "$ref": "#/components/schemas/RunResponse"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The version\u0027s number.",
+            "format": "int32"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeenPage"
+            },
+            "description": "Every page of the version in order, with what happened to it."
+          },
+          "changed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Starting answers the person changed (AWK-132), by question id: what they started with."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The person\u0027s name; null for anonymous responses."
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the person sent it; null for a partial response.",
+            "format": "date-time"
+          }
+        },
+        "description": "A response as the person saw it (W77)."
+      },
       "RestoreFacts": {
         "required": [
           "askwerkVersion",
@@ -33647,6 +33780,46 @@
           }
         },
         "description": "Chosen participants into Contacts."
+      },
+      "SeenPage": {
+        "required": [
+          "id",
+          "title",
+          "state",
+          "savedAt",
+          "why"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The page\u0027s id."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its title in the response\u0027s language; empty when it has none."
+          },
+          "state": {
+            "type": "string",
+            "description": "shown, skipped (the logic left it out) or not-reached (where a partial response stopped, and after it: not saved yet)."
+          },
+          "savedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the person saved it; null for responses before this was kept, and for pages not saved.",
+            "format": "date-time"
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the logic skipped it, in words; null otherwise or when a jump skipped it."
+          }
+        },
+        "description": "A page of a response as the person saw it (W77)."
       },
       "SeenVersionRequest": {
         "required": [
