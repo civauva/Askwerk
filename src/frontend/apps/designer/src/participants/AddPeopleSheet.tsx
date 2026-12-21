@@ -298,6 +298,8 @@ export function AddPeopleSheet({ locale, check, onAdd, onImportFile, onClose, ch
     <Dialog
       title={t("sheetTitle")}
       onClose={close}
+      // Its own question names the people typed (AWK-99).
+      changed={false}
       closeLabel={t("close")}
       wide
       className="add-people"

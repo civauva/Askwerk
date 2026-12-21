@@ -58,7 +58,29 @@ test("the owner creates a survey, opens it in the designer and finds it in the l
 
   await page.getByRole("button", { name: t.create }).click();
   const dialog = page.getByRole("dialog", { name: t.dialog });
-  await dialog.getByLabel(t.title).fill(title);
+  // A click beside a dialog closes it; when something was entered, that click and Escape ask first.
+  if (info.project.name === "desktop-en") {
+    await expect(dialog).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: t.create }).click();
+    await dialog.getByLabel(t.title).fill(title);
+    await page.mouse.click(4, 4);
+    const ask = page.getByRole("dialog", { name: "Discard your changes?" });
+    await expect(ask.getByRole("button", { name: "Keep editing" })).toBeFocused();
+    await page.screenshot({ path: info.outputPath("dialog-click-beside.png") });
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await expect(ask).toBeHidden();
+    await expect(dialog.getByLabel(t.title)).toHaveValue(title);
+    // Escape asks too; Escape on the question keeps editing.
+    await dialog.getByLabel(t.title).press("Escape");
+    await expect(ask).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ask).toBeHidden();
+    await expect(dialog.getByLabel(t.title)).toHaveValue(title);
+  } else {
+    await dialog.getByLabel(t.title).fill(title);
+  }
   await dialog.getByRole("button", { name: t.createButton }).click();
 
   await expect(page.getByRole("navigation", { name: t.outline })).toBeVisible();

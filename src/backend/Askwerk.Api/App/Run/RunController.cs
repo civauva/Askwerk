@@ -169,13 +169,14 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
             return Refused("closed");
         }
 
-        // One response per person (W24): a browser that finished does not start again.
-        if (survey.OneResponsePerPerson && await CurrentResponseAsync(surveyId, null, cancellationToken) is { Status: ResponseStatus.Complete })
+        var participant = await ParticipantAsync(surveyId, request.Token, cancellationToken);
+
+        // One response per person (W24): a browser that finished does not start again. A personal link is its person's,
+        // whoever finished in this browser before: that person is checked below.
+        if (participant is null && survey.OneResponsePerPerson && await CurrentResponseAsync(surveyId, null, cancellationToken) is { Status: ResponseStatus.Complete })
         {
             return Refused("already-answered");
         }
-
-        var participant = await ParticipantAsync(surveyId, request.Token, cancellationToken);
         var definition = version.ReadDefinition();
         var given = request.Answers ?? new Dictionary<string, AnswerValue>();
 

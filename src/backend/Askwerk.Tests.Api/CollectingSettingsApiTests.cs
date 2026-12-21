@@ -171,6 +171,29 @@ public sealed class CollectingSettingsApiTests(PostgresServer server)
     }
 
     [Fact]
+    public async Task OneResponsePerPerson_APersonalLink_IsTheOtherPersons_EvenInABrowserThatFinishedForSomeoneElse()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id, browser) = await PublishedAsync(factory);
+        using var _owner = owner;
+        using var _browser = browser;
+        var people = new[] { new { email = "astrid@acme.at", name = "Astrid Berger", token = "AX-2026-ASTRID" }, new { email = "ben@acme.at", name = "Ben Huber", token = "AX-2026-BEN" } };
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = people, send = false }, Cancel)).EnsureSuccessStatusCode();
+
+        // Someone testing the links answers as Astrid, then opens Ben's link in the same browser.
+        (await browser.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token = "AX-2026-ASTRID" }, Cancel)).EnsureSuccessStatusCode();
+        (await browser.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        (await browser.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p2"), new { answers = new { q3 = new { option = "1" } } }, Cancel)).EnsureSuccessStatusCode();
+        (await browser.PostAsync(Url($"/api/app/run/{id}/response/complete"), null, Cancel)).EnsureSuccessStatusCode();
+
+        var ben = await browser.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token = "AX-2026-BEN" }, Cancel);
+        var astridAgain = await browser.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token = "AX-2026-ASTRID" }, Cancel);
+
+        Assert.Equal(HttpStatusCode.Created, ben.StatusCode);
+        Assert.Equal((HttpStatusCode.Conflict, "already-answered"), (astridAgain.StatusCode, (await JsonAsync(astridAgain)).GetProperty("code").GetString()));
+    }
+
+    [Fact]
     public async Task OneResponsePerPerson_TheBrowserRemembersItForAYear()
     {
         await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);

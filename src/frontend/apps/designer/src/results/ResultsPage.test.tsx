@@ -104,7 +104,8 @@ describe("Results: the privacy notice (AWK-101)", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Responses" }));
     const grid = await screen.findByRole("grid", { name: "Responses" });
 
-    expect(within(grid).getByText("Agreed").className).toBe("results-agreed");
+    // The table shows before its rows arrive; under load that takes a moment.
+    expect((await within(grid).findByText("Agreed")).className).toBe("results-agreed");
     expect(within(grid).getByText("Not agreed").className).toBe("results-not-agreed");
     fireEvent.click(within(grid).getAllByRole("row")[1]!);
     const panel = within(await screen.findByRole("complementary", { name: "Response" }));

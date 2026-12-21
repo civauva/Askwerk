@@ -31,19 +31,45 @@ type DialogProps = {
   head?: ReactNode;
   /** A bar below the content that stays in view, e.g. the actions (W35). */
   footer?: ReactNode;
-  /** The name of the ✕ in the head; without it the dialog closes with Escape or its own buttons only. */
+  /** The name of the ✕ in the head; without it the dialog closes with Escape, a click beside it or its own buttons. */
   closeLabel?: string;
+  /**
+   * Whether it holds changes that are not saved, so Escape and a click beside it ask first. Without it, typing or
+   * choosing in a field counts; with it, only this does, e.g. true for a rule added with a button, or false for a
+   * dialog whose onClose asks its own question.
+   */
+  changed?: boolean;
+  /** False keeps it open on a click beside it, e.g. while it shows a secret only once. */
+  closeBeside?: boolean;
 };
+
+// The question before a click beside a dialog throws away what was entered, in the language the page shows.
+const discardTexts = {
+  en: { title: "Discard your changes?", text: "What you entered here is not saved yet.", keep: "Keep editing", discard: "Discard" },
+  de: { title: "Änderungen verwerfen?", text: "Was Sie hier eingegeben haben, ist noch nicht gespeichert.", keep: "Weiter bearbeiten", discard: "Verwerfen" },
+};
+
+function languageOf(element: HTMLElement | null): keyof typeof discardTexts {
+  const lang = element?.closest("[lang]")?.getAttribute("lang") ?? (typeof document === "undefined" ? "" : document.documentElement.lang);
+
+  return lang.toLowerCase().startsWith("de") ? "de" : "en";
+}
 
 /**
  * A modal dialog (W20 1): title, content, Escape and ✕ close it, focus stays inside and goes back where it was.
- * On phones it opens as a sheet from the bottom.
+ * A click beside it closes it too; when something was entered, Escape and that click ask first. On phones it opens as a sheet from the
+ * bottom.
  */
-export function Dialog({ title, onClose, children, wide = false, kicker, className, head, footer, closeLabel }: DialogProps) {
+export function Dialog({ title, onClose, children, wide = false, kicker, className, head, footer, closeLabel, changed, closeBeside = true }: DialogProps) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const entered = useRef(false);
+  const pressedBeside = useRef(false);
+  const [asking, setAsking] = useState(false);
+  // Escape and a click beside it close it, but ask first when something was entered; ✕ and its buttons close at once.
+  const leave = () => ((changed ?? entered.current) ? setAsking(true) : onClose());
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
 
   // Escape also closes when the focus has left every dialog (a click beside it, or what had the focus went away):
   // the dialog on top closes, never the page behind it.
@@ -55,7 +81,7 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
 
       if (event.key === "Escape" && !event.defaultPrevented && !inDialog && dialogs[dialogs.length - 1] === box.current) {
         event.preventDefault();
-        closeRef.current();
+        leaveRef.current();
       }
     };
 
@@ -89,7 +115,7 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.stopPropagation();
-      onClose();
+      leave();
       return;
     }
 
@@ -117,10 +143,21 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
   return (
     <div
       className="aw-backdrop"
-      onClick={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+
+        // Only a click that started beside it too: a drag out of a field is no click beside it.
+        if (event.target === event.currentTarget && pressedBeside.current && closeBeside) {
+          leave();
+        }
+
+        pressedBeside.current = false;
+      }}
       // A click beside the dialog keeps the focus inside it, so Escape and Tab still work.
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        pressedBeside.current = event.target === event.currentTarget;
+
+        if (pressedBeside.current) {
           event.preventDefault();
           box.current?.focus();
         }
@@ -134,6 +171,8 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
         aria-labelledby={`${id}-title`}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        onInputCapture={() => (entered.current = true)}
+        onChangeCapture={() => (entered.current = true)}
       >
         <div className="aw-dialog__head">
           {closeLabel !== undefined && (
@@ -148,8 +187,13 @@ export function Dialog({ title, onClose, children, wide = false, kicker, classNa
         <div className="aw-dialog__body">{children}</div>
         {footer !== undefined && footer !== null && footer !== false && <div className="aw-dialog__foot">{footer}</div>}
       </div>
+      {asking && <DiscardQuestion texts={discardTexts[languageOf(box.current)]} onKeep={() => setAsking(false)} onDiscard={onClose} />}
     </div>
   );
+}
+
+function DiscardQuestion({ texts, onKeep, onDiscard }: { texts: (typeof discardTexts)["en"]; onKeep: () => void; onDiscard: () => void }) {
+  return <ConfirmDialog title={texts.title} text={texts.text} confirm={texts.discard} cancel={texts.keep} onConfirm={onDiscard} onCancel={onKeep} />;
 }
 
 /** The buttons row of a dialog: secondary first, the action last. */

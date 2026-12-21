@@ -49,6 +49,117 @@ describe("Dialog (W20 1)", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("closes on a click beside it when nothing was entered", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Pick" onClose={onClose}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    const backdrop = screen.getByRole("dialog").parentElement!;
+
+    // A drag that starts inside and ends beside it is not a click beside it.
+    fireEvent.mouseDown(screen.getByRole("textbox"));
+    fireEvent.click(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before a click beside it throws away what was entered, in the page's language", () => {
+    const onClose = vi.fn();
+    render(
+      <div lang="de">
+        <Dialog title="Neue Umfrage" onClose={onClose}>
+          <input aria-label="Name" />
+        </Dialog>
+      </div>,
+    );
+    fireEvent.input(screen.getByRole("textbox"), { target: { value: "Kundenumfrage" } });
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+
+    const ask = screen.getByRole("dialog", { name: "Änderungen verwerfen?" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    fireEvent.click(within(ask).getByRole("button", { name: "Weiter bearbeiten" }));
+    expect(screen.queryByRole("dialog", { name: "Änderungen verwerfen?" })).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Kundenumfrage");
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before Escape throws away what was entered, and Escape on the question keeps editing", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Pick" onClose={onClose} closeLabel="Close">
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    const field = screen.getByRole("textbox");
+    fireEvent.input(field, { target: { value: "Ben" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(within(ask).getByRole("button", { name: "Keep editing" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Discard your changes?" })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // ✕ closes at once: it is the person's own choice.
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks in English by default, and when the dialog says it holds changes", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Rules" onClose={onClose} changed>
+        <button type="button">Add a rule</button>
+      </Dialog>,
+    );
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(screen.getByRole("dialog", { name: "Discard your changes?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the question to a dialog that asks its own", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Add people" onClose={onClose} changed={false}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    fireEvent.input(screen.getByRole("textbox"), { target: { value: "Ria" } });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Discard your changes?" })).toBeNull();
+  });
+
+  it("stays open on a click beside it while it shows something only once", () => {
+    const onClose = vi.fn();
+    render(
+      <Dialog title="Key created" onClose={onClose} closeBeside={false}>
+        <code>aw_secret</code>
+      </Dialog>,
+    );
+    const backdrop = screen.getByRole("dialog").parentElement!;
+    fireEvent.mouseDown(backdrop);
+    fireEvent.click(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Discard your changes?" })).toBeNull();
+  });
+
   it("is named by its title, takes the focus, keeps it inside, closes with Escape and gives the focus back", async () => {
     const onClose = vi.fn();
     render(

@@ -178,9 +178,9 @@ export function ApiKeysPage({ client, webhooks, oauthClients, locale, makeConnec
 }
 
 /** A modal dialog with a title; Escape closes it. */
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Dialog({ title, onClose, children, closeBeside }: { title: string; onClose: () => void; children: ReactNode; closeBeside?: boolean }) {
   return (
-    <SharedDialog title={title} onClose={onClose} className="api-keys__dialog">
+    <SharedDialog title={title} onClose={onClose} className="api-keys__dialog" {...(closeBeside === undefined ? {} : { closeBeside })}>
       {children}
     </SharedDialog>
   );
@@ -229,7 +229,7 @@ function CreateKeyDialog({ t, client, writeClipboard, onDone }: { t: T; client: 
 
   if (secret !== null) {
     return (
-      <Dialog title={t("keyCreated")} onClose={onDone}>
+      <Dialog title={t("keyCreated")} onClose={onDone} closeBeside={false}>
         <p className="api-keys__strong">{t("copyNow")}</p>
         <div className="api-keys__secret">
           <code>{secret}</code>

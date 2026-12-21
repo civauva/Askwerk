@@ -25,7 +25,7 @@ export function WebhooksPanel({
   writeClipboard: (text: string) => Promise<void>;
   timeZone: string | undefined;
   makeConnection?: MakeConnection | undefined;
-  dialog: (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
+  dialog: (props: { title: string; onClose: () => void; children: ReactNode; closeBeside?: boolean }) => ReactNode;
 }) {
   const { fail, done } = useFailure();
   const [items, setItems] = useState<WebhookItem[] | null>(null);
@@ -195,7 +195,7 @@ function AddWebhook({
   t: T;
   client: WebhooksClient;
   writeClipboard: (text: string) => Promise<void>;
-  dialog: (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
+  dialog: (props: { title: string; onClose: () => void; children: ReactNode; closeBeside?: boolean }) => ReactNode;
   onDone: () => void;
 }) {
   const { fail } = useFailure();
@@ -209,7 +209,7 @@ function AddWebhook({
   const [copied, setCopied] = useState(false);
 
   return (
-    <Dialog title={t("addWebhookTitle")} onClose={onDone}>
+    <Dialog title={t("addWebhookTitle")} onClose={onDone} closeBeside={secret === null}>
       {secret === null ? (
         <form
           className="api-keys__form"

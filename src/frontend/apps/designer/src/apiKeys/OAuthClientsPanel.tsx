@@ -8,7 +8,7 @@ import { formatTag } from "../shell/dates";
 import { LoadFailed, useFailure } from "../shell/failure";
 
 type T = (key: ApiKeysMessageKey, values?: Record<string, string | number>) => string;
-type Dialog = (props: { title: string; onClose: () => void; children: ReactNode }) => ReactNode;
+type Dialog = (props: { title: string; onClose: () => void; children: ReactNode; closeBeside?: boolean }) => ReactNode;
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((scope) => b.includes(scope));
 
@@ -118,7 +118,7 @@ function CreateClient({ t, client, writeClipboard, dialog: Dialog, onDone }: { t
   const [copied, setCopied] = useState(false);
 
   return (
-    <Dialog title={t("createClientTitle")} onClose={onDone}>
+    <Dialog title={t("createClientTitle")} onClose={onDone} closeBeside={created === null}>
       {created === null ? (
         <form
           className="api-keys__form"
