@@ -749,7 +749,8 @@
   margin: 0 8px 6px;
 }
 
-.results-chip {
+/* A filter that can be lifted (AWK-132, AWK-136): a soft pill with ✕. Not the dropdown wrappers (.results-chip). */
+.results-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -760,7 +761,7 @@
   font: 500 13px/1.2 var(--aw-font);
 }
 
-.results-chip__remove {
+.results-tag__remove {
   border: 0;
   background: transparent;
   color: var(--aw-muted);
@@ -770,7 +771,7 @@
   border-radius: 999px;
 }
 
-.results-chip__remove:hover {
+.results-tag__remove:hover {
   background: var(--aw-surface);
 }
 

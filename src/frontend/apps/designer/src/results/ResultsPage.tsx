@@ -806,9 +806,9 @@ function ResponseList({
           <input id={searchId} type="search" placeholder={`${t("search")}…`} value={typed} onChange={(event) => setTyped(event.target.value)} />
           <span className="results-personbar" data-help="results-person-fields">
             {person !== null && (
-              <span className="results-chip">
+              <span className="results-tag">
                 {t("personIs", { name: chosenName ?? "…" })}
-                <button type="button" className="results-chip__remove" aria-label={t("personFilterRemove")} onClick={onAllPeople}>
+                <button type="button" className="results-tag__remove" aria-label={t("personFilterRemove")} onClick={onAllPeople}>
                   ✕
                 </button>
               </span>

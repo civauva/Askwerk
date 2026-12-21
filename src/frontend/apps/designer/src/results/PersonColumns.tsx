@@ -86,9 +86,9 @@ export function FieldFilter({ t, locale, state, current, onChange }: { t: T; loc
         )}
       </Popup>
       {current !== null && (
-        <span className="results-chip">
+        <span className="results-tag">
           {current.value === "" ? t("fieldIsEmpty", { field: fieldName(words, current.field) }) : t("fieldIs", { field: fieldName(words, current.field), value: current.value })}
-          <button type="button" className="results-chip__remove" aria-label={t("fieldFilterRemove")} onClick={() => onChange(null)}>
+          <button type="button" className="results-tag__remove" aria-label={t("fieldFilterRemove")} onClick={() => onChange(null)}>
             ✕
           </button>
         </span>
