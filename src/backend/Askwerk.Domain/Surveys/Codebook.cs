@@ -195,6 +195,182 @@ public sealed class Codebook
         };
     }
 
+    /// <summary>
+    /// Reads answers sent in the long format the Public API returns (AWK-138): variable and code, as in <see cref="Cell"/>.
+    /// Each variable becomes part of its question's answer; what cannot be read is a problem at the variable. Empty values
+    /// are left out. Whether an answer fits its question (range, length, codes) is checked afterwards with the rules.
+    /// </summary>
+    /// <param name="cells">Variable and value, as the API returns them.</param>
+    /// <returns>Answers by question id, and problems by variable: variable-unknown, variable-twice, variable-read-only or value-invalid.</returns>
+    public CodebookReading Read(IEnumerable<KeyValuePair<string, string?>> cells)
+    {
+        ArgumentNullException.ThrowIfNull(cells);
+        var byName = Variables.Where(variable => variable.Part is not (VariablePart.Person or VariablePart.Changed)).ToDictionary(variable => variable.Name, StringComparer.Ordinal);
+        var problems = new Dictionary<string, string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var parts = new Dictionary<string, Parts>(StringComparer.Ordinal);
+
+        foreach (var (name, value) in cells)
+        {
+            if (!byName.TryGetValue(name, out var variable))
+            {
+                problems[name] = Variables.Any(each => each.Name == name) ? "variable-read-only" : "variable-unknown";
+                continue;
+            }
+
+            if (!seen.Add(name))
+            {
+                problems[name] = "variable-twice";
+                continue;
+            }
+
+            var question = questions[variable.QuestionKey];
+
+            if (question.Type == QuestionType.File || variable.Part == VariablePart.Links)
+            {
+                problems[name] = "variable-read-only";
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                continue;
+            }
+
+            if (!parts.TryGetValue(question.Id, out var answer))
+            {
+                answer = new Parts();
+                parts[question.Id] = answer;
+            }
+
+            if (value == DontKnowCode && question.DontKnow == true && variable.Part != VariablePart.Other)
+            {
+                answer.DontKnow = true;
+                continue;
+            }
+
+            if (ReadPart(question, variable, value, answer) is { } problem)
+            {
+                problems[name] = problem;
+            }
+        }
+
+        var answers = parts.Where(each => !each.Value.IsEmpty).ToDictionary(each => each.Key, each => each.Value.ToValue(), StringComparer.Ordinal);
+
+        return new CodebookReading(answers, problems);
+    }
+
+    private static string? ReadPart(Question question, CodebookVariable variable, string value, Parts answer)
+    {
+        switch (variable.Part)
+        {
+            case VariablePart.Other:
+                answer.Other = value;
+
+                if (question.Type == QuestionType.MultipleChoice)
+                {
+                    answer.Options.Add(variable.PartCode!);
+                }
+                else
+                {
+                    answer.Option ??= variable.PartCode;
+                }
+
+                return null;
+            case VariablePart.Option when question.Type == QuestionType.Ranking:
+                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var place) || place < 1)
+                {
+                    return "value-invalid";
+                }
+
+                answer.Places[variable.PartCode!] = place;
+                return null;
+            case VariablePart.Option:
+                switch (value)
+                {
+                    case "1":
+                        answer.Options.Add(variable.PartCode!);
+                        return null;
+                    case "0":
+                        answer.Touched = true;
+                        return null;
+                    default:
+                        return "value-invalid";
+                }
+
+            case VariablePart.Row:
+                answer.Rows[variable.PartCode!] = value;
+                return null;
+        }
+
+        switch (question.Type)
+        {
+            case QuestionType.Privacy:
+                if (value != "1")
+                {
+                    return "value-invalid";
+                }
+
+                answer.Option = PrivacyNotice.AgreedCode;
+                return null;
+            case QuestionType.Rating or QuestionType.Nps or QuestionType.Slider or QuestionType.Number:
+                if (!decimal.TryParse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number))
+                {
+                    return "value-invalid";
+                }
+
+                answer.Number = number;
+                return null;
+            case QuestionType.ShortText or QuestionType.LongText:
+                answer.Text = value;
+                return null;
+            case QuestionType.Date:
+                answer.Date = value;
+                return null;
+            default:
+                answer.Option = value;
+                return null;
+        }
+    }
+
+    /// <summary>The parts of one question's answer while it is read.</summary>
+    private sealed class Parts
+    {
+        public string? Option { get; set; }
+
+        public List<string> Options { get; } = [];
+
+        public string? Other { get; set; }
+
+        public decimal? Number { get; set; }
+
+        public string? Text { get; set; }
+
+        public string? Date { get; set; }
+
+        public Dictionary<string, string> Rows { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, int> Places { get; } = new(StringComparer.Ordinal);
+
+        public bool DontKnow { get; set; }
+
+        public bool Touched { get; set; }
+
+        public bool IsEmpty => !Touched && Option is null && Options.Count == 0 && Other is null && Number is null && Text is null && Date is null && Rows.Count == 0 && Places.Count == 0 && !DontKnow;
+
+        public AnswerValue ToValue() => DontKnow
+            ? new AnswerValue(DontKnow: true)
+            : new AnswerValue(
+                Option,
+                Options.Count > 0 || Touched ? Options : null,
+                Other,
+                Number,
+                Text,
+                Date,
+                Rows.Count > 0 ? Rows : null,
+                Places.Count > 0 ? [.. Places.OrderBy(place => place.Value).Select(place => place.Key)] : null);
+    }
+
     private static string? Whole(Question question, AnswerValue value, bool labels, Func<string, string> label) =>
         value.Option is { } option ? (labels ? label(option) : option)
         : value.Number is { } number ? AnswerText.Number(number)
@@ -256,3 +432,8 @@ public sealed class Codebook
         return name.ToString();
     }
 }
+
+/// <summary>Answers read from the long format (AWK-138).</summary>
+/// <param name="Answers">Answers by question id.</param>
+/// <param name="Problems">Problems by variable name.</param>
+public sealed record CodebookReading(IReadOnlyDictionary<string, AnswerValue> Answers, IReadOnlyDictionary<string, string> Problems);

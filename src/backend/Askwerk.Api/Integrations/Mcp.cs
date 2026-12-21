@@ -40,6 +40,10 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
             Schema(("surveyId", "string", "The survey's id", true))),
         new("list_responses", "Lists a survey's responses with their answers, oldest change first; pass nextSince as since for the next page.", "responses:read",
             Schema(("surveyId", "string", "The survey's id", true), ("since", "integer", "nextSince of the page before; from the start when left out", false), ("limit", "integer", "Responses per page, at most 100", false), ("language", "string", "Labels in this language, e.g. de or en", false))),
+        new("get_response", "Reads one response with its answers by variable and who answered.", "responses:read",
+            Schema(("surveyId", "string", "The survey's id", true), ("responseId", "string", "The response's id", true), ("language", "string", "Labels in this language, e.g. de or en", false))),
+        new("submit_response", "Sends a response as the survey's codebook names it: answers by variable and code, checked as the survey checks a respondent; errors name each variable. complete false keeps it partial, and sending again for the same person fills it in.", "responses:write",
+            Schema(("surveyId", "string", "The survey's id", true), ("answers", "array", "Items {variable, value}, e.g. {\"variable\":\"SAT\",\"value\":\"4\"}; get_codebook-style variables and codes", true), ("participant", "object", "Who answered: {id}, {externalId, customerId?} or {token}; anonymous when left out", false), ("language", "string", "The language answered in, e.g. de or en", false), ("complete", "boolean", "True when the response is finished", false))),
     ];
 
     /// <summary>Handles one JSON-RPC message.</summary>
@@ -111,6 +115,8 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
         string? Text(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
         Guid? IdOf(string property) => Guid.TryParse(Text(property), out var parsed) ? parsed : null;
         long? Number(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var number) ? number : null;
+        T? Read<T>(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind is JsonValueKind.Object or JsonValueKind.Array ? value.Deserialize<T>(JsonSerializerOptions.Web) : default;
+        bool? Flag(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
         JsonElement? ObjectOf(string property) => arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
 
         object? answer = name switch
@@ -127,6 +133,12 @@ public sealed class McpController(IServiceProvider services, IConfiguration conf
             "publish_survey" => IdOf("surveyId") is { } publishSurvey ? await Controller<PublicSurveyWritesController>().Publish(publishSurvey, null, cancellationToken) : null,
             "list_responses" => IdOf("surveyId") is { } responsesSurvey
                 ? await Controller<PublicResponsesController>().Responses(responsesSurvey, Number("since"), (int?)Number("limit"), Text("language"), cancellationToken)
+                : null,
+            "get_response" => (IdOf("surveyId"), IdOf("responseId")) is ({ } readSurvey, { } responseId)
+                ? await Controller<PublicResponseWritesController>().Read(readSurvey, responseId, Text("language"), cancellationToken)
+                : null,
+            "submit_response" => IdOf("surveyId") is { } sendSurvey && Read<List<PublicAnswerInput>>("answers") is { } sent
+                ? await Controller<PublicResponseWritesController>().Send(sendSurvey, new PublicSendResponseRequest(Read<PublicRespondent>("participant"), Text("language"), Flag("complete"), sent), null, cancellationToken)
                 : null,
             _ => null,
         };

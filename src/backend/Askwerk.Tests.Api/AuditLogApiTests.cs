@@ -201,7 +201,7 @@ public sealed partial class AuditLogApiTests(PostgresServer server)
             }
         }
 
-        string[] notAudit = ["askwerk.emails", "askwerk.frontend.value", "askwerk.jobs", "askwerk.responses", "askwerk.session", "database.dump", "response.completed", "timestamp.body", "webhook.deliver"];
+        string[] notAudit = ["askwerk.emails", "askwerk.frontend.value", "askwerk.jobs", "askwerk.responses", "askwerk.session", "database.dump", "participant.created", "response.completed", "response.started", "response.updated", "timestamp.body", "webhook.deliver"];
         var missing = written.Except(AuditTexts.Known).Except(notAudit).Where(name => !FileName().IsMatch(name)).ToList();
 
         Assert.Empty(missing);

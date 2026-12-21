@@ -84,7 +84,8 @@ describe("Webhooks on the API page (AWK-32, C32)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add webhook…" }));
     const add = within(screen.getByRole("dialog", { name: "Add webhook" }));
     fireEvent.change(add.getByRole("textbox", { name: "URL" }), { target: { value: "https://crm.acme.at/hooks" } });
-    expect(add.getAllByRole("checkbox").every((box) => (box as HTMLInputElement).checked)).toBe(true);
+    // The frequent events (AWK-138: a response's start and every page, each new person) start off.
+    expect(add.getAllByRole("checkbox").filter((box) => (box as HTMLInputElement).checked).map((box) => box.getAttribute("aria-label") ?? box.closest("label")?.textContent)).toEqual(["response.completed", "response.withdrawn", "export.completed", "survey.published", "survey.closed"]);
     fireEvent.click(add.getByRole("checkbox", { name: "survey.closed" }));
     fireEvent.click(add.getByRole("button", { name: "Add" }));
 

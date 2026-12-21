@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 using Askwerk.Api.App.Jobs;
+using Askwerk.Api.Integrations;
 using Askwerk.Application.Participants;
 using Askwerk.Domain.Participants;
 using Askwerk.Domain.Surveys;
@@ -117,6 +118,9 @@ internal static class ParticipantInvites
         {
             return new InviteOutcome(null, added, results, updated, refused);
         }
+
+        // Systems that copy people learn of each new one (AWK-138): ids only, never the link.
+        await WebhookService.RaiseEachAsync(context, survey.TenantId, "participant.created", [.. added.Select(person => (object)new { surveyId = survey.Id, participantId = person.Id, externalId = person.ExternalId })], now, cancellationToken, survey.Id);
 
         context.Invitations.Add(invitation);
 

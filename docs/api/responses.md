@@ -1,8 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Responses and the codebook
 
-Two read endpoints for keeping a copy of the responses up to date, for example in a reporting database. Both need
-the scope `responses:read`.
+Endpoints for keeping a copy of the responses up to date, for example in a reporting database, need the scope
+`responses:read`. Another system can also send responses, in the same format: see [Sending responses](responses-send.md)
+(scope `responses:write`).
+
+## One response
+
+```sh
+curl -H "Authorization: Bearer $KEY" "https://surveys.example.org/api/v1/surveys/$SURVEY/responses/$RESPONSE?language=de"
+```
+
+Answers one response exactly as an item of the list below; `404 response-not-found` when the survey has no such
+response. A webhook's `response.started`, `response.updated` or `response.completed` names the `responseId` to read.
 
 ## Responses changed since a sequence
 

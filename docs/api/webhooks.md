@@ -77,11 +77,17 @@ def verify(secret: str, header: str, body: str) -> bool:
 
 | Type | When | `data` |
 | --- | --- | --- |
+| `response.started` | Someone started answering, or a system sent a new response | `surveyId`, `responseId`, `participantId` (`null` for anonymous), `version` |
+| `response.updated` | A page was saved, or a system filled in a partial response | `surveyId`, `responseId` |
 | `response.completed` | A respondent sent a response | `surveyId`, `responseId`, `version`, `completedAt` |
 | `response.withdrawn` | A respondent withdrew their unfinished response; it and its answers are deleted | `surveyId`, `responseId`, `withdrawnAt` |
+| `participant.created` | A person was added to a survey (app, import, API, file delivery or bridge) | `surveyId`, `participantId`, `externalId` |
 | `export.completed` | An export is ready | `exportId`, `surveyId`, `format`, `file`: `name`, `size`, `url` (download with a key that has `responses:read`) |
 | `survey.published` | A version was published | `surveyId`, `version` |
 | `survey.closed` | A survey stopped taking responses | `surveyId` |
 | `ping` | Test on the API page | `webhookId` |
 
-More events (`response.started`, `response.updated`, `participant.created`, `import.completed`) come when their features are in the Public API. New event types and new fields are additive; ignore what you do not know.
+Events carry ids only, never answers or links: read the response (`GET …/responses/{responseId}`) or the person with
+your key. `response.started`, `response.updated` and `participant.created` can be frequent, so a new webhook does not
+choose them unless asked; existing webhooks keep what they chose. More events (`import.completed`) come when their
+features are in the Public API. New event types and new fields are additive; ignore what you do not know.

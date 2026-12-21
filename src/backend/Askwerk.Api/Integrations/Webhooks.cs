@@ -213,6 +213,43 @@ public sealed class WebhookService(AskwerkDbContext context, ISecretProtector se
         }
     }
 
+    /// <summary>
+    /// Raises one event per item with a single look at the webhooks (AWK-138), e.g. participant.created for each person of
+    /// an import. Nothing is queued when no webhook subscribed.
+    /// </summary>
+    /// <param name="context">The database, in the organisation.</param>
+    /// <param name="tenantId">The organisation.</param>
+    /// <param name="type">The event type.</param>
+    /// <param name="items">Each event's data.</param>
+    /// <param name="now">When it happened.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <param name="surveyId">The survey they are about.</param>
+    /// <returns>When queued.</returns>
+    public static async Task RaiseEachAsync(AskwerkDbContext context, Guid tenantId, string type, IReadOnlyCollection<object> items, DateTimeOffset now, CancellationToken cancellationToken, Guid? surveyId = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(items);
+
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var webhooks = (await context.Webhooks.Where(webhook => webhook.TenantId == tenantId && webhook.Active && webhook.Subscribed.Contains(type)).ToListAsync(cancellationToken))
+            .Where(webhook => webhook.Covers(surveyId))
+            .ToList();
+
+        foreach (var data in webhooks.Count == 0 ? [] : items)
+        {
+            var (eventId, payload) = Event(tenantId, type, data, now);
+
+            foreach (var webhook in webhooks)
+            {
+                Queue(context, webhook, eventId, type, payload, now);
+            }
+        }
+    }
+
     /// <summary>The signature header: t=timestamp,v1=hex(HMAC-SHA256(secret, "timestamp.body")).</summary>
     /// <param name="secret">The webhook's secret.</param>
     /// <param name="timestamp">Unix seconds.</param>
@@ -381,7 +418,7 @@ public sealed record WebhookList(IReadOnlyList<WebhookView> Items);
 
 /// <summary>A new webhook.</summary>
 /// <param name="Url">An https URL.</param>
-/// <param name="Events">export.completed, response.completed, survey.published, survey.closed.</param>
+/// <param name="Events">export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed.</param>
 /// <param name="Description">What it is for.</param>
 public sealed record WebhookRequest(string? Url, IReadOnlyList<string>? Events, string? Description = null);
 

@@ -55,7 +55,7 @@ public sealed class McpApiTests(PostgresServer server)
         Assert.Equal(("2025-06-18", "askwerk"), (initialized.GetProperty("protocolVersion").GetString(), initialized.GetProperty("serverInfo").GetProperty("name").GetString()));
         Assert.True(initialized.GetProperty("capabilities").TryGetProperty("tools", out _));
         Assert.Equal(HttpStatusCode.Accepted, notified.StatusCode);
-        Assert.Equal(["create_survey", "get_export", "get_survey", "list_responses", "list_surveys", "publish_survey", "start_export"], tools.EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).Order());
+        Assert.Equal(["create_survey", "get_export", "get_response", "get_survey", "list_responses", "list_surveys", "publish_survey", "start_export", "submit_response"], tools.EnumerateArray().Select(tool => tool.GetProperty("name").GetString()).Order());
         Assert.Equal("object", tools[0].GetProperty("inputSchema").GetProperty("type").GetString());
     }
 
@@ -99,6 +99,26 @@ public sealed class McpApiTests(PostgresServer server)
         Assert.Equal(1, published.GetProperty("version").GetInt32());
         Assert.Equal(0, responses.GetProperty("items").GetArrayLength());
         Assert.Equal(1L, await SurveysApiTests.ScalarAsync(factory, $"SELECT count(*) FROM audit_log WHERE action = 'survey.published' AND actor_kind = 'ApiKey' AND entity_id = '{id}'"));
+    }
+
+    [Fact]
+    public async Task SubmitAndGetResponse_WorkAsThePublicApiDoes()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var owner = await SurveysApiTests.SignedInOwnerAsync(factory);
+        var id = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{id}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{id}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        using var caller = await CallerAsync(factory, owner, ["responses:read", "responses:write"]);
+
+        var sent = TextOf(await CallAsync(caller, "submit_response", new { surveyId = id, complete = true, answers = new object[] { new { variable = "SAT", value = "5" }, new { variable = "BEFORE", value = "1" } } }));
+        var wrong = await CallAsync(caller, "submit_response", new { surveyId = id, answers = new object[] { new { variable = "SAT", value = "9" } } });
+        var read = TextOf(await CallAsync(caller, "get_response", new { surveyId = id, responseId = sent.GetProperty("id").GetString() }));
+
+        Assert.Equal("complete", sent.GetProperty("status").GetString());
+        Assert.True(wrong.GetProperty("result").GetProperty("isError").GetBoolean());
+        Assert.Contains("SAT", wrong.GetProperty("result").GetProperty("content")[0].GetProperty("text").GetString(), StringComparison.Ordinal);
+        Assert.Contains(read.GetProperty("answers").EnumerateArray(), answer => answer.GetProperty("variable").GetString() == "SAT" && answer.GetProperty("value").GetString() == "5");
     }
 
     [Fact]
@@ -147,6 +167,6 @@ public sealed class McpApiTests(PostgresServer server)
 
         var tools = await RpcAsync(caller, "tools/list");
 
-        Assert.Equal(7, tools.GetProperty("result").GetProperty("tools").GetArrayLength());
+        Assert.Equal(9, tools.GetProperty("result").GetProperty("tools").GetArrayLength());
     }
 }

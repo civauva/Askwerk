@@ -137,3 +137,86 @@ public sealed class CodebookTests
         Assert.Equal(["Mannr", "Telefonnummer", "first_name"], PersonFields.Used(definition));
     }
 }
+
+/// <summary>Answers sent to the Public API in the long format it returns (AWK-138).</summary>
+public sealed class CodebookReadTests
+{
+    private const string Questions = """
+        [
+          {"id":"q1","variable":"SOURCE","type":"single","text":{"en":"Where from?"},"required":false,
+           "options":[{"code":"1","label":{"en":"Search"}},{"code":"2","label":{"en":"Ads"}}],"other":{"code":"OTHER","label":{"en":"Other:"},"variable":"SOURCE_OTHER"}},
+          {"id":"q2","variable":"CH","type":"multiple","text":{"en":"Choose?"},"required":false,"options":[{"code":"a","label":{"en":"A"}},{"code":"b","label":{"en":"B"}}]},
+          {"id":"q3","variable":"SAT","type":"rating","text":{"en":"Satisfied?"},"required":false,"scale":{"min":1,"max":5},"dontKnow":true},
+          {"id":"q4","variable":"ASP","type":"matrix","text":{"en":"Rate?"},"required":false,
+           "rows":[{"code":"x","label":{"en":"X"}},{"code":"y","label":{"en":"Y"}}],"options":[{"code":"1","label":{"en":"Good"}},{"code":"2","label":{"en":"Poor"}}]},
+          {"id":"q5","variable":"RK","type":"ranking","text":{"en":"Order?"},"required":false,"options":[{"code":"a","label":{"en":"A"}},{"code":"b","label":{"en":"B"}}]},
+          {"id":"q7","variable":"TXT","type":"long-text","text":{"en":"Anything else?"},"required":false},
+          {"id":"q8","variable":"VISIT","type":"date","text":{"en":"When?"},"required":false},
+          {"id":"q9","variable":"DOC","type":"file","text":{"en":"Your file"},"required":false}
+        ]
+        """;
+
+    private static readonly SurveyDefinition Definition = JsonSerializer.Deserialize<SurveyDefinition>($$"""{"schemaVersion":1,"languages":["en"],"defaultLanguage":"en","pages":[{"id":"p1","questions":{{Questions}}}]}""", SurveyDefinitionJson.Options)!;
+
+    private static readonly Codebook Book = Codebook.Of(Definition, "en");
+
+    private static CodebookReading Read(params (string Variable, string? Value)[] cells) =>
+        Book.Read(cells.Select(cell => new KeyValuePair<string, string?>(cell.Variable, cell.Value)));
+
+    [Fact]
+    public void Read_EveryKindOfAnswer_ComesBackAsTheSurveyStoresIt()
+    {
+        var read = Read(("SOURCE", "OTHER"), ("SOURCE_OTHER", "trade fair"), ("CH_a", "1"), ("CH_b", "0"), ("SAT", "4"), ("ASP_x", "1"), ("ASP_y", "2"), ("RK_a", "2"), ("RK_b", "1"), ("TXT", "More evenings"), ("VISIT", "2026-12-02"));
+
+        Assert.Empty(read.Problems);
+        Assert.Equal("OTHER", read.Answers["q1"].Option);
+        Assert.Equal("trade fair", read.Answers["q1"].Other);
+        Assert.Equal(["a"], read.Answers["q2"].Options!);
+        Assert.Equal(4m, read.Answers["q3"].Number);
+        Assert.Equal("1", read.Answers["q4"].Rows!["x"]);
+        Assert.Equal("2", read.Answers["q4"].Rows!["y"]);
+        Assert.Equal(["b", "a"], read.Answers["q5"].Order!);
+        Assert.Equal("More evenings", read.Answers["q7"].Text);
+        Assert.Equal("2026-12-02", read.Answers["q8"].Date);
+    }
+
+    [Fact]
+    public void Read_WhatTheApiReturns_ReadsBackTheSameAnswers()
+    {
+        var given = new AnswerValue(Option: "2");
+        var cells = Book.Variables.Where(variable => variable.QuestionKey == "q1").Select(variable => new KeyValuePair<string, string?>(variable.Name, Book.Cell(variable, given, labels: false)));
+
+        Assert.Equal("2", Book.Read(cells).Answers["q1"].Option);
+    }
+
+    [Fact]
+    public void Read_DontKnow_WhenTheQuestionOffersIt()
+    {
+        var read = Read(("SAT", "-99"));
+
+        Assert.True(read.Answers["q3"].DontKnow);
+    }
+
+    [Fact]
+    public void Read_Problems_AreNamedAtTheVariable()
+    {
+        var read = Read(("NOPE", "1"), ("SAT", "four"), ("CH_a", "yes"), ("RK_a", "0"), ("DOC", "cv.pdf"), ("DOC_links", "x"), ("TXT", "a"), ("TXT", "b"));
+
+        Assert.Equal("variable-unknown", read.Problems["NOPE"]);
+        Assert.Equal("value-invalid", read.Problems["SAT"]);
+        Assert.Equal("value-invalid", read.Problems["CH_a"]);
+        Assert.Equal("value-invalid", read.Problems["RK_a"]);
+        Assert.Equal("variable-read-only", read.Problems["DOC"]);
+        Assert.Equal("variable-read-only", read.Problems["DOC_links"]);
+        Assert.Equal("variable-twice", read.Problems["TXT"]);
+    }
+
+    [Fact]
+    public void Read_EmptyValues_AreLeftOut()
+    {
+        var read = Read(("TXT", ""), ("SAT", null));
+
+        Assert.Empty(read.Problems);
+        Assert.Empty(read.Answers);
+    }
+}

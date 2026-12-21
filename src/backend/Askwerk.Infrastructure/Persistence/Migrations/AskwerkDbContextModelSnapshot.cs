@@ -3171,6 +3171,11 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("idempotency_key");
+
                     b.Property<string>("Language")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -3239,6 +3244,9 @@ namespace Askwerk.Infrastructure.Persistence.Migrations
                     b.HasIndex("SurveyVersionId");
 
                     b.HasIndex("SurveyId", "ChangeSeq");
+
+                    b.HasIndex("SurveyId", "IdempotencyKey")
+                        .HasFilter("idempotency_key IS NOT NULL");
 
                     b.HasIndex("SurveyId", "StartedAt", "Id");
 

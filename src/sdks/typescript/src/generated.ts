@@ -84,6 +84,14 @@ export interface PublicAnswer {
   label: string | null;
 }
 
+/** One variable's answer to send. */
+export interface PublicAnswerInput {
+  /** As in the codebook, e.g. SAT or SOURCE_2. */
+  variable: string | null;
+  /** The code or number; text for open questions; empty to clear it. */
+  value: string | null;
+}
+
 /** A codebook. */
 export interface PublicCodebook {
   /** The published version it describes. */
@@ -344,6 +352,18 @@ export interface PublicRefusedPerson {
   code: string;
 }
 
+/** Who answered: one of id, token or externalId. */
+export interface PublicRespondent {
+  /** The participant's id. */
+  id?: string | null;
+  /** Their id in the other system. */
+  externalId?: string | null;
+  /** Their External Customer ID, where External IDs repeat across customers. */
+  customerId?: string | null;
+  /** The token of their personal link. */
+  token?: string | null;
+}
+
 /** A response in long format. */
 export interface PublicResponse {
   /** The response. */
@@ -372,6 +392,18 @@ export interface PublicResponsePage {
   items: PublicResponse[];
   /** Pass as since next time; the same as since when nothing changed. */
   nextSince: number;
+}
+
+/** A response sent from another system (AWK-138). */
+export interface PublicSendResponseRequest {
+  /** participant */
+  participant?: PublicRespondent | null;
+  /** The language answered in; the survey's default when not given. */
+  language?: string | null;
+  /** True when the response is finished; false or left out keeps it partial. */
+  complete?: boolean | null;
+  /** One entry per variable, as a read returns them; at most 2000. */
+  answers?: PublicAnswerInput[] | null;
 }
 
 /** One survey. */
@@ -544,7 +576,7 @@ export interface WebhookList {
 export interface WebhookRequest {
   /** An https URL. */
   url: string | null;
-  /** export.completed, response.completed, survey.published, survey.closed. */
+  /** export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed. */
   events: string[] | null;
   /** What it is for. */
   description?: string | null;
@@ -642,9 +674,19 @@ export class ResponsesApi {
     return this.#t.bySequence(options.since ?? 0, (since) => this.list(surveyId, { ...options, since }));
   }
 
+  /** Sends a response from another system. Scope responses:write. Answers in the long format a read returns: variable and value (codes from the codebook). participant names an invited person by id, externalId (with customerId where External IDs repeat) or the token of their link; without it the response is anonymous, as by the survey's open link. The answers are checked as the survey checks a respondent: only questions on the person's way, values that fit, the privacy notice's agreement, and with complete every required answer. complete false keeps the response partial; sending again for the same person fills it in, the variables sent replacing those answers. With an Idempotency-Key header, the same key within 24 hours gives the first result again. Webhooks get response.started, response.updated and response.completed as for answers in the survey. */
+  send(surveyId: string, body: PublicSendResponseRequest, options: { idempotencyKey?: string } = {}): Promise<PublicResponse> {
+    return this.#t.request("POST", `/api/v1/surveys/${encodeURIComponent(surveyId)}/responses`, { body, idempotencyKey: options.idempotencyKey ?? crypto.randomUUID() }) as Promise<PublicResponse>;
+  }
+
   /** The codebook of the survey's latest published version: every variable with its label and values. Scope responses:read. The variables are those of the responses endpoint and of every export. */
   codebook(surveyId: string, options: { language?: string } = {}): Promise<PublicCodebook> {
     return this.#t.request("GET", `/api/v1/surveys/${encodeURIComponent(surveyId)}/codebook`, { query: { language: options.language } }) as Promise<PublicCodebook>;
+  }
+
+  /** Reads one response. Scope responses:read. The same response the list returns: long format, labels in the chosen language, who answered. */
+  get(surveyId: string, responseId: string, options: { language?: string } = {}): Promise<PublicResponse> {
+    return this.#t.request("GET", `/api/v1/surveys/${encodeURIComponent(surveyId)}/responses/${encodeURIComponent(responseId)}`, { query: { language: options.language } }) as Promise<PublicResponse>;
   }
 }
 

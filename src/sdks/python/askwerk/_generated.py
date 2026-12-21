@@ -99,6 +99,15 @@ class PublicAnswer(TypedDict):
     """The value's label in the chosen language."""
 
 
+class PublicAnswerInput(TypedDict):
+    """One variable's answer to send."""
+
+    variable: str | None
+    """As in the codebook, e.g. SAT or SOURCE_2."""
+    value: str | None
+    """The code or number; text for open questions; empty to clear it."""
+
+
 class PublicCodebook(TypedDict):
     """A codebook."""
 
@@ -374,6 +383,19 @@ class PublicRefusedPerson(TypedDict):
     """email-invalid, unsubscribed, name-required, token-invalid or token-taken."""
 
 
+class PublicRespondent(TypedDict):
+    """Who answered: one of id, token or externalId."""
+
+    id: NotRequired[str | None]
+    """The participant's id."""
+    externalId: NotRequired[str | None]
+    """Their id in the other system."""
+    customerId: NotRequired[str | None]
+    """Their External Customer ID, where External IDs repeat across customers."""
+    token: NotRequired[str | None]
+    """The token of their personal link."""
+
+
 class PublicResponse(TypedDict):
     """A response in long format."""
 
@@ -404,6 +426,19 @@ class PublicResponsePage(TypedDict):
     """Oldest change first."""
     nextSince: int
     """Pass as since next time; the same as since when nothing changed."""
+
+
+class PublicSendResponseRequest(TypedDict):
+    """A response sent from another system (AWK-138)."""
+
+    participant: NotRequired["PublicRespondent" | None]
+    """participant"""
+    language: NotRequired[str | None]
+    """The language answered in; the survey's default when not given."""
+    complete: NotRequired[bool | None]
+    """True when the response is finished; false or left out keeps it partial."""
+    answers: NotRequired[list["PublicAnswerInput"] | None]
+    """One entry per variable, as a read returns them; at most 2000."""
 
 
 class PublicSurvey(TypedDict):
@@ -590,7 +625,7 @@ class WebhookRequest(TypedDict):
     url: str | None
     """An https URL."""
     events: list[str] | None
-    """export.completed, response.completed, survey.published, survey.closed."""
+    """export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed."""
     description: NotRequired[str | None]
     """What it is for."""
 
@@ -673,9 +708,17 @@ class ResponsesApi:
         """Every item of list, page after page."""
         return self._t.by_sequence(since or 0, lambda next_: self.list(survey_id, since=next_, limit=limit, language=language))  # type: ignore[no-any-return]
 
+    def send(self, survey_id: str, body: "PublicSendResponseRequest", *, idempotency_key: str | None = None) -> PublicResponse:
+        """Sends a response from another system. Scope responses:write. Answers in the long format a read returns: variable and value (codes from the codebook). participant names an invited person by id, externalId (with customerId where External IDs repeat) or the token of their link; without it the response is anonymous, as by the survey's open link. The answers are checked as the survey checks a respondent: only questions on the person's way, values that fit, the privacy notice's agreement, and with complete every required answer. complete false keeps the response partial; sending again for the same person fills it in, the variables sent replacing those answers. With an Idempotency-Key header, the same key within 24 hours gives the first result again. Webhooks get response.started, response.updated and response.completed as for answers in the survey."""
+        return self._t.request("POST", f"/api/v1/surveys/{survey_id}/responses", body=body, idempotency_key=idempotency_key or str(uuid.uuid4()))  # type: ignore[no-any-return]
+
     def codebook(self, survey_id: str, *, language: str | None = None) -> PublicCodebook:
         """The codebook of the survey's latest published version: every variable with its label and values. Scope responses:read. The variables are those of the responses endpoint and of every export."""
         return self._t.request("GET", f"/api/v1/surveys/{survey_id}/codebook", query={"language": language})  # type: ignore[no-any-return]
+
+    def get(self, survey_id: str, response_id: str, *, language: str | None = None) -> PublicResponse:
+        """Reads one response. Scope responses:read. The same response the list returns: long format, labels in the chosen language, who answered."""
+        return self._t.request("GET", f"/api/v1/surveys/{survey_id}/responses/{response_id}", query={"language": language})  # type: ignore[no-any-return]
 
 
 class ExportsApi:

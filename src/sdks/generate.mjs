@@ -34,6 +34,8 @@ const names = {
   "POST /api/v1/surveys/{surveyId}/close": ["surveys", "close"],
   "GET /api/v1/surveys/{surveyId}": ["surveys", "get"],
   "GET /api/v1/surveys/{surveyId}/responses": ["responses", "list"],
+  "GET /api/v1/surveys/{surveyId}/responses/{responseId}": ["responses", "get"],
+  "POST /api/v1/surveys/{surveyId}/responses": ["responses", "send"],
   "GET /api/v1/surveys/{surveyId}/codebook": ["responses", "codebook"],
   "GET /api/v1/surveys/{surveyId}/files/{fileId}": ["responses", "file"],
   "POST /api/v1/surveys/{surveyId}/exports": ["exports", "start"],

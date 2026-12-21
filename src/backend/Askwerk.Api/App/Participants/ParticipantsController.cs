@@ -159,6 +159,8 @@ public sealed class ParticipantsController(
         context.Invitations.Add(invitation);
         var contacts = await ContactBook.MatchAsync(context, check.Participants, cancellationToken);
 
+        var created = new List<Participant>();
+
         foreach (var person in check.Participants)
         {
             var details = person.Details();
@@ -176,8 +178,13 @@ public sealed class ParticipantsController(
                 contact.Join(request.ContactGroup is { } group ? [group] : [], now);
             }
 
-            context.Participants.Add(Participant.Add(Guid.CreateVersion7(now), survey.TenantId, survey.Id, invitation.Id, details, contact?.Id, now, person.Token));
+            var participant = Participant.Add(Guid.CreateVersion7(now), survey.TenantId, survey.Id, invitation.Id, details, contact?.Id, now, person.Token);
+            context.Participants.Add(participant);
+            created.Add(participant);
         }
+
+        // Systems that copy people learn of each new one (AWK-138): ids only, never the link.
+        await Askwerk.Api.Integrations.WebhookService.RaiseEachAsync(context, survey.TenantId, "participant.created", [.. created.Select(person => (object)new { surveyId = survey.Id, participantId = person.Id, externalId = person.ExternalId })], now, cancellationToken, survey.Id);
 
         if (send && check.Participants.Count > 0)
         {

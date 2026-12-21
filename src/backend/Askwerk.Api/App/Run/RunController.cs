@@ -243,6 +243,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
 
         context.Responses.Add(response);
         await StoreAsync(response, definition, given, cancellationToken);
+        await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, response.TenantId, "response.started", new { surveyId, responseId = response.Id, participantId = response.ParticipantId, version = version.Number }, now, cancellationToken, surveyId);
         await context.SaveChangesAsync(cancellationToken);
         Response.Cookies.Append(CookieName(surveyId), token, ResumeCookie(surveyId, ResumeFor));
 
@@ -489,6 +490,7 @@ public sealed partial class RunController(AskwerkDbContext context, DbSessionCon
         context.ResponseFiles.RemoveRange(dropped);
 
         response.PageSaved(nextPageId, now);
+        await Askwerk.Api.Integrations.WebhookService.RaiseAsync(context, response.TenantId, "response.updated", new { surveyId, responseId = response.Id }, now, cancellationToken, surveyId);
         await context.SaveChangesAsync(cancellationToken);
         DeleteStored(dropped.Select(file => file.StorageKey));
 

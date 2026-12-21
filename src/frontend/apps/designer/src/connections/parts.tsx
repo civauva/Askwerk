@@ -25,6 +25,8 @@ export const permissionKeys: Record<ConnectionPermission, { short: ConnectionsMe
 export const eventOptions: { events: readonly string[]; label: ConnectionsMessageKey; detail: ConnectionsMessageKey | null }[] = [
   { events: ["response.completed"], label: "eventResponse", detail: "eventResponseDetail" },
   { events: ["response.withdrawn"], label: "eventWithdrawn", detail: "eventWithdrawnDetail" },
+  { events: ["response.started", "response.updated"], label: "eventProgress", detail: "eventProgressDetail" },
+  { events: ["participant.created"], label: "eventPerson", detail: "eventPersonDetail" },
   { events: ["survey.published", "survey.closed"], label: "eventSurvey", detail: null },
   { events: ["export.completed"], label: "eventExport", detail: null },
 ];

@@ -13,6 +13,8 @@ Askwerk speaks the Model Context Protocol at `/mcp`, so AI assistants can work w
 | `create_survey` | `surveys:write` | `title`, `definition` (Askwerk JSON, see [surveys.md](surveys.md)) |
 | `publish_survey` | `surveys:write` | `surveyId` |
 | `list_responses` | `responses:read` | `surveyId`, `since`? (`nextSince` of the page before), `limit`?, `language`? |
+| `get_response` | `responses:read` | `surveyId`, `responseId`, `language`? |
+| `submit_response` | `responses:write` | `surveyId`, `answers` (`[{variable, value}]`, see [responses-send.md](responses-send.md)), `participant`?, `language`?, `complete`? |
 
 Each tool answers with the same JSON as its Public API endpoint, as text. A refusal (missing scope, unknown survey) comes back as a result with `isError: true` and the problem's code, with `errors` or `issues` where the endpoint has them. Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications are accepted with 202.
 

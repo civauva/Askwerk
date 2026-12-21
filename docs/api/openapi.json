@@ -1613,6 +1613,125 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "PublicResponseWrites"
+        ],
+        "summary": "Sends a response from another system.",
+        "description": "Scope responses:write. Answers in the long format a read returns: variable and value (codes from the codebook).\r\nparticipant names an invited person by id, externalId (with customerId where External IDs repeat) or the token of\r\ntheir link; without it the response is anonymous, as by the survey\u0027s open link. The answers are checked as the\r\nsurvey checks a respondent: only questions on the person\u0027s way, values that fit, the privacy notice\u0027s agreement,\r\nand with complete every required answer. complete false keeps the response partial; sending again for the same\r\nperson fills it in, the variables sent replacing those answers. With an Idempotency-Key header, the same key\r\nwithin 24 hours gives the first result again. Webhooks get response.started, response.updated and\r\nresponse.completed as for answers in the survey.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancels the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSendResponseRequest"
+              }
+            },
+            "application/*\u002Bjson": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSendResponseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "A new response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The person\u0027s partial response, filled in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks responses:write.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found or participant-not-found.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "409": {
+            "description": "not-published, closed, already-answered or participant-ambiguous.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "422": {
+            "description": "answers-invalid: errors lists each variable with its code.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
       }
     },
     "/api/v1/surveys/{surveyId}/codebook": {
@@ -1688,6 +1807,90 @@
           },
           "409": {
             "description": "not-published.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/surveys/{surveyId}/responses/{responseId}": {
+      "get": {
+        "tags": [
+          "PublicResponseWrites"
+        ],
+        "summary": "Reads one response.",
+        "description": "Scope responses:read. The same response the list returns: long format, labels in the chosen language, who answered.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "responseId",
+            "in": "path",
+            "description": "The response.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "Labels in this survey language; the default language when not given.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized: no valid API key.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "403": {
+            "description": "scope-missing: the key lacks responses:read.",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "survey-not-found or response-not-found.",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -4283,6 +4486,30 @@
         },
         "description": "One variable\u0027s answer."
       },
+      "PublicAnswerInput": {
+        "required": [
+          "variable",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "variable": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "As in the codebook, e.g. SAT or SOURCE_2."
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code or number; text for open questions; empty to clear it."
+          }
+        },
+        "description": "One variable\u0027s answer to send."
+      },
       "PublicCodebook": {
         "required": [
           "version",
@@ -5125,6 +5352,41 @@
         },
         "description": "A person left out."
       },
+      "PublicRespondent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The participant\u0027s id.",
+            "format": "uuid"
+          },
+          "externalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their id in the other system."
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their External Customer ID, where External IDs repeat across customers."
+          },
+          "token": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The token of their personal link."
+          }
+        },
+        "description": "Who answered: one of id, token or externalId."
+      },
       "PublicResponse": {
         "required": [
           "id",
@@ -5222,6 +5484,47 @@
           }
         },
         "description": "A page of responses."
+      },
+      "PublicSendResponseRequest": {
+        "type": "object",
+        "properties": {
+          "participant": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The invited person who answered; left out for an anonymous response.",
+                "$ref": "#/components/schemas/PublicRespondent"
+              }
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The language answered in; the survey\u0027s default when not given."
+          },
+          "complete": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True when the response is finished; false or left out keeps it partial."
+          },
+          "answers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PublicAnswerInput"
+            },
+            "description": "One entry per variable, as a read returns them; at most 2000."
+          }
+        },
+        "description": "A response sent from another system (AWK-138)."
       },
       "PublicSurvey": {
         "required": [
@@ -5820,7 +6123,7 @@
             "items": {
               "type": "string"
             },
-            "description": "export.completed, response.completed, survey.published, survey.closed."
+            "description": "export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed."
           },
           "description": {
             "type": [
@@ -5933,6 +6236,9 @@
     },
     {
       "name": "PublicResponses"
+    },
+    {
+      "name": "PublicResponseWrites"
     },
     {
       "name": "PublicContacts"

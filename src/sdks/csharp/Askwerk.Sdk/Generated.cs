@@ -140,6 +140,18 @@ public sealed class PublicAnswer
     public string? Label { get; init; }
 }
 
+/// <summary>One variable's answer to send.</summary>
+public sealed class PublicAnswerInput
+{
+    /// <summary>As in the codebook, e.g. SAT or SOURCE_2.</summary>
+    [JsonPropertyName("variable")]
+    public string? Variable { get; init; }
+
+    /// <summary>The code or number; text for open questions; empty to clear it.</summary>
+    [JsonPropertyName("value")]
+    public string? Value { get; init; }
+}
+
 /// <summary>A codebook.</summary>
 public sealed class PublicCodebook
 {
@@ -584,6 +596,26 @@ public sealed class PublicRefusedPerson
     public string Code { get; init; } = "";
 }
 
+/// <summary>Who answered: one of id, token or externalId.</summary>
+public sealed class PublicRespondent
+{
+    /// <summary>The participant's id.</summary>
+    [JsonPropertyName("id")]
+    public Guid? Id { get; init; }
+
+    /// <summary>Their id in the other system.</summary>
+    [JsonPropertyName("externalId")]
+    public string? ExternalId { get; init; }
+
+    /// <summary>Their External Customer ID, where External IDs repeat across customers.</summary>
+    [JsonPropertyName("customerId")]
+    public string? CustomerId { get; init; }
+
+    /// <summary>The token of their personal link.</summary>
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+}
+
 /// <summary>A response in long format.</summary>
 public sealed class PublicResponse
 {
@@ -634,6 +666,26 @@ public sealed class PublicResponsePage
     /// <summary>Pass as since next time; the same as since when nothing changed.</summary>
     [JsonPropertyName("nextSince")]
     public long NextSince { get; init; }
+}
+
+/// <summary>A response sent from another system (AWK-138).</summary>
+public sealed class PublicSendResponseRequest
+{
+    /// <summary>participant</summary>
+    [JsonPropertyName("participant")]
+    public PublicRespondent? Participant { get; init; }
+
+    /// <summary>The language answered in; the survey's default when not given.</summary>
+    [JsonPropertyName("language")]
+    public string? Language { get; init; }
+
+    /// <summary>True when the response is finished; false or left out keeps it partial.</summary>
+    [JsonPropertyName("complete")]
+    public bool? Complete { get; init; }
+
+    /// <summary>One entry per variable, as a read returns them; at most 2000.</summary>
+    [JsonPropertyName("answers")]
+    public IReadOnlyList<PublicAnswerInput>? Answers { get; init; }
 }
 
 /// <summary>One survey.</summary>
@@ -927,7 +979,7 @@ public sealed class WebhookRequest
     [JsonPropertyName("url")]
     public string? Url { get; init; }
 
-    /// <summary>export.completed, response.completed, survey.published, survey.closed.</summary>
+    /// <summary>export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed.</summary>
     [JsonPropertyName("events")]
     public IReadOnlyList<string>? Events { get; init; }
 
@@ -1046,10 +1098,20 @@ public sealed partial class ResponsesApi
     public IAsyncEnumerable<PublicResponse> ListAllAsync(Guid surveyId, long? since = null, int? limit = null, string? language = null, CancellationToken cancellationToken = default) =>
         Transport.BySequenceAsync(since ?? 0, next => ListAsync(surveyId, next, limit, language, cancellationToken: cancellationToken), page => page.Items, page => page.NextSince, cancellationToken);
 
+    /// <summary>Sends a response from another system.</summary>
+    /// <remarks>Scope responses:write. Answers in the long format a read returns: variable and value (codes from the codebook). participant names an invited person by id, externalId (with customerId where External IDs repeat) or the token of their link; without it the response is anonymous, as by the survey's open link. The answers are checked as the survey checks a respondent: only questions on the person's way, values that fit, the privacy notice's agreement, and with complete every required answer. complete false keeps the response partial; sending again for the same person fills it in, the variables sent replacing those answers. With an Idempotency-Key header, the same key within 24 hours gives the first result again. Webhooks get response.started, response.updated and response.completed as for answers in the survey.</remarks>
+    public Task<PublicResponse> SendAsync(Guid surveyId, PublicSendResponseRequest body, string? idempotencyKey = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync<PublicResponse>(HttpMethod.Post, $"/api/v1/surveys/{surveyId}/responses", [], body, idempotencyKey ?? Guid.NewGuid().ToString(), null, cancellationToken);
+
     /// <summary>The codebook of the survey's latest published version: every variable with its label and values.</summary>
     /// <remarks>Scope responses:read. The variables are those of the responses endpoint and of every export.</remarks>
     public Task<PublicCodebook> CodebookAsync(Guid surveyId, string? language = null, CancellationToken cancellationToken = default) =>
         _t.SendAsync<PublicCodebook>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/codebook", [("language", language)], null, null, null, cancellationToken);
+
+    /// <summary>Reads one response.</summary>
+    /// <remarks>Scope responses:read. The same response the list returns: long format, labels in the chosen language, who answered.</remarks>
+    public Task<PublicResponse> GetAsync(Guid surveyId, Guid responseId, string? language = null, CancellationToken cancellationToken = default) =>
+        _t.SendAsync<PublicResponse>(HttpMethod.Get, $"/api/v1/surveys/{surveyId}/responses/{responseId}", [("language", language)], null, null, null, cancellationToken);
 }
 
 /// <summary>Exports in the Public API.</summary>

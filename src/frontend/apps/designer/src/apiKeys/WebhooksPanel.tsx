@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, webhookEvents, type WebhookDeliveryItem, type WebhookItem, type WebhooksClient } from "@askwerk/app-client";
+import { ApiError, defaultWebhookEvents, webhookEvents, type WebhookDeliveryItem, type WebhookItem, type WebhooksClient } from "@askwerk/app-client";
 import { DataGrid, dataGridTexts, type DataGridColumn } from "@askwerk/ui";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { KeyRowTools, type MakeConnection } from "./MakeConnection";
@@ -201,7 +201,7 @@ function AddWebhook({
   const { fail } = useFailure();
   const id = useId();
   const [url, setUrl] = useState("");
-  const [events, setEvents] = useState<string[]>([...webhookEvents]);
+  const [events, setEvents] = useState<string[]>([...defaultWebhookEvents]);
   const [description, setDescription] = useState("");
   const [error, setError] = useState<"urlInvalid" | null>(null);
   const [busy, setBusy] = useState(false);

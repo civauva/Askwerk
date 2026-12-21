@@ -24,6 +24,12 @@ The type URIs are names; they need not open in a browser.
 | `scope-missing` | 403 | The key lacks the scope the endpoint names. |
 | `rate-limited` | 429 | Too many calls; wait as long as `Retry-After` says. |
 | `survey-not-found` | 404 | No such survey in the key's organisation. |
+| `response-not-found` | 404 | No such response in the survey. |
+| `participant-not-found` | 404 | The person sent with a response is not invited to the survey. |
+| `participant-ambiguous` | 409 | Several people have this External ID; send `customerId` or `id`. |
+| `closed` | 409 | The survey takes no more answers. |
+| `already-answered` | 409 | The person already has a complete response. |
+| `answers-invalid` | 422 | Sent answers do not fit the survey; `errors` names each variable with its code ([responses-send.md](responses-send.md)). |
 | `unknown-format` | 400 | Not one of `excel`, `csv`, `spss`, `stata`, `json`. |
 | `not-published` | 409 | The survey has no published version to export, or is not taking responses and cannot close. |
 | `invalid-definition` | 400 | A survey in Askwerk JSON is not valid; `errors` names each place (`title`, `definition.pages[0].questions[2].text`) with its codes (see [surveys.md](surveys.md)). |

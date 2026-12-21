@@ -1323,6 +1323,8 @@ public sealed class AskwerkDbContext(DbContextOptions<AskwerkDbContext> options)
             response.ToTable("response");
             response.Property(row => row.RespondentExternalId).HasColumnName("respondent_external_id").HasMaxLength(200);
             response.Property(row => row.RespondentEmail).HasColumnName("respondent_email").HasMaxLength(320);
+            response.Property(row => row.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(300);
+            response.HasIndex(row => new { row.SurveyId, row.IdempotencyKey }).HasFilter("idempotency_key IS NOT NULL");
             response.HasKey(row => row.Id);
             response.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
             response.Property(row => row.TenantId).HasColumnName("tenant_id");

@@ -52,6 +52,9 @@ public static class PublicApi
     /// <summary>Policy: the key carries responses:read.</summary>
     public const string ResponsesRead = "scope:responses:read";
 
+    /// <summary>Policy: the key may send responses (AWK-138).</summary>
+    public const string ResponsesWrite = "scope:responses:write";
+
     /// <summary>Policy: any key or OAuth token, whatever its scopes; the MCP server checks each tool's scope (AWK-32).</summary>
     public const string Integration = "integration";
 
@@ -111,6 +114,7 @@ public static class PublicApi
             .AddPolicy(SurveysRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "surveys:read"))
             .AddPolicy(SurveysWrite, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "surveys:write"))
             .AddPolicy(ResponsesRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "responses:read"))
+            .AddPolicy(ResponsesWrite, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "responses:write"))
             .AddPolicy(Integration, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration))
             .AddPolicy(ParticipantsRead, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "participants:read"))
             .AddPolicy(ParticipantsWrite, policy => policy.AddAuthenticationSchemes(Scheme).RequireAssertion(IsIntegration).RequireClaim(ScopeClaim, "participants:write"))
@@ -206,7 +210,7 @@ public static class PublicProblems
         ["export-expired"] = ("The export's file was deleted.", "Files are kept 7 days. Start a new export.", "Die Datei des Exports wurde gelöscht.", "Dateien bleiben 7 Tage. Starten Sie einen neuen Export."),
         ["export-failed"] = ("The export could not be prepared.", "Nothing was lost. Start a new export; the trace id helps your administrator.", "Der Export konnte nicht vorbereitet werden.", "Nichts ist verloren. Starten Sie einen neuen Export; die Trace-Id hilft Ihrer Administration."),
         ["url-invalid"] = ("The webhook URL is not allowed.", "Use an https URL without a user name or password.", "Die Webhook-URL ist nicht erlaubt.", "Verwenden Sie eine https-URL ohne Benutzername oder Passwort."),
-        ["events-invalid"] = ("Unknown or no events.", "Choose from export.completed, response.completed, response.withdrawn, survey.published and survey.closed.", "Unbekannte oder keine Ereignisse.", "Wählen Sie aus export.completed, response.completed, response.withdrawn, survey.published und survey.closed."),
+        ["events-invalid"] = ("Unknown or no events.", "Choose from export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published and survey.closed.", "Unbekannte oder keine Ereignisse.", "Wählen Sie aus export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published und survey.closed."),
         ["webhooks-too-many"] = ("Twenty webhooks already exist.", "Delete one before adding another.", "Es gibt schon zwanzig Webhooks.", "Löschen Sie einen, bevor Sie einen weiteren anlegen."),
         ["webhook-not-found"] = ("The webhook does not exist.", "Check the id; the key sees only its organisation's webhooks.", "Den Webhook gibt es nicht.", "Prüfen Sie die Id; der Schlüssel sieht nur die Webhooks seiner Organisation."),
         ["provisioning-off"] = ("Provisioning is switched off.", "An owner switches it on in Organisation → Sign-in.", "Die Bereitstellung ist ausgeschaltet.", "Eine Inhaberin oder ein Inhaber schaltet sie unter Organisation → Anmeldung ein."),
@@ -217,6 +221,12 @@ public static class PublicProblems
         ["contact-not-found"] = ("The contact does not exist.", "Check the id; the key sees only its organisation's contacts.", "Den Kontakt gibt es nicht.", "Prüfen Sie die Id; der Schlüssel sieht nur die Kontakte seiner Organisation."),
         ["contact-invalid"] = ("The contact is not valid.", "Send a valid email and, if any, a two-letter language; errors names each field.", "Der Kontakt ist ungültig.", "Senden Sie eine gültige E-Mail und, falls gewünscht, eine Sprache aus zwei Buchstaben; errors nennt jedes Feld."),
         ["contact-email-taken"] = ("Another contact has this email.", "The External ID found one contact and the email another. Change or remove one of them first.", "Ein anderer Kontakt hat diese E-Mail.", "Die External ID fand einen Kontakt und die E-Mail einen anderen. Ändern oder entfernen Sie zuerst einen davon."),
+        ["response-not-found"] = ("The response does not exist.", "Check the id; the key sees only its organisation's responses.", "Die Antwort gibt es nicht.", "Prüfen Sie die Id; der Schlüssel sieht nur die Antworten seiner Organisation."),
+        ["participant-not-found"] = ("The person is not invited to this survey.", "Check the id, externalId or token; add the person with POST …/participants first.", "Die Person ist zu dieser Umfrage nicht eingeladen.", "Prüfen Sie id, externalId oder token; fügen Sie die Person zuerst mit POST …/participants hinzu."),
+        ["participant-ambiguous"] = ("Several people have this External ID.", "Send customerId as well, or the participant's id.", "Mehrere Personen haben diese External ID.", "Senden Sie zusätzlich customerId oder die Id der Person."),
+        ["closed"] = ("The survey takes no more answers.", "It was closed or its closing date passed; reopen it in Askwerk to send responses.", "Die Umfrage nimmt keine Antworten mehr an.", "Sie wurde beendet oder ihr Enddatum ist vorbei; öffnen Sie sie in Askwerk wieder, um Antworten zu senden."),
+        ["already-answered"] = ("This person has already answered.", "A person has one response; read it with GET …/responses/{id}.", "Diese Person hat schon geantwortet.", "Eine Person hat eine Antwort; lesen Sie sie mit GET …/responses/{id}."),
+        ["answers-invalid"] = ("Some answers do not fit the survey.", "errors lists each variable with its code, e.g. value-invalid, not-shown or required; the codebook names variables and codes.", "Einige Antworten passen nicht zur Umfrage.", "errors nennt jede Variable mit ihrem Code, z. B. value-invalid, not-shown oder required; das Codebuch nennt Variablen und Codes."),
         ["too-many-rows-for-excel"] = ("Too many rows for one Excel sheet.", "Export as csv instead.", "Zu viele Zeilen für ein Excel-Blatt.", "Exportieren Sie stattdessen als csv."),
     };
 

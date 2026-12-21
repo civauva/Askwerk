@@ -86,6 +86,21 @@ public sealed class SurveyResponse
     /// <param name="participantId">The participant.</param>
     public void StartedBy(Guid participantId) => ParticipantId = participantId;
 
+    /// <summary>
+    /// Gets the caller and Idempotency-Key a response was sent with through the Public API (AWK-138), as
+    /// "&lt;key or client id&gt;:&lt;Idempotency-Key&gt;"; the same pair within 24 hours gives this response again.
+    /// </summary>
+    public string? IdempotencyKey { get; private set; }
+
+    /// <summary>Notes the caller and Idempotency-Key of a response sent through the Public API (AWK-138).</summary>
+    /// <param name="caller">The key's or client's id.</param>
+    /// <param name="key">The Idempotency-Key header, at most 200 characters.</param>
+    public void SentWith(string caller, string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        IdempotencyKey = $"{caller}:{key}";
+    }
+
     /// <summary>Gets the host system's id of the person, when a host product named them (AWK-13, W21).</summary>
     public string? RespondentExternalId { get; private set; }
 

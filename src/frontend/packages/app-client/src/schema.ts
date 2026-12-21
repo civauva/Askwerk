@@ -22162,7 +22162,7 @@ export interface components {
         WebhookRequest: {
             /** @description An https URL. */
             url: null | string;
-            /** @description export.completed, response.completed, survey.published, survey.closed. */
+            /** @description export.completed, response.started, response.updated, response.completed, response.withdrawn, participant.created, survey.published, survey.closed. */
             events: null | string[];
             /** @description What it is for. */
             description?: null | string;

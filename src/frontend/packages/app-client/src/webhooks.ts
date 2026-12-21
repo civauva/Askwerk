@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createRequest, type AppClientOptions } from "./client";
 
-/** The events a webhook can get (AWK-32, C32 A). */
-export const webhookEvents = ["response.completed", "response.withdrawn", "export.completed", "survey.published", "survey.closed"] as const;
+/** The events a webhook can get (AWK-32, C32 A; AWK-138 adds a response's start and changes and new people). */
+export const webhookEvents = ["response.completed", "response.withdrawn", "export.completed", "survey.published", "survey.closed", "response.started", "response.updated", "participant.created"] as const;
+
+/** The events a new webhook starts with: not the frequent ones (a response's start and every saved page, each new person). */
+export const defaultWebhookEvents: readonly WebhookEvent[] = ["response.completed", "response.withdrawn", "export.completed", "survey.published", "survey.closed"];
 
 export type WebhookEvent = (typeof webhookEvents)[number];
 

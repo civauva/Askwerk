@@ -125,6 +125,7 @@ public static class AuditTexts
         ("partnership.ended", "Ended a partnership", "Hat eine Partnerschaft beendet"),
         ("response-file.downloaded", "Downloaded an answer file", "Hat eine Antwortdatei heruntergeladen"),
         ("response-files.downloaded", "Downloaded answer files", "Hat Antwortdateien heruntergeladen"),
+        ("response.submitted", "Sent a response by the API", "Hat eine Antwort über die API gesendet"),
         ("response.withdrawn", "Withdrew a response", "Hat eine Antwort zurückgezogen"),
         ("results.exported", "Downloaded results", "Hat Ergebnisse heruntergeladen"),
         ("run.response-withdrawn", "A response was withdrawn", "Eine Antwort wurde zurückgezogen"),
