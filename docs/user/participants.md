@@ -57,6 +57,18 @@ Choose **More → Remove everyone…**. Askwerk counts first: how many have not 
 
 This cannot be undone. Links already sent no longer open the survey.
 
+## See what a person answered
+<!-- go: survey.participants -->
+
+Open a person who answered: **Answers** comes first. It says whether they finished, how many questions they answered,
+how long it took and which version they answered, with their first three answers. **See all answers →** opens their
+response in Results, where only their response shows (*Person: …* ✕ or **Show all** brings everyone back); the address
+can be shared with a colleague. **Open in Participants** in the response goes back to the person.
+
+Their email, name, address and fields fold away once they answered; click the row to open them. Someone who started
+shows **See answers so far →**. In an anonymous survey answers cannot be traced to a person, so the panel says so and
+shows none; Results show all answers together.
+
 ## Test a person's link
 <!-- go: survey.participants -->
 

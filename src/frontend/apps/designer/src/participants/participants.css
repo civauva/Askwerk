@@ -1550,3 +1550,102 @@
   background: var(--aw-error);
   color: var(--aw-paper);
 }
+
+/* A person's answers in short (AWK-136, W75): their details fold away once they answered. */
+.person-panel__fold {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--aw-line);
+  background: none;
+  color: var(--aw-muted);
+  font: 400 13px/1.4 var(--aw-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.person-panel__fold:hover {
+  color: var(--aw-ink);
+}
+
+.person-panel__answers {
+  display: grid;
+  gap: 8px;
+}
+
+.person-panel__answers-box {
+  padding: 12px 14px;
+  border: 1px solid var(--aw-line);
+  border-radius: 6px;
+  background: var(--aw-paper);
+}
+
+.person-panel__answers-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  color: var(--aw-muted);
+  font-size: 13px;
+}
+
+.person-panel__answers-meta b {
+  color: var(--aw-ink);
+  font-weight: 600;
+}
+
+.person-panel__answers-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person-panel__answers-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--aw-line);
+  font-size: 13.5px;
+}
+
+.person-panel__answers-list li:first-child {
+  border-top: 0;
+}
+
+.person-panel__answers-list li span {
+  color: var(--aw-muted);
+}
+
+.person-panel__answers-list li b {
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.person-panel__answers-more {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--aw-muted);
+  font-size: 12.5px;
+}
+
+.person-panel__anonymous {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  color: var(--aw-muted);
+  font-size: 13.5px;
+}
+
+.person-panel__anonymous svg {
+  flex: none;
+  margin-top: 2px;
+}

@@ -34,4 +34,5 @@ Alle, die mit eigenem Link eingeladen wurden, und wie weit jede Person gekommen 
 - [Wie füge ich Personen hinzu?](../participants.de.md#personen-hinzufügen)
 - [Wie sende ich Erinnerungen?](../participants.de.md#erinnerungen-senden)
 - [Warum sehe ich nicht alle, die geantwortet haben?](../participants.de.md#warum-sehe-ich-nicht-alle-die-geantwortet-haben)
+- [Wie sehe ich, was eine Person geantwortet hat?](../participants.de.md#sehen-was-eine-person-geantwortet-hat)
 - [Was, wenn E-Mail nicht eingerichtet ist?](../participants.de.md#e-mail-ist-nicht-eingerichtet)

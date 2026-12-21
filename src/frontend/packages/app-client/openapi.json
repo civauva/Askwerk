@@ -8027,6 +8027,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "participant",
+            "in": "query",
+            "description": "Only this person\u0027s responses (AWK-136, W75): See answers in Participants.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -29812,6 +29821,19 @@
             "type": "boolean",
             "description": "Their link uses a token that came with them (W59).",
             "default": false
+          },
+          "responseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their response (AWK-136): the finished one, else the latest started; null before they start and in an anonymous survey.",
+            "format": "uuid"
+          },
+          "anonymous": {
+            "type": "boolean",
+            "description": "The survey is anonymous: answers cannot be traced to the person.",
+            "default": false
           }
         },
         "description": "One person (W35)."
@@ -32237,6 +32259,17 @@
               "$ref": "#/components/schemas/AnsweredQuestion"
             },
             "description": "Every question of the version, in order; a matrix gives one line per answered row."
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Who answered by their personal link (AWK-136); null for the open link and anonymous surveys.",
+                "$ref": "#/components/schemas/ResponsePerson"
+              }
+            ]
           }
         },
         "description": "One response with all its answers."
@@ -32282,6 +32315,33 @@
           }
         },
         "description": "One page of responses."
+      },
+      "ResponsePerson": {
+        "required": [
+          "participantId",
+          "name",
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "description": "Their entry in the survey\u0027s participants.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Their name."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email address."
+          }
+        },
+        "description": "The person a response belongs to (AWK-136)."
       },
       "ResponseRow": {
         "required": [

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { copyText } from "@askwerk/ui";
-import type { ContactsClient, ParticipantsClient, SurveysClient, SurveySummary } from "@askwerk/app-client";
+import type { ContactsClient, ParticipantsClient, ResponseDetail, SurveysClient, SurveySummary } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -215,10 +215,15 @@ type ParticipantsPageProps = WorkspaceNavigation & {
   saveFile?: (name: string, file: Blob) => void;
   preview?: (language: string) => Promise<{ subject: string; text: string }>;
   timeZone?: string;
+  /** A person whose panel opens at once (AWK-136). */
+  initialPerson?: string | undefined;
+  /** A person's response, for the answers in short, and See all answers in Results (AWK-136, W75). */
+  loadResponse?: ((responseId: string) => Promise<ResponseDetail>) | undefined;
+  onSeeAnswers?: ((participantId: string, responseId: string) => void) | undefined;
 };
 
 /** The Participants tab (W17 E): who was invited and what happened. */
-export function ParticipantsPage({ participants, contacts, saveFile, preview, timeZone, ...navigation }: ParticipantsPageProps) {
+export function ParticipantsPage({ participants, contacts, saveFile, preview, timeZone, initialPerson, loadResponse, onSeeAnswers, ...navigation }: ParticipantsPageProps) {
   return (
     <SurveyFrame {...navigation} active="participants" className="participants-frame">
       {({ summary, reload }) => (
@@ -235,6 +240,9 @@ export function ParticipantsPage({ participants, contacts, saveFile, preview, ti
             {...(saveFile === undefined ? {} : { saveFile })}
             {...(preview === undefined ? {} : { preview })}
             {...(timeZone === undefined ? {} : { timeZone })}
+            initialPerson={initialPerson}
+            loadResponse={loadResponse}
+            onSeeAnswers={onSeeAnswers}
           />
         </main>
       )}

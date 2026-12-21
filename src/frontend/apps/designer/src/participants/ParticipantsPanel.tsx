@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "./participants.css";
-import { type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus } from "@askwerk/app-client";
+import { type AutoReminders, type ContactsClient, type ParticipantItem, type ParticipantList, type ParticipantsClient, type ParticipantSelection, type ParticipantStatus, type ResponseDetail } from "@askwerk/app-client";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, DataGrid, dataGridTexts, Dialog, DialogActions, Menu, MenuItem, MenuLink, MenuSeparator, type DataGridColumn, copyText } from "@askwerk/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -34,6 +34,11 @@ type ParticipantsPanelProps = {
   draft?: boolean;
   /** Opens the survey's Status. */
   onOpenStatus?: () => void;
+  /** A person whose panel opens at once (AWK-136): from Results' Open in Participants. */
+  initialPerson?: string | undefined;
+  /** Their response in Results (AWK-136, W75). */
+  loadResponse?: ((responseId: string) => Promise<ResponseDetail>) | undefined;
+  onSeeAnswers?: ((participantId: string, responseId: string) => void) | undefined;
 };
 
 /** A page of 50, with ‹ › (W35). */
@@ -62,7 +67,7 @@ function who(item: ParticipantItem): string {
   return item.email || item.name || item.externalId || "";
 }
 
-export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = copyText, timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false, draft = false, onOpenStatus }: ParticipantsPanelProps) {
+export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview, writeClipboard = copyText, timeZone, contacts, saveFile = download, now = () => new Date(), readOnly = false, draft = false, onOpenStatus, initialPerson, loadResponse, onSeeAnswers }: ParticipantsPanelProps) {
   const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
@@ -100,6 +105,23 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
     const timer = setTimeout(() => void reload(), 200);
     return () => clearTimeout(timer);
   }, [reload]);
+
+  // Open in Participants (AWK-136): the person's row, found by their email, opens their panel.
+  useEffect(() => {
+    let current = true;
+    initialPerson !== undefined &&
+      client
+        .detail(surveyId, initialPerson)
+        .then((detail) => client.list(surveyId, { search: detail.email || detail.externalId || "", limit: size }))
+        .then((found) => {
+          const item = found.items.find((each) => each.id === initialPerson);
+          current && item !== undefined && setOpened(item);
+        }, () => undefined);
+
+    return () => {
+      current = false;
+    };
+  }, [client, surveyId, initialPerson]);
 
   useEffect(() => {
     if (refocusFilter && filtering === null) {
@@ -596,6 +618,8 @@ export function ParticipantsPanel({ client, surveyId, locale, onLoaded, preview,
           statusText={opened.status === "started" && opened.page != null && opened.pages != null ? t("startedPage", { page: opened.page, pages: opened.pages }) : t(opened.status)}
           writeClipboard={writeClipboard}
           readOnly={readOnly}
+          {...(loadResponse === undefined ? {} : { loadResponse })}
+          {...(onSeeAnswers === undefined ? {} : { onSeeAnswers: (responseId: string) => onSeeAnswers(opened.id, responseId) })}
           onChanged={() => void reload()}
           onClose={(changed) => {
             setOpened(null);

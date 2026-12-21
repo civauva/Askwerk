@@ -98,7 +98,7 @@ describe("Results: the privacy notice (AWK-101)", () => {
     const answered = (id: string, agreed: boolean): ResponseRow => ({ id, status: "complete", version: 1, language: "en", startedAt: "2026-11-25T14:31:00Z", completedAt: "2026-11-25T14:33:00Z", durationSeconds: 120, answers: { PRIVACY: agreed ? "Agreed" : "Not agreed" }, agreed });
     client.responses = () => Promise.resolve({ total: 2, columns, items: [answered("r412", true), answered("r411", false)], next: null });
     client.response = (_surveyId: string, responseId: string) =>
-      Promise.resolve({ ...answered(responseId, true), answers: [{ id: "n", variable: "PRIVACY", text: "Information on data protection", value: "Agreed", agreed: true }] });
+      Promise.resolve({ ...answered(responseId, true), person: null, answers: [{ id: "n", variable: "PRIVACY", text: "Information on data protection", value: "Agreed", agreed: true }] });
     await shown(client);
 
     fireEvent.click(screen.getByRole("tab", { name: "Responses" }));
@@ -727,3 +727,45 @@ describe("Results: file uploads (AWK-102)", () => {
   });
 });
 
+
+describe("One person's response (AWK-136, W75 C)", () => {
+  it("opens on Responses, narrowed to the person with their response open, and leads back to Participants", async () => {
+    const client = new FakeResultsClient();
+    client.people = { r2: { participantId: "p7", name: "Stefan Huber", email: "stefan.huber@acme.example" } };
+    const onOpenPerson = vi.fn();
+    const onPerson = vi.fn();
+    render(
+      <ResultsPage client={client} surveys={new FakeWorkspaceSurveys()} surveyId="s1" surveyLink="https://surveys.acme.at/s/s1" locale="en" onTab={vi.fn()} onBack={vi.fn()} searchDelayMs={0} pollMs={0} timeZone="UTC" person={{ participantId: "p7", responseId: "r2" }} onOpenPerson={onOpenPerson} onPerson={onPerson} />,
+    );
+    const panel = await screen.findByRole("complementary", { name: "Response" });
+
+    expect(await within(panel).findByRole("heading", { name: "Stefan Huber" })).toBeTruthy();
+    expect(within(panel).getByText(/stefan.huber@acme.example/)).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Responses" }).getAttribute("aria-selected")).toBe("true");
+    expect(client.calls.filter(([name]) => name === "responses").at(-1)?.[2]).toMatchObject({ participant: "p7" });
+    expect(screen.getByText("Person: Stefan Huber")).toBeTruthy();
+    expect(screen.getByText(/Only Stefan Huber's response/)).toBeTruthy();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Open in Participants" }));
+    expect(onOpenPerson).toHaveBeenCalledWith("p7");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all 3" }));
+    await waitFor(() => expect(client.calls.filter(([name]) => name === "responses").at(-1)?.[2]).not.toHaveProperty("participant"));
+    expect(screen.queryByText("Person: Stefan Huber")).toBeNull();
+    expect(onPerson).toHaveBeenLastCalledWith(null);
+    await expectNoAxeViolations(document.body);
+  });
+
+  it("says it in German", async () => {
+    const client = new FakeResultsClient();
+    client.people = { r2: { participantId: "p7", name: "Stefan Huber", email: "stefan.huber@acme.example" } };
+    render(<ResultsPage client={client} surveys={new FakeWorkspaceSurveys()} surveyId="s1" surveyLink="https://surveys.acme.at/s/s1" locale="de" onTab={vi.fn()} onBack={vi.fn()} searchDelayMs={0} pollMs={0} timeZone="UTC" person={{ participantId: "p7", responseId: "r2" }} onOpenPerson={vi.fn()} />);
+    const panel = await screen.findByRole("complementary", { name: "Antwort" });
+
+    expect(await within(panel).findByRole("button", { name: "In Teilnehmenden öffnen" })).toBeTruthy();
+    expect(screen.getByText("Person: Stefan Huber")).toBeTruthy();
+    expect(screen.getByText(/Nur die Antwort von Stefan Huber/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Person-Filter entfernen" }));
+    await waitFor(() => expect(screen.queryByText("Person: Stefan Huber")).toBeNull());
+  });
+});

@@ -68,12 +68,31 @@ describe("Slider (demo glitches, AWK-23)", () => {
   });
 });
 
-describe("Faces (demo glitches, AWK-23)", () => {
-  it("shows five colour emoji faces, none of them a plain-text symbol", () => {
-    const { container } = field({ id: "clean", variable: "CLEAN", type: "rating", display: "faces", text: both("Sauber?", "Clean?"), required: false, scale: { min: 1, max: 5 } });
-    const faces = [...container.querySelectorAll(".run-scale__step .run-face")].map((face) => face.textContent ?? "");
+describe("Faces (W74, AWK-135)", () => {
+  const clean: Question = { id: "clean", variable: "CLEAN", type: "rating", display: "faces", text: both("Sauber?", "Clean?"), required: false, scale: { min: 1, max: 5 } };
+
+  it("draws five faces itself, from unhappy to happy, each in its mood, with no emoji", () => {
+    const { container } = field(clean);
+    const faces = [...container.querySelectorAll(".run-scale__step svg.run-face")];
 
     expect(faces).toHaveLength(5);
-    expect(faces.every((face) => /^[\u{1F600}-\u{1F64F}]$/u.test(face))).toBe(true);
+    expect(faces.map((face) => face.getAttribute("data-mood"))).toEqual(["1", "2", "3", "4", "5"]);
+    expect(container.textContent).not.toMatch(/[\u{1F600}-\u{1F64F}]/u);
+  });
+
+  it("shows the chosen face's word under it, and keeps the number for screen readers", () => {
+    const { container } = field(clean, { number: 4 });
+    const chosen = container.querySelector(".run-scale__step--on")!;
+
+    expect(chosen.querySelector(".run-face__word")?.textContent).toBe("Good");
+    expect(container.querySelectorAll(".run-face__word")).toHaveLength(1);
+    expect(chosen.querySelector("input")?.checked).toBe(true);
+  });
+
+  it("gives three faces the moods of the ends and the middle", () => {
+    const { container } = field({ ...clean, scale: { min: 1, max: 3 } }, { number: 1 });
+
+    expect([...container.querySelectorAll("svg.run-face")].map((face) => face.getAttribute("data-mood"))).toEqual(["1", "3", "5"]);
+    expect(container.querySelector(".run-face__word")?.textContent).toBe("Bad");
   });
 });

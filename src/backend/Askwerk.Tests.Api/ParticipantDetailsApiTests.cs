@@ -164,4 +164,48 @@ public sealed class ParticipantDetailsApiTests(PostgresServer server)
         Assert.Equal((false, "Acme GmbH"), (customerSettings.GetProperty("contactsOn").GetBoolean(), customerSettings.GetProperty("contactsSetBy").GetString()));
         Assert.Equal("set-by-partner", (await JsonAsync(customerRefused)).GetProperty("code").GetString());
     }
+
+    [Fact]
+    public async Task APersonsDetail_PointsToTheirResponse_WhichNamesThem_AndTheResponsesNarrowToThem()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        var (owner, id) = await PublishedAsync(factory);
+        using var _ = owner;
+        var people = new[] { new { email = "ben@acme.at", firstName = "Ben", lastName = "Huber", token = "AX-2026-BEN" }, new { email = "eva@acme.at", firstName = "Eva", lastName = "Wolf", token = "AX-2026-EVA" } };
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{id}/invitations"), new { participants = people, send = false }, Cancel)).EnsureSuccessStatusCode();
+        foreach (var token in new[] { "AX-2026-BEN", "AX-2026-EVA" })
+        {
+            using var browser = await factory.CreateReadyClientAsync();
+            (await browser.PostAsJsonAsync(Url($"/api/app/run/{id}/response"), new { language = "en", token }, Cancel)).EnsureSuccessStatusCode();
+            (await browser.PutAsJsonAsync(Url($"/api/app/run/{id}/response/pages/p1"), new { answers = new { q1 = new { number = 4 } } }, Cancel)).EnsureSuccessStatusCode();
+        }
+
+        var list = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/participants"), Cancel);
+        var benId = list.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("email").GetString() == "ben@acme.at").GetProperty("id").GetString();
+        var ben = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/participants/{benId}"), Cancel);
+        var responseId = ben.GetProperty("responseId").GetString();
+        var response = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses/{responseId}"), Cancel);
+        var only = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{id}/responses?participant={benId}"), Cancel);
+
+        Assert.False(ben.GetProperty("anonymous").GetBoolean());
+        Assert.Equal(("partial", benId, "Ben Huber", "ben@acme.at"), (response.GetProperty("status").GetString(), response.GetProperty("person").GetProperty("participantId").GetString(), response.GetProperty("person").GetProperty("name").GetString(), response.GetProperty("person").GetProperty("email").GetString()));
+        Assert.Equal([responseId], only.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetString()).ToArray());
+        Assert.Equal(1, only.GetProperty("total").GetInt32());
+
+        // Anonymous: the detail says so and points to no response, though Eva answered.
+        var anonymous = await SurveysApiTests.CreateSurveyAsync(owner);
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{anonymous}/draft"), new { definition = RunnerApiTests.Definition() }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsync(Url($"/api/app/surveys/{anonymous}/publish"), null, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PutAsJsonAsync(Url($"/api/app/surveys/{anonymous}/anonymous"), new { on = true }, Cancel)).EnsureSuccessStatusCode();
+        (await owner.PostAsJsonAsync(Url($"/api/app/surveys/{anonymous}/invitations"), new { participants = people.Skip(1), send = false }, Cancel)).EnsureSuccessStatusCode();
+        using (var browser = await factory.CreateReadyClientAsync())
+        {
+            (await browser.PostAsJsonAsync(Url($"/api/app/run/{anonymous}/response"), new { language = "en", token = "AX-2026-EVA" }, Cancel)).EnsureSuccessStatusCode();
+        }
+
+        var evaId = (await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{anonymous}/participants"), Cancel)).GetProperty("items")[0].GetProperty("id").GetString();
+        var hidden = await owner.GetFromJsonAsync<JsonElement>(Url($"/api/app/surveys/{anonymous}/participants/{evaId}"), Cancel);
+        Assert.True(hidden.GetProperty("anonymous").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, hidden.GetProperty("responseId").ValueKind);
+    }
 }

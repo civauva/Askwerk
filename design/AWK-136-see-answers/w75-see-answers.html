@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W75 See a person's answers</title>
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; --ok: #2f7d55; --soft: #fbefe8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 14px/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; padding: 28px 24px 60px; }
+.mono { font-family: "IBM Plex Mono", Consolas, monospace; }
+h1.sheet { font-size: 22px; margin: 0 0 4px; }
+p.sheet { margin: 0 0 6px; color: var(--muted); max-width: 1100px; }
+.label { font-weight: 600; font-size: 13px; color: var(--muted); margin: 28px 0 10px; }
+.label b { color: var(--ink); font-size: 16px; }
+.row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.notes { max-width: 380px; color: var(--muted); font-size: 13.5px; }
+.notes li { margin: 4px 0; }
+
+/* The person panel, as it is today, with the new Answers block. */
+.panel { width: 460px; background: var(--surface); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.14); overflow: hidden; }
+.head { padding: 18px 22px 14px; border-bottom: 1px solid var(--line); position: relative; }
+.kicker { font: 600 11px/1 "IBM Plex Mono", Consolas, monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.head h2 { margin: 6px 0 4px; font-size: 22px; }
+.status { margin: 0; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.dot.grey { background: #b9b2a9; } .dot.amber { background: #e0a020; }
+.x { position: absolute; right: 20px; top: 18px; color: var(--muted); font-size: 18px; }
+.body { padding: 6px 22px 16px; }
+.fold { color: var(--muted); font-size: 13px; padding: 10px 0; border-bottom: 1px solid #ece8e2; display: flex; justify-content: space-between; }
+.section { font: 600 11px/1 "IBM Plex Mono", Consolas, monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; }
+.linkrow { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+.linkrow > span:first-child { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #b9b2a9; background: var(--surface); padding: 6px 12px; border-radius: 3px; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.btn.small { padding: 4px 9px; font-size: 12.5px; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.ghost { border-color: var(--ink); }
+
+/* NEW: the person's answers, in short. */
+.answers { border: 1px solid var(--line); border-radius: 6px; background: #fbfaf8; padding: 12px 14px; position: relative; }
+.answers.new { box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 22%, transparent); }
+.meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.meta b { color: var(--ink); }
+.qa { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; font-size: 13.5px; padding: 6px 0; border-top: 1px solid #ece8e2; }
+.qa:first-of-type { border-top: 0; }
+.qa .q { color: var(--muted); }
+.qa .a { font-weight: 600; text-align: right; }
+.qa .a small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+.more { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.more span { color: var(--muted); font-size: 12.5px; }
+.face { width: 18px; height: 18px; vertical-align: -4px; }
+.anon { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 13.5px; }
+.anon svg { flex: none; margin-top: 2px; }
+.history li { display: flex; justify-content: space-between; font-size: 13.5px; padding: 3px 0; }
+.history { margin: 0; padding: 0 0 0 0; list-style: none; }
+.history li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin: 6px 10px 0 0; flex: none; }
+.history li span { flex: 1; }
+.history time { color: var(--muted); }
+.foot { border-top: 1px solid var(--line); padding: 12px 22px; display: flex; gap: 8px; justify-content: flex-end; }
+.foot .btn.remove { color: #b3261e; border-color: #e3b4ae; }
+.mark { position: absolute; right: -10px; top: -10px; background: var(--signal); color: #fff; font: 700 11px/1 "IBM Plex Mono", monospace; border-radius: 10px; padding: 4px 7px; }
+
+/* Results with the person's response open. */
+.results { width: 960px; background: var(--paper); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.14); overflow: hidden; display: grid; grid-template-columns: 1fr 340px; }
+.rmain { padding: 18px 20px; }
+.crumbs { color: var(--muted); font-size: 15px; margin-bottom: 12px; }
+.crumbs b { color: var(--ink); }
+.rmain h3 { margin: 0 0 2px; font-size: 20px; }
+.tools { display: flex; gap: 8px; margin: 14px 0 12px; align-items: center; }
+.search { flex: 1; border: 1px solid #c9c2b9; border-radius: 3px; padding: 6px 10px; color: var(--muted); background: var(--surface); }
+.chip { background: var(--soft); border-radius: 16px; padding: 5px 10px; font-weight: 600; font-size: 13px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; }
+th { font: 600 11px/1 "IBM Plex Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+td { padding: 10px; border-bottom: 1px solid #ece8e2; }
+tr.sel td { background: var(--soft); }
+.detail { background: var(--surface); border-left: 1px solid var(--line); padding: 16px 18px; }
+.detail .kicker { margin-bottom: 6px; }
+.detail h4 { margin: 0 0 2px; font-size: 18px; }
+.detail .who { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.detail .who a { color: var(--signal); font-weight: 600; text-decoration: none; }
+.dq { padding: 8px 0; border-top: 1px solid #ece8e2; font-size: 13.5px; }
+.dq .q { color: var(--muted); font-size: 12.5px; }
+.dq .a { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W75 · See a person's answers from Participants</h1>
+<p class="sheet">Today a person who answered offers only <i>Test as this person</i>, which does not show what they answered. Their panel gets their answers in short and <b>See all answers</b>, which opens the response in Results. Anonymous surveys show no answers here.</p>
+
+<div class="label"><b>A · Answered: the panel shows the answers in short</b></div>
+<div class="row">
+  <div class="panel">
+    <div class="head"><span class="kicker">Participant</span><span class="x">✕</span><h2>Stefan Huber</h2><p class="status"><i class="dot"></i>Answered · 21 Dec, 13:40</p></div>
+    <div class="body">
+      <div class="fold"><span>Email, name, address, fields from your system</span><span>▸</span></div>
+      <p class="section">Answers</p>
+      <div class="answers new"><span class="mark">NEW</span>
+        <div class="meta"><span><b>Complete</b> · 12 of 12 questions · 3 min</span><span>Version 2</span></div>
+        <div class="qa"><span class="q">How clean was the branch?</span><span class="a"><svg class="face" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#8cbf4a"/><ellipse cx="17.5" cy="20" rx="2.4" ry="2.8" fill="#fff"/><ellipse cx="30.5" cy="20" rx="2.4" ry="2.8" fill="#fff"/><path d="M17 29 Q24 35 31 29" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg> Good</span></div>
+        <div class="qa"><span class="q">How likely would you recommend us?</span><span class="a">9</span></div>
+        <div class="qa"><span class="q">Your phone number</span><span class="a">0664/5512090<small>✎ was 0650/2101713</small></span></div>
+        <div class="more"><span>and 9 more</span><span class="btn primary">See all answers →</span></div>
+      </div>
+      <p class="section">Personal link</p>
+      <div class="linkrow"><span>Hidden: anyone with it answers as this person</span><span class="btn small">Show</span><span class="btn small">Test as this person ↗</span></div>
+      <p class="section">History</p>
+      <ol class="history"><li><span>Added</span><time>21 Dec 13:02</time></li><li><span>Opened the link</span><time>21 Dec 13:37</time></li><li><span>Answered</span><time>21 Dec 13:40</time></li></ol>
+    </div>
+    <div class="foot"><span class="btn">No more reminders</span><span class="btn remove">Remove</span><span class="btn primary">Save</span></div>
+  </div>
+  <ul class="notes">
+    <li>Right under the status: <b>Answers</b> shows whether it is complete, how many questions, how long and which version.</li>
+    <li>The first three answers in short, drawn as in Results (a face, a number, a changed starting answer with what it was).</li>
+    <li><b>See all answers →</b> opens the response in Results (C).</li>
+    <li>The person's details fold away once they answered, so the answers come first; one click opens them.</li>
+  </ul>
+</div>
+
+<div class="label"><b>B · Started, not finished · and an anonymous survey</b></div>
+<div class="row">
+  <div class="panel">
+    <div class="head"><span class="kicker">Participant</span><span class="x">✕</span><h2>Karin Gruber</h2><p class="status"><i class="dot amber"></i>Started · page 2 of 4</p></div>
+    <div class="body">
+      <p class="section">Answers</p>
+      <div class="answers">
+        <div class="meta"><span><b>Not finished</b> · 4 of 12 questions so far</span><span>Version 2</span></div>
+        <div class="qa"><span class="q">How clean was the branch?</span><span class="a">Okay</span></div>
+        <div class="qa"><span class="q">How likely would you recommend us?</span><span class="a">6</span></div>
+        <div class="more"><span>and 2 more</span><span class="btn ghost">See answers so far →</span></div>
+      </div>
+      <p class="section">Personal link</p>
+      <div class="linkrow"><span>Hidden: anyone with it answers as this person</span><span class="btn small">Show</span></div>
+    </div>
+    <div class="foot"><span class="btn">Remind now</span><span class="btn remove">Remove</span><span class="btn primary">Save</span></div>
+  </div>
+  <div class="panel">
+    <div class="head"><span class="kicker">Participant</span><span class="x">✕</span><h2>Silvia Maier</h2><p class="status"><i class="dot"></i>Answered · 21 Dec, 13:52</p></div>
+    <div class="body">
+      <p class="section">Answers</p>
+      <div class="anon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b655e" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>This survey is anonymous: answers cannot be traced to a person, so none show here. Results show all answers together.</span></div>
+    </div>
+  </div>
+</div>
+<ul class="notes" style="max-width:940px"><li>Someone who started sees <b>See answers so far</b>: the same, marked as not finished.</li><li>People who have not started show no Answers block at all.</li></ul>
+
+<div class="label"><b>C · Results: the person's response open</b></div>
+<div class="row">
+  <div class="results">
+    <div class="rmain">
+      <div class="crumbs">Surveys › Branch visit › <b>Results</b></div>
+      <h3>14 responses</h3>
+      <div class="tools"><span class="search">Search answers…</span><span class="chip">Person: Stefan Huber ✕</span><span class="btn small">Columns ▾</span></div>
+      <table><tr><th>Started ↓</th><th>Status</th><th>Person</th><th>Q1</th><th>Q2</th></tr>
+        <tr class="sel"><td class="mono">21 Dec 2026, 13:37</td><td>Complete</td><td>Stefan Huber</td><td>Good</td><td>9</td></tr></table>
+      <p style="color:var(--muted);font-size:13px;margin:10px 0 0">Only Stefan Huber's response · <span style="color:var(--signal);font-weight:600">Show all 14</span></p>
+    </div>
+    <div class="detail">
+      <div class="kicker">Response</div>
+      <h4>Stefan Huber</h4>
+      <div class="who">stefan.huber@acme.example · <a>Open in Participants</a></div>
+      <div class="dq"><div class="q">Q1 · How clean was the branch?</div><div class="a">Good</div></div>
+      <div class="dq"><div class="q">Q2 · How likely would you recommend us?</div><div class="a">9</div></div>
+      <div class="dq"><div class="q">Q3 · Your phone number</div><div class="a">0664/5512090 <small style="color:var(--muted);font-weight:400">✎ was 0650/2101713</small></div></div>
+      <div class="dq"><div class="q">Q4 · What should your branch do next?</div><div class="a">More evenings like the last one.</div></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li>Results open on Responses, filtered to the person (a chip, ✕ or <i>Show all 14</i> lifts it), with their response open beside the list.</li>
+    <li>The response names the person with <b>Open in Participants</b>, which goes back to their panel.</li>
+    <li>The address can be shared: a colleague with access to Results lands on the same response.</li>
+  </ul>
+</div>
+</body>
+</html>

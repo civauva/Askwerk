@@ -1291,6 +1291,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/surveys/{surveyId}/person-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The survey's fields: the person's details first, then the fields from your system. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PersonFieldsResponse"];
+                        "application/json": components["schemas"]["PersonFieldsResponse"];
+                        "text/json": components["schemas"]["PersonFieldsResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/surveys/{id}/approvals": {
         parameters: {
             query?: never;
@@ -6125,6 +6177,14 @@ export interface paths {
                     limit?: number | string;
                     /** @description oldest for oldest first; newest first when empty. */
                     order?: string;
+                    /** @description A person's field to filter by (AWK-132, W73 D), e.g. Mannr; with fieldValue. */
+                    field?: string;
+                    /** @description The value the person's field has. */
+                    fieldValue?: string;
+                    /** @description Person's fields to show as columns, comma-separated. */
+                    fields?: string;
+                    /** @description Only this person's responses (AWK-136, W75): See answers in Participants. */
+                    participant?: string;
                 };
                 header?: never;
                 path: {
@@ -18421,6 +18481,12 @@ export interface components {
             version?: null | number | string;
             /** @description The language of labels; the survey's default when it does not offer it. */
             language?: null | string;
+            /** @description Include the person's fields (AWK-132, W73 D) and whether starting answers were changed. */
+            personFields?: null | boolean;
+            /** @description Only the responses of the people whose field has FieldValue (AWK-132), as Responses filters. */
+            field?: null | string;
+            /** @description The field's value; empty for the people without it. */
+            fieldValue?: null | string;
         };
         /** @description A delivery with its runs. */
         FileDeliveryDetail: {
@@ -19588,6 +19654,16 @@ export interface components {
              * @default false
              */
             ownToken: boolean;
+            /**
+             * Format: uuid
+             * @description Their response (AWK-136): the finished one, else the latest started; null before they start and in an anonymous survey.
+             */
+            responseId?: null | string;
+            /**
+             * @description The survey is anonymous: answers cannot be traced to the person.
+             * @default false
+             */
+            anonymous: boolean;
         };
         /** @description One thing that happened to a person (W35). */
         ParticipantEvent: {
@@ -20016,6 +20092,58 @@ export interface components {
             chosen: null | string[];
             scale: null | components["schemas"]["PersonScale"];
         };
+        /** @description One field. */
+        PersonField: {
+            /** @description The key used in texts and logic, e.g. first_name or Vbpk. */
+            key: string;
+            /** @description person for the built-in details, system for the fields from your system. */
+            group: string;
+            /** @description The value of the first person who has it. */
+            example: null | string;
+            /**
+             * Format: int32
+             * @description How many people have a value.
+             */
+            filled: number | string;
+            /** @description Every value is a number: number tests are offered. */
+            numeric: boolean;
+            /**
+             * Format: int32
+             * @description How many different values there are.
+             */
+            distinct: number | string;
+            /** @description The most common values (at most 20), most common first. */
+            values: components["schemas"]["PersonFieldValue"][];
+            /**
+             * @description The survey's draft uses it in a text, a condition or a starting answer.
+             * @default false
+             */
+            used: boolean;
+        };
+        /** @description A survey's fields (AWK-132). */
+        PersonFieldsResponse: {
+            /** @description The person's details first (first_name, …), then the fields from your system by name. */
+            fields: components["schemas"]["PersonField"][];
+            /**
+             * Format: int32
+             * @description How many people the survey has.
+             */
+            people: number | string;
+            /** @description An anonymous survey (W65) keeps no link to its people: fields stay empty in it. */
+            anonymous: boolean;
+            /** @description The first people (at most 20) with their values, for the preview of texts with fields. */
+            samples: components["schemas"]["PersonSample"][];
+        };
+        /** @description A value and how many people have it. */
+        PersonFieldValue: {
+            /** @description The value. */
+            value: string;
+            /**
+             * Format: int32
+             * @description How many people.
+             */
+            count: number | string;
+        };
         /** @description One of the person's responses, read-only. */
         PersonResponse: {
             /**
@@ -20090,6 +20218,15 @@ export interface components {
             person: string;
             /** @description The responses, newest first. */
             items: components["schemas"]["PersonResponseItem"][];
+        };
+        /** @description A person for the preview. */
+        PersonSample: {
+            /** @description Their name, or address. */
+            name: string;
+            /** @description Their field values by key. */
+            values: {
+                [key: string]: string;
+            };
         };
         /** @description A scale answer. */
         PersonScale: {
@@ -20462,6 +20599,7 @@ export interface components {
             durationSeconds: null | number | string;
             /** @description Every question of the version, in order; a matrix gives one line per answered row. */
             answers: components["schemas"]["AnsweredQuestion"][];
+            person?: null | components["schemas"]["ResponsePerson"];
         };
         /** @description One page of responses. */
         ResponseListResponse: {
@@ -20476,6 +20614,18 @@ export interface components {
             items: components["schemas"]["ResponseRow"][];
             /** @description The cursor of the next page; null on the last. */
             next: null | string;
+        };
+        /** @description The person a response belongs to (AWK-136). */
+        ResponsePerson: {
+            /**
+             * Format: uuid
+             * @description Their entry in the survey's participants.
+             */
+            participantId: string;
+            /** @description Their name. */
+            name: null | string;
+            /** @description Their email address. */
+            email: string;
         };
         /** @description A response in the list. */
         ResponseRow: {
@@ -20514,6 +20664,14 @@ export interface components {
             };
             /** @description Whether the response agreed to the privacy notice; null without a notice that records it (AWK-101). */
             agreed: null | boolean;
+            /** @description The person's fields asked for (AWK-132), by key; null without a person or without fields asked for. */
+            person?: null | {
+                [key: string]: string;
+            };
+            /** @description Starting answers the person changed (AWK-132), by variable: what they started with. */
+            changed?: null | {
+                [key: string]: string;
+            };
         };
         /** @description What is in a backup (W61 C). */
         RestoreFacts: {
@@ -20773,6 +20931,10 @@ export interface components {
              * @default false
              */
             anonymous: boolean;
+            /** @description A personal link's own field values (AWK-132), only for the fields the survey uses; none when anonymous. */
+            person?: null | {
+                [key: string]: string;
+            };
         };
         /** @description What the runner gets when it opens a link. */
         RunSurveyResponse: {

@@ -89,6 +89,8 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
   const [problem, setProblem] = useState<{ error: unknown } | null>(null);
   const [ending, setEnding] = useState(false);
   const [tab, setTab] = useState<SurveyTab>("build");
+  // One person between Participants and Results (AWK-136, W75); a new value opens the page again.
+  const [onePerson, setOnePerson] = useState<{ participantId: string; responseId?: string; at: number } | null>(null);
   const bearer = useRef<string>("");
   const locale: Locale = pickLocale([lang ?? session?.language ?? "", ...navigator.languages]);
   const t = useMemo(() => createTranslator(embedMessages, locale), [locale]);
@@ -227,13 +229,35 @@ export function EmbeddedApp({ token, view, question = null, look = null, lang, t
           </p>
         )}
         {tab === "participants" ? (
-          <ParticipantsPage {...navigation} participants={clients.participants} preview={preview} />
+          <ParticipantsPage
+            key={onePerson?.at ?? 0}
+            {...navigation}
+            participants={clients.participants}
+            preview={preview}
+            initialPerson={onePerson?.responseId === undefined ? onePerson?.participantId : undefined}
+            loadResponse={(responseId) => clients.results.response(surveyId, responseId)}
+            onSeeAnswers={(participantId, responseId) => {
+              setOnePerson({ participantId, responseId, at: Date.now() });
+              setTab("results");
+            }}
+          />
         ) : tab === "share" && canEdit ? (
           <SharePage {...navigation} participants={clients.participants} preview={preview} saveFile={saveFile} />
         ) : tab === "build" && canEdit ? (
           <Designer api={clients.designer} surveyId={surveyId} initialLocale={locale} newId={() => newId()} onBack={navigation.onBack} onTab={navigation.onTab} onOpenSurvey={navigation.onOpenSurvey} participants={clients.participants} previewInvitation={preview} saveFile={saveFile} />
         ) : (
-          <ResultsPage client={clients.results} {...navigation} personFields={clients.surveys.personFields} surveyLink={`${location.origin}/s/${encodeURIComponent(surveyId)}`} />
+          <ResultsPage
+            key={onePerson?.at ?? 0}
+            client={clients.results}
+            {...navigation}
+            personFields={clients.surveys.personFields}
+            surveyLink={`${location.origin}/s/${encodeURIComponent(surveyId)}`}
+            person={onePerson?.responseId === undefined ? undefined : onePerson}
+            onOpenPerson={(participantId) => {
+              setOnePerson({ participantId, at: Date.now() });
+              setTab("participants");
+            }}
+          />
         )}
       </>
     );

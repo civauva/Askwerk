@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W74 Faces: nicer smileys and an animated choice</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --signal: #d4500f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; margin: 0 0 4px; }
+p.sheet { margin: 0 0 18px; color: var(--muted); max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; color: var(--muted); margin: 26px 0 10px; display: flex; gap: 12px; align-items: baseline; }
+.label b { color: var(--ink); font-size: 16px; }
+.rec { font: 600 11px/1 "IBM Plex Mono", Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: var(--signal); padding: 4px 7px; border-radius: 4px; }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.10); max-width: 980px; padding: 26px 30px 24px; }
+.q { font: 700 20px/1.3 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; margin: 0 0 22px; }
+.notes { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; max-width: 900px; }
+.notes li { margin: 3px 0; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 6px; padding: 0 6px; }
+
+/* A row of five steps; each step is a button-like label. */
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); position: relative; }
+.step { display: grid; justify-items: center; gap: 8px; padding: 10px 0 6px; cursor: pointer; position: relative; z-index: 1; -webkit-tap-highlight-color: transparent; }
+.step svg { width: 56px; height: 56px; overflow: visible; display: block; transition: transform .35s cubic-bezier(.3,1.6,.5,1), opacity .25s, filter .25s; }
+.step:hover svg { transform: translateY(-3px) scale(1.06); }
+.word { font-size: 13px; font-weight: 600; color: var(--ink); opacity: 0; transform: translateY(-4px); transition: opacity .2s, transform .3s cubic-bezier(.3,1.6,.5,1); height: 18px; }
+.on .word { opacity: 1; transform: none; }
+
+/* Face parts. The mouth morphs between moods with the d property. */
+.face .ring { fill: none; stroke: none; }
+.face .sparks { opacity: 0; }
+.face .head { transition: fill .3s, stroke .3s; }
+.face .eye { transform-box: fill-box; transform-origin: center; }
+.face .mouth { fill: none; stroke-linecap: round; transition: d .45s cubic-bezier(.3,1.5,.5,1), stroke .3s; }
+.on .face .eye { animation: blink .5s .25s; }
+@keyframes blink { 0%,100% { transform: scaleY(1); } 45% { transform: scaleY(.1); } }
+
+/* ===== A: drawn faces in the survey's colours ===== */
+.a .head { fill: var(--surface); stroke: #9a938b; stroke-width: 2; }
+.a .eye { fill: #6b655e; }
+.a .mouth { stroke: #6b655e; stroke-width: 2.4; }
+.a.chosen .step:not(.on) svg { opacity: .4; transform: scale(.9); }
+.a .on svg { animation: pop .55s cubic-bezier(.3,1.6,.5,1) both; }
+.a .on .head { fill: color-mix(in srgb, var(--signal) 16%, #fff); stroke: var(--signal); }
+.a .on .eye { fill: var(--signal); }
+.a .on .mouth { stroke: var(--signal); }
+.a .ring { fill: none; stroke: var(--signal); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.a .on .ring { animation: ring .6s ease-out; }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.38); } 100% { transform: scale(1.22); } }
+@keyframes ring { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+
+/* ===== B: mood colours, from red to green ===== */
+.b .step { --mood: #9a938b; }
+.b .step:nth-child(1) { --mood: #e2553f; } .b .step:nth-child(2) { --mood: #ef8a3a; } .b .step:nth-child(3) { --mood: #f0b429; }
+.b .step:nth-child(4) { --mood: #8cbf4a; } .b .step:nth-child(5) { --mood: #35a66a; }
+.b .head { fill: #ebe7e1; stroke: none; transition: fill .35s; }
+.b .eye { fill: #8f877e; transition: fill .3s; }
+.b .mouth { stroke: #8f877e; stroke-width: 2.6; }
+.b .step:hover .head { fill: color-mix(in srgb, var(--mood) 35%, #ebe7e1); }
+.b .on .head { fill: var(--mood); }
+.b .on .eye { fill: #fff; }
+.b .on .mouth { stroke: #fff; }
+.b .on svg { animation: bounce .6s cubic-bezier(.3,1.6,.5,1) both; filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--mood) 45%, transparent)); }
+.b.chosen .step:not(.on) svg { opacity: .55; }
+.b .sparks { opacity: 0; }
+.b .sparks circle { fill: var(--mood); transform-box: fill-box; transform-origin: center; }
+.b .on .sparks { opacity: 1; }
+.b .on .sparks circle { animation: spark .55s ease-out forwards; }
+@keyframes bounce { 0% { transform: scale(1) translateY(0); } 35% { transform: scale(1.3) translateY(-8px); } 65% { transform: scale(1.12) translateY(0); } 100% { transform: scale(1.2); } }
+@keyframes spark { 0% { opacity: 1; transform: translate(0,0) scale(1); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(.3); } }
+.b .on .word { color: var(--mood); }
+
+/* ===== C: emoji kept, a calmer selection ===== */
+.c .emoji { font-size: 44px; line-height: 56px; height: 56px; display: block; transition: transform .35s cubic-bezier(.3,1.6,.5,1), filter .3s, opacity .3s; }
+.c.chosen .step:not(.on) .emoji { filter: grayscale(1); opacity: .45; transform: scale(.88); }
+.c .on .emoji { animation: pop .55s cubic-bezier(.3,1.6,.5,1) both; }
+.c .disc { position: absolute; top: 4px; left: 0; width: 20%; height: 72px; display: grid; place-items: center; transition: transform .45s cubic-bezier(.3,1.4,.5,1), opacity .2s; opacity: 0; z-index: 0; }
+.c .disc::before { content: ""; width: 72px; height: 72px; border-radius: 50%; background: color-mix(in srgb, var(--signal) 14%, #fff); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--signal) 40%, #fff); }
+.c.chosen .disc { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.replay { margin: 10px 0 0; font: 600 13px "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; color: var(--signal); background: none; border: 0; padding: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W74 · Faces: nicer smileys, and the choice animated</h1>
+<p class="sheet">Today the faces are the device's emoji: they look different on Windows, Apple and Android, cannot take the survey's colours, and the choice is a thin ring. Click a face in each row; it plays as a participant would see it. With “reduce motion” on in the system, the choice shows without movement.</p>
+
+<div class="label"><b>A · Drawn faces in the survey's colours</b></div>
+<div class="card"><p class="q">How clean was the branch?</p><div class="scale a" data-row></div><div class="ends"><span>Very dirty</span><span>Spotless</span></div>
+<ul class="notes"><li>Askwerk draws the faces itself: the same on every device, in email and PDF, in the theme's accent.</li><li>The chosen face grows with a little spring, blinks, sends out a ring and its mouth eases into its mood; the others step back.</li><li>Its word shows under it (the scale's label, or Very bad … Very good).</li></ul></div>
+
+<div class="label"><b>B · Mood colours, red to green</b><span class="rec">Recommended</span></div>
+<div class="card"><p class="q">How clean was the branch?</p><div class="scale b" data-row></div><div class="ends"><span>Very dirty</span><span>Spotless</span></div>
+<ul class="notes"><li>Faces wait in a soft grey; a hover tints the face in its mood. The chosen one fills with its colour, jumps, casts a coloured shadow and throws a few sparks.</li><li>Drawn by Askwerk, so the same everywhere; the colours read at a glance which end is good.</li><li>In Look, “Faces” gets a choice: Mood colours (default) or Accent colour, which colours the chosen face as in A.</li></ul></div>
+
+<div class="label"><b>C · Emoji kept, a calmer choice</b></div>
+<div class="card"><p class="q">How clean was the branch?</p><div class="scale c" data-row></div><div class="ends"><span>Very dirty</span><span>Spotless</span></div>
+<ul class="notes"><li>The smallest change: a soft disc slides to the chosen emoji, which pops; the others turn grey.</li><li>Still looks different on each device, and email and PDF depend on the reader's emoji.</li></ul></div>
+
+<script>
+// Mouths from very unhappy to very happy; the neutral line is where every mouth starts its morph.
+const mouths = ["M16 35 Q24 24 32 35", "M17 33 Q24 28.5 31 33", "M17 31 Q24 31 31 31", "M17 29 Q24 35 31 29", "M15 27 Q24 41 33 27"];
+const flat = "M17 31 Q24 31 31 31";
+const words = ["Very bad", "Bad", "Okay", "Good", "Very good"];
+const emoji = ["😞", "🙁", "😐", "🙂", "😀"];
+const sparks = [[-22,-18],[22,-20],[-26,8],[26,10],[0,-28]].map(([x,y]) => `<circle cx="24" cy="24" r="2.6" style="--x:${x}px;--y:${y}px"/>`).join("");
+const face = (i) => `<svg class="face" viewBox="0 0 48 48"><circle class="ring" cx="24" cy="24" r="21"/><g class="sparks">${sparks}</g><circle class="head" cx="24" cy="24" r="20"/><ellipse class="eye" cx="17.5" cy="20" rx="2.4" ry="2.8"/><ellipse class="eye" cx="30.5" cy="20" rx="2.4" ry="2.8"/><path class="mouth" d="${mouths[i]}" data-d="${mouths[i]}"/></svg>`;
+
+document.querySelectorAll("[data-row]").forEach((row) => {
+  const isC = row.classList.contains("c");
+  row.innerHTML = (isC ? '<span class="disc"></span>' : "") + words.map((w, i) => `<label class="step"><input type="radio" name="${row.className}" hidden>${isC ? `<span class="emoji">${emoji[i]}</span>` : face(i)}<span class="word">${w}</span></label>`).join("");
+  row.querySelectorAll(".step").forEach((step, i) => step.addEventListener("click", () => {
+    row.querySelectorAll(".step").forEach((s) => s.classList.remove("on"));
+    void step.offsetWidth; // restart the animations
+    step.classList.add("on");
+    row.classList.add("chosen");
+    // The chosen mouth starts flat and eases into its mood.
+    const mouth = step.querySelector(".mouth");
+    if (mouth) { mouth.style.transition = "none"; mouth.setAttribute("d", flat); mouth.style.d = `path("${flat}")`; void mouth.getBoundingClientRect(); mouth.style.transition = ""; mouth.style.d = `path("${mouth.dataset.d}")`; }
+    const disc = row.querySelector(".disc");
+    if (disc) disc.style.transform = `translateX(${i * 100}%)`;
+  }));
+});
+// Show each row chosen, so a still picture shows the result too.
+if (location.hash === "#chosen" || location.search.includes("chosen")) document.querySelectorAll("[data-row]").forEach((row) => row.querySelectorAll(".step")[3].click());
+</script>
+</body>
+</html>

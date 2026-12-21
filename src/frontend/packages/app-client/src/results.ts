@@ -104,7 +104,7 @@ export interface ResponsePage {
   readonly next: string | null;
 }
 
-export interface ResponseDetail extends Omit<ResponseRow, "answers" | "agreed"> {
+export interface ResponseDetail extends Omit<ResponseRow, "answers" | "agreed" | "person" | "changed"> {
   /** agreed: the privacy notice's agreement; null for every other question (AWK-101). */
   readonly answers: readonly {
     readonly id: string;
@@ -115,6 +115,8 @@ export interface ResponseDetail extends Omit<ResponseRow, "answers" | "agreed"> 
     /** File uploads (AWK-102): the attached files. */
     readonly files?: readonly { readonly id: string; readonly name: string; readonly size: number }[] | null;
   }[];
+  /** Who answered by their personal link (AWK-136); null for the open link and anonymous surveys. */
+  readonly person?: { readonly participantId: string; readonly name?: string | null; readonly email: string } | null;
 }
 
 /** order: oldest for oldest first; newest first when left out. */
@@ -128,6 +130,8 @@ export type ResponseQuery = ResultsFilter & {
   readonly fieldValue?: string;
   /** The person's fields to show as columns. */
   readonly fields?: readonly string[];
+  /** Only this participant's responses (AWK-136). */
+  readonly participant?: string;
 };
 
 export type ExportFormat = "excel" | "csv" | "spss" | "stata" | "json";
@@ -208,7 +212,7 @@ export function createResultsClient(options: AppClientOptions): ResultsClient {
     responses: (surveyId, query, language) =>
       request<ResponsePage>(
         "GET",
-        `${at(surveyId)}/responses?${queryOf({ ...filter(query), search: query.search, cursor: query.cursor, limit: query.limit, order: query.order === "oldest" ? "oldest" : undefined, language, field: query.field, fieldValue: query.field === undefined ? undefined : (query.fieldValue ?? ""), fields: query.fields?.length ? query.fields.join(",") : undefined })}`,
+        `${at(surveyId)}/responses?${queryOf({ ...filter(query), search: query.search, cursor: query.cursor, limit: query.limit, order: query.order === "oldest" ? "oldest" : undefined, language, field: query.field, fieldValue: query.field === undefined ? undefined : (query.fieldValue ?? ""), fields: query.fields?.length ? query.fields.join(",") : undefined, participant: query.participant })}`,
       ),
     response: (surveyId, responseId) => request<ResponseDetail>("GET", `${at(surveyId)}/responses/${encodeURIComponent(responseId)}`),
     startExport: (surveyId, body) => request<ExportItem>("POST", `${at(surveyId)}/exports`, body),

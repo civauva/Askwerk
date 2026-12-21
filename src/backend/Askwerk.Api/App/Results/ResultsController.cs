@@ -465,6 +465,7 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
     /// <param name="field">A person's field to filter by (AWK-132, W73 D), e.g. Mannr; with fieldValue.</param>
     /// <param name="fieldValue">The value the person's field has.</param>
     /// <param name="fields">Person's fields to show as columns, comma-separated.</param>
+    /// <param name="participant">Only this person's responses (AWK-136, W75): See answers in Participants.</param>
     /// <returns>One page; 404 when the survey is not in this organisation.</returns>
     [HttpGet("responses")]
     [ProducesResponseType<ResponseListResponse>(StatusCodes.Status200OK)]
@@ -480,7 +481,8 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
         CancellationToken cancellationToken,
         string? field = null,
         string? fieldValue = null,
-        string? fields = null)
+        string? fields = null,
+        Guid? participant = null)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
@@ -499,12 +501,15 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
             + " AND (NOT @byPerson OR r.participant_id = ANY(@people))";
 
         // A person's field (AWK-132): the responses of the people whose field has the value.
-        var byPerson = !string.IsNullOrWhiteSpace(field);
-        var people = byPerson ? await PeopleWithAsync(surveyId, field!.Trim(), fieldValue?.Trim() ?? "", cancellationToken) : [];
+        // One person (AWK-136): their responses only, also within a field filter.
+        var byField = !string.IsNullOrWhiteSpace(field);
+        var byPerson = byField || participant is not null;
+        var people = byField ? await PeopleWithAsync(surveyId, field!.Trim(), fieldValue?.Trim() ?? "", cancellationToken) : [];
+        people = participant is { } one ? (byField ? [.. people.Where(id => id == one)] : [one]) : people;
         NpgsqlParameter[] PersonParameters() => [new("byPerson", byPerson), new("people", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = people.ToArray() }];
         var size = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
         var (after, afterId) = ReadCursor(cursor);
-        var total = await TotalAsync(surveyId, filter, pattern, Search, byPerson ? $"{field}={fieldValue}" : "", PersonParameters(), cancellationToken);
+        var total = await TotalAsync(surveyId, filter, pattern, Search, byPerson ? $"{field}={fieldValue}|{participant}" : "", PersonParameters(), cancellationToken);
         var ids = (await QueryAsync<IdRow>(
             "SELECT r.id AS \"Value\"" + Responses + Search
             + (order == "oldest"
@@ -668,7 +673,12 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
                 question.Type == QuestionType.File && value?.Files is { Count: > 0 } attached ? attached : null));
         }
 
-        return new ResponseDetail(response.Id, Lower(response.Status), version.Number, language, response.StartedAt, response.CompletedAt, Duration(response), items);
+        // Who answered (AWK-136): with a way back to their panel in Participants; none for anonymous responses.
+        var person = response.ParticipantId is { } participantId
+            ? await context.Participants.Where(row => row.Id == participantId).Select(row => new ResponsePerson(row.Id, row.Name ?? (row.FirstName + " " + row.LastName).Trim(), row.Email)).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        return new ResponseDetail(response.Id, Lower(response.Status), version.Number, language, response.StartedAt, response.CompletedAt, Duration(response), items, person);
     }
 
     // The responses a filter selects; the survey, status, time and version are parameters. The version is a subquery,
@@ -1202,7 +1212,14 @@ public sealed record ResponseRow(Guid Id, string Status, int Version, string Lan
 /// <param name="CompletedAt">Finished (UTC).</param>
 /// <param name="DurationSeconds">Time to finish.</param>
 /// <param name="Answers">Every question of the version, in order; a matrix gives one line per answered row.</param>
-public sealed record ResponseDetail(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyList<AnsweredQuestion> Answers);
+/// <param name="Person">Who answered by their personal link (AWK-136); null for the open link and anonymous surveys.</param>
+public sealed record ResponseDetail(Guid Id, string Status, int Version, string Language, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, int? DurationSeconds, IReadOnlyList<AnsweredQuestion> Answers, ResponsePerson? Person = null);
+
+/// <summary>The person a response belongs to (AWK-136).</summary>
+/// <param name="ParticipantId">Their entry in the survey's participants.</param>
+/// <param name="Name">Their name.</param>
+/// <param name="Email">Their email address.</param>
+public sealed record ResponsePerson(Guid ParticipantId, string? Name, string Email);
 
 /// <summary>A question and its answer.</summary>
 /// <param name="Id">The question's id.</param>

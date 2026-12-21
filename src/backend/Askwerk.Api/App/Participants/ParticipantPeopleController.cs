@@ -167,7 +167,10 @@ public sealed class ParticipantPeopleController(
             person.Zip,
             person.City,
             person.CustomerId,
-            person.OwnToken is not null);
+            person.OwnToken is not null,
+            // Their response (AWK-136, W75): the finished one, else the latest started; none in an anonymous survey.
+            survey.AnonymityMode == Survey.AnonymousMode ? null : responses.OrderBy(response => response.CompletedAt is null ? 1 : 0).ThenByDescending(response => response.StartedAt).Select(response => (Guid?)response.Id).FirstOrDefault(),
+            survey.AnonymityMode == Survey.AnonymousMode);
     }
 
     /// <summary>Changes a person (W35): email, name, language, External ID and fields; their link stays the same.</summary>
@@ -578,7 +581,9 @@ public sealed record ParticipantEvent(string Kind, DateTimeOffset At, int? Count
 /// <param name="City">City (W59).</param>
 /// <param name="CustomerId">The External Customer ID (W59).</param>
 /// <param name="OwnToken">Their link uses a token that came with them (W59).</param>
-public sealed record ParticipantDetail(Guid Id, string Email, string? Name, string? Language, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Link, bool RemindersOff, Guid? ContactId, IReadOnlyList<ParticipantEvent> History, DateTimeOffset? NextReminderAt, bool AutoReminders, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, bool OwnToken = false);
+/// <param name="ResponseId">Their response (AWK-136): the finished one, else the latest started; null before they start and in an anonymous survey.</param>
+/// <param name="Anonymous">The survey is anonymous: answers cannot be traced to the person.</param>
+public sealed record ParticipantDetail(Guid Id, string Email, string? Name, string? Language, string? ExternalId, IReadOnlyDictionary<string, string> Fields, string Link, bool RemindersOff, Guid? ContactId, IReadOnlyList<ParticipantEvent> History, DateTimeOffset? NextReminderAt, bool AutoReminders, string? FirstName = null, string? LastName = null, DateOnly? Birthdate = null, string? Street = null, string? Zip = null, string? City = null, string? CustomerId = null, bool OwnToken = false, Guid? ResponseId = null, bool Anonymous = false);
 
 /// <summary>Reminders off or on again.</summary>
 /// <param name="Off">True for no more reminders.</param>

@@ -483,6 +483,27 @@
   font: 400 22px/1 var(--aw-font);
 }
 
+.designer-face {
+  display: block;
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.designer-face circle {
+  fill: color-mix(in srgb, var(--aw-ink) 9%, var(--aw-surface));
+}
+
+.designer-face ellipse {
+  fill: color-mix(in srgb, var(--aw-ink) 45%, var(--aw-surface));
+}
+
+.designer-face path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--aw-ink) 45%, var(--aw-surface));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
 .designer-scale__dot {
   display: block;
   border: 1.5px solid var(--aw-graphite);

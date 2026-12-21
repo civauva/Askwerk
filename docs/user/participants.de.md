@@ -58,6 +58,19 @@ Dann wählen Sie:
 
 Das lässt sich nicht rückgängig machen. Bereits verschickte Links öffnen die Umfrage nicht mehr.
 
+## Sehen, was eine Person geantwortet hat
+<!-- go: survey.participants -->
+
+Öffnen Sie eine Person, die geantwortet hat: **Antworten** steht zuerst. Es zeigt, ob sie fertig ist, wie viele Fragen
+sie beantwortet hat, wie lange es gedauert hat und welche Version sie beantwortet hat, mit ihren ersten drei Antworten.
+**Alle Antworten ansehen →** öffnet ihre Antwort in den Ergebnissen, wo nur ihre Antwort steht (*Person: …* ✕ oder
+**Alle zeigen** holt alle zurück); die Adresse lässt sich mit Kolleginnen und Kollegen teilen. **In Teilnehmenden
+öffnen** in der Antwort führt zurück zur Person.
+
+E-Mail, Name, Adresse und Felder sind eingeklappt, sobald die Person geantwortet hat; ein Klick auf die Zeile öffnet
+sie. Wer begonnen hat, zeigt **Bisherige Antworten ansehen →**. In einer anonymen Umfrage lassen sich Antworten keiner
+Person zuordnen; das Panel sagt das und zeigt keine. Die Ergebnisse zeigen alle Antworten gemeinsam.
+
 ## Den Link einer Person testen
 <!-- go: survey.participants -->
 

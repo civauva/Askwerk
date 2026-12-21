@@ -592,7 +592,19 @@ function DeleteGlyph() {
 }
 
 
-const faces = ["☹", "🙁", "😐", "🙂", "😀"];
+/** The survey's drawn faces (W74, AWK-135) as the canvas shows them: grey, from very unhappy (1) to very happy (5). */
+const faceMouths = ["M16 35 Q24 24 32 35", "M17 33 Q24 28.5 31 33", "M17 31 Q24 31 31 31", "M17 29 Q24 35 31 29", "M15 27 Q24 41 33 27"];
+
+function CanvasFace({ mood }: { mood: number }) {
+  return (
+    <svg className="designer-face" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="20" />
+      <ellipse cx="17.5" cy="20" rx="2.4" ry="2.8" />
+      <ellipse cx="30.5" cy="20" rx="2.4" ry="2.8" />
+      <path d={faceMouths[mood - 1]} />
+    </svg>
+  );
+}
 
 /** A still picture of the answer area, so the canvas looks like the survey. */
 /**
@@ -632,7 +644,7 @@ function AnswerPreview({ t, state, question }: RegionProps & { question: Questio
       const steps = Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
       const display = question.type === "rating" ? (question.display ?? "numbers") : "numbers";
       const symbol = (step: number, index: number) =>
-        display === "stars" ? "★" : display === "dots" ? <i className="designer-scale__dot" style={{ width: 10 + index * 2, height: 10 + index * 2 }} /> : display === "faces" ? (steps.length === 3 ? [faces[0], faces[2], faces[4]][index] : faces[index]) : step;
+        display === "stars" ? "★" : display === "dots" ? <i className="designer-scale__dot" style={{ width: 10 + index * 2, height: 10 + index * 2 }} /> : display === "faces" ? <CanvasFace mood={steps.length === 3 ? [1, 3, 5][index]! : Math.min(5, index + 1)} /> : step;
 
       return (
         <div aria-hidden="true">

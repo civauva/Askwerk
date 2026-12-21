@@ -41,7 +41,16 @@ type ResultsPageProps = {
   now?: () => Date;
   /** The person's fields the survey's people have (AWK-132): columns, a filter and exports. */
   personFields?: ((surveyId: string) => Promise<PersonFields>) | undefined;
+  /** One person's response (AWK-136, W75 C): Responses narrowed to them, the response open; from the address. */
+  person?: OnePerson | undefined;
+  /** The person's panel in Participants. */
+  onOpenPerson?: ((participantId: string) => void) | undefined;
+  /** The person filter changed, e.g. to keep the address shareable; null when lifted. */
+  onPerson?: ((person: OnePerson | null) => void) | undefined;
 };
+
+/** A person whose responses Results show (AWK-136). */
+export type OnePerson = { participantId: string; responseId?: string | undefined };
 
 type Status = "" | "complete" | "partial";
 type Time = "all" | "today" | "7" | "30";
@@ -75,7 +84,7 @@ function fromOf(time: Time, now: Date): string | undefined {
  * Results of a survey (AWK-24, W11), stupid simple: totals, filters as preset chips, and two tabs. Overview shows a
  * card per question; Responses lists them newest first, loading more at the end, one response in a side panel.
  */
-export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onTab, onBack, onOpenSurvey, profile, searchDelayMs = 250, pollMs = 1500, canEdit = true, openWindow = (url) => void window.open(url, "_blank", "noopener"), timeZone, now = () => new Date(), personFields }: ResultsPageProps) {
+export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onTab, onBack, onOpenSurvey, profile, searchDelayMs = 250, pollMs = 1500, canEdit = true, openWindow = (url) => void window.open(url, "_blank", "noopener"), timeZone, now = () => new Date(), personFields, person: initialPerson, onOpenPerson, onPerson }: ResultsPageProps) {
   const t: T = useMemo(() => createTranslator(resultsMessages, locale), [locale]);
   const loadFields = useMemo(() => (personFields === undefined ? undefined : () => personFields(surveyId)), [personFields, surveyId]);
   const fields = usePersonFieldsLoader(loadFields);
@@ -86,7 +95,10 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
   const [attempt, setAttempt] = useState(0);
   // Labels start in the user's language; the server falls back to the survey's default when it does not offer it.
   const [language, setLanguage] = useState<string>(locale);
-  const [tab, setTab] = useState<Tab>("overview");
+  // One person (AWK-136): Results open on their response; their name comes with it.
+  const [person, setPerson] = useState<OnePerson | null>(initialPerson ?? null);
+  const [personName, setPersonName] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(initialPerson === undefined ? "overview" : "responses");
   const [overviewStatus, setOverviewStatus] = useState<Status>("complete");
   const [responsesStatus, setResponsesStatus] = useState<Status>("");
   const [time, setTime] = useState<Time>("all");
@@ -340,6 +352,16 @@ export function ResultsPage({ client, surveys, surveyId, surveyLink, locale, onT
                   personFilter={personFilter}
                   onPersonFilter={setPersonFilter}
                   onTotal={setFilteredTotal}
+                  person={person}
+                  personName={personName}
+                  onPersonName={setPersonName}
+                  allCount={results.totals.responses}
+                  onAllPeople={() => {
+                    setPerson(null);
+                    setPersonName(null);
+                    onPerson?.(null);
+                  }}
+                  onOpenPerson={onOpenPerson}
                 />
               </div>
             )}
@@ -646,6 +668,12 @@ function ResponseList({
   personFilter,
   onPersonFilter: setPersonFilter,
   onTotal,
+  person,
+  personName: chosenName,
+  onPersonName,
+  allCount,
+  onAllPeople,
+  onOpenPerson,
 }: {
   t: T;
   locale: Locale;
@@ -659,6 +687,12 @@ function ResponseList({
   personFilter: PersonFilter | null;
   onPersonFilter: (filter: PersonFilter | null) => void;
   onTotal: (total: number | null) => void;
+  person: OnePerson | null;
+  personName: string | null;
+  onPersonName: (name: string) => void;
+  allCount: number;
+  onAllPeople: () => void;
+  onOpenPerson: ((participantId: string) => void) | undefined;
 }) {
   const words = useFieldWords(locale);
   // The person's fields (AWK-132, W73 D): the ones the survey uses start as columns.
@@ -671,18 +705,19 @@ function ResponseList({
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const [list, setList] = useState<ListState>({ rows: [], page: null, loading: true, failed: false });
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(person?.responseId ?? null);
   // Responses sort by their start only, newest or oldest first, on the server's cursor (W13 B).
   const [order, setOrder] = useState<"newest" | "oldest">("newest");
   const [attempt, setAttempt] = useState(0);
   // One key for what the list shows; a new one starts it again from the top.
-  const key = JSON.stringify([filter, language, search, order, attempt, personFilter, asked]);
+  const key = JSON.stringify([filter, language, search, order, attempt, personFilter, asked, person?.participantId]);
   const query = {
     ...filter,
     ...(search === "" ? {} : { search }),
     ...(order === "oldest" ? { order } : {}),
     ...(personFilter === null ? {} : { field: personFilter.field, fieldValue: personFilter.value }),
     ...(asked.length === 0 ? {} : { fields: asked }),
+    ...(person === null ? {} : { participant: person.participantId }),
   };
   const searchId = useId();
 
@@ -770,6 +805,14 @@ function ResponseList({
           </label>
           <input id={searchId} type="search" placeholder={`${t("search")}…`} value={typed} onChange={(event) => setTyped(event.target.value)} />
           <span className="results-personbar" data-help="results-person-fields">
+            {person !== null && (
+              <span className="results-chip">
+                {t("personIs", { name: chosenName ?? "…" })}
+                <button type="button" className="results-chip__remove" aria-label={t("personFilterRemove")} onClick={onAllPeople}>
+                  ✕
+                </button>
+              </span>
+            )}
             {withPeople && <FieldFilter t={t} locale={locale} state={fields} current={personFilter} onChange={setPersonFilter} />}
             <ColumnsPicker t={t} locale={locale} questions={allColumns} hidden={hidden} onHidden={setHidden} state={withPeople ? fields : { ...fields, fields: [] }} fields={fieldColumns} onFields={setChosenFields} />
           </span>
@@ -790,6 +833,15 @@ function ResponseList({
           onRetry={() => setAttempt((count) => count + 1)}
           texts={dataGridTexts(locale)}
         />
+        {person !== null && (
+          <p className="results-only-person">
+            {t("onlyPerson", { name: chosenName ?? "…" })}
+            {" · "}
+            <button type="button" className="results-link-button" onClick={onAllPeople}>
+              {t("showAllCount", { count: allCount })}
+            </button>
+          </p>
+        )}
       </div>
       {open !== null && (
         <ResponsePanel
@@ -805,6 +857,8 @@ function ResponseList({
           onPrevious={index > 0 ? () => setOpen(list.rows[index - 1]!.id) : undefined}
           onNext={index >= 0 && index < list.rows.length - 1 ? () => setOpen(list.rows[index + 1]!.id) : undefined}
           onClose={() => setOpen(null)}
+          onPerson={(who) => who.participantId === person?.participantId && who.name != null && onPersonName(who.name)}
+          onOpenPerson={onOpenPerson}
         />
       )}
     </div>
@@ -824,6 +878,8 @@ function ResponsePanel({
   onPrevious,
   onNext,
   onClose,
+  onPerson,
+  onOpenPerson,
 }: {
   t: T;
   locale: Locale;
@@ -838,6 +894,9 @@ function ResponsePanel({
   onPrevious: (() => void) | undefined;
   onNext: (() => void) | undefined;
   onClose: () => void;
+  /** Who answered, once the response is in (AWK-136). */
+  onPerson: (person: NonNullable<ResponseDetail["person"]>) => void;
+  onOpenPerson: ((participantId: string) => void) | undefined;
 }) {
   const [detail, setDetail] = useState<ResponseDetail | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
@@ -848,7 +907,12 @@ function ResponsePanel({
     setDetail(null);
     setFailed(null);
     client.response(surveyId, responseId).then(
-      (answer) => current && setDetail(answer),
+      (answer) => {
+        if (current) {
+          setDetail(answer);
+          answer.person != null && onPerson(answer.person);
+        }
+      },
       (error: unknown) => current && setFailed(error ?? new Error("response")),
     );
 
@@ -895,6 +959,22 @@ function ResponsePanel({
         </div>
       ) : (
         <>
+          {detail.person != null && (
+            <div className="results-panel__person">
+              <h3>{detail.person.name || detail.person.email}</h3>
+              <p>
+                {detail.person.email}
+                {onOpenPerson !== undefined && (
+                  <>
+                    {" · "}
+                    <button type="button" className="results-link-button" onClick={() => onOpenPerson(detail.person!.participantId)}>
+                      {t("openInParticipants")}
+                    </button>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
           <p className="results-card__muted">
             {[statusText(detail.status), t("versionShort", { number: detail.version }), detail.language.toUpperCase(), dateTime.format(new Date(detail.completedAt ?? detail.startedAt)), duration(detail.durationSeconds)]
               .filter((part) => part !== "—")

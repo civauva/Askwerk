@@ -92,6 +92,8 @@ export class FakeResultsClient implements ResultsClient {
   /** What polling the export answers, one after the other; the last one stays. */
   exportSteps: Partial<ExportItem>[] = [{ status: "running", done: 1, total: 2 }, readyExport];
   recent: ExportItem[] = [];
+  /** Who answered each response by their personal link (AWK-136), by response id. */
+  people: Record<string, { participantId: string; name: string; email: string }> = {};
 
   overview = (surveyId: string, filter: ResultsFilter, language: string) => {
     this.calls.push(["overview", surveyId, filter, language]);
@@ -100,7 +102,7 @@ export class FakeResultsClient implements ResultsClient {
 
   responses = (surveyId: string, query: ResponseQuery, language: string) => {
     this.calls.push(["responses", surveyId, query, language]);
-    const chosen = rows.filter((each) => (query.status === undefined || each.status === query.status) && (query.search === undefined || Object.values(each.answers).some((text) => text.toLowerCase().includes(query.search!.toLowerCase()))));
+    const chosen = rows.filter((each) => (query.status === undefined || each.status === query.status) && (query.search === undefined || Object.values(each.answers).some((text) => text.toLowerCase().includes(query.search!.toLowerCase()))) && (query.participant === undefined || this.people[each.id]?.participantId === query.participant));
     const start = query.cursor === undefined ? 0 : Number(query.cursor);
     const page: ResponsePage = { total: chosen.length, columns, items: chosen.slice(start, start + this.pageSize), next: start + this.pageSize < chosen.length ? String(start + this.pageSize) : null };
 
@@ -110,9 +112,10 @@ export class FakeResultsClient implements ResultsClient {
   response = (surveyId: string, responseId: string) => {
     this.calls.push(["response", surveyId, responseId]);
     const found = rows.find((each) => each.id === responseId)!;
-    const { agreed: _agreed, ...rest } = found;
+    const { agreed: _agreed, person: _person, changed: _changed, ...rest } = found;
     const detail: ResponseDetail = {
       ...rest,
+      person: this.people[responseId] ?? null,
       answers: columns.map((column) => ({ id: column.id, variable: column.variable, text: column.text, value: found.answers[column.variable] ?? null })),
     };
 

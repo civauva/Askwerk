@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ApiError, type ParticipantDetail, type ParticipantEvent, type ParticipantsClient, type ParticipantStatus } from "@askwerk/app-client";
+import { ApiError, type ParticipantDetail, type ParticipantEvent, type ParticipantsClient, type ParticipantStatus, type ResponseDetail } from "@askwerk/app-client";
 import { useFailure } from "../shell/failure";
 import { createTranslator, type Locale } from "@askwerk/schema";
 import { ComboBox, Dialog } from "@askwerk/ui";
@@ -36,6 +36,10 @@ type PersonPanelProps = {
   onChanged?: () => void;
   /** An archived survey (AWK-95): the person is shown, nothing changes. */
   readOnly?: boolean;
+  /** Their response, for the answers in short (AWK-136, W75); without it the panel shows none. */
+  loadResponse?: (responseId: string) => Promise<ResponseDetail>;
+  /** Opens their response in Results. */
+  onSeeAnswers?: (responseId: string) => void;
 };
 
 /** What happened, in words (W35): where they came from, and whether a reminder was automatic. */
@@ -79,7 +83,7 @@ export function testLink(surveyId: string, person: { link: string; language: str
   return token === null ? null : `/s/${encodeURIComponent(surveyId)}?t=${encodeURIComponent(token)}&test${person.language === null ? "" : `&lang=${encodeURIComponent(person.language)}`}`;
 }
 
-export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove, onChanged, readOnly = false }: PersonPanelProps) {
+export function PersonPanel({ client, surveyId, participantId, locale, timeZone, status, statusText, writeClipboard, onClose, onRemove, onChanged, readOnly = false, loadResponse, onSeeAnswers }: PersonPanelProps) {
   const toasts = useFailure();
   const t = useMemo(() => createTranslator(peopleMessages, locale), [locale]);
   const id = useId();
@@ -97,6 +101,23 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
   const [changed, setChanged] = useState(false);
   const [removing, setRemoving] = useState(false);
   const when = (at: string) => dayTimeText(locale, at, timeZone);
+  // Someone who answered (W75 A): their answers come first, their details fold away until asked for.
+  const answered = status === "answered";
+  const [detailsOpen, setDetailsOpen] = useState(!answered);
+  const [response, setResponse] = useState<ResponseDetail | null>(null);
+  const responseId = person?.responseId ?? null;
+
+  useEffect(() => {
+    let current = true;
+    setResponse(null);
+    responseId !== null && loadResponse?.(responseId).then((detail) => current && setResponse(detail), () => undefined);
+
+    return () => {
+      current = false;
+    };
+    // loadResponse is the same for the panel's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [responseId]);
 
   const load = () =>
     client.detail(surveyId, participantId).then((detail) => {
@@ -228,6 +249,13 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
         </p>
       ) : (
         <div className="person-panel__body">
+          {!detailsOpen && (
+            <button type="button" className="person-panel__fold" aria-expanded="false" onClick={() => setDetailsOpen(true)}>
+              <span>{t("detailsFold")}</span>
+              <span aria-hidden="true">▸</span>
+            </button>
+          )}
+          {detailsOpen && (
           <Locked locked={readOnly}>
           <div className="person-panel__form">
             <label htmlFor={`${id}-email`}>
@@ -277,6 +305,10 @@ export function PersonPanel({ client, surveyId, participantId, locale, timeZone,
             ))}
           </div>
           </Locked>
+          )}
+          {(person.anonymous === true ? status === "answered" || status === "started" : response !== null) && (
+            <PersonAnswers t={t} id={`${id}-answers`} response={response} anonymous={person.anonymous === true} onSee={onSeeAnswers === undefined || response === null ? undefined : () => onSeeAnswers(response.id)} />
+          )}
 
           <p className="person-panel__label" id={`${id}-link`}>
             {t("personalLink")}
@@ -366,5 +398,71 @@ function FieldRow({ id, label, value, onChange }: { id: string; label: string; v
       <label htmlFor={id}>{label}</label>
       <input id={id} className="designer-input" value={value} onChange={(event) => onChange(event.target.value)} />
     </>
+  );
+}
+
+/** Minutes for the answers in short: "3 min", "< 1 min". */
+function minutes(t: ReturnType<typeof createTranslator<PeopleMessageKey>>, seconds: number | null | undefined): string | null {
+  return seconds == null ? null : seconds < 60 ? t("answersUnderMinute") : t("answersMinutes", { count: Math.round(seconds / 60) });
+}
+
+/**
+ * A person's answers in short (AWK-136, W75): finished or not, how many questions, how long and which version; the
+ * first three answers; See all answers opens the response in Results. An anonymous survey says why there are none.
+ */
+function PersonAnswers({ t, id, response, anonymous, onSee }: { t: ReturnType<typeof createTranslator<PeopleMessageKey>>; id: string; response: ResponseDetail | null; anonymous: boolean; onSee: (() => void) | undefined }) {
+  if (anonymous || response === null) {
+    return (
+      <section className="person-panel__answers person-panel__answers--anonymous" aria-labelledby={id}>
+        <p className="person-panel__label" id={id}>
+          {t("answersTitle")}
+        </p>
+        <p className="person-panel__anonymous">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9" rx="2" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+          <span>{t("answersAnonymous")}</span>
+        </p>
+      </section>
+    );
+  }
+
+  const given = response.answers.filter((answer) => answer.value !== null);
+  const complete = response.status === "complete";
+  const took = complete ? minutes(t, response.durationSeconds) : null;
+
+  return (
+    <section className="person-panel__answers" aria-labelledby={id}>
+      <p className="person-panel__label" id={id}>
+        {t("answersTitle")}
+      </p>
+      <div className="person-panel__answers-box">
+        <p className="person-panel__answers-meta">
+          <span>
+            <b>{complete ? t("answersComplete") : t("answersPartial")}</b>
+            {" · "}
+            {[complete ? t("answersCount", { answered: given.length, total: response.answers.length }) : t("answersSoFar", { answered: given.length, total: response.answers.length }), took].filter((part) => part !== null).join(" · ")}
+          </span>
+          <span>{t("answersVersion", { number: response.version })}</span>
+        </p>
+        <ul className="person-panel__answers-list">
+          {given.slice(0, 3).map((answer) => (
+            <li key={answer.id + answer.text}>
+              <span>{answer.text}</span>
+              <b>{answer.value}</b>
+            </li>
+          ))}
+        </ul>
+        <div className="person-panel__answers-more">
+          <span>{given.length > 3 ? t("answersMore", { count: given.length - 3 }) : ""}</span>
+          {onSee !== undefined && (
+            <button type="button" className={complete ? "participants__button participants__button--primary" : "participants__button"} onClick={onSee}>
+              {complete ? t("seeAllAnswers") : t("seeAnswersSoFar")}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

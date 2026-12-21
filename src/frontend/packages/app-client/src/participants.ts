@@ -171,6 +171,10 @@ export interface ParticipantDetail {
   readonly ownToken?: boolean;
   /** Waiting: when their invitation goes out (AWK-100). */
   readonly sendAt?: string | null;
+  /** Their response (AWK-136): the finished one, else the latest started; null before they start or when anonymous. */
+  readonly responseId?: string | null;
+  /** The survey is anonymous: answers cannot be traced to the person. */
+  readonly anonymous?: boolean;
 }
 
 /** What a reminder or a repeated invitation does (AWK-100): who gets the email, and who is left out. */

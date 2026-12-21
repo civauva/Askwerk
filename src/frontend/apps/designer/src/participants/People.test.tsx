@@ -9,7 +9,7 @@ import { ParticipantsPanel } from "./ParticipantsPanel";
 import { FailureProvider } from "../shell/failure";
 import { dayTimeText, fieldLabel, shortLink } from "./peopleFormat";
 import { PersonPanel } from "./PersonPanel";
-import { FakeContactsClient, FakeParticipantsClient, sampleList } from "./testing";
+import { FakeContactsClient, FakeParticipantsClient, sampleDetail, sampleList } from "./testing";
 
 afterEach(cleanup);
 
@@ -509,5 +509,80 @@ describe("Clear the list, choose only what is shown, test a person's link (AWK-1
 
     expect(test.getAttribute("href")).toBe("/s/s1?t=bbb&test&lang=de");
     expect(test.getAttribute("target")).toBe("_blank");
+  });
+});
+
+describe("A person's answers (AWK-136, W75)", () => {
+  const response = {
+    id: "r1",
+    status: "complete" as const,
+    version: 2,
+    language: "en",
+    startedAt: "2026-12-21T13:37:00Z",
+    completedAt: "2026-12-21T13:40:00Z",
+    durationSeconds: 180,
+    answers: [
+      { id: "q1", variable: "Q1", text: "How clean was the branch?", value: "4" },
+      { id: "q2", variable: "Q2", text: "How likely would you recommend us?", value: "9" },
+      { id: "q3", variable: "Q3", text: "Your phone number", value: "0664/5512090" },
+      { id: "q4", variable: "Q4", text: "What should your branch do next?", value: "More evenings" },
+      { id: "q5", variable: "Q5", text: "Anything else?", value: null },
+    ],
+    person: { participantId: "p2", name: "Josef Huber", email: "josef@acme.at" },
+  };
+
+  it("shows the answers in short, folds the details away, and See all answers opens the response", async () => {
+    const client = new FakeParticipantsClient();
+    client.detail = () => Promise.resolve({ ...sampleDetail, responseId: "r1", anonymous: false });
+    const onSeeAnswers = vi.fn();
+    render(<PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="answered" statusText="Answered" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} loadResponse={() => Promise.resolve(response)} onSeeAnswers={onSeeAnswers} />);
+    const answers = within(await screen.findByRole("region", { name: "Answers" }));
+
+    expect(answers.getByText(/Complete/).closest("p")?.textContent).toContain("4 of 5 questions · 3 min");
+    expect(answers.getByText("Version 2")).toBeTruthy();
+    expect(answers.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["How clean was the branch?4", "How likely would you recommend us?9", "Your phone number0664/5512090"]);
+    expect(answers.getByText("and 1 more")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Email, name, address/ }));
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeTruthy();
+
+    fireEvent.click(answers.getByRole("button", { name: "See all answers →" }));
+    expect(onSeeAnswers).toHaveBeenCalledWith("r1");
+    await expectNoAxeViolations(document.body);
+  });
+
+  it("offers the answers so far to someone who started, and says an anonymous survey shows none", async () => {
+    const client = new FakeParticipantsClient();
+    client.detail = () => Promise.resolve({ ...sampleDetail, responseId: "r1", anonymous: false });
+    const { unmount } = render(<PersonPanel client={client} surveyId="s1" participantId="p2" locale="de" timeZone="UTC" status="started" statusText="Gestartet" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} loadResponse={() => Promise.resolve({ ...response, status: "partial" as const, completedAt: null })} onSeeAnswers={() => undefined} />);
+    const answers = within(await screen.findByRole("region", { name: "Antworten" }));
+    expect(answers.getByText(/Nicht fertig/).closest("p")?.textContent).toContain("bisher 4 von 5 Fragen");
+    expect(answers.getByRole("button", { name: "Bisherige Antworten ansehen →" })).toBeTruthy();
+    // Someone who started still has their details open.
+    expect(screen.getByRole("textbox", { name: "E-Mail" })).toBeTruthy();
+    unmount();
+
+    client.detail = () => Promise.resolve({ ...sampleDetail, responseId: null, anonymous: true });
+    render(<PersonPanel client={client} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="answered" statusText="Answered" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} loadResponse={() => Promise.resolve(response)} onSeeAnswers={() => undefined} />);
+    expect((await screen.findByRole("region", { name: "Answers" })).textContent).toContain("This survey is anonymous");
+  });
+
+  it("opens the person's panel from Open in Participants, and See all answers goes to Results", async () => {
+    const client = new FakeParticipantsClient();
+    client.detail = (_surveyId: string, participantId: string) => Promise.resolve({ ...sampleDetail, id: participantId, email: "anna@acme.at", responseId: "r1", anonymous: false });
+    const onSeeAnswers = vi.fn();
+    render(<ParticipantsPanel client={client} surveyId="s1" locale="en" timeZone="UTC" initialPerson="p1" loadResponse={() => Promise.resolve(response)} onSeeAnswers={onSeeAnswers} />);
+    const dialog = await screen.findByRole("dialog");
+
+    expect(client.calls).toContainEqual(["list", "s1", { search: "anna@acme.at", limit: 50 }]);
+    fireEvent.click(await within(dialog).findByRole("button", { name: "See all answers →" }));
+    expect(onSeeAnswers).toHaveBeenCalledWith("p1", "r1");
+  });
+
+  it("shows no answers to someone who has not started", async () => {
+    render(<PersonPanel client={new FakeParticipantsClient()} surveyId="s1" participantId="p2" locale="en" timeZone="UTC" status="sent" statusText="Sent" writeClipboard={() => Promise.resolve()} onClose={() => undefined} onRemove={() => undefined} loadResponse={() => Promise.resolve(response)} onSeeAnswers={() => undefined} />);
+    await screen.findByRole("textbox", { name: "Email" });
+
+    expect(screen.queryByRole("region", { name: "Answers" })).toBeNull();
   });
 });

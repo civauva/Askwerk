@@ -105,6 +105,11 @@ const en = {
   withdrawAsk: "Withdraw your agreement? Your answers will be deleted.",
   withdraw: "Withdraw",
   keep: "Keep",
+  faceVeryBad: "Very bad",
+  faceBad: "Bad",
+  faceOkay: "Okay",
+  faceGood: "Good",
+  faceVeryGood: "Very good",
 } as const;
 
 export type RunnerMessageKey = keyof typeof en;
@@ -215,5 +220,10 @@ export const runnerMessages: Catalogs<RunnerMessageKey> = {
     withdrawAsk: "Zustimmung zurückziehen? Ihre Antworten werden gelöscht.",
     withdraw: "Zurückziehen",
     keep: "Behalten",
+    faceVeryBad: "Sehr schlecht",
+    faceBad: "Schlecht",
+    faceOkay: "Okay",
+    faceGood: "Gut",
+    faceVeryGood: "Sehr gut",
   },
 };

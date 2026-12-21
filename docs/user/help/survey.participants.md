@@ -34,4 +34,5 @@ Everyone invited with their own link, and how far each of them got. Answers thro
 - [How do I add people?](../participants.md#add-people)
 - [How do I send reminders?](../participants.md#send-reminders)
 - [Why don't I see everyone who answered?](../participants.md#why-dont-i-see-everyone-who-answered)
+- [How do I see what a person answered?](../participants.md#see-what-a-person-answered)
 - [What if email is not set up?](../participants.md#email-is-not-set-up)

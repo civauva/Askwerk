@@ -98,8 +98,31 @@ const isConsent = (question: Question) => question.type === "multiple" && questi
 /** Whether any option of the question has an icon (W56): its choices are then drawn as tiles with the icon on top. */
 const hasIcons = (question: Question) => question.options?.some((option) => option.icon !== undefined) === true;
 
-/** Colour emoji faces, from very unhappy to very happy; all five from the emoji block, so none falls back to a plain outline. */
-const faces = ["\u{1F61E}", "\u{1F641}", "\u{1F610}", "\u{1F642}", "\u{1F600}"];
+/** Mouths of the drawn faces (W74), from very unhappy (1) to very happy (5); the chosen one eases in from a flat line. */
+const mouths = ["M16 35 Q24 24 32 35", "M17 33 Q24 28.5 31 33", "M17 31 Q24 31 31 31", "M17 29 Q24 35 31 29", "M15 27 Q24 41 33 27"];
+const faceWords = ["faceVeryBad", "faceBad", "faceOkay", "faceGood", "faceVeryGood"] as const;
+// A few sparks fly from the chosen face (W74 B): where each ends up, from the face's middle.
+const sparks = [[-22, -18], [22, -20], [-26, 8], [26, 10], [0, -28]];
+
+/**
+ * A face Askwerk draws itself (W74, AWK-135), the same on every device, in its mood's colour (or the theme's, by Look):
+ * 1 very unhappy … 5 very happy.
+ */
+function Face({ mood }: { mood: number }) {
+  return (
+    <svg className="run-face" data-mood={mood} viewBox="0 0 48 48" aria-hidden="true">
+      <g className="run-face__sparks">
+        {sparks.map(([x, y]) => (
+          <circle key={`${x},${y}`} cx="24" cy="24" r="2.6" style={{ "--x": `${x}px`, "--y": `${y}px` } as CSSProperties} />
+        ))}
+      </g>
+      <circle className="run-face__head" cx="24" cy="24" r="20" />
+      <ellipse className="run-face__eye" cx="17.5" cy="20" rx="2.4" ry="2.8" />
+      <ellipse className="run-face__eye" cx="30.5" cy="20" rx="2.4" ry="2.8" />
+      <path className="run-face__mouth" d={mouths[mood - 1]} />
+    </svg>
+  );
+}
 
 /** Number key → nth choice; Y/N (English) or J/N (German) for yes/no (W8 C). */
 function choiceForKey(question: Question, key: string, language: string): string | number | undefined {
@@ -281,8 +304,18 @@ function Answer({ t, definition, language, question, value, onChange, transfer }
             );
           case "dots":
             return <i className="run-dot" style={{ width: 12 + index * 3, height: 12 + index * 3 }} />;
-          case "faces":
-            return <span className="run-face">{steps.length === 3 ? [faces[0], faces[2], faces[4]][index] : faces[index]}</span>;
+          case "faces": {
+            // Three faces take the ends and the middle; their words are Bad, Okay and Good.
+            const mood = steps.length === 3 ? [1, 3, 5][index]! : Math.min(5, index + 1);
+            const word = steps.length === 3 ? (["faceBad", "faceOkay", "faceGood"] as const)[index]! : faceWords[mood - 1]!;
+
+            return (
+              <>
+                <Face mood={mood} />
+                {chosen === step && <span className="run-face__word">{t(word)}</span>}
+              </>
+            );
+          }
           default:
             return step;
         }

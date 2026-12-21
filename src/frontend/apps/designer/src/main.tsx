@@ -173,7 +173,8 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
   // "?publish" opens Questions with the publish checks, from Settings → Status (W57); a reload opens Questions only.
   // Contacts can be off (W59); a partner decides for its customers.
   const contactsOn = me.organisations.find((organisation) => organisation.id === me.currentOrganisationId)?.contactsOn !== false;
-  const [, surveyId, view, publish] = /^\/surveys\/([^/?]+)(?:\/(look|share|results|participants|survey-settings|play))?(\?publish)?$/.exec(path) ?? [];
+  // "?person=…" opens one person: their response in Results, their panel in Participants (AWK-136, W75).
+  const [, surveyId, view, publish] = /^\/surveys\/([^/?]+)(?:\/(look|share|results|participants|survey-settings|play))?(\?publish|\?person=[^/]*)?$/.exec(path) ?? [];
 
   if (surveyId !== undefined) {
     const id = decodeURIComponent(surveyId);
@@ -194,6 +195,13 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
     const navigation = { surveys, surveyId: id, locale, canEdit, onTab, onBack: () => onNavigate(`/${listQuery}`), onOpenSurvey: (other: string) => onNavigate(at(other)), onTemplates: () => onNavigate("/templates"), onPublish: () => onNavigate(`${at(id)}?publish`) };
     const inSurvey = (page: ReactNode) => shell(page, { onBack: navigation.onBack });
     const preview = (language: string) => previewInvitation(id, language);
+    const address = new URLSearchParams(location.search);
+    const onePerson = address.get("person") ?? undefined;
+    const response = address.get("response") ?? undefined;
+    const answers = {
+      loadResponse: (responseId: string) => results.response(id, responseId),
+      onSeeAnswers: (participantId: string, responseId: string) => onNavigate(`${at(id)}/results?person=${encodeURIComponent(participantId)}&response=${encodeURIComponent(responseId)}`),
+    };
 
     // Play in a tab of its own: the preview filling the window, without the app around it.
     if (view === "play") {
@@ -202,7 +210,7 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
 
     // Analysts and viewers read a survey's Results and Participants; only editors get the editor and Share (AWK-27, W17).
     if (view === "participants") {
-      return inSurvey(<ParticipantsPage key={id} {...navigation} participants={participants} {...(contactsOn ? { contacts } : {})} preview={preview} />);
+      return inSurvey(<ParticipantsPage key={id} {...navigation} participants={participants} {...(contactsOn ? { contacts } : {})} preview={preview} initialPerson={onePerson} {...answers} />);
     }
 
     if (view === "survey-settings") {
@@ -217,7 +225,16 @@ function Pages({ me, locale, path, onNavigate, onSwitched, onMeChanged = onSwitc
       (view === undefined || view === "look") && canEdit ? (
         <Designer key={id} api={designer} surveyId={id} initialLocale={locale} newId={() => newId()} onBack={navigation.onBack} onTab={onTab} onOpenSurvey={navigation.onOpenSurvey} onTemplates={navigation.onTemplates} participants={participants} previewInvitation={previewInvitation} previewEmail={previewEmail} initialLook={view === "look"} initialPublish={view === undefined && publish !== undefined} />
       ) : (
-        <ResultsPage key={id} client={results} {...navigation} personFields={surveys.personFields} surveyLink={`${location.origin}/s/${encodeURIComponent(id)}`} />
+        <ResultsPage
+          key={id}
+          client={results}
+          {...navigation}
+          personFields={surveys.personFields}
+          surveyLink={`${location.origin}/s/${encodeURIComponent(id)}`}
+          person={onePerson === undefined ? undefined : { participantId: onePerson, responseId: response }}
+          onOpenPerson={(participantId) => onNavigate(`${at(id)}/participants?person=${encodeURIComponent(participantId)}`)}
+          onPerson={(chosen) => chosen === null && history.replaceState(null, "", `${at(id)}/results`)}
+        />
       ),
     );
   }
