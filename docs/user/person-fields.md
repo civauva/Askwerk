@@ -67,8 +67,8 @@ The question shows **Starts with Telefonnummer** in the survey, so you see at a 
 
 Under **Responses**:
 
-- **Columns** lists the questions and the person's fields with checkboxes. The fields the survey uses are on; a
-  **Person** column with the name goes with them.
+- **Columns** lists the response's own columns, the questions and the person with checkboxes. **Person** with the
+  name and the fields the survey uses are on.
 - **Filter** offers the same fields with the values your people have. *Mannr is 611 ✕* shows the filter; **✕**
   removes it.
 - A starting answer the person changed is shaded and says what it was, for example *✎ was 0650/2101713*.

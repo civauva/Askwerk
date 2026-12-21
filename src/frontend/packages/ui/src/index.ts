@@ -11,7 +11,7 @@ export { StatusPill } from "./StatusPill";
 export { Icon, RowTools, type RowTool } from "./RowTools";
 export { LanguageMenu, languageName } from "./LanguageMenu";
 export { type IconName } from "./icons/lucide";
-export { DataGrid, dataGridTexts, pageItems, pageSizes, sortFromParam, sortToParam, type DataGridColumn, type DataGridMore, type DataGridPaging, type DataGridSelection, type DataGridSort, type DataGridTexts } from "./DataGrid";
+export { DataGrid, dataGridTexts, pageItems, pageSizes, sortFromParam, sortToParam, type DataGridColumn, type DataGridGroup, type DataGridMore, type DataGridPaging, type DataGridSelection, type DataGridSort, type DataGridTexts, type DataGridWidths } from "./DataGrid";
 export { CodeInput } from "./CodeInput";
 export { Checkbox, ConfirmDialog, Dialog, DialogActions, Field, Menu, MenuItem, MenuLink, MenuSeparator, Notice, RadioGroup, Switch, Tabs } from "./StandardControls";
 export { copyText } from "./copyText";

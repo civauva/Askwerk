@@ -8036,6 +8036,38 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "The column to sort by (AWK-137, W76): status, duration, language, person, q:\u0026lt;question\u0026gt; or field:\u0026lt;field\u0026gt;; Started when left out. Empty values last.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only one group\u0027s responses, with groupValue (AWK-137): status, day, week, month, language, q:\u0026lt;question\u0026gt; or field:\u0026lt;field\u0026gt;.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupValue",
+            "in": "query",
+            "description": "The group\u0027s value; left out for the group without one.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "The time zone days, weeks and months are counted in (IANA); UTC when left out.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8127,6 +8159,184 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResponseDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/app/surveys/{surveyId}/responses/groups": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "summary": "Response groups (AWK-137, W76 B): each value with how many responses and the averages of the number columns.",
+        "parameters": [
+          {
+            "name": "surveyId",
+            "in": "path",
+            "description": "The survey.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Status",
+            "in": "query",
+            "description": "complete or partial; all when empty.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "description": "Started at or after (UTC).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "description": "Started before (UTC).",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "Version",
+            "in": "query",
+            "description": "One published version; all when empty.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "What to group by: status, day, week, month, language, q:\u0026lt;question\u0026gt; or field:\u0026lt;field\u0026gt;.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of a typed answer.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "description": "The language for labels.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "description": "The time zone days, weeks and months are counted in (IANA); UTC when left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "description": "A person\u0027s field to filter by, with fieldValue.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fieldValue",
+            "in": "query",
+            "description": "The value the person\u0027s field has.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "participant",
+            "in": "query",
+            "description": "Only this person\u0027s responses.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGroups"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGroups"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseGroups"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -32273,6 +32483,79 @@
           }
         },
         "description": "One response with all its answers."
+      },
+      "ResponseGroup": {
+        "required": [
+          "value",
+          "label",
+          "count",
+          "averages"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value the responses share, to list them with groupValue; null for no answer."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value as people read it (a choice\u0027s text); null for no answer. Statuses and dates are named by the app."
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many responses.",
+            "format": "int32"
+          },
+          "averages": {
+            "type": "object",
+            "additionalProperties": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d\u002B)?(?:[eE][\u002B-]?\\d\u002B)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            },
+            "description": "The average of each rating, scale and number column in the group, by variable."
+          }
+        },
+        "description": "One group of responses."
+      },
+      "ResponseGroups": {
+        "required": [
+          "group",
+          "items",
+          "more"
+        ],
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "What they are grouped by."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResponseGroup"
+            },
+            "description": "The groups in their order; the one without a value last."
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There are more than 200 values; only the first 200 are listed."
+          }
+        },
+        "description": "Responses in groups (AWK-137)."
       },
       "ResponseListResponse": {
         "required": [

@@ -22,6 +22,10 @@ Was die Befragten geantwortet haben: eine Zusammenfassung je Frage, jede einzeln
   - Braucht: Antworten wählen
   - Warum: Die Felder sind Spalten der Antwortliste.
   - Wählen Sie **Antworten** neben **Übersicht**.
+- [Sortieren, gruppieren und Spalten wählen](#results-head): Unter **Antworten** sortiert ein Klick auf den Namen einer Spalte; **Gruppe** gruppiert nach Status, Tag, Sprache, einer Auswahl oder einem Feld der Person, mit Anzahl und Durchschnitt; **Spalten** findet, verbirgt und verschiebt Spalten. Pro Umfrage für Sie gemerkt.
+  - Braucht: Antworten wählen
+  - Warum: Die Tabelle ist die Antwortliste.
+  - Wählen Sie **Antworten** neben **Übersicht**.
 - [Antworten exportieren](#results-export): **Exportieren** speichert sie als Excel, CSV, SPSS, Stata oder Askwerk JSON, so wie gefiltert.
   - Braucht: Zuerst Antworten
   - Warum: Die Umfrage ist noch nicht veröffentlicht oder hat noch keine Antworten.

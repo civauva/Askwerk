@@ -24,6 +24,14 @@ Ein Export enthält die Antworten so, wie sie gefiltert sind.
 2. **Antworten durchsuchen** findet Antworten nach ihrem Inhalt.
 3. Klicken Sie auf eine Zeile, um die Antwort zu öffnen. **‹** und **›** blättern zur vorherigen und zur nächsten.
 
+### Sortieren, gruppieren und Spalten wählen
+
+- Klicken Sie auf den Namen einer Spalte, um danach zu sortieren: zuerst die höchsten (oder neuesten, Z–A), dann die niedrigsten. Antworten ohne Wert kommen zuletzt.
+- **Gruppe: Keine ▾** gruppiert die Antworten nach Status, Tag, Woche oder Monat des Beginns, Sprache, einer Auswahl- oder Skalenfrage oder einem Feld der Person. Jede Gruppe zeigt, wie viele Antworten sie hat, und den Durchschnitt jeder Zahlenspalte (*ø 4,3*). Ein Klick auf eine Gruppe öffnet oder schließt sie; eine Gruppe zeigt die ersten 20, **Alle zeigen** den Rest. Export und Übersicht sind nicht gruppiert.
+- **Spalten ▾** findet eine Spalte, zeigt oder verbirgt sie (**Alle zeigen**, **Alle ausblenden**) und verschiebt sie durch Ziehen an **⋮⋮** (oder mit Alt+↑ und Alt+↓). **Begonnen** wird immer gezeigt.
+- Ziehen Sie den Rand einer Spalte, um sie zu verbreitern; ein Doppelklick auf den Rand nimmt das zurück.
+- Askwerk merkt sich Sortierung, Gruppe, Spalten und Breiten für Sie in dieser Umfrage, in diesem Browser. **Zurücksetzen** unter **Spalten** geht zum Anfang zurück.
+
 ## Antworten exportieren
 <!-- go: survey.results -->
 

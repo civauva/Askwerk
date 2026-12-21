@@ -22,6 +22,10 @@ What respondents answered: a summary per question, every single response, and ex
   - Needs: Choose Responses
   - Why: The fields are columns of the responses list.
   - Choose **Responses** beside **Overview**.
+- [Sort, group and choose columns](#results-head): Under **Responses**, click a column's name to sort; **Group** groups by status, day, language, a choice or a person's field, with counts and averages; **Columns** finds, hides and moves columns. Kept for you per survey.
+  - Needs: Choose Responses
+  - Why: The grid is on the responses list.
+  - Choose **Responses** beside **Overview**.
 - [Export the responses](#results-export): **Export** saves them as Excel, CSV, SPSS, Stata or Askwerk JSON, as filtered.
   - Needs: Responses first
   - Why: The survey is not published yet, or has no responses yet.

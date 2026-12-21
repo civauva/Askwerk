@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>W76 Responses grid: sorting, grouping, columns</title>
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --line2: #ece8e2; --signal: #d4500f; --ok: #2f7d55; --amber: #c98a12; --soft: #fbefe8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 14px/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; padding: 28px 24px 60px; }
+.mono { font-family: "IBM Plex Mono", Consolas, monospace; }
+h1.sheet { font-size: 22px; margin: 0 0 4px; }
+p.sheet { margin: 0 0 6px; color: var(--muted); max-width: 1100px; }
+.label { font-weight: 600; font-size: 13px; color: var(--muted); margin: 30px 0 10px; }
+.label b { color: var(--ink); font-size: 16px; }
+.row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+.notes { max-width: 330px; color: var(--muted); font-size: 13.5px; margin: 0; padding-left: 18px; }
+.notes li { margin: 5px 0; }
+.notes b { color: var(--ink); }
+
+.page { width: 1000px; background: var(--paper); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 18px 20px 20px; position: relative; }
+.page h3 { margin: 0 0 2px; font-size: 20px; }
+.sub { color: var(--muted); font-size: 13px; margin: 0; }
+.tools { display: flex; gap: 8px; margin: 14px 0 12px; align-items: center; }
+.search { width: 260px; border: 1px solid #c9c2b9; border-radius: 3px; padding: 6px 10px; color: var(--muted); background: var(--surface); font-size: 13.5px; }
+.btn { border: 1px solid #c9c2b9; background: var(--surface); border-radius: 3px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.btn.on { border-color: var(--signal); color: var(--signal); }
+.grow { flex: 1; }
+.tag { background: var(--soft); border-radius: 16px; padding: 4px 10px; font-weight: 600; font-size: 13px; white-space: nowrap; }
+
+.gridwrap { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; position: relative; }
+.gridwrap.scroll::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 18px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.08)); }
+table { border-collapse: separate; border-spacing: 0; font-size: 13.5px; width: max-content; min-width: 100%; table-layout: fixed; }
+th { text-align: left; vertical-align: bottom; padding: 9px 10px 8px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line2); position: relative; background: var(--surface); }
+th .v { display: flex; align-items: center; gap: 4px; font: 600 11px/1.2 "IBM Plex Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th .q { display: block; font: 400 12px/1.3 "IBM Plex Sans", sans-serif; color: var(--ink); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+th.sorted .v { color: var(--signal); }
+th .arrow { font-size: 11px; }
+th .grip { position: absolute; right: -3px; top: 8px; bottom: 8px; width: 5px; border-radius: 3px; }
+th.hover .grip { background: var(--signal); opacity: .5; }
+th.hover { background: #faf8f5; }
+th .menu { position: absolute; right: 6px; top: 8px; font-size: 12px; color: var(--muted); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--line2); border-right: 1px solid var(--line2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+td.num, th.num { text-align: right; }
+th.num .v { justify-content: flex-end; }
+td.wrap { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
+td.wrap div { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+td.muted { color: var(--muted); }
+.sticky { position: sticky; left: 0; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+tr.sel td { background: var(--soft); }
+.st { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.dot.amber { background: var(--amber); }
+
+tr.group td { background: #f8f6f2; font-weight: 600; border-bottom: 1px solid var(--line); }
+tr.group td .tw { display: inline-block; width: 14px; color: var(--muted); }
+tr.group td .n { color: var(--muted); font-weight: 500; margin-left: 6px; }
+tr.group td.avg { color: var(--muted); font-weight: 500; text-align: right; }
+tr.group td.avg b { color: var(--ink); }
+
+.pop { position: absolute; background: var(--surface); border: 1px solid #b9b2a8; border-radius: 6px; box-shadow: 0 12px 28px rgba(0,0,0,.16); font-size: 13.5px; z-index: 2; }
+.pop .h { font: 600 11px/1 "IBM Plex Mono", monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 12px 14px 6px; }
+.pop .opt { padding: 7px 14px; display: flex; gap: 10px; align-items: center; }
+.pop .opt.on { background: var(--soft); font-weight: 600; }
+.pop .opt small { color: var(--muted); margin-left: auto; font-size: 12px; }
+.pop hr { border: 0; border-top: 1px solid var(--line2); margin: 4px 0; }
+
+.cols { width: 380px; }
+.cols .find { margin: 10px 12px 4px; border: 1px solid #c9c2b9; border-radius: 3px; padding: 6px 10px; color: var(--muted); }
+.cols .acts { display: flex; gap: 14px; padding: 4px 14px 6px; font-size: 12.5px; }
+.cols .acts a { color: var(--signal); font-weight: 600; }
+.cols .list { max-height: 330px; overflow: hidden; }
+.cols .item { display: grid; grid-template-columns: 14px 18px 1fr; gap: 8px; align-items: start; padding: 6px 14px; }
+.cols .item .drag { color: #b3aca3; font-size: 12px; line-height: 1.6; }
+.cols .item .box { width: 16px; height: 16px; border: 1.5px solid #8d867d; border-radius: 3px; margin-top: 2px; }
+.cols .item .box.on { background: var(--signal); border-color: var(--signal); position: relative; }
+.cols .item .box.on::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.cols .item b { font: 600 12px/1.4 "IBM Plex Mono", monospace; display: block; }
+.cols .item span { color: var(--muted); font-size: 12.5px; line-height: 1.35; display: block; }
+.cols .item.dragging { background: var(--soft); box-shadow: 0 4px 12px rgba(0,0,0,.1); }
+.cols .foot { display: flex; justify-content: space-between; padding: 10px 14px; border-top: 1px solid var(--line2); font-size: 12.5px; color: var(--muted); }
+.cols .foot a { color: var(--signal); font-weight: 600; }
+.kmenu { width: 220px; }
+.more { color: var(--muted); font-size: 13px; margin: 10px 2px 0; }
+.mark { position: absolute; background: var(--signal); color: #fff; font: 700 11px/1 "IBM Plex Mono", monospace; border-radius: 10px; padding: 4px 7px; z-index: 3; }
+.today { width: 1000px; opacity: .9; }
+.today img { width: 100%; }
+</style>
+</head>
+<body>
+<h1 class="sheet">W76 · The Responses grid: sorting, grouping, columns</h1>
+<p class="sheet">Today the grid sorts only by Started, cannot group, shows answer columns by variable name alone at fixed widths, and its Columns menu is broken. This makes it behave like a real grid: <b>any column sorts</b>, responses <b>group</b> with counts and averages, every column <b>says what it is</b> and can be widened, hidden and moved, and the grid <b>remembers</b> this per survey for each person.</p>
+
+<!-- A -->
+<div class="label"><b>A · Sorted by any column, headers that say what they are</b></div>
+<div class="row">
+  <div class="page">
+    <h3>14 responses</h3>
+    <p class="sub">12 complete · 2 partial · median 3 min</p>
+    <div class="tools"><span class="search">Search answers…</span><span class="btn">Group: None ▾</span><span class="btn">Filter ▾</span><span class="btn">Columns ▾</span><span class="grow"></span><span class="btn">Export</span></div>
+    <div class="gridwrap scroll">
+      <table>
+        <colgroup><col style="width:172px"><col style="width:110px"><col style="width:120px"><col style="width:100px"><col style="width:90px"><col style="width:120px"><col style="width:240px"><col style="width:90px"></colgroup>
+        <tr>
+          <th class="sticky"><span class="v">Started</span><span class="q">&nbsp;</span></th>
+          <th><span class="v">Status</span><span class="q">&nbsp;</span></th>
+          <th><span class="v">Person</span><span class="q">&nbsp;</span></th>
+          <th class="num sorted hover"><span class="v">CLEAN <span class="arrow">↓</span></span><span class="q" title="How clean was the branch?">How clean was th…</span><span class="grip"></span></th>
+          <th class="num"><span class="v">NPS</span><span class="q">Recommend us?</span></th>
+          <th><span class="v">VISIT_DATE</span><span class="q">When did you las…</span></th>
+          <th><span class="v">NEXT</span><span class="q">What should your branch do next?</span></th>
+          <th class="num"><span class="v">Time</span><span class="q">&nbsp;</span></th>
+        </tr>
+        <tr><td class="sticky mono">21 Dec 2026, 13:37</td><td><span class="st"><i class="dot"></i>Complete</span></td><td>Stefan Huber</td><td class="num">5</td><td class="num">9</td><td>18 Dec 2026</td><td class="wrap"><div>More evenings like the last one, and longer opening hours on Saturdays.</div></td><td class="num">3 min</td></tr>
+        <tr class="sel"><td class="sticky mono">20 Dec 2026, 09:12</td><td><span class="st"><i class="dot"></i>Complete</span></td><td>Karin Gruber</td><td class="num">5</td><td class="num">10</td><td>19 Dec 2026</td><td class="wrap"><div>Nothing, it was great.</div></td><td class="num">2 min</td></tr>
+        <tr><td class="sticky mono">19 Dec 2026, 17:40</td><td><span class="st"><i class="dot"></i>Complete</span></td><td>Josef Lechner</td><td class="num">4</td><td class="num">8</td><td>17 Dec 2026</td><td class="wrap"><div>Parking.</div></td><td class="num">4 min</td></tr>
+        <tr><td class="sticky mono">19 Dec 2026, 08:03</td><td><span class="st"><i class="dot amber"></i>Partial</span></td><td>Maria Hödl</td><td class="num">3</td><td class="num muted">—</td><td class="muted">—</td><td class="muted">—</td><td class="num muted">—</td></tr>
+        <tr><td class="sticky mono">18 Dec 2026, 14:29</td><td><span class="st"><i class="dot"></i>Complete</span></td><td class="muted">Open link</td><td class="num">2</td><td class="num">6</td><td>15 Dec 2026</td><td class="wrap"><div>Shorter waiting times at the counter.</div></td><td class="num">1 min</td></tr>
+      </table>
+    </div>
+    <p class="more">All 14 loaded · sorted by CLEAN, highest first; empty answers last</p>
+    <span class="mark" style="left:418px;top:132px">1</span>
+    <span class="mark" style="left:532px;top:150px">2</span>
+    <span class="mark" style="left:360px;top:132px">3</span>
+  </div>
+  <ul class="notes">
+    <li><b>Any column sorts</b>: click its header once for ↓ (highest, newest, Z first for text, as people expect for ratings), again for ↑. One sort at a time; the server sorts, so it covers all responses, not just the loaded ones. Empty answers always go last.</li>
+    <li><b>Headers say what they are</b> (1): the variable, and under it the question in the person's language, cut with … and whole on hover.</li>
+    <li><b>Widths fit the content</b>: numbers narrow and right-aligned, dates fixed, text answers wide and up to two lines. Drag a header's edge (2) to widen; double-click it to fit.</li>
+    <li><b>Started stays</b> on the left while scrolling sideways (a soft shadow on the right says there is more).</li>
+    <li>Person shows (3) whenever the survey has personal links; <i>Open link</i> for the rest.</li>
+  </ul>
+</div>
+
+<!-- B -->
+<div class="label"><b>B · Grouped: by status, a choice, a person's field or the day</b></div>
+<div class="row">
+  <div class="page">
+    <h3>14 responses</h3>
+    <p class="sub">12 complete · 2 partial · median 3 min</p>
+    <div class="tools"><span class="search">Search answers…</span><span class="btn on">Group: Branch ▾</span><span class="btn">Filter ▾</span><span class="btn">Columns ▾</span><span class="grow"></span><span class="btn">Export</span></div>
+    <div class="gridwrap">
+      <table>
+        <colgroup><col style="width:172px"><col style="width:110px"><col style="width:130px"><col style="width:100px"><col style="width:90px"><col style="width:356px"></colgroup>
+        <tr>
+          <th class="sticky"><span class="v">Started <span class="arrow">↓</span></span><span class="q">&nbsp;</span></th>
+          <th><span class="v">Status</span><span class="q">&nbsp;</span></th>
+          <th><span class="v">Person</span><span class="q">&nbsp;</span></th>
+          <th class="num"><span class="v">CLEAN</span><span class="q">How clean was th…</span></th>
+          <th class="num"><span class="v">NPS</span><span class="q">Recommend us?</span></th>
+          <th><span class="v">NEXT</span><span class="q">What should your branch do next?</span></th>
+        </tr>
+        <tr class="group"><td colspan="3"><span class="tw">▾</span>Graz Center<span class="n">6 responses</span></td><td class="avg">ø <b>4.3</b></td><td class="avg">ø <b>8.7</b></td><td></td></tr>
+        <tr><td class="sticky mono">21 Dec 2026, 13:37</td><td><span class="st"><i class="dot"></i>Complete</span></td><td>Stefan Huber</td><td class="num">5</td><td class="num">9</td><td class="wrap"><div>More evenings like the last one.</div></td></tr>
+        <tr><td class="sticky mono">20 Dec 2026, 09:12</td><td><span class="st"><i class="dot"></i>Complete</span></td><td>Karin Gruber</td><td class="num">5</td><td class="num">10</td><td class="wrap"><div>Nothing, it was great.</div></td></tr>
+        <tr><td class="sticky mono">19 Dec 2026, 08:03</td><td><span class="st"><i class="dot amber"></i>Partial</span></td><td>Maria Hödl</td><td class="num">3</td><td class="num muted">—</td><td class="muted">—</td></tr>
+        <tr><td colspan="6" class="muted" style="padding-left:34px">and 3 more · <span style="color:var(--signal);font-weight:600">Show all 6</span></td></tr>
+        <tr class="group"><td colspan="3"><span class="tw">▸</span>Linz<span class="n">5 responses</span></td><td class="avg">ø <b>3.8</b></td><td class="avg">ø <b>7.2</b></td><td></td></tr>
+        <tr class="group"><td colspan="3"><span class="tw">▸</span>No answer<span class="n">3 responses</span></td><td class="avg">ø <b>2.7</b></td><td class="avg">ø <b>6.0</b></td><td></td></tr>
+      </table>
+    </div>
+    <div class="pop kmenu" style="left:290px;top:112px">
+      <p class="h" style="margin:0">Group by</p>
+      <div class="opt">None</div>
+      <div class="opt">Status</div>
+      <div class="opt">Day started <small>Week, Month</small></div>
+      <div class="opt">Language</div>
+      <hr>
+      <p class="h" style="margin:0">A question</p>
+      <div class="opt on">Branch <small>single</small></div>
+      <div class="opt">Visited before <small>yes/no</small></div>
+      <hr>
+      <p class="h" style="margin:0">A person's field</p>
+      <div class="opt">Mannr</div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li><b>Group</b> offers what makes sense to group by: status, the day (or week, month) a response started, language, any question with choices (single, dropdown, yes/no, rating) and the people's fields. Free text and numbers are not offered.</li>
+    <li>Each group is a row with its name, how many responses, and the <b>average</b> of every rating and number column in it.</li>
+    <li>Groups open and close with ▸/▾; the first one is open. A group shows its first 20; <b>Show all</b> loads the rest.</li>
+    <li>Sorting still works inside each group; groups keep their own order (choices as in the question, days newest first). <i>No answer</i> comes last.</li>
+    <li>Export and Overview are not grouped; the group is a way of reading the list.</li>
+  </ul>
+</div>
+
+<!-- C -->
+<div class="label"><b>C · Columns: find, show, hide, move; remembered</b></div>
+<div class="row">
+  <div class="page" style="height:520px">
+    <h3>14 responses</h3>
+    <p class="sub">12 complete · 2 partial · median 3 min</p>
+    <div class="tools"><span class="search">Search answers…</span><span class="btn">Group: None ▾</span><span class="btn">Filter ▾</span><span class="btn on">Columns ▾</span><span class="grow"></span><span class="btn">Export</span></div>
+    <div class="gridwrap" style="opacity:.55">
+      <table>
+        <tr><th class="sticky"><span class="v">Started ↓</span></th><th><span class="v">Status</span></th><th><span class="v">Person</span></th><th class="num"><span class="v">CLEAN</span></th><th class="num"><span class="v">NPS</span></th><th><span class="v">NEXT</span></th></tr>
+        <tr><td class="sticky mono">21 Dec 2026, 13:37</td><td>Complete</td><td>Stefan Huber</td><td class="num">5</td><td class="num">9</td><td>More evenings…</td></tr>
+        <tr><td class="sticky mono">20 Dec 2026, 09:12</td><td>Complete</td><td>Karin Gruber</td><td class="num">5</td><td class="num">10</td><td>Nothing…</td></tr>
+      </table>
+    </div>
+    <div class="pop cols" style="left:405px;top:112px">
+      <div class="find">Find a column…</div>
+      <div class="acts"><a>Show all</a><a>Hide all</a><span class="grow"></span><span style="color:var(--muted)">11 of 14 shown</span></div>
+      <div class="list">
+        <p class="h" style="margin:0">Response</p>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>Status</b></div></div>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box"></span><div><b>Time</b></div></div>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box"></span><div><b>Language</b></div></div>
+        <p class="h" style="margin:0">Questions</p>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>CLEAN</b><span>How clean was the branch?</span></div></div>
+        <div class="item dragging"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>NPS</b><span>How likely would you recommend us?</span></div></div>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>VISIT_DATE</b><span>When did you last visit us?</span></div></div>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>NEXT</b><span>What should your branch do next?</span></div></div>
+        <p class="h" style="margin:0">The person</p>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box on"></span><div><b>Person</b><span>First and last name</span></div></div>
+        <div class="item"><span class="drag">⋮⋮</span><span class="box"></span><div><b>Mannr</b><span>From your system · used in the survey</span></div></div>
+      </div>
+      <div class="foot"><span>Kept for you in this survey</span><a>Reset</a></div>
+    </div>
+  </div>
+  <ul class="notes">
+    <li>One list, top to bottom, with three parts: the response's own columns, the questions, the person. Started always shows.</li>
+    <li><b>Find</b> narrows the list by variable or question text; <b>Show all</b> / <b>Hide all</b> act on what is found.</li>
+    <li>Drag ⋮⋮ to move a column; the grid follows at once. Headers can also be dragged in the grid.</li>
+    <li>Sort, group, shown columns, their order and widths are <b>kept for each person in each survey</b>; <b>Reset</b> goes back to the survey's order with everything shown.</li>
+    <li>On phones the grid stays the card list it is today; Columns choose what the cards show.</li>
+  </ul>
+</div>
+</body>
+</html>

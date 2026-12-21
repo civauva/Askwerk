@@ -70,8 +70,8 @@ Die Frage zeigt in der Umfrage **Startantwort: Telefonnummer**; so sehen Sie auf
 
 Unter **Antworten**:
 
-- **Spalten** listet die Fragen und die Felder der Person mit Kästchen. Die Felder, die die Umfrage verwendet, sind
-  an; eine Spalte **Person** mit dem Namen kommt dazu.
+- **Spalten** listet die eigenen Spalten der Antwort, die Fragen und die Person mit Kästchen. **Person** mit dem
+  Namen und die Felder, die die Umfrage verwendet, sind an.
 - **Filter** bietet dieselben Felder mit den Werten Ihrer Personen an. *Mannr ist 611 ✕* zeigt den Filter; **✕**
   entfernt ihn.
 - Eine Startantwort, die die Person geändert hat, ist hinterlegt und sagt, was sie war, zum Beispiel

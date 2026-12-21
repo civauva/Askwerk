@@ -6185,6 +6185,14 @@ export interface paths {
                     fields?: string;
                     /** @description Only this person's responses (AWK-136, W75): See answers in Participants. */
                     participant?: string;
+                    /** @description The column to sort by (AWK-137, W76): status, duration, language, person, q:&lt;question&gt; or field:&lt;field&gt;; Started when left out. Empty values last. */
+                    sort?: string;
+                    /** @description Only one group's responses, with groupValue (AWK-137): status, day, week, month, language, q:&lt;question&gt; or field:&lt;field&gt;. */
+                    group?: string;
+                    /** @description The group's value; left out for the group without one. */
+                    groupValue?: string;
+                    /** @description The time zone days, weeks and months are counted in (IANA); UTC when left out. */
+                    tz?: string;
                 };
                 header?: never;
                 path: {
@@ -6258,6 +6266,92 @@ export interface paths {
                         "text/plain": components["schemas"]["ResponseDetail"];
                         "application/json": components["schemas"]["ResponseDetail"];
                         "text/json": components["schemas"]["ResponseDetail"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/app/surveys/{surveyId}/responses/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Response groups (AWK-137, W76 B): each value with how many responses and the averages of the number columns. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description complete or partial; all when empty. */
+                    Status?: string;
+                    /** @description Started at or after (UTC). */
+                    From?: string;
+                    /** @description Started before (UTC). */
+                    To?: string;
+                    /** @description One published version; all when empty. */
+                    Version?: number | string;
+                    /** @description What to group by: status, day, week, month, language, q:&lt;question&gt; or field:&lt;field&gt;. */
+                    group?: string;
+                    /** @description Part of a typed answer. */
+                    search?: string;
+                    /** @description The language for labels. */
+                    language?: string;
+                    /** @description The time zone days, weeks and months are counted in (IANA); UTC when left out. */
+                    tz?: string;
+                    /** @description A person's field to filter by, with fieldValue. */
+                    field?: string;
+                    /** @description The value the person's field has. */
+                    fieldValue?: string;
+                    /** @description Only this person's responses. */
+                    participant?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The survey. */
+                    surveyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ResponseGroups"];
+                        "application/json": components["schemas"]["ResponseGroups"];
+                        "text/json": components["schemas"]["ResponseGroups"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
                 /** @description Not Found */
@@ -20600,6 +20694,31 @@ export interface components {
             /** @description Every question of the version, in order; a matrix gives one line per answered row. */
             answers: components["schemas"]["AnsweredQuestion"][];
             person?: null | components["schemas"]["ResponsePerson"];
+        };
+        /** @description One group of responses. */
+        ResponseGroup: {
+            /** @description The value the responses share, to list them with groupValue; null for no answer. */
+            value: null | string;
+            /** @description The value as people read it (a choice's text); null for no answer. Statuses and dates are named by the app. */
+            label: null | string;
+            /**
+             * Format: int32
+             * @description How many responses.
+             */
+            count: number | string;
+            /** @description The average of each rating, scale and number column in the group, by variable. */
+            averages: {
+                [key: string]: number | string;
+            };
+        };
+        /** @description Responses in groups (AWK-137). */
+        ResponseGroups: {
+            /** @description What they are grouped by. */
+            group: string;
+            /** @description The groups in their order; the one without a value last. */
+            items: components["schemas"]["ResponseGroup"][];
+            /** @description There are more than 200 values; only the first 200 are listed. */
+            more: boolean;
         };
         /** @description One page of responses. */
         ResponseListResponse: {

@@ -31,7 +31,7 @@ namespace Askwerk.Api.App.Results;
 [ApiExplorerSettings(GroupName = "app")]
 [Authorize(Policy = Sessions.SignedIn)]
 [Route("api/app/surveys/{surveyId:guid}")]
-public sealed class ResultsController(AskwerkDbContext context, TimeProvider time, Askwerk.Api.App.Jobs.JobRunner runner, IMemoryCache cache) : ControllerBase
+public sealed partial class ResultsController(AskwerkDbContext context, TimeProvider time, Askwerk.Api.App.Jobs.JobRunner runner, IMemoryCache cache) : ControllerBase
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
@@ -466,7 +466,11 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
     /// <param name="fieldValue">The value the person's field has.</param>
     /// <param name="fields">Person's fields to show as columns, comma-separated.</param>
     /// <param name="participant">Only this person's responses (AWK-136, W75): See answers in Participants.</param>
-    /// <returns>One page; 404 when the survey is not in this organisation.</returns>
+    /// <param name="sort">The column to sort by (AWK-137, W76): status, duration, language, person, q:&lt;question&gt; or field:&lt;field&gt;; Started when left out. Empty values last.</param>
+    /// <param name="group">Only one group's responses, with groupValue (AWK-137): status, day, week, month, language, q:&lt;question&gt; or field:&lt;field&gt;.</param>
+    /// <param name="groupValue">The group's value; left out for the group without one.</param>
+    /// <param name="tz">The time zone days, weeks and months are counted in (IANA); UTC when left out.</param>
+    /// <returns>One page; 400 sort-invalid or group-invalid; 404 when the survey is not in this organisation.</returns>
     [HttpGet("responses")]
     [ProducesResponseType<ResponseListResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -482,7 +486,11 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
         string? field = null,
         string? fieldValue = null,
         string? fields = null,
-        Guid? participant = null)
+        Guid? participant = null,
+        string? sort = null,
+        string? group = null,
+        string? groupValue = null,
+        string? tz = null)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
@@ -494,37 +502,55 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
         var versions = await PublishedVersionsAsync(context, surveyId, cancellationToken);
         var shown = Shown(versions, filter.Version);
         var columns = shown is null ? [] : Columns(Followed(versions, shown, filter.Version)).ToList();
-        var pattern = string.IsNullOrWhiteSpace(search)
-            ? ""
-            : "%" + search.Trim().Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";
-        const string Search = " AND (@search = '' OR EXISTS (SELECT 1 FROM answer s WHERE s.response_id = r.id AND (s.text_value ILIKE @search OR s.detail ->> 'other' ILIKE @search)))"
-            + " AND (NOT @byPerson OR r.participant_id = ANY(@people))";
+        var (narrow, narrowParameters) = await NarrowAsync(surveyId, search, field, fieldValue, participant, cancellationToken);
+        var questionColumns = columns.ToList();
 
-        // A person's field (AWK-132): the responses of the people whose field has the value.
-        // One person (AWK-136): their responses only, also within a field filter.
-        var byField = !string.IsNullOrWhiteSpace(field);
-        var byPerson = byField || participant is not null;
-        var people = byField ? await PeopleWithAsync(surveyId, field!.Trim(), fieldValue?.Trim() ?? "", cancellationToken) : [];
-        people = participant is { } one ? (byField ? [.. people.Where(id => id == one)] : [one]) : people;
-        NpgsqlParameter[] PersonParameters() => [new("byPerson", byPerson), new("people", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = people.ToArray() }];
+        // Any column sorts (AWK-137, W76 A): newest first by default, empty answers last; then by start, so pages hold.
+        var sorted = string.IsNullOrEmpty(sort) || sort == "started" ? null : await ExpressionAsync(surveyId, sort, "s", questionColumns, tz, grouping: false, cancellationToken);
+        var grouped = string.IsNullOrEmpty(group) ? null : await ExpressionAsync(surveyId, group, "g", questionColumns, tz, grouping: true, cancellationToken);
+
+        if ((sorted is null && !string.IsNullOrEmpty(sort) && sort != "started") || (grouped is null && !string.IsNullOrEmpty(group)))
+        {
+            return Refused(StatusCodes.Status400BadRequest, sorted is null && !string.IsNullOrEmpty(sort) && sort != "started" ? "sort-invalid" : "group-invalid");
+        }
+
+        var where = narrow + (grouped is null ? "" : $" AND ({grouped.Sql}) IS NOT DISTINCT FROM @groupValue");
+        NpgsqlParameter[] WhereParameters() => [.. narrowParameters.Select(parameter => parameter.Clone()), .. (grouped?.Parameters ?? []).Select(parameter => parameter.Clone()), new("groupValue", NpgsqlDbType.Text) { Value = (object?)groupValue ?? DBNull.Value }];
         var size = Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit);
-        var (after, afterId) = ReadCursor(cursor);
-        var total = await TotalAsync(surveyId, filter, pattern, Search, byPerson ? $"{field}={fieldValue}|{participant}" : "", PersonParameters(), cancellationToken);
-        var ids = (await QueryAsync<IdRow>(
-            "SELECT r.id AS \"Value\"" + Responses + Search
-            + (order == "oldest"
-                ? " AND (NOT @paged OR (r.started_at, r.id) > (@after, @afterId)) ORDER BY r.started_at, r.id LIMIT @take"
-                : " AND (NOT @paged OR (r.started_at, r.id) < (@after, @afterId)) ORDER BY r.started_at DESC, r.id DESC LIMIT @take"),
-            filter,
-            cancellationToken,
-            [
-                new NpgsqlParameter("search", pattern),
-                new NpgsqlParameter("paged", after is not null),
-                new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
-                new NpgsqlParameter("afterId", afterId),
-                new NpgsqlParameter("take", size + 1),
-                .. PersonParameters(),
-            ])).Select(row => row.Value).ToList();
+        var ascending = order == "oldest";
+        var total = await TotalAsync(surveyId, filter, where, $"{search}|{field}={fieldValue}|{participant}|{group}={groupValue}|{tz}", WhereParameters(), cancellationToken);
+        List<Guid> ids;
+
+        if (sorted is null)
+        {
+            var (after, afterId) = ReadCursor(cursor);
+            ids = (await QueryAsync<IdRow>(
+                "SELECT r.id AS \"Value\"" + Responses + where
+                + (ascending
+                    ? " AND (NOT @paged OR (r.started_at, r.id) > (@after, @afterId)) ORDER BY r.started_at, r.id LIMIT @take"
+                    : " AND (NOT @paged OR (r.started_at, r.id) < (@after, @afterId)) ORDER BY r.started_at DESC, r.id DESC LIMIT @take"),
+                filter,
+                cancellationToken,
+                [
+                    new NpgsqlParameter("paged", after is not null),
+                    new NpgsqlParameter("after", NpgsqlDbType.TimestampTz) { Value = after ?? Beginning },
+                    new NpgsqlParameter("afterId", afterId),
+                    new NpgsqlParameter("take", size + 1),
+                    .. WhereParameters(),
+                ])).Select(row => row.Value).ToList();
+        }
+        else
+        {
+            // Sorted by a value: pages by position, since values repeat and change.
+            var skip = ReadOffset(cursor) ?? 0;
+            ids = (await QueryAsync<IdRow>(
+                "SELECT r.id AS \"Value\"" + Responses + where
+                + $" ORDER BY ({sorted.Sql}) {(ascending ? "ASC" : "DESC")} NULLS LAST, r.started_at DESC, r.id DESC OFFSET @skip LIMIT @take",
+                filter,
+                cancellationToken,
+                [new NpgsqlParameter("skip", skip), new NpgsqlParameter("take", size + 1), .. sorted.Parameters, .. WhereParameters()])).Select(row => row.Value).ToList();
+        }
+
         var page = ids.Take(size).ToList();
         var responses = (await context.Responses.Where(response => page.Contains(response.Id)).ToListAsync(cancellationToken)).ToDictionary(response => response.Id);
         var answers = await AnswersOfAsync(page, cancellationToken);
@@ -578,7 +604,7 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
             total,
             [.. columns.Select(question => new ResponseColumn(question.Id, question.Variable, TypeName(question.Type), AnswerText.In(question.Text, chosen, fallback)))],
             [.. items],
-            last is null ? null : WriteCursor(last.StartedAt, last.Id));
+            last is null ? null : sorted is null ? WriteCursor(last.StartedAt, last.Id) : WriteOffset((ReadOffset(cursor) ?? 0) + size));
     }
 
     /// <summary>
@@ -586,17 +612,17 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
     /// is kept while nothing changed: the key holds the survey's newest response change and how often responses were
     /// removed from it, since a removal leaves no newer change.
     /// </summary>
-    private async Task<int> TotalAsync(Guid surveyId, ResultsFilter filter, string pattern, string search, string personKey, NpgsqlParameter[] personParameters, CancellationToken cancellationToken)
+    private async Task<int> TotalAsync(Guid surveyId, ResultsFilter filter, string where, string narrowKey, NpgsqlParameter[] whereParameters, CancellationToken cancellationToken)
     {
         var latest = await LatestChangeAsync(context, surveyId, cancellationToken);
-        var key = $"results-total:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{pattern}:{personKey}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
+        var key = $"results-total:{surveyId:N}:{filter.Status}:{filter.From:O}:{filter.To:O}:{filter.Version}:{narrowKey}:{latest}:{Removals.GetValueOrDefault(surveyId)}";
 
         if (cache.TryGetValue(key, out int known))
         {
             return known;
         }
 
-        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + search, filter, cancellationToken, [new NpgsqlParameter("search", pattern), .. personParameters])).Single().Value;
+        var total = (await QueryAsync<CountRow>("SELECT count(*)::int AS \"Value\"" + Responses + where, filter, cancellationToken, whereParameters)).Single().Value;
         cache.Set(key, total, TimeSpan.FromMinutes(10));
 
         return total;
@@ -898,7 +924,12 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
 
     private static Task<List<T>> QueryAsync<T>(AskwerkDbContext context, Guid surveyId, string sql, ResultsFilter filter, CancellationToken cancellationToken, params NpgsqlParameter[] extra)
     {
-        NpgsqlParameter[] parameters =
+        var parameters = Parameters(surveyId, filter, extra);
+
+        return context.Database.SqlQueryRaw<T>(sql, parameters).ToListAsync(cancellationToken);
+    }
+
+    private static NpgsqlParameter[] Parameters(Guid surveyId, ResultsFilter filter, NpgsqlParameter[] extra) =>
         [
             new("survey", surveyId),
             new("status", filter.Status is "complete" or "partial" ? filter.Status : "all"),
@@ -907,9 +938,6 @@ public sealed class ResultsController(AskwerkDbContext context, TimeProvider tim
             new("version", filter.Version ?? 0),
             .. extra,
         ];
-
-        return context.Database.SqlQueryRaw<T>(sql, parameters).ToListAsync(cancellationToken);
-    }
 
     /// <summary>The overview's aggregates without labels: what is stored for a survey and read in any language (AWK-122).</summary>
     internal sealed record OverviewData(

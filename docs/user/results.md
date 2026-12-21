@@ -24,6 +24,14 @@ An export takes the responses as filtered.
 2. **Search answers** finds responses by what was answered.
 3. Click a row to open the response. **‹** and **›** step to the previous and the next one.
 
+### Sort, group and choose columns
+
+- Click a column's name to sort by it: first the highest (or newest, Z–A), then the lowest. Responses without an answer come last.
+- **Group: None ▾** groups the responses by status, the day, week or month they started, language, a choice or scale question, or a field of the person. Each group shows how many responses it has and the average of every number column (*ø 4.3*). Click a group to open or close it; a group shows its first 20, **Show all** the rest. The export and the overview are not grouped.
+- **Columns ▾** finds a column, shows or hides it (**Show all**, **Hide all**) and moves it by dragging **⋮⋮** (or Alt+↑ and Alt+↓). **Started** always shows.
+- Drag a column's edge to widen it; a double-click on the edge takes it back.
+- Askwerk keeps the sort, the group, the columns and their widths for you in this survey, in this browser. **Reset** in **Columns** goes back to the start.
+
 ## Export responses
 <!-- go: survey.results -->
 

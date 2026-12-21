@@ -17,7 +17,8 @@
 @import "@fontsource/ibm-plex-serif/700.css";
 
 :root {
-  --aw-font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", "Arial Narrow", sans-serif;
+  --aw-font-display:
+    "IBM Plex Sans Condensed", "IBM Plex Sans", "Arial Narrow", sans-serif;
   --aw-font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   --aw-font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --aw-space-1: 4px;
@@ -947,6 +948,19 @@
     background: transparent;
   }
 
+  /* Phones show cards: chosen column widths and the resize grip do not apply (AWK-137). */
+  .aw-grid__table[style] {
+    width: auto !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+  }
+
+  .aw-grid__table colgroup,
+  .aw-grid__grip,
+  .aw-grid__subheader {
+    display: none;
+  }
+
   .aw-grid__size {
     display: none;
   }
@@ -1591,4 +1605,104 @@
   place-items: center;
   width: 15px;
   color: var(--aw-ink);
+}
+
+/* The Responses grid (AWK-137, W76): two-line headers, widths people drag, text in two lines, groups. */
+.aw-grid__table th.aw-grid__cell--two {
+  height: 50px;
+  padding-top: 8px;
+  padding-bottom: 6px;
+  vertical-align: bottom;
+}
+
+.aw-grid__subheader {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 12px/1.3 var(--aw-font);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--aw-ink);
+}
+
+.aw-grid__table th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aw-grid__grip {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  bottom: 6px;
+  width: 6px;
+  border-radius: 3px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.aw-grid__table th:hover .aw-grid__grip {
+  background: color-mix(in srgb, var(--aw-signal) 45%, transparent);
+}
+
+.aw-grid__table td.aw-grid__cell--wrap {
+  white-space: normal;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.aw-grid__wrap {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+}
+
+.aw-grid__group td {
+  background: var(--aw-paper);
+  color: var(--aw-ink);
+  font-weight: 600;
+  border-bottom: 1px solid var(--aw-line-strong);
+}
+
+.aw-grid__table .aw-grid__group td.aw-grid__group-summary {
+  color: var(--aw-ink);
+  font-weight: 700;
+}
+
+.aw-grid--sticky .aw-grid__table .aw-grid__group td.aw-grid__group-name {
+  background: var(--aw-paper);
+  box-shadow: none;
+}
+
+.aw-grid__group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.aw-grid__group-toggle:focus-visible {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.aw-grid__group-arrow {
+  width: 12px;
+  color: var(--aw-muted);
+}
+
+.aw-grid__group-more td {
+  padding-left: 32px;
+  color: var(--aw-muted);
+  font-size: 13px;
 }
