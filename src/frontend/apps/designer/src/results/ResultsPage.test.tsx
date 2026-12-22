@@ -184,6 +184,7 @@ describe("Results: the privacy notice (AWK-101)", () => {
             value: "Agreed",
             agreed: true,
           },
+          { id: "q2", variable: "Q2", text: "Anything else?", value: null },
         ],
       });
     await shown(client);
@@ -203,6 +204,11 @@ describe("Results: the privacy notice (AWK-101)", () => {
       await screen.findByRole("complementary", { name: "Response" }),
     );
     expect((await panel.findByText("Agreed")).className).toBe("results-agreed");
+    // An unanswered question says so, in its own quiet look (AWK-140).
+    expect(panel.getByText("Not answered").className).toBe("results-answer__none");
+    expect(panel.getByText("Anything else?").closest(".results-answer")!.className).toContain("results-answer--empty");
+    // Full size sits beside the arrows, in both views.
+    expect(panel.getByRole("button", { name: /Full size/ })).toBeTruthy();
   });
 
   it("shows only the agreed for must agree", async () => {

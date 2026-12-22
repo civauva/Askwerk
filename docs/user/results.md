@@ -22,7 +22,7 @@ An export takes the responses as filtered.
 
 1. Choose **Responses** beside **Overview**.
 2. **Search answers** finds responses by what was answered.
-3. Click a row to open the response. **‹** and **›** step to the previous and the next one.
+3. Click a row to open the response. **‹** and **›** step to the previous and the next one. Each question shows its answer under it; a question left open says *Not answered*.
 
 ### See a response as the person saw it
 
@@ -31,7 +31,7 @@ In the open response, **Answers | As they saw it** switches between the list of 
 - Each page says when the person saved it (*seen 13:37*). Older responses show their pages without times.
 - A starting answer the person changed says what it was (*✎ was Graz Center*).
 - A page the logic skipped is one grey line saying why. A partial response ends with *Stopped here*.
-- **Full size ↗** opens it wide over the list, page by page: the pages on the left with their times, **‹** and **›** to step, **Computer | Phone** for the size. **✕** or Escape goes back.
+- **Full size** (the icon at the top, beside **‹ › ✕**) opens it wide over the list, page by page: the pages on the left with their times, **‹** and **›** to step, **Computer | Phone** for the size. **✕** or Escape goes back.
 - Askwerk keeps your choice for the next response, in this browser.
 
 ### Sort, group and choose columns

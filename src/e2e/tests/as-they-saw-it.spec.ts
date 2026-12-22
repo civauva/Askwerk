@@ -68,6 +68,7 @@ test("an editor sees a response as the person saw it, and page by page at full s
   await page.getByRole("grid", { name: "Responses" }).getByRole("row").nth(1).click();
   const pane = page.getByRole("complementary", { name: "Response" });
   await expect(pane).toContainText("More evenings like the last one.");
+  await page.screenshot({ path: info.outputPath("answers-pane.png"), animations: "disabled" });
   await pane.getByRole("tab", { name: "As they saw it" }).click();
   const seen = pane.frameLocator("iframe[title='The response as the person saw it']");
   await expect(seen.getByText("Your visit")).toBeVisible();
@@ -80,7 +81,14 @@ test("an editor sees a response as the person saw it, and page by page at full s
   const frame = pane.locator("iframe");
   await expect.poll(async () => frame.evaluate((element: HTMLIFrameElement) => element.contentDocument!.documentElement.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
   // Nothing is cut at the side: neither the pane nor the survey in it scrolls sideways.
-  expect(await page.locator(".results-panel").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.locator(".results-panel__body").evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  // Only the answers scroll (AWK-140): the head, the person and the tabs stay where they are.
+  const tabs = pane.getByRole("tab", { name: "As they saw it" });
+  const before = (await tabs.boundingBox())!.y;
+  await page.locator(".results-panel__body").evaluate((element) => element.scrollTo(0, 400));
+  await expect.poll(() => page.locator(".results-panel__body").evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect((await tabs.boundingBox())!.y).toBe(before);
+  await page.locator(".results-panel__body").evaluate((element) => element.scrollTo(0, 0));
   expect(await frame.evaluate((element: HTMLIFrameElement) => element.contentDocument!.documentElement.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).include(".results-panel").analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("as-they-saw-it-pane.png"), animations: "disabled" });

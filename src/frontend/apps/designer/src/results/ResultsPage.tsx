@@ -44,7 +44,12 @@ import {
   type FieldsState,
 } from "../designer/personFields";
 import { ExportDialog, fileSize } from "./ExportDialog";
-import { ResponseViewSwitch, SeenFrame, SeenFull, useResponseView } from "./SeenResponse";
+import {
+  ResponseViewSwitch,
+  SeenFrame,
+  SeenFull,
+  useResponseView,
+} from "./SeenResponse";
 import {
   ChangedAnswer,
   FieldFilter,
@@ -1806,6 +1811,28 @@ function ResponsePanel({
         <span className="designer-bar__grow" />
         <button
           type="button"
+          className="results-icon results-icon--full"
+          aria-label={t("fullSize")}
+          title={t("fullSize")}
+          disabled={detail === null}
+          onClick={() => setFull(true)}
+        >
+          <svg
+            viewBox="0 0 16 16"
+            width="14"
+            height="14"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
+          </svg>
+        </button>
+        <button
+          type="button"
           className="results-icon"
           aria-label={t("previous")}
           disabled={onPrevious === undefined}
@@ -1844,79 +1871,95 @@ function ResponsePanel({
         </div>
       ) : (
         <>
-          {detail.person != null && (
-            <div className="results-panel__person">
-              <h3>{detail.person.name || detail.person.email}</h3>
-              <p>
-                {detail.person.email}
-                {onOpenPerson !== undefined && (
-                  <>
-                    {" · "}
-                    <button
-                      type="button"
-                      className="results-link-button"
-                      onClick={() => onOpenPerson(detail.person!.participantId)}
-                    >
-                      {t("openInParticipants")}
-                    </button>
-                  </>
-                )}
-              </p>
-            </div>
-          )}
-          <p className="results-card__muted">
-            {[
-              statusText(detail.status),
-              t("versionShort", { number: detail.version }),
-              detail.language.toUpperCase(),
-              dateTime.format(new Date(detail.completedAt ?? detail.startedAt)),
-              duration(detail.durationSeconds),
-            ]
-              .filter((part) => part !== "—")
-              .join(" · ")}
-          </p>
-          <ResponseViewSwitch t={t} view={view} onChange={setView} />
-          {view === "seen" ? (
-            <>
+          <div className="results-panel__top">
+            {detail.person != null && (
+              <div className="results-panel__person">
+                <h3>{detail.person.name || detail.person.email}</h3>
+                <p>
+                  {detail.person.email}
+                  {onOpenPerson !== undefined && (
+                    <>
+                      {" · "}
+                      <button
+                        type="button"
+                        className="results-link-button"
+                        onClick={() =>
+                          onOpenPerson(detail.person!.participantId)
+                        }
+                      >
+                        {t("openInParticipants")}
+                      </button>
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
+            <p className="results-card__muted">
+              {[
+                statusText(detail.status),
+                t("versionShort", { number: detail.version }),
+                detail.language.toUpperCase(),
+                dateTime.format(
+                  new Date(detail.completedAt ?? detail.startedAt),
+                ),
+                duration(detail.durationSeconds),
+              ]
+                .filter((part) => part !== "—")
+                .join(" · ")}
+            </p>
+            <ResponseViewSwitch t={t} view={view} onChange={setView} />
+          </div>
+          <div
+            className="results-panel__body"
+            role="region"
+            aria-label={t(view === "seen" ? "viewSeen" : "viewAnswers")}
+            tabIndex={0}
+          >
+            {view === "seen" ? (
               <SeenFrame t={t} surveyId={surveyId} responseId={responseId} />
-              <p className="results-seen__more">
-                <button type="button" className="results-link-button" onClick={() => setFull(true)}>
-                  {t("fullSize")} <span aria-hidden="true">↗</span>
-                </button>
-              </p>
-            </>
-          ) : (
-            <dl className="results-answers">
-              {detail.answers.map((answer, position) => (
-                <div key={`${answer.id}-${position}`}>
-                  <dt>{answer.text}</dt>
-                  <dd>
-                    {answer.files !== undefined &&
-                    answer.files !== null &&
-                    answer.files.length > 0 ? (
-                      <span className="results-answer-files">
-                        {answer.files.map((file) => (
-                          <a
-                            key={file.id}
-                            href={client.fileUrl(surveyId, file.id)}
-                            download={file.name}
-                          >
-                            {file.name}
-                          </a>
-                        ))}
-                      </span>
-                    ) : answer.value === null ? (
-                      "—"
-                    ) : answer.agreed === true || answer.agreed === false ? (
-                      <Agreement agreed={answer.agreed} text={answer.value} />
-                    ) : (
-                      answerText(answer.id, answer.value)
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+            ) : (
+              <dl className="results-answers">
+                {detail.answers.map((answer, position) => (
+                  <div
+                    key={`${answer.id}-${position}`}
+                    className={
+                      answer.value === null &&
+                      (answer.files == null || answer.files.length === 0)
+                        ? "results-answer results-answer--empty"
+                        : "results-answer"
+                    }
+                  >
+                    <dt>{answer.text}</dt>
+                    <dd>
+                      {answer.files !== undefined &&
+                      answer.files !== null &&
+                      answer.files.length > 0 ? (
+                        <span className="results-answer-files">
+                          {answer.files.map((file) => (
+                            <a
+                              key={file.id}
+                              href={client.fileUrl(surveyId, file.id)}
+                              download={file.name}
+                            >
+                              {file.name}
+                            </a>
+                          ))}
+                        </span>
+                      ) : answer.value === null ? (
+                        <span className="results-answer__none">
+                          {t("notAnswered")}
+                        </span>
+                      ) : answer.agreed === true || answer.agreed === false ? (
+                        <Agreement agreed={answer.agreed} text={answer.value} />
+                      ) : (
+                        answerText(answer.id, answer.value)
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
           {full && (
             <SeenFull
               t={t}
@@ -1925,8 +1968,13 @@ function ResponsePanel({
               surveyId={surveyId}
               responseId={responseId}
               heading={{
-                title: detail.person?.name || detail.person?.email || t("response"),
-                line: [statusText(detail.status), detail.language.toUpperCase(), t("versionShort", { number: detail.version })].join(" · "),
+                title:
+                  detail.person?.name || detail.person?.email || t("response"),
+                line: [
+                  statusText(detail.status),
+                  detail.language.toUpperCase(),
+                  t("versionShort", { number: detail.version }),
+                ].join(" · "),
               }}
               onClose={() => {
                 setFull(false);
