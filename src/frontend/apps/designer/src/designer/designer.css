@@ -520,9 +520,33 @@
 }
 
 .designer-slider__bar {
-  height: 4px;
-  border-radius: 2px;
+  height: 8px;
+  border-radius: 4px;
   background: var(--aw-line-strong);
+}
+
+.designer-slider__marks {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 3px;
+  height: 28px;
+}
+
+.designer-slider--ruler .designer-slider__marks {
+  border-bottom: 2px solid var(--aw-line-strong);
+}
+
+.designer-slider__marks i {
+  width: 2px;
+  height: 45%;
+  background: var(--aw-line-strong);
+}
+
+.designer-slider--bars .designer-slider__marks i {
+  flex: 1;
+  width: auto;
+  border-radius: 2px 2px 0 0;
 }
 
 .designer-yesno {

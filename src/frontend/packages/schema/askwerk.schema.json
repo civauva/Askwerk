@@ -166,6 +166,15 @@
                         "null"
                       ],
                       "default": null
+                    },
+                    "look": {
+                      "enum": [
+                        "track",
+                        "ruler",
+                        "bars",
+                        null
+                      ],
+                      "default": null
                     }
                   },
                   "required": [

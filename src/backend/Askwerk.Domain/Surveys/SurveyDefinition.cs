@@ -247,7 +247,21 @@ public sealed record AnswerOption(string Code, TranslatedText Label, OptionImage
 /// <param name="MaxLabel">Label at the highest value.</param>
 /// <param name="Step">Slider only: the distance between values; it divides Max − Min.</param>
 /// <param name="ShowValue">Slider only: show the value above the handle.</param>
-public sealed record RatingScale(int Min, int Max, TranslatedText? MinLabel = null, TranslatedText? MaxLabel = null, int? Step = null, bool? ShowValue = null);
+/// <param name="Look">Slider only: how it looks (AWK-141); a filled track when not given.</param>
+public sealed record RatingScale(int Min, int Max, TranslatedText? MinLabel = null, TranslatedText? MaxLabel = null, int? Step = null, bool? ShowValue = null, SliderLook? Look = null);
+
+/// <summary>How a slider looks (AWK-141); the stored value is the same.</summary>
+public enum SliderLook
+{
+    /// <summary>A filled track with the value on the handle (default).</summary>
+    Track,
+
+    /// <summary>A ruler with a big number.</summary>
+    Ruler,
+
+    /// <summary>Bars that rise as the value grows.</summary>
+    Bars,
+}
 
 /// <summary>The thank-you page.</summary>
 /// <param name="Text">Text shown after the last page.</param>

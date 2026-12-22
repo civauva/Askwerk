@@ -668,96 +668,10 @@ body {
   color: var(--aw-muted);
 }
 
-.run-slider {
-  display: grid;
-  gap: 10px;
+/* The slider (AWK-141) is in slider.css, loaded with it; until then its place is kept. */
+.run-slider-wait {
+  height: 120px;
 }
-
-.run-slider__value {
-  justify-self: center;
-  font: 700 1.1em/1 var(--aw-font-mono);
-}
-
-.run-slider--untouched .run-slider__value {
-  font: 500 12px/1 var(--aw-font-mono);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--aw-muted);
-}
-
-/* Drawn by hand, so the track fills up to the answer only (--fill, set by the field) and looks the same everywhere. */
-.run-slider input[type="range"] {
-  width: 100%;
-  height: 32px;
-  margin: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.run-slider input[type="range"]::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--aw-signal) var(--fill, 0%), var(--aw-line-strong) var(--fill, 0%));
-}
-
-.run-slider input[type="range"]::-moz-range-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--aw-signal) var(--fill, 0%), var(--aw-line-strong) var(--fill, 0%));
-}
-
-.run-slider input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  margin-top: -9px;
-  border: 3px solid var(--aw-surface);
-  border-radius: 50%;
-  background: var(--aw-signal);
-  box-shadow: 0 0 0 1px var(--aw-signal);
-}
-
-.run-slider input[type="range"]::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: 3px solid var(--aw-surface);
-  border-radius: 50%;
-  background: var(--aw-signal);
-  box-shadow: 0 0 0 1px var(--aw-signal);
-}
-
-/* Before the first touch (W31): a dashed handle in the middle shows where to touch; it is no answer. */
-.run-slider--untouched input[type="range"]::-webkit-slider-thumb {
-  border: 2px dashed var(--aw-signal);
-  background: var(--aw-surface);
-  box-shadow: none;
-}
-
-.run-slider--untouched input[type="range"]::-moz-range-thumb {
-  border: 2px dashed var(--aw-signal);
-  background: var(--aw-surface);
-  box-shadow: none;
-}
-
-.run-slider__ticks {
-  display: flex;
-  justify-content: space-between;
-  margin: -10px 12px 0;
-}
-
-.run-slider__ticks i {
-  width: 1px;
-  height: 7px;
-  background: var(--aw-line-strong);
-}
-
-.run-slider__clear {
-  justify-self: end;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .run-date {
   display: flex;
   flex-wrap: wrap;
@@ -1640,30 +1554,6 @@ body {
 }
 
 /* Slider: thick track, square handle */
-.run[data-slider-track="thick"] .run-slider input[type="range"]::-webkit-slider-runnable-track {
-  height: 12px;
-  border-radius: 6px;
-}
-
-.run[data-slider-track="thick"] .run-slider input[type="range"]::-webkit-slider-thumb {
-  width: 30px;
-  height: 30px;
-  margin-top: -9px;
-}
-
-.run[data-slider-track="thick"] .run-slider input[type="range"]::-moz-range-track {
-  height: 12px;
-  border-radius: 6px;
-}
-
-.run[data-slider-thumb="square"] .run-slider input[type="range"]::-webkit-slider-thumb {
-  border-radius: 4px;
-}
-
-.run[data-slider-thumb="square"] .run-slider input[type="range"]::-moz-range-thumb {
-  border-radius: 4px;
-}
-
 /* Matrix: stripes and tinted heads */
 .run[data-matrix-stripes="on"] .run-matrix tbody tr:nth-child(even) {
   background: color-mix(in srgb, var(--aw-ink) 4%, var(--aw-surface));

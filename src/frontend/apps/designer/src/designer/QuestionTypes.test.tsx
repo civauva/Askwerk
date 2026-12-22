@@ -145,6 +145,20 @@ describe("Slider", () => {
     await waitFor(() => expect(saved(api)?.[0]?.scale).toEqual({ min: 0, max: 100, step: 5, showValue: true }));
     expect(canvas().getByText("Not answered yet")).toBeTruthy();
   });
+
+  it("offers three looks; the filled track is kept out of the survey as the default (AWK-141)", async () => {
+    const api = draftWith({ id: "q1", variable: "WAIT", type: "slider", ...base, scale: { min: 0, max: 60, step: 1 } });
+    await open(api, "WAIT");
+
+    expect((inspector().getByRole("radio", { name: "Filled track" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(inspector().getByRole("radio", { name: "Rising bars" }));
+    await waitFor(() => expect(saved(api)?.[0]?.scale).toEqual({ min: 0, max: 60, step: 1, look: "bars" }));
+    expect(document.querySelector(".designer-slider--bars")).not.toBeNull();
+    fireEvent.click(inspector().getByRole("radio", { name: "Ruler" }));
+    await waitFor(() => expect(saved(api)?.[0]?.scale?.look).toBe("ruler"));
+    fireEvent.click(inspector().getByRole("radio", { name: "Filled track" }));
+    await waitFor(() => expect(saved(api)?.[0]?.scale).toEqual({ min: 0, max: 60, step: 1 }));
+  });
 });
 
 describe("Short text formats", () => {

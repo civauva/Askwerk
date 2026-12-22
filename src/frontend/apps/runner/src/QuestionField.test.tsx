@@ -27,24 +27,34 @@ const slider: Question = {
 };
 
 describe("Slider (demo glitches, AWK-23)", () => {
-  it("shows no fill before it is answered, and fills up to the answer", () => {
-    field(slider);
-    const range = () => screen.getByRole("slider");
+  // The slider loads lazily (AWK-141): wait for it.
+  const sliderField = async (...args: Parameters<typeof field>) => {
+    const shown = field(...args);
+    await screen.findByRole("slider");
+    return shown;
+  };
 
-    expect(range().style.getPropertyValue("--fill")).toBe("0%");
+  it("shows no fill before it is answered, and fills up to the answer", async () => {
+    const drawn = (container: HTMLElement) => container.querySelector<HTMLElement>(".run-slider")!;
+    const untouched = (await sliderField(slider)).container;
+
+    expect(drawn(untouched).style.getPropertyValue("--fill")).toBe("0%");
+    expect(drawn(untouched).className).toContain("run-slider--untouched");
     cleanup();
-    field(slider, { number: 15 });
-    expect(range().style.getPropertyValue("--fill")).toBe("25%");
+    const answered = (await sliderField(slider, { number: 15 })).container;
+    expect(drawn(answered).style.getPropertyValue("--fill")).toBe("25%");
+    // The value rides the handle (AWK-141).
+    expect(answered.querySelector(".run-slider__value")!.textContent).toBe("15");
   });
 
-  it("shows the numbers and the end labels at the ends (W31)", () => {
-    const { container } = field(slider);
+  it("shows the numbers and the end labels at the ends (W31)", async () => {
+    const { container } = await sliderField(slider);
 
     expect([...container.querySelectorAll(".run-scale__ends span")].map((end) => end.textContent)).toEqual(["0 · No wait", "60 · Long wait"]);
   });
 
-  it("asks to tap or drag before it is answered, with a tick per step, and is still unanswered (W31)", () => {
-    const { container } = field(slider);
+  it("asks to tap or drag before it is answered, with a tick per step, and is still unanswered (W31)", async () => {
+    const { container } = await sliderField(slider);
 
     expect(screen.getByText("Tap or drag to answer")).toBeTruthy();
     expect(container.querySelectorAll(".run-slider__ticks i")).toHaveLength(13);
@@ -52,17 +62,37 @@ describe("Slider (demo glitches, AWK-23)", () => {
     expect(screen.queryByRole("button", { name: "Clear answer" })).toBeNull();
   });
 
-  it("clears an answer (W31)", () => {
+  it("clears an answer (W31)", async () => {
     const onChange = vi.fn();
-    field(slider, { number: 15 }, onChange);
+    await sliderField(slider, { number: 15 }, onChange);
 
     fireEvent.click(screen.getByRole("button", { name: "Clear answer" }));
 
     expect(onChange).toHaveBeenCalledWith(undefined);
   });
 
-  it("shows the numbers at the ends when there are no labels", () => {
-    const { container } = field({ ...slider, scale: { min: 0, max: 60, step: 5 } });
+  it("offers a ruler with round numbers and the answer in large type (AWK-141)", async () => {
+    const { container } = await sliderField({ ...slider, scale: { ...slider.scale!, look: "ruler" } }, { number: 25 });
+
+    expect([...container.querySelectorAll(".run-slider__numbers span")].map((mark) => mark.textContent)).toEqual(["0", "10", "20", "30", "40", "50", "60"]);
+    expect(container.querySelector(".run-slider__big")!.textContent).toBe("25");
+    expect(container.querySelectorAll(".run-slider__ticks i.major")).toHaveLength(7);
+    expect([...container.querySelectorAll(".run-scale__ends span")].map((end) => end.textContent)).toEqual(["No wait", "Long wait"]);
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe("25");
+  });
+
+  it("offers bars that light up to the answer, the end's word at the end (AWK-141)", async () => {
+    const { container } = await sliderField({ ...slider, scale: { ...slider.scale!, look: "bars" } }, { number: 60 });
+    const bars = [...container.querySelectorAll(".run-slider__ticks i")];
+
+    expect(bars).toHaveLength(13);
+    expect(bars.filter((bar) => bar.className === "in")).toHaveLength(12);
+    expect(bars.at(-1)!.className).toBe("at");
+    expect(container.querySelector(".run-slider__value")!.textContent).toBe("Long wait");
+  });
+
+  it("shows the numbers at the ends when there are no labels", async () => {
+    const { container } = await sliderField({ ...slider, scale: { min: 0, max: 60, step: 5 } });
 
     expect([...container.querySelectorAll(".run-scale__ends span")].map((end) => end.textContent)).toEqual(["0", "60"]);
   });

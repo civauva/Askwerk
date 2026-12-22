@@ -499,35 +499,6 @@
   transform: scale(1.08);
 }
 
-/* The slider: a bubble above the handle with the value. */
-.run-slider__value--bubble {
-  justify-self: start;
-  margin-left: var(--p, 50%);
-  transform: translateX(-50%);
-  padding: 6px 9px;
-  border-radius: 7px;
-  background: var(--aw-ink);
-  color: var(--aw-paper);
-  font: 600 12px/1 var(--aw-font);
-  white-space: nowrap;
-}
-
-.run .run-slider input[type="range"]::-webkit-slider-thumb {
-  background: var(--aw-surface);
-  border: 3px solid var(--aw-signal);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
-  transition: transform 150ms;
-}
-
-.run .run-slider input[type="range"]:active::-webkit-slider-thumb {
-  transform: scale(1.15);
-}
-
-.run .run-slider input[type="range"]::-moz-range-thumb {
-  background: var(--aw-surface);
-  border: 3px solid var(--aw-signal);
-}
-
 /* Ranking: a place badge, the first one in the accent; items glide to their new place. */
 .run-ranking .run-choice {
   display: grid;

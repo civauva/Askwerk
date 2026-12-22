@@ -1,0 +1,458 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The slider in three looks (AWK-141). A transparent range input lies over the drawing; --f (0–1) is its answer, set by
+   the field. Everything reads the look's colours. Untouched, nothing is filled. */
+
+.run-slider {
+  --t: 28px; /* the handle */
+  --run-slider-rest: color-mix(in srgb, var(--aw-ink) 9%, var(--aw-surface));
+  display: grid;
+  gap: 10px;
+}
+
+.run-slider__area {
+  position: relative;
+}
+
+.run-slider__area input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.run-slider__area input[type="range"]:disabled {
+  cursor: default;
+}
+
+.run-slider__area input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--t);
+  height: 100%;
+}
+
+.run-slider__area input[type="range"]::-moz-range-thumb {
+  width: var(--t);
+  height: 100%;
+  border: 0;
+}
+
+.run-slider__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 500 12px/1 var(--aw-font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--aw-muted);
+}
+
+.run-slider__hint svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.run-slider .run-scale__ends b {
+  color: var(--aw-ink);
+  font-weight: 600;
+}
+
+.run-slider__clear {
+  justify-self: end;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* A: a thick track that fills up to the answer, the value in a tag on the handle. */
+.run-slider--track .run-slider__area {
+  height: 78px;
+}
+
+.run-slider--track .run-slider__hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.run-slider__track {
+  position: absolute;
+  inset: 50px 0 auto;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--run-slider-rest);
+  overflow: hidden;
+}
+
+.run-slider__track::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--t) / 2 + (100% - var(--t)) * var(--f, 0));
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--aw-signal) 45%, var(--aw-surface)), var(--aw-signal));
+  transition: width 120ms ease-out;
+}
+
+.run-slider--untouched .run-slider__track::before {
+  width: 0;
+}
+
+.run-slider--track .run-slider__ticks {
+  position: absolute;
+  inset: 54px calc(var(--t) / 2) auto;
+  display: flex;
+  justify-content: space-between;
+}
+
+.run-slider--track .run-slider__ticks i {
+  width: 4px;
+  height: 4px;
+  margin: 0 -2px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--aw-ink) 24%, var(--aw-surface));
+  transition: background 150ms;
+}
+
+.run-slider--track .run-slider__ticks i.in {
+  background: rgb(255 255 255 / 75%);
+}
+
+.run-slider--track .run-slider__thumb {
+  position: absolute;
+  top: 42px;
+  left: calc((100% - var(--t)) * var(--f, 0.5));
+  width: var(--t);
+  height: var(--t);
+  box-sizing: border-box;
+  border: 3px solid var(--aw-signal);
+  border-radius: 50%;
+  background: var(--aw-surface);
+  box-shadow:
+    0 3px 10px rgb(0 0 0 / 22%),
+    0 0 0 6px color-mix(in srgb, var(--aw-signal) 16%, transparent);
+  transition:
+    left 120ms ease-out,
+    transform 150ms;
+  animation: run-slider-ring 600ms ease-out;
+}
+
+.run-slider--track .run-slider__area:active .run-slider__thumb {
+  transform: scale(1.12);
+}
+
+.run-slider--track.run-slider--untouched .run-slider__thumb {
+  left: calc(50% - var(--t) / 2);
+  border-style: dashed;
+  box-shadow: none;
+  animation: run-slider-nudge 2.6s ease-in-out 1s infinite;
+}
+
+.run-slider--track .run-slider__value {
+  position: absolute;
+  top: 0;
+  left: calc(var(--t) / 2 + (100% - var(--t)) * var(--f));
+  transform: translateX(calc(-100% * var(--f)));
+  min-width: 44px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 700 16px/1 var(--aw-font);
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    left 120ms ease-out,
+    transform 120ms ease-out;
+  animation: run-slider-rise 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.run-slider--track .run-slider__value::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: clamp(8px, calc(100% * var(--f)), calc(100% - 8px));
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.run-slider__value > span:not(.run-slider__hint),
+.run-slider__big > span:not(.run-slider__hint) {
+  display: inline-block;
+  animation: run-slider-pop 200ms ease-out;
+}
+
+/* B: a ruler with a needle and the answer in large type. */
+.run-slider--ruler {
+  --t: 4px;
+}
+
+.run-slider__big {
+  display: grid;
+  place-items: center;
+  height: 52px;
+  font: 700 44px/1 var(--aw-font);
+  letter-spacing: -0.02em;
+  color: var(--aw-signal);
+}
+
+.run-slider__big small {
+  font: 500 15px/1 var(--aw-font);
+  letter-spacing: 0;
+  color: var(--aw-muted);
+}
+
+.run-slider--ruler .run-slider__area {
+  height: 64px;
+}
+
+.run-slider--ruler .run-slider__ticks {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 2px solid var(--aw-line-strong);
+}
+
+.run-slider--ruler .run-slider__ticks i {
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--aw-line-strong);
+  transition: background 200ms;
+}
+
+.run-slider--ruler .run-slider__ticks i.major {
+  height: 24px;
+}
+
+.run-slider--ruler .run-slider__ticks i.in {
+  background: var(--aw-signal);
+}
+
+.run-slider__numbers {
+  position: absolute;
+  inset: 48px 1px auto;
+  display: flex;
+  justify-content: space-between;
+  font: 500 11.5px/1 var(--aw-font-mono);
+  color: var(--aw-muted);
+}
+
+.run-slider__numbers span {
+  width: 0;
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+}
+
+.run-slider--ruler .run-slider__thumb {
+  position: absolute;
+  top: -4px;
+  left: calc((100% - var(--t)) * var(--f, 0.5));
+  width: var(--t);
+  height: 48px;
+  border-radius: 2px;
+  background: var(--aw-signal);
+  box-shadow: 0 0 0 3px var(--aw-surface);
+  transition: left 280ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.run-slider--ruler .run-slider__thumb::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  transform: translateX(-50%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+}
+
+.run-slider--ruler.run-slider--untouched .run-slider__thumb {
+  left: calc(50% - 1px);
+  width: 0;
+  border-left: 2px dashed var(--aw-signal);
+  background: none;
+  box-shadow: none;
+}
+
+.run-slider--ruler.run-slider--untouched .run-slider__thumb::before {
+  border: 2px dashed var(--aw-signal);
+  background: var(--aw-surface);
+  box-shadow: none;
+  animation: run-slider-bob 2.6s ease-in-out 1s infinite;
+}
+
+/* C: bars that grow from left to right and light up to the answer. */
+.run-slider--bars {
+  --t: 2px;
+}
+
+.run-slider--bars .run-slider__area {
+  height: 88px;
+}
+
+.run-slider--bars .run-slider__ticks {
+  position: absolute;
+  inset: 0 0 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.run-slider--bars .run-slider__ticks i {
+  flex: 1;
+  height: var(--h);
+  border-radius: 3px 3px 1px 1px;
+  background: var(--run-slider-rest);
+  transform-origin: bottom;
+  transition:
+    background 160ms calc(var(--i) * 6ms),
+    transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.run-slider--bars .run-slider__ticks i.in {
+  background: linear-gradient(180deg, var(--aw-signal), color-mix(in srgb, var(--aw-signal) 55%, var(--aw-surface)));
+}
+
+.run-slider--bars .run-slider__ticks i.at {
+  background: var(--aw-signal);
+  box-shadow:
+    0 0 0 2px var(--aw-surface),
+    0 0 0 4px var(--aw-signal);
+  transform: scaleY(1.08);
+}
+
+.run-slider--untouched.run-slider--bars .run-slider__ticks i {
+  animation: run-slider-wave 2.6s ease-in-out 1s infinite;
+  animation-delay: calc(1s + var(--i) * 25ms);
+}
+
+.run-slider--bars .run-slider__value {
+  position: absolute;
+  bottom: 0;
+  left: calc((100% - 120px) * var(--f));
+  width: 120px;
+  font: 700 14px/18px var(--aw-font);
+  color: var(--aw-signal);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.run-slider--bars.run-slider--untouched .run-slider__value {
+  left: calc(50% - 120px);
+  width: 240px;
+}
+
+/* The look's own slider parts (theme components): a thin track and a square handle. */
+.run[data-slider-track="thin"] .run-slider__track {
+  inset: 53px 0 auto;
+  height: 6px;
+}
+
+.run[data-slider-track="thin"] .run-slider--track .run-slider__ticks i {
+  opacity: 0;
+}
+
+.run[data-slider-thumb="square"] .run-slider--track .run-slider__thumb,
+.run[data-slider-thumb="square"] .run-slider--ruler .run-slider__thumb::before {
+  border-radius: 5px;
+}
+
+/* Keys reach the slider: the handle (or the bars) shows it. */
+.run-slider__area:has(input:focus-visible) .run-slider__thumb,
+.run-slider--bars .run-slider__area:has(input:focus-visible) .run-slider__ticks {
+  outline: 2px solid var(--aw-ink);
+  outline-offset: 3px;
+}
+
+@keyframes run-slider-pop {
+  from {
+    transform: scale(0.82);
+    opacity: 0.5;
+  }
+}
+
+@keyframes run-slider-rise {
+  from {
+    opacity: 0;
+    margin-top: 6px;
+  }
+}
+
+@keyframes run-slider-ring {
+  from {
+    box-shadow:
+      0 3px 10px rgb(0 0 0 / 22%),
+      0 0 0 0 color-mix(in srgb, var(--aw-signal) 40%, transparent);
+  }
+}
+
+@keyframes run-slider-nudge {
+  0%,
+  70%,
+  100% {
+    transform: translateX(0);
+  }
+
+  80% {
+    transform: translateX(-8px);
+  }
+
+  90% {
+    transform: translateX(8px);
+  }
+}
+
+@keyframes run-slider-bob {
+  0%,
+  70%,
+  100% {
+    transform: translateX(-50%);
+  }
+
+  85% {
+    transform: translate(-50%, -5px);
+  }
+}
+
+@keyframes run-slider-wave {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+
+  88% {
+    transform: scaleY(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-slider *,
+  .run-slider *::before,
+  .run-slider *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

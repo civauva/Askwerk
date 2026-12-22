@@ -180,6 +180,8 @@ export interface Question {
     readonly step?: number;
     /** Slider only: show the value above the handle. */
     readonly showValue?: boolean;
+    /** Slider only: how it looks (AWK-141); a filled track when not given. */
+    readonly look?: "track" | "ruler" | "bars";
   };
   /** Rating only: how the steps look; the stored value is the same (W7, panel 7). */
   readonly display?: "numbers" | "stars" | "dots" | "faces";

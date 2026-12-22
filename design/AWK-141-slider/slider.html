@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWK-141 Slider: a livelier slider question</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --paper: #f5f3ef; --surface: #fff; --ink: #1d1b19; --muted: #6b655e; --line: #ddd8d0; --line-strong: #c9c2b8; --signal: #d4500f; --soft: color-mix(in srgb, var(--signal) 14%, var(--surface)); }
+.dark { --paper: #1b1917; --surface: #262320; --ink: #f2eee8; --muted: #a59d93; --line: #3a3531; --line-strong: #4d4741; --signal: #ff7a3d; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e3de; color: var(--ink); font: 15px/1.5 "IBM Plex Sans", system-ui, sans-serif; padding: 28px 24px 60px; }
+h1.sheet { font: 600 22px/1.2 "IBM Plex Sans", system-ui, sans-serif; margin: 0 0 4px; }
+p.sheet { margin: 0 0 18px; color: #6b655e; max-width: 980px; }
+.label { font: 600 13px/1.3 "IBM Plex Sans", system-ui, sans-serif; color: #6b655e; margin: 28px 0 10px; display: flex; gap: 12px; align-items: baseline; }
+.label b { color: #1d1b19; font-size: 16px; }
+.rec { font: 600 11px/1 "IBM Plex Mono", Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: #d4500f; padding: 4px 7px; border-radius: 4px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 1180px; }
+.card { background: var(--surface); color: var(--ink); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.10); padding: 24px 28px 22px; }
+.state { font: 600 11px/1 "IBM Plex Mono", monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+.q { font: 700 19px/1.3 "IBM Plex Sans", system-ui, sans-serif; margin: 0 0 18px; }
+.notes { margin: 12px 0 0; color: #6b655e; font-size: 13.5px; max-width: 1100px; }
+.notes li { margin: 3px 0; }
+.phone { width: 390px; padding: 22px 20px; border-radius: 22px; }
+
+/* Shared: a real range input over a drawn track, so the mockup can be dragged. */
+.s { position: relative; --p: 0%; }
+.s input { position: absolute; inset: 0; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 10px; gap: 12px; }
+.ends b { color: var(--ink); font-weight: 600; }
+.hint { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1 "IBM Plex Mono", monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.hint svg { width: 16px; height: 16px; }
+
+/* ===== A: a thick track that fills, a value that rides the handle ===== */
+.a { padding-top: 46px; height: 92px; }
+.a .track { position: absolute; left: 0; right: 0; top: 58px; height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); overflow: hidden; }
+.a .track::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 6px; background: linear-gradient(90deg, color-mix(in srgb, var(--signal) 45%, var(--surface)), var(--signal)); }
+.a .dots { position: absolute; left: 6px; right: 6px; top: 62px; height: 4px; display: flex; justify-content: space-between; pointer-events: none; }
+.a .dots i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, var(--surface)); }
+.a .dots i.in { background: rgb(255 255 255 / 75%); }
+.a .thumb { position: absolute; top: 50px; left: calc(var(--p) - var(--p) * 28 / 100%); left: clamp(0px, calc(var(--p) - 14px), calc(100% - 28px)); width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 3px solid var(--signal); box-shadow: 0 3px 10px rgb(0 0 0 / 22%), 0 0 0 6px color-mix(in srgb, var(--signal) 16%, transparent); pointer-events: none; }
+.a .bubble { position: absolute; top: 0; left: clamp(0px, calc(var(--p) - 34px), calc(100% - 68px)); width: 68px; text-align: center; padding: 6px 0; border-radius: 9px; background: var(--signal); color: #fff; font: 700 17px/1 "IBM Plex Sans", sans-serif; pointer-events: none; }
+.a .bubble small { font-weight: 500; font-size: 12px; opacity: .85; }
+.a .bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: var(--signal); transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.a.untouched .thumb { left: calc(50% - 14px); border-style: dashed; box-shadow: none; animation: nudge 2.4s ease-in-out infinite; }
+.a.untouched .bubble { display: none; }
+.a.untouched .track::before { width: 0; }
+.a.untouched .hint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); }
+@keyframes nudge { 0%, 70%, 100% { transform: translateX(0); } 80% { transform: translateX(-8px); } 90% { transform: translateX(8px); } }
+
+/* ===== B: a ruler with a big number ===== */
+.b .big { text-align: center; font: 700 44px/1 "IBM Plex Sans", sans-serif; letter-spacing: -.02em; color: var(--signal); height: 52px; }
+.b .big small { font: 500 15px/1 "IBM Plex Sans", sans-serif; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+.b .s { height: 64px; }
+.b .ruler { position: absolute; inset: 0 0 auto 0; height: 40px; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid var(--line-strong); }
+.b .ruler i { width: 2px; height: 12px; background: var(--line-strong); border-radius: 1px; }
+.b .ruler i.major { height: 24px; }
+.b .ruler i.in { background: var(--signal); }
+.b .nums { position: absolute; left: 0; right: 0; top: 46px; display: flex; justify-content: space-between; font: 500 11.5px/1 "IBM Plex Mono", monospace; color: var(--muted); }
+.b .nums span { width: 0; display: flex; justify-content: center; }
+.b .needle { position: absolute; top: -6px; left: var(--p); width: 4px; height: 50px; margin-left: -2px; border-radius: 2px; background: var(--signal); box-shadow: 0 0 0 3px var(--surface); pointer-events: none; }
+.b .needle::before { content: ""; position: absolute; top: -6px; left: 50%; width: 16px; height: 16px; border-radius: 50%; background: var(--signal); transform: translateX(-50%); box-shadow: 0 2px 6px rgb(0 0 0 / 25%); }
+.b.untouched .big { font: 500 12px/52px "IBM Plex Mono", monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.b.untouched .needle { left: 50%; background: transparent; border: 2px dashed var(--signal); width: 0; box-shadow: none; }
+.b.untouched .needle::before { background: var(--surface); border: 2px dashed var(--signal); }
+
+/* ===== C: bars that rise as you drag ===== */
+.c .s { height: 84px; }
+.c .bars { position: absolute; inset: 0 0 22px 0; display: flex; align-items: flex-end; gap: 3px; }
+.c .bars i { flex: 1; border-radius: 3px 3px 1px 1px; background: color-mix(in srgb, var(--ink) 10%, var(--surface)); transition: background .15s, height .2s; }
+.c .bars i.in { background: linear-gradient(180deg, var(--signal), color-mix(in srgb, var(--signal) 55%, var(--surface))); }
+.c .bars i.at { background: var(--signal); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--signal); }
+.c .val { position: absolute; bottom: 0; left: clamp(0px, calc(var(--p) - 40px), calc(100% - 80px)); width: 80px; text-align: center; font: 700 14px/18px "IBM Plex Sans", sans-serif; color: var(--signal); }
+.c.untouched .val { left: calc(50% - 80px); width: 160px; }
+.c.untouched .bars i { background: color-mix(in srgb, var(--ink) 10%, var(--surface)); }
+
+.clear { display: block; margin: 10px 0 0 auto; border: 0; background: none; color: var(--muted); font: 500 13px "IBM Plex Sans", sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1 class="sheet">AWK-141 · A livelier slider question</h1>
+<p class="sheet">Each look in the survey's own colours, light and dark themes, computer and phone. Left untouched, right answered (25 of 0–60). The answer is never shown before the person touches it. Drag to try.</p>
+
+<div class="label"><b>A · Filled track, value on the handle</b><span class="rec">Recommended</span></div>
+<div class="row">
+  <div class="card"><p class="state">Untouched</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="s a untouched" data-min="0" data-max="60"><span class="hint"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h10M5.5 5.5 3 8l2.5 2.5M10.5 5.5 13 8l-2.5 2.5"/></svg>Tap or drag</span><div class="track"></div><div class="dots"></div><div class="thumb"></div><div class="bubble"></div><input type="range" min="0" max="60" value="30"></div>
+    <div class="ends"><span><b>0</b> · No wait</span><span><b>60</b> · Long wait</span></div></div>
+  <div class="card"><p class="state">Answered</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="s a" data-min="0" data-max="60" data-v="25"><div class="track"></div><div class="dots"></div><div class="thumb"></div><div class="bubble"></div><input type="range" min="0" max="60" value="25"></div>
+    <div class="ends"><span><b>0</b> · No wait</span><span><b>60</b> · Long wait</span></div><button class="clear">Clear answer</button></div>
+</div>
+<ul class="notes"><li>A thick track in a light tint fills with the survey's colour up to the answer; small dots mark the steps (at most 21, as now).</li><li>The answer rides above the handle in a coloured tag; at the ends it shows the end's word (<i>No wait</i>).</li><li>Untouched, the handle is dashed and gives a small wiggle now and then (none with reduced motion).</li></ul>
+
+<div class="label"><b>B · Ruler with a big number</b></div>
+<div class="row">
+  <div class="card"><p class="state">Untouched</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="b untouched"><div class="big">Tap or drag</div><div class="s" data-ruler data-min="0" data-max="60"><div class="ruler"></div><div class="nums"></div><div class="needle"></div><input type="range" min="0" max="60" value="30"></div></div>
+    <div class="ends"><span>No wait</span><span>Long wait</span></div></div>
+  <div class="card"><p class="state">Answered</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="b"><div class="big"></div><div class="s" data-ruler data-min="0" data-max="60" data-v="25"><div class="ruler"></div><div class="nums"></div><div class="needle"></div><input type="range" min="0" max="60" value="25"></div></div>
+    <div class="ends"><span>No wait</span><span>Long wait</span></div><button class="clear">Clear answer</button></div>
+</div>
+<ul class="notes"><li>A ruler with a number every tenth of the way and a needle; the answer shows large above it.</li><li>Reads well for amounts (minutes, euros, percent); a little technical for feelings.</li></ul>
+
+<div class="label"><b>C · Bars that rise</b></div>
+<div class="row">
+  <div class="card"><p class="state">Untouched</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="c untouched"><div class="s" data-bars data-min="0" data-max="60"><div class="bars"></div><div class="val"><span class="hint" style="justify-content:center;width:100%">Tap or drag</span></div><input type="range" min="0" max="60" value="30"></div></div>
+    <div class="ends"><span><b>0</b> · No wait</span><span><b>60</b> · Long wait</span></div></div>
+  <div class="card"><p class="state">Answered</p><p class="q">About how long did you wait (in minutes)?</p>
+    <div class="c"><div class="s" data-bars data-min="0" data-max="60" data-v="25"><div class="bars"></div><div class="val"></div><input type="range" min="0" max="60" value="25"></div></div>
+    <div class="ends"><span><b>0</b> · No wait</span><span><b>60</b> · Long wait</span></div><button class="clear">Clear answer</button></div>
+</div>
+<ul class="notes"><li>Bars grow taller from left to right and light up to the answer, like a volume meter. Playful; says "more" without words.</li><li>Fits "how much" questions; odd for a scale that is not more-or-less.</li></ul>
+
+<div class="label"><b>A on a phone, German, dark theme</b></div>
+<div class="row" style="grid-template-columns: 390px 390px">
+  <div class="card phone"><p class="state">Unberührt</p><p class="q">Wie lange haben Sie ungefähr gewartet (in Minuten)?</p>
+    <div class="s a untouched" data-min="0" data-max="60"><span class="hint"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 8h10M5.5 5.5 3 8l2.5 2.5M10.5 5.5 13 8l-2.5 2.5"/></svg>Tippen oder ziehen</span><div class="track"></div><div class="dots"></div><div class="thumb"></div><div class="bubble"></div><input type="range" min="0" max="60" value="30"></div>
+    <div class="ends"><span><b>0</b> · Gar nicht</span><span><b>60</b> · Lange</span></div></div>
+  <div class="card phone dark"><p class="state">Beantwortet · dunkel</p><p class="q">Wie lange haben Sie ungefähr gewartet (in Minuten)?</p>
+    <div class="s a" data-min="0" data-max="60" data-v="60"><div class="track"></div><div class="dots"></div><div class="thumb"></div><div class="bubble"></div><input type="range" min="0" max="60" value="60"></div>
+    <div class="ends"><span><b>0</b> · Gar nicht</span><span><b>60</b> · Lange</span></div><button class="clear">Antwort löschen</button></div>
+</div>
+
+<script>
+const ends = { 0: "No wait", 60: "Long wait" };
+document.querySelectorAll(".s").forEach((s) => {
+  const input = s.querySelector("input"), min = +s.dataset.min, max = +s.dataset.max;
+  const de = s.closest(".phone") !== null, words = de ? { 0: "Gar nicht", 60: "Lange" } : ends;
+  const dots = s.querySelector(".dots"), ruler = s.querySelector(".ruler"), nums = s.querySelector(".nums"), bars = s.querySelector(".bars");
+  if (dots) for (let i = 0; i < 13; i++) dots.append(document.createElement("i"));
+  if (ruler) for (let i = 0; i <= 30; i++) { const t = document.createElement("i"); if (i % 5 === 0) t.className = "major"; ruler.append(t); }
+  if (nums) for (let i = 0; i <= 6; i++) { const n = document.createElement("span"); n.textContent = i * 10; nums.append(n); }
+  if (bars) for (let i = 0; i < 31; i++) { const b = document.createElement("i"); b.style.height = `${18 + i * 1.6}px`; bars.append(b); }
+  const paint = (v, touched) => {
+    const f = (v - min) / (max - min);
+    s.style.setProperty("--p", `${f * 100}%`);
+    const wrap = s.closest(".b, .c") ?? s;
+    if (!touched) return;
+    wrap.classList.remove("untouched"); s.classList.remove("untouched");
+    const bubble = s.querySelector(".bubble"); if (bubble) bubble.innerHTML = words[v] ?? `${v}`;
+    dots?.querySelectorAll("i").forEach((d, i, all) => d.classList.toggle("in", i / (all.length - 1) <= f));
+    ruler?.querySelectorAll("i").forEach((d, i, all) => d.classList.toggle("in", i / (all.length - 1) <= f));
+    const big = wrap.querySelector(".big"); if (big) big.innerHTML = `${v}<small>${words[v] ? "· " + words[v] : ""}</small>`;
+    bars?.querySelectorAll("i").forEach((d, i, all) => { const at = Math.round(f * (all.length - 1)); d.className = i < at ? "in" : i === at ? "at" : ""; });
+    const val = s.querySelector(".val"); if (val) val.textContent = words[v] ?? v;
+  };
+  if (s.dataset.v) paint(+s.dataset.v, true); else paint(30, false);
+  input.addEventListener("input", () => paint(+input.value, true));
+});
+</script>
+</body>
+</html>
