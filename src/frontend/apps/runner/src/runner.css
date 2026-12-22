@@ -588,6 +588,17 @@ body {
   font-size: 1em;
 }
 
+/* When the label and the field don't fit side by side (a narrow tile), the field moves below the label
+   instead of squeezing it to one letter a line. */
+.run-choice:has(.run-choice__other) {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+.run[data-controls="tiles"] .run-choice:has(.run-choice__other) {
+  padding-block: 10px;
+}
+
 /* Yes / no */
 .run-yesno {
   display: grid;
