@@ -1,0 +1,73 @@
+{
+  "id": "retro",
+  "name": {
+    "de": "Retro",
+    "en": "Retro"
+  },
+  "description": {
+    "de": "Siebziger: Streifen wie ein Sonnenuntergang, runde Antworten.",
+    "en": "Seventies warmth: sunset stripes, round pill answers."
+  },
+  "group": "crafted",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#b23a12",
+      "onAccent": "#ffffff",
+      "background": "#f6e3c0",
+      "surface": "#fff6e6",
+      "text": "#3b1d0c",
+      "muted": "#6e4a33",
+      "line": "#3b1d0c"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Shrikhand"
+      },
+      "body": {
+        "family": "Fraunces"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "pill",
+    "buttons": "filled",
+    "controls": "pills",
+    "progress": "bar",
+    "layout": "minimal",
+    "decoration": {
+      "pattern": "sunset"
+    },
+    "components": {
+      "question": {
+        "font": "body",
+        "size": "l"
+      },
+      "choices": {
+        "marker": "symbol",
+        "selected": "text",
+        "accent": "#4a2511"
+      },
+      "rating": {
+        "style": "circles",
+        "accent": "#c64f16"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "headingShadow": true,
+      "palette": [
+        "#e8601c",
+        "#f6a21e",
+        "#c8401a",
+        "#f2b134"
+      ]
+    }
+  }
+}

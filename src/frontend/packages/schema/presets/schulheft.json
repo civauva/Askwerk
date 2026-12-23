@@ -1,0 +1,61 @@
+{
+  "id": "schulheft",
+  "name": {
+    "de": "Schulheft",
+    "en": "Notebook"
+  },
+  "description": {
+    "de": "Liniertes Papier, roter Rand, Handschrift, Haken von Hand.",
+    "en": "Ruled paper, a red margin, handwriting, ticks by hand."
+  },
+  "group": "crafted",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#c62f2f",
+      "onAccent": "#ffffff",
+      "background": "#fffdf6",
+      "surface": "#fffdf6",
+      "text": "#2b3a67",
+      "muted": "#5d6787",
+      "line": "#c9d6ee"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Caveat"
+      },
+      "body": {
+        "family": "Caveat"
+      }
+    },
+    "scale": "xl",
+    "spacing": "normal",
+    "corners": "rounded",
+    "buttons": "link",
+    "controls": "lines",
+    "progress": "bar",
+    "layout": "minimal",
+    "decoration": {
+      "pattern": "ruled"
+    },
+    "components": {
+      "choices": {
+        "marker": "check",
+        "selected": "text"
+      },
+      "rating": {
+        "style": "plain"
+      }
+    },
+    "finish": {
+      "marks": "hand",
+      "palette": [
+        "#ffe45c"
+      ]
+    }
+  }
+}

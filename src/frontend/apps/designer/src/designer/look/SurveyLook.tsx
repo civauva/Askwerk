@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { KitInfo, KitLink, SurveyLook as StoredLook } from "@askwerk/app-client";
-import { checkTheme, contrastRatio, createTranslator, hasMotionChanges, motionEffectNames, motionEffects, motionPresets, themePresets, type Locale, type MotionEffectName, type MotionEffects, type SurveyDefinition, type ThemeIssue, type ThemeMotion, type ThemeMotionEffects, type ThemeTag, type ThemeTokens } from "@askwerk/schema";
+import { checkTheme, contrastRatio, createTranslator, hasMotionChanges, hostedFonts, motionEffectNames, motionEffects, motionPresets, themePresets, type Locale, type MotionEffectName, type MotionEffects, type SurveyDefinition, type ThemeIssue, type ThemeMotion, type ThemeMotionEffects, type ThemeTokens } from "@askwerk/schema";
 import { Dialog, DialogActions, Menu, MenuItem, Switch, Tabs, ComboBox } from "@askwerk/ui";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import type { ThemeChoice } from "../api";
 import { changesBetween, darkAccentFor, darkColoursFor, getAt, presetOf, resetPaths, setAt, shownColours, withAccent, withBackground, type LookPath } from "./lookEditing";
+import { Gallery } from "./Gallery";
+import { previewUrl } from "../Preview";
+import { rememberLook } from "./galleryOrder";
 import { LookThumb } from "./LookThumb";
 import { lookMessages, type LookMessageKey } from "./messages";
 import "./look.css";
@@ -31,20 +34,27 @@ export interface LookApi {
   pictureThumbnailUrl?(pictureId: string): string;
 }
 
-type Option = readonly [string, LookMessageKey];
+/** A choice's value and its label: a message, or a name shown as it is (a font family, AWK-143). */
+type Option = readonly [string, LookMessageKey] | readonly [string, null, string];
+
+const optionText = (t: LookText, option: Option) => (option[1] === null ? option[2] : t(option[1]));
 type Field =
   | { readonly kind: "choice"; readonly label: LookMessageKey; readonly path: LookPath; readonly options: readonly Option[]; readonly fallback: string }
   | { readonly kind: "switch"; readonly label: LookMessageKey; readonly path: LookPath; readonly fallback: boolean }
   | { readonly kind: "colour"; readonly label: LookMessageKey; readonly path: LookPath; readonly fallback?: LookPath }
-  | { readonly kind: "logo" | "header" | "questions-layout" | "mode" | "dark-colours" | "motion" };
+  | { readonly kind: "logo" | "header" | "questions-layout" | "mode" | "dark-colours" | "motion" | "photos" };
 type Part = { readonly id: string; readonly label: LookMessageKey; readonly fields: readonly Field[]; readonly goto?: string };
 type Area = { readonly id: string; readonly label: LookMessageKey; readonly fields?: readonly Field[]; readonly parts?: readonly Part[]; readonly goto?: string };
 
+// IBM Plex by its kind, as before; the look fonts of AWK-143 by their names, sans first, then serif, display, hand.
+const plexNames: Readonly<Record<string, LookMessageKey>> = { "IBM Plex Sans": "fontSans", "IBM Plex Sans Condensed": "fontCondensed", "IBM Plex Serif": "fontSerif", "IBM Plex Mono": "fontMono" };
+const kindOrder = ["sans", "serif", "display", "hand", "mono"];
 const families: readonly Option[] = [
-  ["IBM Plex Sans", "fontSans"],
-  ["IBM Plex Sans Condensed", "fontCondensed"],
-  ["IBM Plex Serif", "fontSerif"],
-  ["IBM Plex Mono", "fontMono"],
+  ...hostedFonts.filter((font) => plexNames[font.family] !== undefined).map((font): Option => [font.family, plexNames[font.family]!]),
+  ...hostedFonts
+    .filter((font) => plexNames[font.family] === undefined)
+    .sort((one, other) => kindOrder.indexOf(one.kind) - kindOrder.indexOf(other.kind))
+    .map((font): Option => [font.family, null, font.family]),
 ];
 // Six steps since W48 (AWK-79); more than three options, so each size is a menu.
 const sizes: readonly Option[] = [
@@ -84,6 +94,9 @@ const areas: readonly Area[] = [
     fields: [
       choice("headingFont", ["fonts", "heading", "family"], families, ""),
       toggle("headingCaps", ["fonts", "heading", "uppercase"], false),
+      toggle("headingItalic", ["fonts", "heading", "italic"], false),
+      toggle("headingLower", ["fonts", "heading", "lowercase"], false),
+      toggle("headingShadow", ["finish", "headingShadow"], false),
       choice("bodyFont", ["fonts", "body", "family"], families, ""),
       choice("textSize", ["scale"], sizes, "m"),
     ],
@@ -95,6 +108,18 @@ const areas: readonly Area[] = [
     fields: [
       choice("corners", ["corners"], [["sharp", "cornersSharp"], ["rounded", "cornersRounded"], ["pill", "cornersPill"]], "sharp"),
       choice("density", ["spacing"], [["compact", "spacingCompact"], ["normal", "spacingNormal"], ["airy", "spacingAiry"]], "normal"),
+      // Finishing touches (AWK-143).
+      choice("outline", ["finish", "outline"], [["thin", "outlineThin"], ["bold", "outlineBold"]], "thin"),
+      choice("shadow", ["finish", "shadow"], [["none", "shadowNone"], ["hard", "shadowHard"]], "none"),
+      choice("contentAlign", ["finish", "align"], [["start", "alignStart"], ["centre", "alignCentre"]], "start"),
+      toggle("frame", ["finish", "frame"], false),
+      // AWK-143, batch 2.
+      toggle("glow", ["finish", "glow"], false),
+      { kind: "colour", label: "gradient", path: ["finish", "gradient"], fallback: ["colours", "accent"] },
+      choice("marks", ["finish", "marks"], [["plain", "marksPlain"], ["hand", "marksHand"]], "plain"),
+      toggle("tilt", ["finish", "tilt"], false),
+      toggle("window", ["finish", "window"], false),
+      toggle("strip", ["finish", "strip"], false),
     ],
   },
   {
@@ -103,12 +128,32 @@ const areas: readonly Area[] = [
     goto: "welcome",
     fields: [
       choice("layout", ["layout"], [["card", "layoutCard"], ["header-image", "layoutHeaderImage"], ["split-image", "layoutSplit"], ["minimal", "layoutMinimal"]], "card"),
-      choice("pattern", ["decoration", "pattern"], [["none", "patternNone"], ["confetti", "patternConfetti"], ["dots", "patternDots"], ["grid", "patternGrid"], ["waves", "patternWaves"], ["hills", "patternHills"], ["stripes", "patternStripes"], ["mountains", "patternMountains"]], "none"),
+      choice("pattern", ["decoration", "pattern"], [["none", "patternNone"], ["confetti", "patternConfetti"], ["dots", "patternDots"], ["grid", "patternGrid"], ["waves", "patternWaves"], ["hills", "patternHills"], ["stripes", "patternStripes"], ["mountains", "patternMountains"], ["ruled", "patternRuled"], ["floor", "patternFloor"], ["clouds", "patternClouds"], ["sunset", "patternSunset"], ["shapes", "patternShapes"], ["cork", "patternCork"]], "none"),
       toggle("headerBar", ["pages", "header", "show"], true),
+      toggle("band", ["finish", "band"], false),
       toggle("orgName", ["pages", "header", "organisation"], true),
       choice("logoSize", ["pages", "header", "logoSize"], sizes, "m"),
       { kind: "logo" },
       { kind: "header" },
+    ],
+  },
+  {
+    // AWK-143: the look's photos and what they do; every setting works with any picture.
+    id: "photo",
+    label: "areaPhoto",
+    goto: "single,multiple,rating",
+    fields: [
+      { kind: "photos" },
+      choice("photoMotion", ["photo", "motion"], [["none", "pmNone"], ["drift", "pmDrift"], ["zoom", "pmZoom"], ["parallax", "pmParallax"]], "none"),
+      choice("photoSpeed", ["photo", "speed"], [["slow", "speedSlow"], ["normal", "speedNormal"]], "slow"),
+      choice("photoEffect", ["photo", "effect"], [["none", "peNone"], ["darken", "peDarken"], ["duotone", "peDuotone"]], "none"),
+      toggle("photoGrain", ["photo", "grain"], false),
+      toggle("photoLeak", ["photo", "leak"], false),
+      choice("photoFrame", ["photo", "frame"], [["none", "pfNone"], ["widescreen", "pfWidescreen"], ["masthead", "pfMasthead"], ["prints", "pfPrints"]], "none"),
+      toggle("photoLetters", ["photo", "letters"], false),
+      toggle("photoScore", ["photo", "score"], false),
+      choice("photoTiles", ["photo", "tiles"], [["colour", "ptColour"], ["grey", "ptGrey"]], "colour"),
+      toggle("tape", ["finish", "tape"], false),
     ],
   },
   {
@@ -119,18 +164,29 @@ const areas: readonly Area[] = [
         id: "question",
         label: "partQuestion",
         goto: "single,multiple,rating",
-        fields: [choice("size", ["components", "question", "size"], sizes, "m"), choice("font", ["components", "question", "font"], [["heading", "fontHeading"], ["body", "fontBody"]], "body"), toggle("numbered", ["components", "question", "numbered"], false)],
+        fields: [
+          choice("size", ["components", "question", "size"], sizes, "m"),
+          choice("font", ["components", "question", "font"], [["heading", "fontHeading"], ["body", "fontBody"]], "body"),
+          choice("qCase", ["components", "question", "case"], [["normal", "caseNormal"], ["spaced", "caseSpaced"], ["upper", "caseUpper"]], "normal"),
+          toggle("numbered", ["components", "question", "numbered"], false),
+          choice("numbers", ["components", "question", "numbers"], [["badge", "numbersBadge"], ["margin", "numbersMargin"], ["squares", "numbersSquares"], ["prompt", "numbersPrompt"]], "badge"),
+          choice("qLayout", ["components", "question", "layout"], [["stacked", "qStacked"], ["side", "qSide"]], "stacked"),
+        ],
       },
       {
         id: "choices",
         label: "partChoices",
         goto: "single,multiple",
         fields: [
-          choice("style", ["controls"], [["boxes", "styleBoxes"], ["pills", "stylePills"], ["underline", "styleUnderline"], ["tiles", "styleTiles"]], "boxes"),
+          choice("style", ["controls"], [["boxes", "styleBoxes"], ["pills", "stylePills"], ["underline", "styleUnderline"], ["tiles", "styleTiles"], ["lines", "styleLines"], ["words", "styleWords"], ["film", "styleFilm"]], "boxes"),
           choice("columns", ["components", "choices", "columns"], [["one", "columnsOne"], ["two", "columnsTwo"], ["auto", "columnsAuto"]], "one"),
           choice("selected", ["components", "choices", "selected"], [["accent", "selAccent"], ["text", "selText"], ["fill", "selFill"]], "text"),
-          choice("marker", ["components", "choices", "marker"], [["round", "markerRound"], ["check", "markerCheck"], ["none", "markerNone"]], "round"),
+          choice("marker", ["components", "choices", "marker"], [["round", "markerRound"], ["check", "markerCheck"], ["none", "markerNone"], ["brackets", "markerBrackets"], ["symbol", "markerSymbol"]], "round"),
+          toggle("markerEnd", ["components", "choices", "markerEnd"], false),
+          choice("answerColours", ["components", "choices", "colours"], [["plain", "coloursPlain"], ["palette", "coloursPalette"]], "plain"),
+          { kind: "colour", label: "chosenColour", path: ["components", "choices", "accent"], fallback: ["colours", "accent"] },
           choice("other", ["components", "choices", "other"], [["inside", "otherInside"], ["below", "otherBelow"]], "inside"),
+          choice("keys", ["components", "choices", "keys"], [["plain", "keysPlain"], ["badge", "keysBadge"], ["letters", "keysLetters"], ["small-letters", "keysSmall"]], "plain"),
         ],
       },
       {
@@ -138,7 +194,8 @@ const areas: readonly Area[] = [
         label: "partButtons",
         goto: "single,multiple,rating",
         fields: [
-          choice("style", ["buttons"], [["filled", "bFilled"], ["outline", "bOutline"], ["soft", "bSoft"], ["ink", "bInk"]], "filled"),
+          choice("style", ["buttons"], [["filled", "bFilled"], ["outline", "bOutline"], ["soft", "bSoft"], ["ink", "bInk"], ["link", "bLink"]], "filled"),
+          choice("buttonShape", ["finish", "button"], [["normal", "shapeNormal"], ["circle", "shapeCircle"]], "normal"),
           choice("width", ["components", "buttons", "width"], [["auto", "wAuto"], ["wide", "wWide"], ["full", "wFull"]], "auto"),
           choice("align", ["components", "buttons", "align"], [["split", "aSplit"], ["end", "aEnd"], ["centre", "aCentre"]], "split"),
         ],
@@ -151,6 +208,9 @@ const areas: readonly Area[] = [
         fields: [
           choice("ratingSize", ["components", "rating", "size"], sizes, "m"),
           choice("ratingSelected", ["components", "rating", "selected"], [["accent", "selAccent"], ["text", "selText"], ["fill", "selFill"]], "fill"),
+          choice("ratingStyle", ["components", "rating", "style"], [["boxes", "rsBoxes"], ["line", "rsLine"], ["segments", "rsSegments"], ["beads", "rsBeads"], ["circles", "rsCircles"], ["plain", "rsPlain"]], "boxes"),
+          choice("scaleColours", ["components", "rating", "colours"], [["plain", "coloursPlain"], ["rainbow", "coloursRainbow"]], "plain"),
+          { kind: "colour", label: "chosenColour", path: ["components", "rating", "accent"], fallback: ["colours", "accent"] },
           choice("sliderTrack", ["components", "slider", "track"], [["thin", "trackThin"], ["thick", "trackThick"]], "thin"),
           choice("sliderThumb", ["components", "slider", "thumb"], [["round", "thumbRound"], ["square", "thumbSquare"]], "round"),
         ],
@@ -161,7 +221,7 @@ const areas: readonly Area[] = [
         label: "partProgress",
         goto: "single,multiple,rating",
         fields: [
-          choice("style", ["progress"], [["ruler", "pRuler"], ["bar", "pBar"], ["steps", "pSteps"], ["none", "pNone"]], "ruler"),
+          choice("style", ["progress"], [["ruler", "pRuler"], ["bar", "pBar"], ["steps", "pSteps"], ["text", "pText"], ["none", "pNone"]], "ruler"),
           toggle("progressLabel", ["components", "progress", "label"], true),
           choice("position", ["components", "progress", "position"], [["top", "posTop"], ["bottom", "posBottom"]], "top"),
         ],
@@ -178,9 +238,12 @@ const areas: readonly Area[] = [
       choice("welcomeStyle", ["pages", "welcome", "style"], [["card", "wsCard"], ["split", "wsSplit"], ["cover", "wsCover"], ["ticket", "wsTicket"], ["letter", "wsLetter"]], "card"),
       choice("welcomeLayout", ["pages", "welcome", "layout"], [["left", "plLeft"], ["centre", "plCentre"], ["band", "plBand"]], "left"),
       { kind: "questions-layout" },
+      // AWK-143: the questions as a chat, one at a time (Conversation).
+      choice("questionFlow", ["pages", "questions", "flow"], [["pages", "flowPages"], ["conversation", "flowConversation"]], "pages"),
       choice("column", ["pages", "questions", "width"], [["narrow", "widthNarrow"], ["normal", "widthNormal"], ["wide", "widthWide"]], "normal"),
+      choice("pageTitleSize", ["pages", "questions", "titleSize"], [["m", "sizeM"], ["l", "sizeL"], ["xl", "sizeXl"], ["xxl", "sizeXxl"]], "m"),
       toggle("cards", ["pages", "questions", "cards"], false),
-      choice("panel", ["pages", "questions", "panel"], [["solid", "panelSolid"], ["frosted", "panelFrosted"]], "solid"),
+      choice("panel", ["pages", "questions", "panel"], [["solid", "panelSolid"], ["frosted", "panelFrosted"], ["sheet", "panelSheet"]], "solid"),
       choice("titlePlace", ["pages", "title"], [["panel", "titlePanel"], ["over-picture", "titleOver"]], "panel"),
       choice("endLayout", ["pages", "end", "layout"], [["left", "plLeft"], ["centre", "plCentre"], ["band", "plBand"]], "left"),
       // W58 (AWK-94): the preset, and its single effects under "Adjust effects".
@@ -198,19 +261,9 @@ const areas: readonly Area[] = [
   },
 ];
 
-const tags: readonly (readonly [ThemeTag, LookMessageKey])[] = [
-  ["calm", "tagCalm"],
-  ["colourful", "tagColourful"],
-  ["pictures", "tagPictures"],
-  ["monochrome", "tagMonochrome"],
-  ["print", "tagPrint"],
-  ["dark", "tagDark"],
-  ["kiosk", "tagKiosk"],
-];
-
 const pathsOf = (fields: readonly Field[]): LookPath[] =>
   fields.flatMap((field) =>
-    "path" in field ? [field.path] : field.kind === "logo" ? [["logo"]] : field.kind === "mode" ? [["mode"]] : field.kind === "dark-colours" ? [["darkColours"]] : field.kind === "motion" ? [["motion"], ["motionEffects"]] : [],
+    "path" in field ? [field.path] : field.kind === "logo" ? [["logo"]] : field.kind === "mode" ? [["mode"]] : field.kind === "dark-colours" ? [["darkColours"]] : field.kind === "motion" ? [["motion"], ["motionEffects"]] : field.kind === "photos" ? [["headerImage"], ["photo", "pictures"]] : [],
   );
 const areaPaths = (area: Area): LookPath[] => [...pathsOf(area.fields ?? []), ...(area.parts ?? []).flatMap((part) => pathsOf(part.fields))];
 
@@ -278,6 +331,7 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   const [base, setBase] = useState<LookBase | null>(null);
   const [dirty, setDirty] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [undo, setUndo] = useState<{ tokens: ThemeTokens; base: LookBase; stored: StoredLook<ThemeTokens>; name: string } | null>(null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "invalid" | "failed">("idle");
   const [saves, setSaves] = useState(0);
   const [themes, setThemes] = useState<readonly ThemeChoice[]>([]);
@@ -423,13 +477,29 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
     setDirty((count) => count + 1);
   };
 
+  // Picking uses the look at once and keeps the gallery open, so people can try several; Undo puts the one before back (AWK-144).
   const pick = (presetId: string) => {
     const preset = themePresets.find((each) => each.id === presetId)!;
-    setBase({ tokens: preset.tokens, name: preset.name[locale] ?? preset.id, lookBase: `preset:${preset.id}`, known: true });
+    const name = preset.name[locale] ?? preset.id;
+    if (tokens !== null && base !== null && stored !== null) {
+      setUndo({ tokens, base, stored, name });
+    }
+    setBase({ tokens: preset.tokens, name, lookBase: `preset:${preset.id}`, known: true });
     setTokens(preset.tokens);
     setStored((current) => (current === null ? current : { ...current, own: true, lookBase: `preset:${preset.id}`, tokens: preset.tokens }));
     setDirty((count) => count + 1);
-    setGalleryOpen(false);
+    rememberLook(preset.id);
+  };
+
+  const undoPick = () => {
+    if (undo === null) {
+      return;
+    }
+    setBase(undo.base);
+    setTokens(undo.tokens);
+    setStored(undo.stored);
+    setDirty((count) => count + 1);
+    setUndo(null);
   };
 
   const pickTheme = (themeId: string | null) => {
@@ -449,8 +519,16 @@ export function SurveyLook({ api, surveyId, locale, definition, language, onLayo
   // The theme a kit or a survey made from one follows: its own, else the organisation's default (W49c).
   const followed = themes.find((theme) => theme.id === stored.themeId) ?? defaultTheme;
   const gallery = galleryOpen && (
-    <Dialog title={t("chooseFromGallery")} onClose={() => setGalleryOpen(false)} className="sl-gallery-dialog" closeLabel={t("close")}>
-      <Gallery t={t} locale={locale} stored={stored} themes={themes} sample={sample} onPick={pick} onTheme={pickTheme} />
+    <Dialog
+      title={t("chooseFromGallery")}
+      onClose={() => {
+        setGalleryOpen(false);
+        setUndo(null);
+      }}
+      className="sl-gallery-dialog"
+      closeLabel={t("close")}
+    >
+      <Gallery t={t} locale={locale} stored={stored} themes={themes} sample={sample} previewSrc={`${previewUrl("specimen")}&specimen&lang=${locale}`} onPick={pick} onTheme={pickTheme} onUndo={undo !== null ? undoPick : undefined} picked={undo?.name} />
     </Dialog>
   );
 
@@ -659,93 +737,6 @@ function firstChoiceQuestion(definition: SurveyDefinition, language: string): { 
   return question === undefined ? undefined : { question: text(question.text), choices: (question.options ?? []).map((option) => text(option.label)) };
 }
 
-function Gallery({
-  t,
-  locale,
-  stored,
-  themes,
-  sample,
-  onPick,
-  onTheme,
-}: {
-  t: LookText;
-  locale: Locale;
-  stored: StoredLook<ThemeTokens>;
-  themes: readonly ThemeChoice[];
-  sample: { question: string; choices: string[] };
-  onPick: (presetId: string) => void;
-  onTheme: (themeId: string | null) => void;
-}) {
-  const [filter, setFilter] = useState<ThemeTag | "all">("all");
-  const shown = themePresets.filter((preset) => filter === "all" || preset.tags?.includes(filter));
-  const fallbackChoices = sample.choices.length > 0 ? sample.choices : ["A", "B", "C"];
-  const defaultTheme = themes.find((theme) => theme.isDefault);
-  const usedTheme = !stored.own ? (themes.find((theme) => theme.id === stored.themeId) ?? defaultTheme) : undefined;
-
-  return (
-    <div className="sl-gallery">
-      <div className="sl-gallery__head">
-        <p className="sl-lead">{t("lookLead")}</p>
-        <span className="sl-grow" />
-        <Menu
-          label={t("orgLooks")}
-          trigger={(props) => (
-            <button type="button" className="designer-button designer-button--quiet" {...props}>
-              {usedTheme !== undefined ? t("inUseOrg", { name: usedTheme.name }) : t("orgLooks")} <span aria-hidden="true">▾</span>
-            </button>
-          )}
-        >
-          <MenuItem onSelect={() => onTheme(null)}>{t("orgDefault", { name: defaultTheme?.name ?? "Werkstatt" })}</MenuItem>
-          {themes.map((theme) => (
-            <MenuItem key={theme.id} onSelect={() => onTheme(theme.id)}>
-              {theme.name}
-            </MenuItem>
-          ))}
-        </Menu>
-      </div>
-      <div className="sl-filters" role="group" aria-label={t("filters")}>
-        <button type="button" className="sl-chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-          {t("filterAll", { count: themePresets.length })}
-        </button>
-        {tags.map(([tag, label]) => (
-          <button key={tag} type="button" className="sl-chip" aria-pressed={filter === tag} onClick={() => setFilter(tag)}>
-            {t(label)}
-          </button>
-        ))}
-        <span className="sl-grow" />
-        <span className="sl-note">{t("shownWith")}</span>
-      </div>
-      <ul className="sl-grid">
-        {shown.map((preset) => {
-          const name = preset.name[locale] ?? preset.name.en ?? preset.id;
-          const inUse = stored.own && stored.lookBase === `preset:${preset.id}`;
-
-          return (
-            <li key={preset.id} className={inUse ? "sl-card sl-card--in-use" : "sl-card"}>
-              <button type="button" className="sl-card__button" aria-label={t("useLook", { name })} aria-current={inUse ? "true" : undefined} onClick={() => onPick(preset.id)}>
-                {inUse && <span className="sl-card__badge">{t("inUse")}</span>}
-                <span className="sl-card__thumb">
-                  <LookThumb tokens={preset.tokens} question={sample.question} choices={fallbackChoices} />
-                </span>
-                <span className="sl-card__body">
-                  <span>
-                    <b className="sl-card__name">{name}</b>
-                    <span className="sl-card__desc">{preset.description?.[locale] ?? preset.description?.en}</span>
-                  </span>
-                  <span className="sl-media" title={t("rendersIn")}>
-                    <span>web</span>
-                    <span>mail</span>
-                    <span>pdf</span>
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
 /** A part chosen in the preview (W44 A): its area, its part inside Components, and when, so the same part opens again. */
 type Picked = { area: string; part?: string; at: number };
@@ -771,7 +762,7 @@ type SideProps = {
 type LookTab = "style" | "parts" | "pages" | "mail";
 
 /** The areas each tab holds (W33): Style is drawn on its own; the rest are folded areas, every colour under Parts. */
-const tabAreas: Record<Exclude<LookTab, "style">, readonly string[]> = { parts: ["colours", "type", "shape", "components"], pages: ["header", "pages"], mail: ["mail-pdf"] };
+const tabAreas: Record<Exclude<LookTab, "style">, readonly string[]> = { parts: ["colours", "type", "shape", "components"], pages: ["header", "photo", "pages"], mail: ["mail-pdf"] };
 
 /**
  * The look's settings beside the preview (W33): what the look is and where it came from, the gallery and the rare
@@ -829,7 +820,7 @@ function LookSide({ t, tokens, base, definition, language, api, status, onChange
       const value = String(getAt(tokens, field.path) ?? field.fallback);
       const option = field.options.find(([optionValue]) => optionValue === value);
 
-      return option === undefined ? value.replace(/^IBM Plex /, "") : t(option[1]);
+      return option === undefined ? value.replace(/^IBM Plex /, "") : optionText(t, option);
     }
 
     return field.kind === "switch" ? `${t(field.label)} ${(getAt(tokens, field.path) as boolean | undefined) ?? field.fallback ? t("on") : t("off")}` : "";
@@ -1089,7 +1080,7 @@ function problemText(problem: UploadProblem): LookMessageKey {
 
 /** A picture topic's name (AWK-74). */
 function topicName(t: LookText, topic: string): string {
-  const names: Record<string, LookMessageKey> = { charity: "topicCharity", technology: "topicTechnology", finance: "topicFinance", holidays: "topicHolidays", animals: "topicAnimals", illustrations: "topicIllustrations" };
+  const names: Record<string, LookMessageKey> = { charity: "topicCharity", technology: "topicTechnology", finance: "topicFinance", holidays: "topicHolidays", landscapes: "topicLandscapes", animals: "topicAnimals", illustrations: "topicIllustrations" };
 
   return names[topic] !== undefined ? t(names[topic]) : topic;
 }
@@ -1228,7 +1219,7 @@ function StyleTab({ t, tokens, baseAccent, api, onChange, picked = null }: { t: 
         {background !== "picture" && !choosing && (
           <div className="sl-f__more">
             {background === "pattern" && (
-              <Segment label={t("pattern")} value={pattern} options={stylePatterns.map(([value, key]) => [value, t(key)] as const)} onChange={(next) => onChange(setAt(tokens, ["decoration"], { ...tokens.decoration, pattern: next }))} />
+              <Segment label={t("pattern")} value={pattern} options={stylePatterns.map((option) => [option[0], optionText(t, option)] as const)} onChange={(next) => onChange(setAt(tokens, ["decoration"], { ...tokens.decoration, pattern: next }))} />
             )}
             <ColourField t={t} label={t("cBackground")} value={shown.background} onChange={(colour) => onChange(withBackground(tokens, colour))} />
           </div>
@@ -1482,7 +1473,7 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
       const value = String(getAt(tokens, field.path) ?? field.fallback);
 
       return (
-        <Segment label={t(field.label)} value={value} options={field.options.map(([optionValue, optionLabel]) => [optionValue, t(optionLabel)] as const)} onChange={(next) => onChange(setAt(tokens, field.path, next))} />
+        <Segment label={t(field.label)} value={value} options={field.options.map((option) => [option[0], optionText(t, option)] as const)} onChange={(next) => onChange(setAt(tokens, field.path, next))} fonts={field.options === families} />
       );
     }
     case "switch":
@@ -1534,6 +1525,8 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
       );
     case "motion":
       return <MotionField t={t} tokens={tokens} onChange={onChange} />;
+    case "photos":
+      return <PhotosField t={t} tokens={tokens} api={api} onChange={onChange} />;
     case "questions-layout":
       return (
         <Segment
@@ -1636,6 +1629,117 @@ function FieldControl({ t, field, tokens, definition, language, api, onChange, o
  */
 /** Play (W58): runs one motion effect in the docked preview; absent where nothing can play. */
 const PlayEffect = createContext<((effect: MotionEffectName) => void) | undefined>(undefined);
+
+/**
+ * The look's photos (AWK-143): its own picture (the header's, or the one behind the page) and up to five more, one for
+ * each page in turn. Any can be swapped for one of Askwerk's photos or an upload; Askwerk's stay named, not copied.
+ */
+function PhotosField({ t, tokens, api, onChange }: { t: LookText; tokens: ThemeTokens; api: LookApi; onChange: (tokens: ThemeTokens) => void }) {
+  const [choosing, setChoosing] = useState<number | null>(null);
+  const [pictures, setPictures] = useState<{ topics: string[]; items: { id: string; topic: string; title: string }[] } | null>(null);
+  const [problem, setProblem] = useState<UploadProblem | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const behind = tokens.headerImage === undefined && tokens.background?.image !== undefined;
+  const main = tokens.headerImage ?? tokens.background?.image;
+  const more = tokens.photo?.pictures ?? [];
+  const all = [...(main === undefined ? [] : [main]), ...more];
+
+  useEffect(() => {
+    if (choosing !== null && pictures === null && api.pictures !== undefined) {
+      api.pictures().then(setPictures, () => setPictures({ topics: [], items: [] }));
+    }
+  }, [choosing, pictures, api]);
+
+  // Puts a picture at a place: 0 is the look's own, the others its more pictures; one past the end adds one.
+  const put = (place: number, asset: string) => {
+    setChoosing(null);
+
+    if (place === 0 || main === undefined) {
+      onChange(behind ? setAt(tokens, ["background", "image"], { ...tokens.background!.image, asset }) : setAt(tokens, ["headerImage"], { asset }));
+
+      return;
+    }
+
+    const next = [...more];
+    next[place - 1] = { asset };
+    onChange(setAt(tokens, ["photo", "pictures"], next));
+  };
+  const remove = (place: number) => {
+    const next = more.filter((_, index) => index !== place - 1);
+    onChange(setAt(tokens, ["photo", "pictures"], next.length === 0 ? undefined : next));
+  };
+
+  return (
+    <div className="sl-upload sl-photos">
+      <span className="designer-label">{t("photos")}</span>
+      <div className="sl-photos__row">
+        {all.map((picture, index) => (
+          <span key={index} className="sl-photos__item">
+            <button type="button" className="sl-photos__pick" aria-pressed={choosing === index} aria-label={t("photoChange", { n: index + 1 })} onClick={() => setChoosing(choosing === index ? null : index)}>
+              <img src={api.assetUrl(picture.asset, 240)} alt="" />
+            </button>
+            {index > 0 && (
+              <button type="button" className="sl-photos__remove" aria-label={t("photoRemove", { n: index + 1 })} onClick={() => remove(index)}>
+                ×
+              </button>
+            )}
+          </span>
+        ))}
+        {all.length < 6 && (
+          <button type="button" className="sl-photos__add" aria-pressed={choosing === all.length} onClick={() => setChoosing(choosing === all.length ? null : all.length)}>
+            + {t("photoAdd")}
+          </button>
+        )}
+      </div>
+      {choosing !== null && (
+        <div className="sl-picture" role="region" aria-label={t("photos")}>
+          {pictures?.topics.map((topic) => {
+            const items = pictures.items.filter((picture) => picture.topic === topic);
+
+            return items.length === 0 ? null : (
+              <div key={topic} className="sl-picture__topic" role="group" aria-label={topicName(t, topic)}>
+                <span className="sl-picture__subhead">{topicName(t, topic)}</span>
+                <div className="sl-picture__gallery">
+                  {items.map((picture) => (
+                    <button key={picture.id} type="button" className="sl-picture__item" aria-label={picture.title} title={picture.title} onClick={() => put(choosing, `picture:${picture.id}`)}>
+                      <img src={api.pictureThumbnailUrl?.(picture.id) ?? ""} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+          <button type="button" className="designer-button designer-button--quiet" onClick={() => file.current?.click()}>
+            {t("uploadImage")}
+          </button>
+          <input
+            ref={file}
+            type="file"
+            className="designer-visually-hidden"
+            aria-label={t("photoFile")}
+            accept={imageAccept}
+            tabIndex={-1}
+            onChange={(event) => {
+              const chosen = event.target.files?.[0];
+              event.target.value = "";
+
+              if (chosen !== undefined) {
+                setProblem(null);
+                void uploadChecked(chosen, checkImage, (upload) => api.uploadImage(upload)).then((result) => ("problem" in result ? setProblem(result.problem) : put(choosing, result.id)));
+              }
+            }}
+          />
+          {problem !== null && (
+            <p className="sl-picture__error" role="alert">
+              {t(problemText(problem))}
+            </p>
+          )}
+        </div>
+      )}
+      <p className="designer-note">{t("photosNote")}</p>
+    </div>
+  );
+}
 
 const presetKeys: Record<ThemeMotion, LookMessageKey> = { full: "motionFull", calm: "motionCalm", none: "motionNone" };
 const effectKey = (effect: MotionEffectName, suffix = ""): LookMessageKey => `fx${effect[0]!.toUpperCase()}${effect.slice(1)}${suffix}` as LookMessageKey;
@@ -1749,7 +1853,7 @@ function MotionField({ t, tokens, onChange }: { t: LookText; tokens: ThemeTokens
   );
 }
 
-function Segment({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
+function Segment({ label, value, options, onChange, fonts = false }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void; fonts?: boolean }) {
   const id = useId();
 
   return (
@@ -1768,7 +1872,7 @@ function Segment({ label, value, options, onChange }: { label: string; value: st
       ) : (
         <ComboBox
           labelledBy={`${id}-label`}
-          options={options.map(([optionValue, optionLabel]) => ({ value: optionValue, label: optionLabel }))}
+          options={options.map(([optionValue, optionLabel]) => ({ value: optionValue, label: optionLabel, ...(fonts && { font: optionValue }) }))}
           value={value}
           onChange={onChange}
           texts={{ choose: label, search: label, results: (shown) => String(shown), noResults: "" }}

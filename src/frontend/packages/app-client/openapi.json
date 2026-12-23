@@ -8846,6 +8846,87 @@
         }
       }
     },
+    "/api/app/pictures/{id}": {
+      "get": {
+        "tags": [
+          "PictureFiles"
+        ],
+        "summary": "A picture itself, for anyone (AWK-143): the photo looks name Askwerk\u0027s pictures as \u0022picture:\u0026lt;id\u0026gt;\u0022, so a survey,\r\nits preview and its emails show them without a copy. They are public-domain photos, so nothing is given away.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The picture.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "w",
+            "in": "query",
+            "description": "The width asked for: up to 480 gives the thumbnail, up to 960 and 1600 copies that wide, more the whole picture.",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "jpeg for email (AWK-143), where WebP does not show everywhere; at most w pixels across.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dark",
+            "in": "query",
+            "description": "With format jpeg: a duotone\u0027s dark colour, rrggbb.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "light",
+            "in": "query",
+            "description": "With format jpeg: a duotone\u0027s light colour, rrggbb.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/app/partner/customers": {
       "get": {
         "tags": [
@@ -36785,6 +36866,9 @@
     },
     {
       "name": "Pictures"
+    },
+    {
+      "name": "PictureFiles"
     },
     {
       "name": "Partner"

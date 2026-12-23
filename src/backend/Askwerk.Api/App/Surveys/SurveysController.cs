@@ -18,6 +18,7 @@ using Askwerk.Domain.Identity;
 using Askwerk.Domain.Surveys;
 using Askwerk.Domain.Themes;
 using Askwerk.Infrastructure.Persistence;
+using Askwerk.Infrastructure.Pictures;
 using Askwerk.Infrastructure.Templates;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -851,7 +852,10 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
         var theme = await SurveyThemes.ShownAsync(context, survey, cancellationToken);
         var organisation = await context.Tenants.Where(tenant => tenant.Id == survey.TenantId).Select(tenant => tenant.Name).SingleAsync(cancellationToken);
         var baseAddress = (await settings.FindAsync(cancellationToken))?.BaseAddress.TrimEnd('/') ?? $"{Request.Scheme}://{Request.Host}";
-        var wanted = new[] { definition.HeaderImage?.Asset, theme.HeaderImage?.Asset, theme.Logo?.Asset }
+        // A photo look's photo (AWK-143): Askwerk's own pictures come from the build, the rest from storage.
+        var still = definition.HeaderImage?.Asset ?? ThemeHeader.StillOf(theme);
+        var duotone = definition.HeaderImage is null ? ThemeHeader.DuotoneOf(theme) : null;
+        var wanted = new[] { definition.HeaderImage?.Asset, theme.HeaderImage?.Asset, theme.Background?.Image?.Asset, theme.Logo?.Asset }
             .Concat(definition.Pages.SelectMany(page => page.Questions).Select(question => question.Image?.Asset))
             .Concat(definition.Pages.SelectMany(page => page.Questions).SelectMany(question => question.Options ?? []).Select(option => option.Image?.Asset))
             .OfType<string>()
@@ -878,6 +882,15 @@ public sealed class SurveysController(AskwerkDbContext context, IAuditWriter aud
             pictures[asset.Id.ToString()] = asset.ContentType == "image/jpeg" && width == asset.Width
                 ? buffer.ToArray()
                 : images.Resize(buffer.ToArray(), width, asset.ContentType == "image/jpeg" ? "image/jpeg" : "image/png");
+        }
+
+        if (ThemeHeader.PictureId(still) is { } pictureId && AskwerkPictures.Find(pictureId) is { } own)
+        {
+            pictures[still!] = images.Still(AskwerkPictures.Image(own), 1600, duotone);
+        }
+        else if (duotone is not null && still is not null && pictures.TryGetValue(still, out var uploaded))
+        {
+            pictures[still] = images.Still(uploaded, 1600, duotone);
         }
 
         // The title respondents see (AWK-100), else the survey's (AWK-102); the file is named after it.

@@ -89,7 +89,8 @@ public static class SurveyPdf
         footer.AddText(german ? " von " : " of ");
         footer.AddNumPagesField();
 
-        var header = definition.HeaderImage?.Asset ?? ThemeHeader.ImageOf(theme);
+        // A photo look's main photo stands still above the content (AWK-143).
+        var header = definition.HeaderImage?.Asset ?? ThemeHeader.StillOf(theme);
 
         // A drawn background (W28) prints as a band at the top of page 1; the pages stay white.
         if (theme.Pdf?.Header != PdfHeader.Plain && header is null && theme.Decoration?.Pattern == ThemePattern.Mountains)

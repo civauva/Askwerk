@@ -1,0 +1,70 @@
+{
+  "id": "spielwiese",
+  "name": {
+    "de": "Spielwiese",
+    "en": "Playful"
+  },
+  "description": {
+    "de": "Weich, rund, bunt: jede Antwort in eigener Farbe.",
+    "en": "Soft, round and colourful: every answer its own colour."
+  },
+  "group": "playful",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#d6334a",
+      "onAccent": "#ffffff",
+      "background": "#fff7ef",
+      "surface": "#ffffff",
+      "text": "#2c2340",
+      "muted": "#5f5670",
+      "line": "#e6dccf"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Nunito"
+      },
+      "body": {
+        "family": "Nunito"
+      }
+    },
+    "scale": "l",
+    "spacing": "normal",
+    "corners": "pill",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "steps",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "size": "l"
+      },
+      "choices": {
+        "columns": "two",
+        "marker": "none",
+        "colours": "palette",
+        "selected": "text"
+      },
+      "rating": {
+        "style": "circles",
+        "colours": "rainbow"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "tilt": true,
+      "palette": [
+        "#ffe3ec",
+        "#d6f5ff",
+        "#fff1c9",
+        "#efe4ff"
+      ]
+    }
+  }
+}

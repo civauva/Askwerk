@@ -1,0 +1,2131 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Finishing touches and part styles of the gallery's new looks (AWK-143): bold outlines, a hard shadow, a frame,
+   centred content, a colour band, letter keys, lines and words as answers, scale styles, numbers in the margin and
+   spaced capitals. Loaded only for a look that uses one of them (Runner.tsx), so other surveys' first page stays small.
+   Each rule hangs on a data attribute of .run that theme.tsx sets from the tokens. */
+
+/* ── Outline: bold borders on answers, fields and buttons ── */
+.run[data-outline="bold"] :is(.run-choice, .run-scale__step, .run-yesno__answer, .run-input, .run-button, .run-matrix td label) {
+  border-width: 3px;
+  border-color: var(--aw-ink);
+}
+
+.run[data-outline="bold"] .run-choice--on {
+  box-shadow: none;
+}
+
+/* ── Shadow: a hard offset shadow in the text colour; chosen answers sink into it ── */
+.run[data-shadow="hard"] :is(.run-choice, .run-scale__step, .run-yesno__answer, .run-button) {
+  box-shadow: 4px 4px 0 var(--aw-ink);
+  transition: transform 120ms, box-shadow 120ms;
+}
+
+.run[data-shadow="hard"] :is(.run-choice--on, .run-scale__step--on, .run-yesno__answer--on) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--aw-ink);
+}
+
+.run[data-shadow="hard"] .run-button--primary {
+  box-shadow: 5px 5px 0 var(--aw-ink);
+}
+
+/* ── Frame: a thin line around the page, inset from the edge ── */
+.run[data-frame="on"]::after {
+  content: "";
+  position: fixed;
+  inset: 12px;
+  border: 1px solid var(--aw-line-strong);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── Centred content ── */
+.run[data-align="centre"] :is(.run-main, .run-welcome) {
+  text-align: center;
+}
+
+.run[data-align="centre"] .run-nav {
+  justify-content: center;
+}
+
+.run[data-align="centre"] .run-choices {
+  justify-items: center;
+}
+
+/* ── Band: the head as a band of the accent colour ── */
+.run[data-band="on"] .run-head {
+  height: auto;
+  min-height: 84px;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  border-bottom: 0;
+}
+
+.run[data-band="on"] .run-head :is(.run-org, a, span) {
+  color: var(--aw-on-signal);
+  font: 700 clamp(20px, 3vw, 30px) / 1 var(--aw-font-display);
+  letter-spacing: -0.02em;
+}
+
+/* ── Keys: a filled badge in front, as a number or a letter ── */
+.run[data-keys] .run-choices {
+  counter-reset: choice;
+}
+
+.run[data-keys] .run-choice {
+  counter-increment: choice;
+}
+
+.run:is([data-keys="badge"], [data-keys="letters"]) .run-choice__key {
+  order: -1;
+  margin: 0;
+  min-width: 1.7em;
+  height: 1.7em;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--run-radius, 2px);
+  background: var(--aw-ink);
+  color: var(--aw-paper);
+  font: 700 0.8em/1 var(--aw-font-display);
+}
+
+.run:is([data-keys="badge"], [data-keys="letters"]) .run-choice--on .run-choice__key {
+  background: var(--aw-surface);
+  color: var(--aw-signal);
+}
+
+.run[data-keys="letters"] .run-choice__key {
+  font-size: 0;
+}
+
+.run[data-keys="letters"] .run-choice__key::before {
+  content: counter(choice, upper-alpha);
+  font-size: 13px;
+}
+
+.run:is([data-keys="badge"], [data-keys="letters"]) .run-choice__key {
+  width: 1.7em;
+  min-width: 24px;
+  height: 24px;
+}
+
+/* Small letters: an italic a, b, c in front, in the muted colour. */
+.run[data-keys="small-letters"] .run-choice__key {
+  order: -1;
+  margin: 0;
+  width: 1em;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0;
+}
+
+.run[data-keys="small-letters"] .run-choice__key::before {
+  content: counter(choice, lower-alpha);
+  font: italic 400 13px/1 var(--aw-font);
+  color: var(--aw-muted);
+}
+
+/* ── Lines: answers as ruled rows of a list ── */
+.run[data-controls="lines"] .run-choices {
+  gap: 0;
+}
+
+.run[data-controls="lines"] .run-choice {
+  border: 0;
+  border-bottom: 1px solid var(--aw-line-strong);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding-inline: 2px;
+}
+
+/* The chosen line: bold; with "accent" chosen ones, in the accent colour and italics with a tick (Editorial). */
+.run[data-controls="lines"] .run-choice--on {
+  font-weight: 700;
+}
+
+.run[data-controls="lines"][data-selected="accent"] .run-choice--on {
+  font-weight: inherit;
+  color: var(--aw-signal-ink);
+  font-style: italic;
+}
+
+.run[data-controls="lines"][data-selected="accent"] .run-choice--on::after {
+  content: "✓";
+  margin-left: auto;
+  font-style: normal;
+}
+
+.run[data-controls="lines"][data-marker="none"] .run-choice input:is([type="radio"], [type="checkbox"]) {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.run[data-controls="lines"] .run-choice:last-child {
+  border-bottom-color: var(--aw-line);
+}
+
+/* Square markers on lines (Swiss grid): an empty square, filled with the accent when chosen. */
+.run[data-controls="lines"][data-marker="check"] .run-choice input:is([type="radio"], [type="checkbox"]) {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: none;
+  border: 2px solid var(--aw-ink);
+  border-radius: 0;
+  background: none;
+}
+
+.run[data-controls="lines"][data-marker="check"] .run-choice input:checked {
+  border-color: var(--aw-signal);
+  background: var(--aw-signal);
+}
+
+/* Yes and no follow the answers' style. */
+.run[data-controls="lines"] .run-yesno {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.run[data-controls="lines"] .run-yesno__answer {
+  height: auto;
+  padding: 9px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--aw-line-strong);
+  border-radius: 0;
+  background: none;
+  justify-content: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+
+.run[data-controls="lines"] .run-yesno__answer kbd {
+  display: none;
+}
+
+.run[data-controls="lines"] .run-yesno__answer--on {
+  font-weight: 700;
+}
+
+.run[data-controls="lines"][data-selected="accent"] .run-yesno__answer--on {
+  font-weight: 400;
+  color: var(--aw-signal-ink);
+  font-style: italic;
+}
+
+.run[data-controls="lines"][data-selected="accent"] .run-yesno__answer--on::after {
+  content: "✓";
+  margin-left: auto;
+  font-style: normal;
+}
+
+/* ── Words: answers as words in a row, the chosen one underlined ── */
+.run[data-controls="words"] .run-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+
+.run[data-align="centre"][data-controls="words"] .run-choices {
+  justify-content: center;
+}
+
+.run[data-controls="words"] .run-choice {
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 1.12em;
+  color: var(--aw-graphite);
+}
+
+.run[data-controls="words"] .run-choice--on {
+  border-bottom-color: var(--aw-signal);
+  color: var(--aw-signal-ink);
+  font-style: italic;
+}
+
+.run[data-controls="words"] .run-choice:has(.run-choice__other) {
+  flex-basis: 100%;
+}
+
+.run[data-controls="words"] :is(.run-choice__key, .run-choice input[type="radio"], .run-choice input[type="checkbox"], .run-yesno__answer kbd) {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.run[data-controls="words"] .run-yesno {
+  display: flex;
+  justify-content: center;
+  gap: 6px 24px;
+}
+
+.run[data-controls="words"] .run-yesno__answer {
+  height: auto;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  font: 400 1.12em/1.3 var(--aw-font);
+  color: var(--aw-graphite);
+}
+
+.run[data-controls="words"] .run-yesno__answer--on {
+  border-bottom-color: var(--aw-signal);
+  color: var(--aw-signal-ink);
+  font-style: italic;
+}
+
+/* ── Rating styles ── */
+/* Any chosen style draws its own steps: no shared track, no sliding marker. --run-step is the chosen step's colour. */
+.run[data-rating-style] .run-scale--numbers {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.run[data-rating-style] .run-scale--numbers .run-scale__marker {
+  display: none;
+}
+
+/* Boxes: separate boxes; the chosen one in the step colour. */
+.run[data-rating-style="boxes"] .run-scale--numbers {
+  gap: 4px;
+}
+
+
+.run[data-rating-style="boxes"] .run-scale--numbers .run-scale__step {
+  border: 1px solid var(--aw-line-strong);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font-family: var(--aw-font-display);
+}
+
+.run[data-rating-style="boxes"] .run-scale--numbers .run-scale__step--on {
+  background: var(--run-step, var(--aw-signal));
+  border-color: var(--aw-ink);
+  color: var(--aw-on-signal);
+}
+
+/* Line: the numbers on a rule, the chosen one circled and in italics. */
+.run[data-rating-style="line"] .run-scale--numbers {
+  border-top: 1px solid var(--aw-ink);
+  padding-top: 6px;
+}
+
+.run[data-rating-style="line"] .run-scale--numbers .run-scale__step {
+  height: 1.9em;
+  border: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: 400 1em/1 var(--aw-font);
+}
+
+.run[data-rating-style="line"] .run-scale--numbers .run-scale__step--on {
+  width: 1.75em;
+  height: 1.75em;
+  margin-top: -3px;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--run-step, var(--aw-signal));
+  color: var(--aw-on-signal);
+  font-style: italic;
+}
+
+/* Segments: one joined bar with hard rules; the chosen one in the text colour. */
+.run[data-rating-style="segments"] .run-scale--numbers {
+  border: 2px solid var(--aw-ink);
+}
+
+.run[data-rating-style="segments"] .run-scale--numbers .run-scale__step {
+  height: 2.1em;
+  border: 0;
+  border-right: 1px solid var(--aw-ink);
+  border-radius: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: 700 0.86em/1 var(--aw-font);
+}
+
+.run[data-rating-style="segments"] .run-scale--numbers .run-scale__step:last-of-type {
+  border-right: 0;
+}
+
+.run[data-rating-style="segments"] .run-scale--numbers .run-scale__step--on {
+  background: var(--run-step, var(--aw-ink));
+  color: var(--aw-surface);
+}
+
+/* Beads: small rounds on a thread; the chosen one grows, filled with the step colour. */
+.run[data-rating-style="beads"] .run-scale--numbers {
+  position: relative;
+  margin: 6px 6px 0;
+}
+
+.run[data-rating-style="beads"] .run-scale--numbers::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 1px;
+  background: var(--aw-line);
+}
+
+.run[data-rating-style="beads"] .run-scale--numbers .run-scale__step {
+  width: 1.6em;
+  height: 1.6em;
+  justify-self: center;
+  border: 1px solid var(--aw-line);
+  border-radius: 50%;
+  background: var(--aw-paper);
+  color: var(--aw-muted);
+  font: 400 0.62em/1 var(--aw-font);
+  transition: transform 160ms;
+}
+
+.run[data-rating-style="beads"] .run-scale--numbers .run-scale__step--on {
+  transform: scale(1.35);
+  border-color: var(--run-step, var(--aw-signal));
+  background: var(--run-step, var(--aw-signal));
+  color: var(--aw-on-signal);
+}
+
+.run[data-rating-style="beads"] .run-scale__ends,
+.run[data-rating-style="line"] .run-scale__ends {
+  margin-top: 4px;
+  font-style: italic;
+}
+
+/* ── Question numbers large in the margin ── */
+@media (min-width: 641px) {
+  .run[data-numbered="on"][data-numbers="margin"] .run-q__num {
+    left: -64px;
+    width: 52px;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    color: var(--aw-signal);
+    font: 400 46px/0.85 var(--aw-font-display);
+    text-align: right;
+    place-items: start end;
+  }
+
+  .run[data-numbered="on"][data-numbers="margin"] fieldset.run-q > :is(.run-q__title, .run-q__help) {
+    padding-left: 0;
+  }
+
+  .run[data-numbered="on"][data-numbers="margin"] .run-q__num svg {
+    display: none;
+  }
+
+  /* A missing answer's bar goes left of the number, not through it. */
+  .run[data-numbered="on"][data-numbers="margin"] .run-q--bad::before {
+    left: -78px;
+  }
+}
+
+/* ── Side by side: the question left, its answers right, a hard rule under each; stacked on phones ── */
+@media (min-width: 641px) {
+  .run[data-q-layout="side"] .run-main {
+    max-width: 860px;
+  }
+
+  .run[data-q-layout="side"] .run-page {
+    gap: 0;
+  }
+
+  .run[data-q-layout="side"] .run-pagehead {
+    margin-bottom: 20px;
+  }
+
+  .run[data-q-layout="side"] .run-pagehead + fieldset.run-q,
+  .run[data-q-layout="side"] .run-page > fieldset.run-q:first-of-type {
+    border-top: 2px solid var(--aw-ink);
+  }
+
+  /* The question column stacks number, title and help in the order they come, however long each is (floats, so a
+     title that wraps pushes the help down); everything else is the answer column beside them. */
+  .run[data-q-layout="side"] fieldset.run-q {
+    position: relative;
+    display: flow-root;
+    min-height: 96px;
+    padding: 16px 0;
+    border-bottom: 2px solid var(--aw-ink);
+  }
+
+  .run[data-q-layout="side"] fieldset.run-q > .run-q__num,
+  .run[data-q-layout="side"] fieldset.run-q > .run-q__title,
+  .run[data-q-layout="side"] fieldset.run-q > .run-q__help {
+    float: left;
+    clear: left;
+    width: 34%;
+    box-sizing: border-box;
+    padding: 0 14px 0 0;
+  }
+
+  .run[data-q-layout="side"] fieldset.run-q > .run-q__title {
+    margin: 0;
+    font-size: 0.95em;
+  }
+
+  .run[data-q-layout="side"] fieldset.run-q > .run-q__help {
+    margin: 6px 0 0;
+    font-size: 0.8em;
+  }
+
+  .run[data-q-layout="side"] fieldset.run-q > :not(.run-q__num, .run-q__title, .run-q__help) {
+    margin-left: calc(34% + 16px);
+  }
+
+  .run[data-q-layout="side"] fieldset.run-q::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 34%;
+    border-left: 1px solid var(--aw-ink);
+  }
+
+  /* The number in the question column, large in the accent colour. */
+  .run[data-q-layout="side"][data-numbered="on"] fieldset.run-q > .run-q__num {
+    position: static;
+    display: block;
+    height: auto;
+    margin: 0 0 4px;
+    border-radius: 0;
+    background: none;
+    color: var(--aw-signal);
+    font: 700 26px/1 var(--aw-font-display);
+  }
+
+  .run[data-q-layout="side"][data-numbered="on"] .run-q__num::before {
+    content: counter(question, decimal-leading-zero);
+  }
+
+  .run[data-q-layout="side"]:not([data-numbered="on"]) fieldset.run-q > .run-q__num {
+    display: none;
+  }
+
+  .run[data-q-layout="side"] .run-q__num svg {
+    display: none;
+  }
+}
+
+/* ── Page title size ── */
+.run[data-ptitle-size="l"] .run-ptitle { font-size: calc(var(--run-q) * 2); }
+.run[data-ptitle-size="xl"] .run-ptitle { font-size: calc(var(--run-q) * 2.4); line-height: 0.98; }
+.run[data-ptitle-size="xxl"] .run-ptitle { font-size: calc(var(--run-q) * 2.9); line-height: 0.95; }
+
+/* ── Headings in italics ── */
+.run[data-heading-style="italic"] :is(.run-ptitle, .run-welcome h1, .run-message h1) {
+  font-style: italic;
+}
+
+/* ── Buttons as a text link ── */
+.run[data-buttons="link"] .run-button--primary {
+  min-height: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--aw-signal);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--aw-signal-ink);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.1em;
+}
+
+/* ── Ink buttons in a look with a hard shadow: the paper colour on ink, the step colour as shadow (Poster) ── */
+.run[data-shadow="hard"][data-buttons="ink"] .run-button--primary {
+  color: var(--aw-paper);
+  box-shadow: 5px 5px 0 var(--run-step, var(--aw-signal));
+}
+
+/* ── Spaced capitals for questions ── */
+.run[data-q-case="spaced"] .run-q__title {
+  font-size: 0.72em;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  color: var(--aw-graphite);
+}
+
+/* Spaced capitals on the button too, small and wide (Luxe). */
+.run[data-q-case="spaced"] .run-button--primary {
+  padding-inline: 30px;
+  font-size: 0.72em;
+  font-weight: 400;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run :is(.run-choice, .run-scale__step) {
+    transition: none;
+  }
+}
+
+/* ── Patterns drawn from the colours (W26, W28), here since AWK-143: this sheet loads before a look shows ── */
+/* Patterns drawn from the colours */
+.run-pattern {
+  height: 64px;
+  flex: none;
+  background-color: color-mix(in srgb, var(--aw-signal) 10%, var(--aw-paper));
+}
+
+.run-pattern--confetti {
+  height: 80px;
+  background-color: var(--aw-paper);
+  background-image:
+    radial-gradient(circle at 8% 55%, #ffc93c 0 14px, transparent 15px),
+    radial-gradient(circle at 21% 30%, #2fb3a5 0 9px, transparent 10px),
+    radial-gradient(circle at 36% 70%, var(--aw-signal) 0 11px, transparent 12px),
+    radial-gradient(circle at 52% 35%, #7b5cff 0 8px, transparent 9px),
+    radial-gradient(circle at 66% 65%, #ff8fb1 0 13px, transparent 14px),
+    radial-gradient(circle at 80% 30%, #ffc93c 0 10px, transparent 11px),
+    radial-gradient(circle at 93% 60%, var(--aw-signal) 0 16px, transparent 17px);
+}
+
+.run-pattern--dots {
+  background-image: radial-gradient(color-mix(in srgb, var(--aw-signal) 45%, transparent) 2px, transparent 2.5px);
+  background-size: 18px 18px;
+}
+
+.run-pattern--grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--aw-signal) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--aw-signal) 30%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.run-pattern--stripes {
+  background-image: repeating-linear-gradient(135deg, var(--aw-signal) 0 14px, color-mix(in srgb, var(--aw-signal) 55%, var(--aw-paper)) 14px 28px);
+}
+
+.run-pattern--waves {
+  height: 72px;
+  background-image:
+    radial-gradient(ellipse 60px 26px at 50% 100%, color-mix(in srgb, var(--aw-signal) 35%, var(--aw-paper)) 98%, transparent 100%),
+    radial-gradient(ellipse 60px 26px at 50% 0%, color-mix(in srgb, var(--aw-signal) 18%, var(--aw-paper)) 98%, transparent 100%);
+  background-size: 120px 72px;
+}
+
+.run-pattern--hills {
+  height: clamp(140px, 22vw, 220px);
+  background-color: color-mix(in srgb, var(--aw-signal) 18%, #dfeef3);
+  background-image:
+    radial-gradient(circle at 84% 26%, #ffe2a8 0 26px, transparent 27px),
+    radial-gradient(ellipse 60% 70% at 22% 120%, color-mix(in srgb, var(--aw-signal) 55%, #a7c4a0) 0 70%, transparent 71%),
+    radial-gradient(ellipse 55% 80% at 78% 125%, var(--aw-signal) 0 70%, transparent 71%),
+    linear-gradient(180deg, #cfe5ee, #eef2e2);
+}
+
+.run[data-pattern="mountains"] {
+  background-color: #2d4a6b;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232d4a6b'/%3E%3Cstop offset='.45' stop-color='%23d98b73'/%3E%3Cstop offset='.72' stop-color='%23f6c99a'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237fa3b5'/%3E%3Cstop offset='1' stop-color='%233f6478'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3Ccircle cx='1180' cy='430' r='70' fill='%23ffe3b0' opacity='.9'/%3E%3Cpath d='M0 560L180 380L300 470L470 290L640 470L760 360L900 500L1080 330L1260 500L1420 380L1600 520V1000H0Z' fill='%237a6f93'/%3E%3Cpath d='M470 290L520 340L495 345L470 320L445 350L420 340ZM1080 330L1130 380L1100 382L1080 362L1055 388L1030 380Z' fill='%23f4eef6'/%3E%3Cpath d='M0 640L220 500L380 600L560 470L760 620L960 500L1160 640L1360 520L1600 640V1000H0Z' fill='%234f5f7c'/%3E%3Cpath d='M0 720C200 660 380 700 560 690C760 680 980 640 1200 680C1380 710 1500 690 1600 700V1000H0Z' fill='%232f4a4c'/%3E%3Crect y='770' width='1600' height='230' fill='url(%23l)'/%3E%3Cg fill='%231d3433'%3E%3Cpath d='M60 790L95 660L130 790Z'/%3E%3Cpath d='M120 795L160 630L200 795Z'/%3E%3Cpath d='M1380 790L1420 640L1460 790Z'/%3E%3Cpath d='M1450 795L1490 600L1530 795Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center 30%;
+  background-attachment: fixed;
+}
+
+.run[data-pattern="mountains"] .run-head {
+  background: transparent;
+  border-bottom-color: transparent;
+  color: #fff;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 35%);
+}
+
+.run[data-pattern="mountains"] .run-language {
+  border-color: rgb(255 255 255 / 70%);
+}
+
+
+/* ══ AWK-143, batch 2: the settings of Playful, Terminal, Notebook, Retro, Neon, Aurora, Bauhaus and Receipt ══ */
+
+/* Text on a colour of its own (palette, chosen answer's colour, red to green): black or white, from the colour's lightness. */
+
+/* ── Patterns behind the whole page: ruled paper, a grid floor, colour clouds ── */
+.run:is([data-pattern="ruled"], [data-pattern="floor"], [data-pattern="clouds"], [data-pattern="sunset"], [data-pattern="shapes"]) .run-pattern {
+  display: none;
+}
+
+.run[data-pattern="ruled"] {
+  background-color: var(--aw-paper);
+  background-image:
+    linear-gradient(90deg, transparent 0 calc(max(24px, 50% - 360px) - 2px), color-mix(in srgb, var(--aw-signal) 55%, transparent) calc(max(24px, 50% - 360px) - 2px) max(24px, 50% - 360px), transparent max(24px, 50% - 360px)),
+    repeating-linear-gradient(180deg, transparent 0 31px, color-mix(in srgb, #5b8fd6 32%, transparent) 31px 32px);
+  background-attachment: local;
+}
+
+.run[data-pattern="ruled"] .run-head {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+.run[data-pattern="floor"] {
+  isolation: isolate;
+  background: radial-gradient(70% 45% at 50% 100%, color-mix(in srgb, var(--aw-signal) 30%, transparent), transparent), var(--aw-paper);
+}
+
+.run[data-pattern="floor"]::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  left: -50%;
+  right: -50%;
+  bottom: 0;
+  height: 42vh;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--aw-signal) 70%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--aw-signal) 70%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(320px) rotateX(62deg);
+  transform-origin: bottom;
+  mask-image: linear-gradient(transparent, #000 70%);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.run[data-pattern="clouds"] {
+  background:
+    radial-gradient(42% 46% at 12% 8%, color-mix(in srgb, var(--run-p1, var(--aw-signal)) 55%, transparent), transparent 70%),
+    radial-gradient(40% 48% at 92% 34%, color-mix(in srgb, var(--run-p2, var(--run-gradient, var(--aw-signal))) 45%, transparent), transparent 70%),
+    radial-gradient(48% 44% at 38% 96%, color-mix(in srgb, var(--run-p3, var(--aw-signal)) 50%, transparent), transparent 70%),
+    var(--aw-paper);
+  background-attachment: fixed;
+}
+
+.run:is([data-pattern="floor"], [data-pattern="clouds"]) .run-head {
+  background: transparent;
+  border-bottom-color: transparent;
+}
+
+/* ── Patterns behind the page's head: sunset stripes, and circle, square and triangle ── */
+.run:is([data-pattern="sunset"], [data-pattern="shapes"]) {
+  overflow-x: clip;
+}
+
+.run:is([data-pattern="sunset"], [data-pattern="shapes"]) .run-pagehead {
+  isolation: isolate;
+}
+
+.run:is([data-pattern="sunset"], [data-pattern="shapes"]) .run-ptitle {
+  position: relative;
+  order: -1;
+}
+
+.run:is([data-pattern="sunset"], [data-pattern="shapes"]) .run-ptitle::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: calc(50% - 50vw);
+}
+
+.run[data-pattern="sunset"] .run-ptitle {
+  padding: 34px 0 30px;
+  margin-top: -32px;
+  color: var(--aw-paper);
+  font-size: calc(var(--run-q) * 2.4);
+  line-height: 0.95;
+}
+
+/* The stripes on the title itself, out to the page's edges; the darkest stripe beneath, which the title reads on. */
+.run[data-pattern="sunset"] .run-ptitle {
+  background-color: var(--run-p3, var(--aw-signal));
+  border-image: repeating-linear-gradient(180deg,
+    var(--run-p1, var(--aw-signal)) 0 16px, var(--run-p2, var(--aw-signal)) 16px 30px, var(--run-p3, var(--aw-signal)) 30px 44px, var(--aw-paper) 44px 48px, var(--run-p4, var(--aw-signal)) 48px 64px) fill 0 / 0 / 0 100vw;
+}
+
+.run[data-pattern="sunset"] .run-ptitle::before {
+  content: none;
+}
+
+.run[data-pattern="shapes"] .run-ptitle {
+  padding: 120px 0 14px;
+  margin-top: -32px;
+  border-bottom: 4px solid var(--aw-ink);
+  font-size: calc(var(--run-q) * 2.2);
+  line-height: 0.95;
+}
+
+.run[data-pattern="shapes"] .run-ptitle::before {
+  top: 0;
+  bottom: -4px;
+  background:
+    linear-gradient(var(--aw-ink), var(--aw-ink)) left max(16px, calc(50% - 50vw + 24px)) top 34px / 46% 4px no-repeat,
+    radial-gradient(circle at center, var(--run-p1, var(--aw-signal)) 0 70%, transparent 71%) right -40px top -50px / 200px 200px no-repeat,
+    linear-gradient(var(--run-p2, var(--aw-ink)), var(--run-p2, var(--aw-ink))) right 130px top 26px / 92px 92px no-repeat,
+    conic-gradient(from 150deg at 50% 0, var(--run-p3, var(--aw-signal)) 0 60deg, transparent 60deg) right 200px bottom 4px / 120px 104px no-repeat;
+}
+
+/* ── Glow: headings and the chosen answer light up ── */
+.run[data-glow="on"] :is(.run-ptitle, .run-welcome h1, .run-message h1) {
+  text-shadow: 0 0 6px color-mix(in srgb, var(--aw-signal) 90%, transparent), 0 0 22px color-mix(in srgb, var(--aw-signal) 70%, transparent);
+}
+
+.run[data-glow="on"] .run-eyebrow {
+  color: var(--run-step, var(--aw-signal));
+  text-shadow: 0 0 8px color-mix(in srgb, var(--run-step, var(--aw-signal)) 70%, transparent);
+  letter-spacing: 0.24em;
+}
+
+.run[data-glow="on"] :is(.run-choice, .run-yesno__answer) {
+  border-color: color-mix(in srgb, var(--aw-signal) 40%, var(--aw-line-strong));
+  background: color-mix(in srgb, var(--aw-surface) 70%, transparent);
+}
+
+.run[data-glow="on"] :is(.run-choice--on, .run-yesno__answer--on) {
+  border-color: var(--aw-signal);
+  background: color-mix(in srgb, var(--aw-signal) 14%, var(--aw-surface));
+  color: var(--aw-ink);
+  box-shadow: 0 0 0 1px var(--aw-signal), 0 0 18px color-mix(in srgb, var(--aw-signal) 60%, transparent);
+}
+
+.run[data-glow="on"] .run-scale--numbers .run-scale__step--on {
+  background: color-mix(in srgb, var(--run-step, var(--aw-signal)) 16%, var(--aw-surface));
+  border-color: var(--run-step, var(--aw-signal));
+  color: var(--aw-ink);
+  box-shadow: 0 0 0 1px var(--run-step, var(--aw-signal)), 0 0 16px color-mix(in srgb, var(--run-step, var(--aw-signal)) 70%, transparent);
+}
+
+.run[data-glow="on"] .run-button--primary {
+  border: 2px solid var(--run-step, var(--aw-signal));
+  background: transparent;
+  color: var(--aw-ink);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--run-step, var(--aw-signal)) 70%, transparent), inset 0 0 10px color-mix(in srgb, var(--run-step, var(--aw-signal)) 40%, transparent);
+}
+
+/* ── Gradient: headings, buttons and chosen answers run from the accent to a second colour ── */
+.run[data-gradient="on"] :is(.run-ptitle, .run-welcome h1, .run-message h1) {
+  background: linear-gradient(90deg, var(--aw-signal), var(--run-gradient));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+}
+
+.run[data-gradient="on"] .run-button--primary {
+  border: 0;
+  background: linear-gradient(90deg, var(--aw-signal), var(--run-gradient));
+  color: var(--aw-on-signal);
+}
+
+.run[data-gradient="on"] .run-scale--numbers .run-scale__marker,
+.run[data-gradient="on"] .run-scale--numbers .run-scale__step--on {
+  background: linear-gradient(135deg, var(--aw-signal), var(--run-gradient));
+}
+
+.run[data-gradient="on"] :is(.run-choice--on, .run-yesno__answer--on) {
+  border-color: var(--aw-signal);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+}
+
+.run[data-gradient="on"] .run-choice--on::after {
+  content: "✓";
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  flex: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--aw-signal), var(--run-gradient));
+  color: var(--aw-on-signal);
+  font-size: 12px;
+}
+
+.run[data-gradient="on"] .run-choice--on .run-choice__key {
+  display: none;
+}
+
+/* ── Answers in colours of the palette, in turn ── */
+.run[data-choice-colours="palette"] :is(.run-choices, .run-yesno) > label:nth-of-type(4n + 1) { --run-c: var(--run-p1); }
+.run[data-choice-colours="palette"] :is(.run-choices, .run-yesno) > label:nth-of-type(4n + 2) { --run-c: var(--run-p2, var(--run-p1)); }
+.run[data-choice-colours="palette"] :is(.run-choices, .run-yesno) > label:nth-of-type(4n + 3) { --run-c: var(--run-p3, var(--run-p1)); }
+.run[data-choice-colours="palette"] :is(.run-choices, .run-yesno) > label:nth-of-type(4n + 4) { --run-c: var(--run-p4, var(--run-p1)); }
+
+.run[data-choice-colours="palette"] :is(.run-choice, .run-yesno__answer) {
+  border-color: transparent;
+  background: var(--run-c);
+  color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+}
+
+/* The chosen answer's own colour. */
+.run.run[data-choice-accent="on"] :is(.run-choice--on, .run-yesno__answer--on) {
+  --run-c: var(--run-choice);
+  border-color: var(--run-choice);
+  background: var(--run-choice);
+  color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+}
+
+.run.run[data-choice-accent="on"] .run-choice--on input {
+  accent-color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+}
+
+/* ── The chosen answer tilts and lifts ── */
+.run[data-tilt="on"] :is(.run-choice, .run-yesno__answer) {
+  border-width: 2.5px;
+  transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 220ms;
+}
+
+.run[data-tilt="on"] :is(.run-choice--on, .run-yesno__answer--on) {
+  border-color: var(--aw-ink);
+  transform: rotate(-1.2deg) translateY(-2px);
+  box-shadow: 0 5px 0 var(--aw-ink);
+}
+
+.run[data-tilt="on"] .run-button--primary {
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--aw-signal) 60%, var(--aw-ink));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run[data-tilt="on"] :is(.run-choice, .run-yesno__answer) {
+    transition: none;
+  }
+}
+
+/* ── Scales: round steps, plain numbers, red to green ── */
+.run[data-rating-style="circles"] .run-scale--numbers {
+  gap: 6px;
+}
+
+.run[data-rating-style="circles"] .run-scale--numbers .run-scale__step {
+  width: 2.3em;
+  height: 2.3em;
+  justify-self: center;
+  border: 1.5px solid var(--aw-ink);
+  border-radius: 50%;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  font: 700 0.95em/1 var(--aw-font);
+}
+
+.run[data-rating-style="circles"] .run-scale--numbers .run-scale__step--on {
+  border-color: var(--run-step, var(--aw-signal));
+  background: var(--run-step, var(--aw-signal));
+  color: var(--aw-on-signal);
+}
+
+.run[data-rating-style="plain"] .run-scale--numbers .run-scale__step {
+  height: 1.7em;
+  justify-self: center;
+  padding: 0 0.3em;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--aw-ink);
+  font: 400 1em/1 var(--aw-font);
+}
+
+.run[data-rating-style="plain"] .run-scale--numbers .run-scale__step--on {
+  background: var(--run-step, var(--aw-ink));
+  color: var(--aw-paper);
+}
+
+.run[data-rating-colours="rainbow"] .run-scale--numbers .run-scale__step {
+  border-color: transparent;
+  background: var(--run-c);
+  color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+}
+
+.run[data-rating-colours="rainbow"] .run-scale--numbers .run-scale__step--on {
+  border-color: var(--run-c);
+  background: var(--run-c);
+  color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px var(--aw-surface), 0 0 0 6px var(--aw-ink);
+}
+
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(3) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(2) { --run-c: #dcc72c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(4) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(3) { --run-c: #f5a623; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(2) { --run-c: #7fc24f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(5) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(4) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(3) { --run-c: #dcc72c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(2) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(6) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(5) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(4) { --run-c: #f7c21f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(3) { --run-c: #a9c83d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(2) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(7) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(6) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(5) { --run-c: #f5a623; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(4) { --run-c: #dcc72c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(3) { --run-c: #7fc24f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(2) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(7):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(8) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(7) { --run-c: #ec6a4c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(6) { --run-c: #f5a623; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(5) { --run-c: #f7c21f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(4) { --run-c: #a9c83d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(3) { --run-c: #7fc24f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(7):nth-last-of-type(2) { --run-c: #2aa57c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(8):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(9) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(8) { --run-c: #ec6a4c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(7) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(6) { --run-c: #f7c21f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(5) { --run-c: #dcc72c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(4) { --run-c: #a9c83d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(7):nth-last-of-type(3) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(8):nth-last-of-type(2) { --run-c: #2aa57c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(9):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(10) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(9) { --run-c: #ec6a4c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(8) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(7) { --run-c: #f5a623; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(6) { --run-c: #f7c21f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(5) { --run-c: #a9c83d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(7):nth-last-of-type(4) { --run-c: #7fc24f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(8):nth-last-of-type(3) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(9):nth-last-of-type(2) { --run-c: #2aa57c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(10):nth-last-of-type(1) { --run-c: #13948f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(1):nth-last-of-type(11) { --run-c: #e5484d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(2):nth-last-of-type(10) { --run-c: #ec6a4c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(3):nth-last-of-type(9) { --run-c: #f08a3e; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(4):nth-last-of-type(8) { --run-c: #f5a623; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(5):nth-last-of-type(7) { --run-c: #f7c21f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(6):nth-last-of-type(6) { --run-c: #dcc72c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(7):nth-last-of-type(5) { --run-c: #a9c83d; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(8):nth-last-of-type(4) { --run-c: #7fc24f; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(9):nth-last-of-type(3) { --run-c: #4fb866; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(10):nth-last-of-type(2) { --run-c: #2aa57c; }
+.run[data-rating-colours="rainbow"] .run-scale > label:nth-of-type(11):nth-last-of-type(1) { --run-c: #13948f; }
+
+/* ── Marks by hand: a pen circle on the chosen step, a pen tick in a drawn box ── */
+.run[data-marks="hand"] :is(.run-choice, .run-yesno__answer) {
+  height: auto;
+  min-height: 0;
+  padding: 3px 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  justify-content: flex-start;
+  gap: 12px;
+  font-weight: 400;
+  color: var(--aw-ink);
+}
+
+.run[data-marks="hand"] .run-choice input,
+.run[data-marks="hand"] :is(.run-choice__key, .run-yesno__answer kbd) {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.run[data-marks="hand"] :is(.run-choice, .run-yesno__answer)::before {
+  content: "";
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 1.8px solid color-mix(in srgb, var(--aw-ink) 80%, #3a5fa8);
+  border-radius: 3px 2px 4px 2px;
+  background-repeat: no-repeat;
+  background-position: 2px -6px;
+  background-size: 22px 22px;
+}
+
+.run[data-marks="hand"] :is(.run-choice--on, .run-yesno__answer--on)::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 13c2 1.5 3.2 3.4 4.4 6C10 12 14.5 6.6 21 2' fill='none' stroke='%23c62f2f' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.run[data-marks="hand"] :is(.run-choice--on, .run-yesno__answer--on) {
+  font-weight: 400;
+  font-style: normal;
+  color: var(--aw-ink);
+}
+
+.run[data-marks="hand"] :is(.run-choice--on, .run-yesno__answer--on)::after {
+  content: none;
+}
+
+.run[data-marks="hand"] .run-yesno {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.run[data-marks="hand"] .run-scale--numbers .run-scale__step--on {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M22 4C11 3 4 11 5 21c1 10 10 15 19 13 9-2 12-11 10-19-2-7-8-10-15-9' fill='none' stroke='%23c62f2f' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center / 2.1em 2.1em no-repeat;
+  color: var(--aw-signal-ink);
+}
+
+.run[data-marks="hand"] .run-ptitle {
+  width: fit-content;
+  padding: 0 6px;
+  margin-left: -6px;
+  background: linear-gradient(transparent 52%, color-mix(in srgb, var(--run-p1, #ffe45c) 85%, transparent) 52% 92%, transparent 92%);
+}
+
+/* ── Markers: brackets as on a command line, or a symbol before each answer ── */
+.run:is([data-marker="brackets"], [data-marker="symbol"]) :is(.run-choice, .run-yesno__answer) {
+  height: auto;
+  min-height: 0;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  justify-content: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+
+.run[data-marker="symbol"] :is(.run-choice, .run-yesno__answer) {
+  padding: 0.6em 1.2em;
+  border: 2px solid var(--aw-ink);
+  border-radius: 999px;
+  background: var(--aw-surface);
+  font-weight: 700;
+}
+
+.run:is([data-marker="brackets"], [data-marker="symbol"]) .run-choice input,
+.run:is([data-marker="brackets"], [data-marker="symbol"]) .run-yesno__answer kbd {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.run[data-marker="brackets"] :is(.run-choice, .run-yesno__answer)::before {
+  content: "( )";
+  flex: none;
+  white-space: pre;
+  font-family: var(--aw-font-mono);
+}
+
+.run[data-marker="brackets"] .run-choice:has(input[type="checkbox"])::before {
+  content: "[ ]";
+}
+
+.run[data-marker="brackets"] :is(.run-choice--on, .run-yesno__answer--on)::before {
+  content: "(•)";
+}
+
+.run[data-marker="brackets"] .run-choice--on:has(input[type="checkbox"])::before {
+  content: "[x]";
+}
+
+.run[data-marker="brackets"] :is(.run-choice--on, .run-yesno__answer--on) {
+  color: var(--aw-signal-ink);
+}
+
+.run[data-marker="symbol"] :is(.run-choice, .run-yesno__answer)::before {
+  content: "✦";
+  flex: none;
+  color: var(--aw-signal);
+}
+
+.run[data-marker="symbol"] :is(.run-choice__key, .run-yesno__answer kbd) {
+  display: none;
+}
+
+/* The mark after the label; the chosen answer as a reversed bar. */
+.run[data-marker-end="on"] :is(.run-choice, .run-yesno__answer)::before {
+  order: 9;
+  margin-left: auto;
+}
+
+.run[data-marker-end="on"] :is(.run-choice__key, .run-yesno__answer kbd) {
+  display: none;
+}
+
+.run[data-marker-end="on"][data-selected="fill"] :is(.run-choice--on, .run-yesno__answer--on) {
+  margin-inline: -6px;
+  padding-inline: 12px;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font-weight: 700;
+}
+
+/* ── Question numbers in coloured squares, the palette in turn; or a "?" prompt ── */
+.run[data-numbers="squares"] .run-q__num {
+  border-radius: 0;
+  background: var(--run-c, var(--aw-signal));
+  color: oklch(from var(--run-c) clamp(0, (0.64 - l) * 1000, 1) 0 0);
+  font-weight: 700;
+}
+
+.run[data-numbers="squares"] .run-page > fieldset.run-q:nth-of-type(3n + 1) { --run-c: var(--run-p1, var(--aw-signal)); }
+.run[data-numbers="squares"] .run-page > fieldset.run-q:nth-of-type(3n + 2) { --run-c: var(--run-p2, var(--aw-signal)); }
+.run[data-numbers="squares"] .run-page > fieldset.run-q:nth-of-type(3n + 3) { --run-c: var(--run-p3, var(--aw-signal)); }
+
+.run[data-numbers="prompt"] .run-q__num {
+  display: none;
+}
+
+.run[data-numbers="prompt"] fieldset.run-q > :is(.run-q__title, .run-q__help) {
+  padding-left: 0;
+}
+
+.run[data-numbers="prompt"] .run-q__title::before {
+  content: "? ";
+  color: var(--aw-signal-ink);
+  font-weight: 700;
+}
+
+.run[data-numbers="prompt"] .run-ptitle::before {
+  content: "# ";
+}
+
+.run[data-numbers="prompt"] .run-eyebrow--page::before {
+  content: "$ " attr(data-label);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* ── Capitals, lower case ── */
+.run[data-q-case="upper"] .run-q__title {
+  font-size: 0.86em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.run[data-heading-case="lower"] :is(.run-ptitle, .run-welcome h1, .run-message h1, .run-button--primary) {
+  text-transform: lowercase;
+}
+
+/* ── A hard shadow under headings: in the accent under dark letters, so they stay apart; in ink under light letters,
+   such as the title on the sunset stripes ── */
+.run[data-heading-shadow="on"] :is(.run-ptitle, .run-welcome h1, .run-message h1) {
+  text-shadow: 3px 3px 0 var(--run-heading-shadow, var(--aw-signal));
+}
+
+.run[data-heading-shadow="on"][data-pattern="sunset"] .run-ptitle {
+  --run-heading-shadow: var(--aw-ink);
+}
+
+/* ── A round button ── */
+.run[data-button="circle"] .run-button--primary {
+  width: 84px;
+  height: 84px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+/* ── The page in a window with a title bar ── */
+@media (min-width: 641px) {
+  .run[data-window="on"] .run-main {
+    margin-top: 28px;
+    margin-bottom: 40px;
+    padding: 0 32px 32px;
+    border: 1px solid var(--aw-line-strong);
+    border-radius: 8px;
+    background: var(--aw-surface);
+    box-shadow: 0 18px 48px rgb(0 0 0 / 35%);
+  }
+
+  .run[data-window="on"] .run-main::before {
+    content: "●  ●  ●";
+    display: block;
+    margin: 0 -32px 22px;
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--aw-line);
+    border-radius: 8px 8px 0 0;
+    background: color-mix(in srgb, var(--aw-ink) 8%, var(--aw-surface));
+    color: var(--aw-muted);
+    font: 10px/1 var(--aw-font-mono);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* ── The questions on a narrow paper strip with a torn edge, dashed rules, a bar code at the end ── */
+.run[data-strip="on"] {
+  background: color-mix(in srgb, var(--aw-ink) 12%, var(--aw-paper));
+}
+
+.run[data-strip="on"] .run-main {
+  position: relative;
+  max-width: 440px;
+  margin-top: 28px;
+  margin-bottom: 56px;
+  padding: 28px 26px 30px;
+  background: var(--aw-surface);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 14%);
+}
+
+.run[data-strip="on"] .run-main::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -9px;
+  height: 10px;
+  background: radial-gradient(circle at 8px 10px, transparent 6px, var(--aw-surface) 6.5px) 0 0 / 16px 10px repeat-x;
+}
+
+.run[data-strip="on"] .run-pagehead {
+  justify-items: center;
+  text-align: center;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--aw-line-strong);
+}
+
+.run[data-strip="on"] .run-ptitle {
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.run[data-strip="on"] .run-page > fieldset.run-q + fieldset.run-q {
+  padding-top: 16px;
+  border-top: 1px dashed var(--aw-line-strong);
+}
+
+.run[data-strip="on"] .run-nav {
+  position: static;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  border-top: 1px dashed var(--aw-line-strong);
+}
+
+.run[data-strip="on"] .run-nav::before {
+  content: "";
+  flex: 1 0 100%;
+  height: 46px;
+  margin-bottom: 12px;
+  background: repeating-linear-gradient(90deg, var(--aw-ink) 0 2px, transparent 2px 3px, var(--aw-ink) 3px 4px, transparent 4px 7px, var(--aw-ink) 7px 10px, transparent 10px 11px, var(--aw-ink) 11px 12px, transparent 12px 15px) center / 82% 100% no-repeat;
+}
+
+.run[data-strip="on"] .run-button--primary {
+  flex: 1;
+  justify-content: center;
+  border: 2px solid var(--aw-ink);
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  letter-spacing: 0.3em;
+}
+
+/* ── Progress as text blocks with the percent, as on a command line ── */
+@property --run-percent {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.run[data-progress="text"] .run-ruler {
+  height: auto;
+  background: none;
+}
+
+.run[data-progress="text"] .run-ruler i {
+  --run-percent: calc(var(--share) * 100);
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: auto;
+  background: none;
+  counter-reset: percent var(--run-percent);
+  font: 12px/1 var(--aw-font-mono);
+  color: var(--aw-muted);
+}
+
+.run[data-progress="text"] .run-ruler i::before {
+  content: "";
+  width: 120px;
+  height: 11px;
+  border: 1px solid var(--aw-muted);
+  background:
+    linear-gradient(90deg, var(--aw-signal) calc(var(--share) * 100%), transparent 0),
+    repeating-linear-gradient(90deg, transparent 0 7px, var(--aw-paper) 7px 8px);
+  background-blend-mode: normal;
+}
+
+.run[data-progress="text"] .run-ruler i::after {
+  content: counter(percent) "%";
+}
+
+/* ── AWK-143: photo looks. Every setting works with any picture; motion only where the look and the device let things move. ── */
+.run-hero,
+.run-backdrop {
+  position: relative;
+  overflow: hidden;
+}
+
+.run-hero .run-photo,
+.run-backdrop .run-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.run-hero .run-photo--on,
+.run-backdrop .run-photo--on {
+  opacity: 1;
+}
+
+.run-photo-fx {
+  display: none;
+}
+
+/* The picture behind the whole page, under the look's veil. */
+.run:has(> .run-backdrop) {
+  isolation: isolate;
+}
+
+.run-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
+/* The look's veil keeps its text readable: its check takes the picture as white, so a brighter photo stays safe. */
+.run-backdrop .run-photo-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--run-veil, transparent);
+}
+
+.run:not([data-photo-effect="duotone"]) .run-backdrop .run-photo {
+  filter: brightness(1.3) saturate(1.25);
+}
+
+.run-hero__caption {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  margin: 0;
+  max-width: 60%;
+  color: #fff;
+  font: 300 0.95em/1.3 var(--aw-font);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 60%);
+}
+
+/* Motion */
+@keyframes run-photo-drift {
+  from { transform: scale(1.15) translateX(-4%); }
+  to { transform: scale(1.15) translateX(4%); }
+}
+
+@keyframes run-photo-zoom {
+  from { transform: scale(1); }
+  to { transform: scale(1.18); }
+}
+
+@keyframes run-photo-parallax {
+  from { transform: scale(1.3) translateY(-10%); }
+  to { transform: scale(1.3) translateY(10%); }
+}
+
+.run { --run-photo-time: 30s; }
+.run[data-photo-speed="normal"] { --run-photo-time: 16s; }
+
+.run[data-fx-living="on"][data-photo-motion="drift"] .run-photo {
+  animation: run-photo-drift var(--run-photo-time) ease-in-out infinite alternate;
+}
+
+.run[data-fx-living="on"][data-photo-motion="zoom"] .run-photo {
+  animation: run-photo-zoom calc(var(--run-photo-time) * 0.8) ease-out infinite alternate;
+}
+
+.run[data-photo-motion="parallax"] .run-photo {
+  transform: scale(1.3);
+}
+
+@supports (animation-timeline: scroll()) {
+  .run[data-fx-living="on"][data-photo-motion="parallax"] .run-photo {
+    animation: run-photo-parallax linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Effects: a dark veil, or duotone in the accent and the background colour (the gradient's end when the look has one). */
+.run[data-photo-effect="darken"] .run-photo-fx {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgb(0 0 0 / 15%), rgb(0 0 0 / 55%));
+}
+
+.run[data-photo-effect="duotone"] :is(.run-hero, .run-backdrop) {
+  background: var(--aw-paper);
+}
+
+.run[data-photo-effect="duotone"] .run-photo {
+  filter: grayscale(1) contrast(1.35) brightness(1.1);
+  mix-blend-mode: screen;
+}
+
+.run[data-photo-effect="duotone"] .run-photo-fx {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, var(--aw-signal), var(--run-gradient, var(--aw-paper)));
+  mix-blend-mode: multiply;
+}
+
+/* Grain and a warm light leak, drawn: no file. */
+@keyframes run-photo-grain {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-3%, 2%); }
+  50% { transform: translate(2%, -3%); }
+  75% { transform: translate(-2%, -1%); }
+}
+
+@keyframes run-photo-leak {
+  0%, 100% { opacity: 0.35; transform: translateX(-10%); }
+  50% { opacity: 0.7; transform: translateX(10%); }
+}
+
+.run[data-photo-grain="on"] :is(.run-hero, .run-backdrop)::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-radial-gradient(circle at 30% 40%, rgb(255 255 255 / 6%) 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 70% 60%, rgb(0 0 0 / 18%) 0 1px, transparent 1px 2px);
+}
+
+.run[data-fx-living="on"][data-photo-grain="on"] :is(.run-hero, .run-backdrop)::before {
+  animation: run-photo-grain 0.6s steps(4) infinite;
+}
+
+.run[data-photo-leak="on"] :is(.run-hero, .run-backdrop)::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  right: -10%;
+  width: 55%;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 70% 40%, rgb(255 140 60 / 75%), rgb(255 60 90 / 30%) 40%, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+
+.run[data-fx-living="on"][data-photo-leak="on"] :is(.run-hero, .run-backdrop)::after {
+  animation: run-photo-leak 9s ease-in-out infinite;
+}
+
+/* Frames: widescreen bars, a masthead, the title over either. */
+.run[data-photo-frame="widescreen"] .run-hero {
+  height: min(56vw, 430px);
+  border-block: 46px solid #050505;
+  box-sizing: border-box;
+}
+
+.run[data-photo-frame="masthead"] .run-hero {
+  height: min(62vh, 520px);
+}
+
+.run:is([data-photo-frame="widescreen"], [data-photo-frame="masthead"]) .run-hero .run-overtitle {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: normal;
+  pointer-events: none;
+}
+
+.run[data-photo-frame="widescreen"] .run-overtitle {
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 22px 18px;
+  text-align: center;
+}
+
+.run[data-photo-frame="widescreen"] .run-overtitle__title {
+  font: italic 400 clamp(30px, 4vw + 12px, 50px) / 1 var(--aw-font-display);
+  letter-spacing: 0.02em;
+}
+
+.run[data-photo-frame="widescreen"] .run-overtitle__sub {
+  margin-top: 22px;
+  color: #ffe066;
+  font: 600 17px/1.3 var(--aw-font);
+  text-shadow: 0 0 4px #000, 0 2px 6px #000;
+}
+
+.run[data-photo-frame="masthead"] .run-overtitle {
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 18px 20px 110px;
+  text-align: start;
+}
+
+.run[data-photo-frame="masthead"] .run-overtitle__title {
+  max-width: 100%;
+  color: rgb(255 255 255 / 92%);
+  font: 900 clamp(44px, 6.5vw, 92px) / 0.86 var(--aw-font-display);
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-shadow: 0 4px 30px rgb(0 0 0 / 35%);
+}
+
+.run[data-photo-frame="masthead"] .run-overtitle__sub {
+  max-width: 280px;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--run-gradient, #ffd166);
+  background: rgb(10 25 45 / 35%);
+  backdrop-filter: blur(6px);
+  font: italic 700 18px/1.2 var(--aw-font-display);
+}
+
+/* Prints pinned on the page, swaying a little. */
+@keyframes run-print-sway {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+
+.run-prints {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px 16px 0;
+}
+
+.run-print {
+  position: relative;
+  margin: 0;
+  padding: 7px 7px 26px;
+  background: #fff;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 30%);
+  color: #555;
+  font: 400 15px/1 "Caveat", var(--aw-font);
+  text-align: center;
+  rotate: -8deg;
+}
+
+.run-print:nth-child(2) { rotate: 5deg; margin-top: 18px; }
+.run-print:nth-child(3) { rotate: -3deg; }
+
+.run-print::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 40%);
+}
+
+.run-print img {
+  display: block;
+  width: clamp(110px, 16vw, 170px);
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.run-print figcaption {
+  margin-top: 8px;
+}
+
+.run[data-fx-living="on"] .run-print {
+  animation: run-print-sway 6s ease-in-out infinite;
+}
+
+.run[data-fx-living="on"] .run-print:nth-child(2) { animation-delay: -2s; }
+.run[data-fx-living="on"] .run-print:nth-child(3) { animation-delay: -4s; }
+
+@media (max-width: 640px) {
+  .run-print:nth-child(3) { display: none; }
+}
+
+/* A cork board, drawn. */
+.run[data-pattern="cork"] {
+  background: radial-gradient(rgb(0 0 0 / 8%) 1px, transparent 1.5px) 0 0 / 8px 8px, var(--aw-paper);
+}
+
+/* The questions on a sheet held with tape. */
+.run[data-tape="on"] .run-main {
+  position: relative;
+  margin-top: 28px;
+  margin-bottom: 48px;
+  padding: 28px 32px 36px;
+  background: var(--aw-surface);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 30%);
+  rotate: -0.6deg;
+}
+
+.run[data-tape="on"] .run-main::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 42%;
+  width: 90px;
+  height: 22px;
+  background: rgb(255 240 180 / 75%);
+  rotate: -3deg;
+}
+
+/* The questions as a sheet rising over the picture. */
+.run[data-panel="sheet"] .run-main {
+  position: relative;
+  z-index: 3;
+  margin-top: -84px;
+  padding: 30px 28px 40px;
+  background: color-mix(in srgb, var(--aw-surface) 93%, transparent);
+  backdrop-filter: blur(14px);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 25%);
+}
+
+.run[data-panel="sheet"] .run-main::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  margin: -14px auto 18px;
+  border-radius: 2px;
+  background: var(--aw-line);
+}
+
+/* The picture inside the page title's letters, sliding through them. */
+@keyframes run-photo-letters {
+  from { background-position: 0% 40%; }
+  to { background-position: 100% 40%; }
+}
+
+.run[data-photo-letters="on"] .run-ptitle {
+  background: var(--run-photo, var(--aw-signal)) 0 40% / 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(64px, 10vw + 20px, 132px);
+  line-height: 0.85;
+  text-transform: uppercase;
+}
+
+.run[data-fx-living="on"][data-photo-letters="on"] .run-ptitle {
+  animation: run-photo-letters 18s ease-in-out infinite alternate;
+}
+
+/* The chosen score filled with the picture. */
+.run.run[data-photo-score="on"] .run-scale--numbers .run-scale__step--on {
+  background: var(--run-photo, var(--aw-signal)) center / cover;
+  color: #fff;
+  text-shadow: 0 1px 4px #000;
+  outline: 2px solid var(--aw-ink);
+}
+
+/* Answers with pictures as photo tiles: grey until chosen, then in colour and a little closer. */
+.run[data-photo-tiles] .run-choice:has(.run-choice__picture) {
+  position: relative;
+  overflow: hidden;
+  min-height: 92px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  color: #fff;
+  font-weight: 800;
+}
+
+.run[data-photo-tiles] .run-choice:has(.run-choice__picture) > :not(.run-choice__picture) {
+  position: relative;
+  z-index: 1;
+}
+
+.run[data-photo-tiles] .run-choice .run-choice__picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  transition: filter 0.4s, transform 0.4s;
+}
+
+.run[data-photo-tiles] .run-choice:has(.run-choice__picture)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, rgb(0 0 0 / 70%));
+}
+
+.run[data-photo-tiles="grey"] .run-choice:not(.run-choice--on) .run-choice__picture {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.run[data-photo-tiles] .run-choice--on .run-choice__picture {
+  transform: scale(1.08);
+}
+
+/* Answers on a film strip, swiped sideways. */
+.run[data-controls="film"] .run-choices {
+  display: flex;
+  gap: 8px;
+  position: relative;
+  overflow-x: auto;
+  margin-inline: -22px;
+  padding: 18px 22px;
+  background: #16130f;
+  scrollbar-width: none;
+}
+
+.run[data-controls="film"] .run-choices::before,
+.run[data-controls="film"] .run-choices::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: max(100%, 1200px);
+  height: 8px;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, #050505 6px 14px);
+}
+
+.run[data-controls="film"] .run-choices::before { top: 4px; }
+.run[data-controls="film"] .run-choices::after { bottom: 4px; }
+
+.run[data-controls="film"] .run-choices .run-choice {
+  flex: 0 0 150px;
+  overflow-wrap: normal;
+  min-height: 96px;
+  align-items: flex-end;
+  border: 0;
+  border-radius: 0;
+  background: #2a251d;
+  color: #f5efe3;
+}
+
+.run[data-controls="film"] .run-choices .run-choice--on {
+  outline: 2px solid #ffe066;
+  outline-offset: 2px;
+  background: #3a3223;
+}
+
+.run[data-controls="film"] .run-choice:has(.run-choice__other) {
+  flex-basis: 220px;
+}
+
+/* The widescreen scene holds the title; the questions sit straight below it. */
+.run[data-photo-frame="widescreen"] .run-main {
+  margin-top: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Glass over a moving photo: more of the picture shows through. */
+.run:has(> .run-backdrop)[data-panel="frosted"] .run-main {
+  background: color-mix(in srgb, var(--aw-surface) 55%, transparent);
+  backdrop-filter: blur(16px) saturate(1.3);
+  border-color: rgb(255 255 255 / 25%);
+  border-radius: 18px;
+  box-shadow: 0 20px 40px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 40%);
+}
+
+/* Conversation (AWK-143): one question at a time as a chat. The questions arrive as messages on the left, earlier
+   answers stay as the respondent's own replies on the right, choices are quick replies, and the send button sits in a
+   bar at the bottom. Email and PDF keep the normal column. */
+.run[data-flow="conversation"] .run-main {
+  max-width: 560px;
+  padding-bottom: 110px;
+}
+
+.run[data-flow="conversation"] .run-head__progress .run-ruler {
+  width: 90px;
+}
+
+.run[data-flow="conversation"] .run-page--one {
+  gap: 10px;
+  padding-bottom: 88px;
+}
+
+.run[data-flow="conversation"] .run-progress {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.run-chat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.run-chat__pair {
+  display: grid;
+  gap: 6px;
+}
+
+.run-chat__in,
+.run[data-flow="conversation"] .run-q__title,
+.run-chat__typing {
+  justify-self: start;
+  width: fit-content;
+  max-width: 82%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 4px;
+  background: var(--aw-surface);
+  color: var(--aw-ink);
+  box-shadow: 0 1px 2px rgb(20 30 60 / 8%);
+  font: 400 1em/1.4 var(--aw-font);
+  letter-spacing: 0;
+}
+
+.run-chat__me {
+  justify-self: end;
+  max-width: 60%;
+  margin: 4px 0 10px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 18px 18px 4px 18px;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+  font: 500 1em/1.35 var(--aw-font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.run-chat__me--skipped {
+  background: none;
+  color: var(--aw-muted);
+  box-shadow: inset 0 0 0 1.5px var(--aw-line-strong);
+  font-weight: 400;
+}
+
+.run[data-flow="conversation"] .run-choice__key,
+.run[data-flow="conversation"] .run-head__progress > span {
+  display: none;
+}
+
+.run[data-flow="conversation"] .run-org i {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+}
+
+.run-chat__me:hover {
+  filter: brightness(1.08);
+}
+
+.run-chat__typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 12px 14px;
+}
+
+.run-chat__typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--aw-muted);
+  opacity: 0.6;
+}
+
+/* The question itself: its title a message, its help in the same bubble's colour, the answers below on the right. */
+.run[data-flow="conversation"] .run-q {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.run[data-flow="conversation"] .run-q__num {
+  display: none;
+}
+
+.run[data-flow="conversation"] .run-q__title {
+  font-weight: 400;
+}
+
+.run[data-flow="conversation"] .run-q__help {
+  justify-self: start;
+  margin: -2px 0 0 14px;
+  color: var(--aw-muted);
+  font-size: 0.9em;
+}
+
+.run[data-flow="conversation"] .run-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.run[data-flow="conversation"] .run-choice {
+  min-height: 0;
+  width: auto;
+  padding: 7px 13px;
+  border: 1.5px solid var(--aw-signal);
+  border-radius: 999px;
+  background: var(--aw-surface);
+  color: var(--aw-signal-ink);
+  box-shadow: none;
+  font-size: 0.93em;
+}
+
+.run[data-flow="conversation"] .run-choice input[type="radio"],
+.run[data-flow="conversation"] .run-choice input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.run[data-flow="conversation"] .run-choice--on {
+  background: var(--aw-signal);
+  color: var(--aw-on-signal);
+}
+
+.run[data-flow="conversation"] .run-choice:has(input[type="checkbox"]:checked)::before {
+  content: "✓";
+}
+
+.run[data-flow="conversation"] .run-choice:has(input:focus-visible) {
+  outline: 2px solid var(--aw-focus);
+  outline-offset: 2px;
+}
+
+.run[data-flow="conversation"] .run-q :is(.run-scale, .run-yesno, textarea, input:not([type="radio"]):not([type="checkbox"]), .run-slider, .aw-combo) {
+  justify-self: end;
+}
+
+.run[data-flow="conversation"] .run-q :is(textarea, input:not([type="radio"]):not([type="checkbox"]):not([type="range"])) {
+  width: min(100%, 420px);
+  border-radius: 18px;
+}
+
+/* The send bar: fixed to the bottom like a chat app's, the OK as a round send button. */
+/* The send button floats at the chat's right edge; the page fades out beneath it instead of a bar with a line. */
+.run[data-flow="conversation"] .run-nav--one {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  justify-content: flex-end;
+  padding: 32px max(16px, calc((100% - 560px) / 2)) 20px;
+  background: linear-gradient(to bottom, transparent, var(--aw-background) 55%);
+  pointer-events: none;
+}
+
+/* The send button: round, an arrow drawn in the middle; its name stays "OK" for screen readers. */
+.run[data-flow="conversation"] .run-nav--one .run-button--primary {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--aw-signal) 35%, transparent);
+  pointer-events: auto;
+}
+
+.run[data-flow="conversation"] .run-nav--one .run-button--primary > :is(kbd, .run-arrow) {
+  display: none;
+}
+
+.run[data-flow="conversation"] .run-nav--one .run-button--primary::after {
+  content: "";
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M6 11l6-6 6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.run[data-flow="conversation"] .run-keys {
+  display: none;
+}
+
+/* Messages slide in; the typing dots bounce. Only while the look is living. */
+@keyframes run-chat-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes run-chat-dot {
+  0%, 60%, 100% { transform: none; opacity: 0.45; }
+  30% { transform: translateY(-3px); opacity: 1; }
+}
+
+.run[data-fx-living="on"][data-flow="conversation"] .run-q__title {
+  animation: run-chat-in 0.35s ease-out both;
+  animation-delay: calc(0.7s * var(--fx-speed, 1));
+}
+
+.run[data-fx-living="on"][data-flow="conversation"] .run-q > :not(.run-q__title) {
+  animation: run-chat-in 0.35s ease-out both;
+  animation-delay: calc(0.9s * var(--fx-speed, 1));
+}
+
+.run[data-fx-living="on"] .run-chat__typing {
+  animation: run-chat-in 0.2s ease-out both, run-chat-gone 0.01s linear calc(0.7s * var(--fx-speed, 1)) forwards;
+}
+
+.run[data-fx-living="on"] .run-chat__typing i {
+  animation: run-chat-dot 0.9s ease-in-out infinite;
+}
+
+.run[data-fx-living="on"] .run-chat__typing i:nth-child(2) { animation-delay: 0.15s; }
+.run[data-fx-living="on"] .run-chat__typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes run-chat-gone {
+  to { visibility: hidden; height: 0; padding: 0; margin: -6px 0 0; }
+}
+
+/* Without motion the dots would only stand there: they are left out. */
+.run[data-flow="conversation"]:not([data-fx-living="on"]) .run-chat__typing {
+  display: none;
+}
+
+/* Full width: the main button takes what Back and the key hint leave, on the same line. */
+.run[data-button-width="full"] .run-nav .run-button--primary {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 641px) {
+  /* "Other" with its field takes a whole row: the field fits beside its label, and the choice beside it keeps the
+     height of one line. */
+  .run[data-columns] .run-choices > .run-choice:has(.run-choice__other) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* While the photo moves (drift, zoom, parallax, grain, light leak), nothing blurs what lies over it: a blur behind the
+   panel and the top bar would be drawn again on every frame, which slow phones and laptops can't keep up with. The
+   panel takes a deeper tint instead, so it still reads as frosted and its text reads better. A still photo keeps its
+   blur. */
+.run[data-fx-living="on"]:is([data-photo-motion="drift"], [data-photo-motion="zoom"], [data-photo-motion="parallax"], [data-photo-grain="on"], [data-photo-leak="on"]) :is(.run-main, .run-head, .run-overtitle__sub) {
+  backdrop-filter: none;
+}
+
+.run[data-fx-living="on"]:is([data-photo-motion="drift"], [data-photo-motion="zoom"], [data-photo-motion="parallax"], [data-photo-grain="on"], [data-photo-leak="on"]):has(> .run-backdrop)[data-panel="frosted"] .run-main {
+  background: color-mix(in srgb, var(--aw-surface) 84%, transparent);
+}
+
+.run[data-fx-living="on"]:is([data-photo-motion="drift"], [data-photo-motion="zoom"], [data-photo-motion="parallax"], [data-photo-grain="on"], [data-photo-leak="on"]) .run-head {
+  background: color-mix(in srgb, var(--aw-surface) 96%, transparent);
+}

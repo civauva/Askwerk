@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Net;
 using System.Text.RegularExpressions;
 using Askwerk.Api.App.Messages;
+using Askwerk.Domain.Themes;
 using Askwerk.Infrastructure.Samples;
 
 namespace Askwerk.Tests.Api;
@@ -47,6 +49,17 @@ public sealed partial class EmailRendererTests
         var (html, _) = EmailRenderer.Render(look, Content(), "en");
 
         Assert.Matches(new Regex($"<td [^>]*bgcolor=\"{Regex.Escape(look.Colours.Accent!)}\"[^>]*>\\s*<a [^>]*>Start the survey</a>", RegexOptions.IgnoreCase), html);
+    }
+
+    [Fact]
+    public void ALookFont_FallsBackToAFontOfItsKind_ThatMailProgramsHave()
+    {
+        static string Email(string family) => WebUtility.HtmlDecode(EmailRenderer.Render(SampleSurveys.Looks["werkstatt"] with { Fonts = new ThemeFonts(new ThemeFont("Anton"), new ThemeFont(family)) }, Content(), "en").Html);
+
+        Assert.Contains("font-family:'Anton', Impact, 'Arial Black', Arial, sans-serif", Email("Anton"));
+        Assert.Contains("font-family:'Fraunces', Georgia, 'Times New Roman', serif", Email("Fraunces"));
+        Assert.Contains("font-family:'Caveat', 'Comic Sans MS', 'Segoe Print', cursive", Email("Caveat"));
+        Assert.Contains("font-family:'Manrope', Arial, Helvetica, sans-serif", Email("Manrope"));
     }
 
     [Fact]

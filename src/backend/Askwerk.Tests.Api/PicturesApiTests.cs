@@ -63,4 +63,22 @@ public sealed class PicturesApiTests(PostgresServer server)
         Assert.Equal(AskwerkPictures.Image(first), await asset.Content.ReadAsByteArrayAsync(Cancel));
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
+
+    [Fact]
+    public async Task Picture_IsOpenToAnyone_ForThePhotoLooks_AWK143()
+    {
+        await using var factory = await AskwerkApiFactory.WithFreshDatabaseAsync(server);
+        using var anyone = factory.CreateClient();
+        var picture = AskwerkPictures.Find("landscapes-aegina")!;
+
+        var full = await anyone.GetAsync(Url($"/api/app/pictures/{picture.Id}?w=2400"), Cancel);
+        var small = await anyone.GetAsync(Url($"/api/app/pictures/{picture.Id}?w=240"), Cancel);
+        var unknown = await anyone.GetAsync(Url("/api/app/pictures/no-such-picture"), Cancel);
+        var list = await anyone.GetAsync(Url("/api/app/pictures"), Cancel);
+
+        Assert.Equal(AskwerkPictures.Image(picture), await full.Content.ReadAsByteArrayAsync(Cancel));
+        Assert.Equal(AskwerkPictures.Thumbnail(picture), await small.Content.ReadAsByteArrayAsync(Cancel));
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, list.StatusCode);
+    }
 }

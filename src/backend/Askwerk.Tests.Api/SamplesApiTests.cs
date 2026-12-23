@@ -23,7 +23,7 @@ public sealed class SamplesApiTests(PostgresServer server)
     public void Samples_PassThePublishChecks_AndTheirLooksPassTheThemeChecks()
     {
         Assert.Equal(["cafe", "pulse", "festival", "board", "inspection", "kiosk", "employees", "night", "lodge", "donors", "benefit-run", "volunteers", "appeal"], SampleSurveys.All.Select(sample => sample.Id));
-        Assert.Equal(21, SampleSurveys.Looks.Count);
+        Assert.Equal(41, SampleSurveys.Looks.Count);
 
         foreach (var sample in SampleSurveys.All)
         {

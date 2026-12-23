@@ -8,7 +8,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useR
 import type { FileTransferCalls } from "./fileTransfer";
 import { runnerMessages } from "./messages";
 import { answerForKey, AssetUrl, choosesOnce, isAnswered, QuestionField, startingAnswers, textOf, withPerson } from "./QuestionField";
-import { themeLook, ThemeFonts, usePrefersDark, type Look } from "./theme";
+import { themeLook, ThemeFonts, usePrefersDark, type Look, type LookPicture } from "./theme";
 import { startPicking } from "./lookPick";
 import { changePage, effectAttributes, Motion, motionFor, nearestMiddle, scrollToMiddle, speedFactor, type PlayableEffect } from "./motion";
 import { Welcome } from "./Welcome";
@@ -41,6 +41,8 @@ type RunnerProps = {
 
 /** A response as the person saw it (W77): loaded only in a member's Results pane, so the survey's first page stays small. */
 const SeenScreens = lazy(() => import("./Seen"));
+// The Conversation look's earlier messages (AWK-143), loaded only for it.
+const ChatThread = lazy(() => import("./Conversation"));
 
 /** Whether the editor's Play runs an effect (W58): the reduced-motion rules then step aside. */
 const Playing = createContext(false);
@@ -193,6 +195,10 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
   const motionNow = useRef(motion);
   motionNow.current = motion;
   const look = useContext(LookContext);
+  // A look whose questions flow as a conversation (AWK-143) asks one at a time, whatever the survey's layout.
+  const chatFlow = look?.data["data-flow"] === "conversation";
+  const valuesNow = useRef(values);
+  valuesNow.current = values;
   // Classic layout (W56): the question in focus, and "Saved" for a moment after a page is saved.
   const [focused, setFocused] = useState<string | null>(null);
   const [savedNote, setSavedNote] = useState(0);
@@ -296,14 +302,17 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
       const page = definition.pages.findIndex((each) => each.questions.some((question) => types.includes(question.type)));
 
       if (page >= 0) {
+        const first = definition.pages.slice(0, page).reduce((count, each) => count + each.questions.length, 0);
+        // A conversation opens where the answers end (AWK-143), so the earlier replies show.
+        const answered = chatFlow ? definition.pages[page]!.questions.findLastIndex((question) => isAnswered(valuesNow.current[question.id])) : -1;
         setErrors({});
-        setScreen({ kind: "answering", page, step: definition.pages.slice(0, page).reduce((count, each) => count + each.questions.length, 0) });
+        setScreen({ kind: "answering", page, step: first + Math.max(0, answered) });
       }
     };
     window.addEventListener("message", received);
 
     return () => window.removeEventListener("message", received);
-  }, [preview, definition]);
+  }, [preview, definition, chatFlow]);
 
   // Beside Look the preview is a map of its parts (W44 A, AWK-69): the editor turns it on with the parts' names, and a
   // click on a part opens its settings there instead of answering.
@@ -355,7 +364,8 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
   useEffect(() => () => clearTimeout(advance.current), []);
 
   // While scrolling, the question nearest the middle is in focus (W56).
-  const classicPage = screen.kind === "answering" && definition?.layout !== "one-at-a-time";
+  const chat = chatFlow;
+  const classicPage = screen.kind === "answering" && definition?.layout !== "one-at-a-time" && !chat;
 
   useEffect(() => {
     if (!classicPage) {
@@ -443,7 +453,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
 
   const survey = definition;
   const surveyTitle = textOf(definition.welcome?.title, language, definition) || t("welcome");
-  const oneAtATime = survey.layout === "one-at-a-time";
+  const oneAtATime = survey.layout === "one-at-a-time" || chat;
   // Logic (AWK-31): the respondent's way with the answers so far; hidden questions and skipped pages are left out.
   const way = route(survey, values, info?.person ?? undefined);
   const pages = way.map((routed) => routed.page);
@@ -913,7 +923,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
           <Progress label={progressLabel} share={(pageIndex + 1) / (pages.length + 1)} step={pageIndex + 1} steps={pages.length} inHeader />
           <div className="run-pagehead" aria-hidden={pageTitle ? undefined : "true"}>
             {/* Drawn from the attribute: the status above already says it to screen readers, with the page's title. */}
-            <p className="run-eyebrow run-eyebrow--page" aria-hidden="true" data-label={t("pageOf", { page: pageIndex + 1, pages: pages.length })} />
+            <p className="run-eyebrow run-eyebrow--page" aria-hidden="true" data-label={look?.pageLabel?.[language]?.replace("{page}", String(pageIndex + 1)).replace("{pages}", String(pages.length)) ?? t("pageOf", { page: pageIndex + 1, pages: pages.length })} />
             {pageTitle && <h2 className="run-ptitle">{pageTitle}</h2>}
           </div>
           {errorSummary}
@@ -1011,10 +1021,38 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
   };
 
   return (
-    <Frame organisation={organisation} t={t} languageSwitch={languageSwitch} wide screen="questions" savedNow={savedNote !== 0} overTitle={{ title: surveyTitle, sub: t("questionOf", { number: Math.max(1, answeredNumber), total: answerable.length }) }}>
+    <Frame
+      organisation={organisation}
+      t={t}
+      languageSwitch={languageSwitch}
+      wide={!chat}
+      screen="questions"
+      savedNow={savedNote !== 0}
+      // A conversation keeps its place in the header bar, as a chat app does (AWK-143).
+      {...(chat ? { progress: { share: stepIndex / steps.length, step: Math.max(1, answeredNumber), steps: answerable.length, label: t("questionOf", { number: Math.max(1, answeredNumber), total: answerable.length }) } } : {})}
+      overTitle={{ title: surveyTitle, sub: t("questionOf", { number: Math.max(1, answeredNumber), total: answerable.length }) }}
+    >
       <div className="run-page run-page--one">
         <h1 className="run-visually-hidden">{surveyTitle}</h1>
-        <Progress label={t("questionOf", { number: Math.max(1, answeredNumber), total: answerable.length })} share={stepIndex / steps.length} step={Math.max(1, answeredNumber)} steps={answerable.length} />
+        <Progress label={t("questionOf", { number: Math.max(1, answeredNumber), total: answerable.length })} share={stepIndex / steps.length} step={Math.max(1, answeredNumber)} steps={answerable.length} inHeader={chat} />
+        {chat && (
+          <Suspense fallback={null}>
+            <ChatThread
+              t={t}
+              survey={survey}
+              language={language}
+              title={surveyTitle}
+              earlier={steps.slice(0, stepIndex).map((step) => step.question)}
+              values={values}
+              onChange={(index) => go({ kind: "answering", page: steps[index]!.pageIndex, step: index }, true)}
+            />
+            <span className="run-chat__typing" aria-hidden="true" key={current.question.id}>
+              <i />
+              <i />
+              <i />
+            </span>
+          </Suspense>
+        )}
         {errorSummary}
         <QuestionField
               transfer={transfer}
@@ -1027,7 +1065,7 @@ function SurveyScreens({ client, surveyId, initialLocale, initialAnswer, liveLoo
           error={errors[current.question.id] ? errorText(current.question, errors[current.question.id]!) : undefined}
           onChange={(value) => taken(current.question, value) && setValue(current.question.id, value)}
           onKeyDown={onKeyDown}
-          big
+          big={!chat}
         >
           {withdrawQuestion(current.question)}
         </QuestionField>
@@ -1158,6 +1196,17 @@ function Frame({
   const motion = useContext(Motion);
   const playing = useContext(Playing);
   const speed = { "--fx-speed": speedFactor(motion) } as CSSProperties;
+  // Which page this is (AWK-143): a photo look shows its pictures in turn.
+  const page = Math.max(0, (progress?.step ?? 1) - 1);
+  // The title over the picture: inside a widescreen or masthead picture itself (AWK-143), else below it.
+  const framed = look?.hero !== undefined && (look.data["data-photo-frame"] === "widescreen" || look.data["data-photo-frame"] === "masthead");
+  const overTitleNode = overTitle !== undefined && look?.data["data-title"] === "over-picture" && (
+    // The same words are in the page for screen readers; this is the picture's caption.
+    <div className="run-overtitle" aria-hidden="true">
+      <p className="run-overtitle__title">{overTitle.title}</p>
+      <p className="run-overtitle__sub">{overTitle.sub}</p>
+    </div>
+  );
 
   return (
     <div className={`run${wide ? " run--one" : ""}`} style={{ ...(dark ? { ...look.style, ...look.dark!.style } : look?.style), ...host, ...speed }} {...look?.data} data-mode={dark ? "dark" : undefined} data-screen={screen} {...effectAttributes(motion, playing)}>
@@ -1210,19 +1259,32 @@ function Frame({
           {look.welcomeStyle === "split" && quote && <p className="run-strip__quote">{quote}</p>}
         </aside>
       )}
-      {look?.hero !== undefined && (
-        <div className="run-hero">
-          <img src={look.hero.src} srcSet={look.hero.srcSet} sizes="100vw" alt={heroAlt(look.hero.alt)} style={{ objectPosition: look.hero.position }} />
+      {look?.backdrop !== undefined && (
+        <div className="run-backdrop" aria-hidden="true">
+          <Photos pictures={[look.backdrop, ...look.pictures]} page={page} />
+          <i className="run-photo-veil" />
         </div>
       )}
+      {look?.hero !== undefined &&
+        (look.data["data-photo-frame"] === "prints" ? (
+          // Up to three prints pinned on the page (AWK-143), with their lines.
+          <div className="run-prints" aria-hidden="true">
+            {[look.hero, ...look.pictures].slice(0, 3).map((picture, index) => (
+              <figure key={index} className="run-print">
+                <img src={picture.src} srcSet={picture.srcSet} sizes="30vw" alt="" style={{ objectPosition: picture.position }} />
+                {picture.caption !== undefined && <figcaption>{heroAlt(picture.caption)}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <div className="run-hero">
+            <Photos pictures={[look.hero, ...look.pictures]} page={page} />
+            {look.data["data-photo-frame"] === undefined && caption(look.hero, look.pictures, page)}
+            {framed && overTitleNode}
+          </div>
+        ))}
       {look?.hero === undefined && look !== null && look.pattern !== "none" && look.pattern !== "mountains" && <div className={`run-pattern run-pattern--${look.pattern}`} aria-hidden="true" />}
-      {overTitle !== undefined && look?.data["data-title"] === "over-picture" && (
-        // The same words are in the page for screen readers; this is the picture's caption.
-        <div className="run-overtitle" aria-hidden="true">
-          <p className="run-overtitle__title">{overTitle.title}</p>
-          <p className="run-overtitle__sub">{overTitle.sub}</p>
-        </div>
-      )}
+      {!framed && overTitleNode}
       <main className="run-main">{children}</main>
       <span hidden>{t("language")}</span>
     </div>
@@ -1346,6 +1408,49 @@ function Failure({ t, traceId, onRetry }: { t: ReturnType<typeof createTranslato
 }
 
 /** The alt text of the survey's own header image in the page's language; a theme's header image is decorative. */
+/**
+ * A look's pictures (AWK-143), one for this page and the others faded out, so the next fades in when the page changes;
+ * the first describes the picture, the others are decoration. Grain, light leak and duotone lie over them.
+ */
+function Photos({ pictures, page }: { pictures: readonly LookPicture[]; page: number }) {
+  const shown = page % pictures.length;
+  // Only the photo on screen and the next one load (AWK-143): the others are files nobody sees yet. One that has
+  // loaded keeps its file, so going back does not fetch it again.
+  const wanted = useRef(new Set<number>());
+  wanted.current.add(shown);
+  wanted.current.add((shown + 1) % pictures.length);
+
+  return (
+    <>
+      {pictures.map((picture, index) => (
+        <img
+          key={index}
+          className={index === shown ? "run-photo run-photo--on" : "run-photo"}
+          {...(wanted.current.has(index) ? { src: picture.src, srcSet: picture.srcSet } : {})}
+          sizes="100vw"
+          alt={index === 0 ? heroAlt(picture.alt) : ""}
+          {...(index === shown ? { fetchPriority: "high" as const } : {})}
+          style={{ objectPosition: picture.position }}
+        />
+      ))}
+      <i className="run-photo-fx" aria-hidden="true" />
+    </>
+  );
+}
+
+/** The caption of this page's picture (AWK-143), such as the place a photo shows. */
+function caption(hero: LookPicture, more: readonly LookPicture[], page: number): ReactNode {
+  const all = [hero, ...more];
+  const words = all[page % all.length]?.caption;
+
+  // A caption on the picture, as the picture is: outside the page's landmarks, so it is part of the decoration.
+  return words === undefined ? null : (
+    <p className="run-hero__caption" aria-hidden="true">
+      {heroAlt(words)}
+    </p>
+  );
+}
+
 function heroAlt(alt: TranslatedText | undefined): string {
   if (alt === undefined) {
     return "";
@@ -1413,7 +1518,11 @@ const fancyWelcome = (survey: SurveyDefinition, theme: ThemeTokens | undefined, 
 
 function welcomeStylesFor(survey: SurveyDefinition, theme: ThemeTokens | undefined, preview: boolean): Promise<unknown> {
   // A stylesheet that fails to load leaves the page plain, not broken.
-  return fancyWelcome(survey, theme, preview) ? import("./runner-welcome.css").catch(() => undefined) : Promise.resolve();
+  return Promise.all([
+    fancyWelcome(survey, theme, preview) ? import("./runner-welcome.css").catch(() => undefined) : undefined,
+    // The finishing touches and part styles of AWK-143: after the first page for every look, as each rule waits for its setting.
+    theme !== undefined || preview ? import("./runner-finish.css").catch(() => undefined) : undefined,
+  ]);
 }
 
 /**

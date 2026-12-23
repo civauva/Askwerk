@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { pictureUrl } from "@askwerk/app-client";
 import type { ThemeTokens } from "@askwerk/schema";
 import type { CSSProperties } from "react";
 import "./look.css";
@@ -6,7 +7,7 @@ import "./look.css";
 const control = { sharp: "2px", rounded: "6px", pill: "999px" } as const;
 const card = { sharp: "2px", rounded: "8px", pill: "14px" } as const;
 /** An uploaded image in the size a card needs. */
-export const frontAssetUrl = (assetId: string, width: number) => `/api/app/assets/${encodeURIComponent(assetId)}?w=${width}`;
+export const frontAssetUrl = (assetId: string, width: number) => pictureUrl(assetId, width) ?? `/api/app/assets/${encodeURIComponent(assetId)}?w=${width}`;
 const stack = (family: string) => `"${family.replace(/"/g, "")}", "IBM Plex Sans", sans-serif`;
 
 type FrontCardProps = {

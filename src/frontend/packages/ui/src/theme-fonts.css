@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Every look font at once (AWK-143), for the designer, whose gallery shows them all. The runner loads them one by one
+   (themeFonts.ts). Browsers fetch a face only when a page uses it. */
+@import "@fontsource/inter-tight/400.css";
+@import "@fontsource/inter-tight/500.css";
+@import "@fontsource/inter-tight/700.css";
+@import "@fontsource/manrope/400.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/800.css";
+@import "@fontsource/jost/400.css";
+@import "@fontsource/jost/500.css";
+@import "@fontsource/jost/700.css";
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/600.css";
+@import "@fontsource/nunito/800.css";
+@import "@fontsource/fraunces/400.css";
+@import "@fontsource/fraunces/600.css";
+@import "@fontsource/fraunces/900.css";
+@import "@fontsource/fraunces/900-italic.css";
+@import "@fontsource/cormorant/400.css";
+@import "@fontsource/cormorant/400-italic.css";
+@import "@fontsource/cormorant/500.css";
+@import "@fontsource/cormorant/600.css";
+@import "@fontsource/archivo-black/400.css";
+@import "@fontsource/anton/400.css";
+@import "@fontsource/shrikhand/400.css";
+@import "@fontsource/orbitron/500.css";
+@import "@fontsource/orbitron/700.css";
+@import "@fontsource/caveat/400.css";
+@import "@fontsource/caveat/700.css";

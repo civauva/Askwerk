@@ -7,8 +7,8 @@ using PdfSharp.Fonts;
 namespace Askwerk.Infrastructure.Pdf;
 
 /// <summary>
-/// Fonts for survey PDFs (AWK-17 step 7): the self-hosted IBM Plex faces (OFL, Pdf/Fonts/OFL.txt), embedded as WOFF
-/// and unpacked to TrueType, which PDFsharp embeds into each PDF. Families a PDF cannot embed fall back to Plex Sans.
+/// Fonts for survey PDFs (AWK-17 step 7, AWK-143): the self-hosted faces the web uses (OFL, Pdf/Fonts/OFL.txt and
+/// Pdf/Fonts/licenses), embedded as WOFF and unpacked to TrueType, which PDFsharp embeds into each PDF. Families a PDF cannot embed fall back to Plex Sans.
 /// Each face comes as two files, as in the Plex packages the web uses: Latin and Latin Extended (AWK-100: ć, ž, Ł,
 /// ő, ş …). Text is split into runs by <see cref="Runs"/>, and a run the Latin file lacks uses the family's
 /// "Extended" face.
@@ -33,6 +33,52 @@ public sealed class PdfFonts : IFontResolver
         [("IBM Plex Serif Extended", true)] = "ibm-plex-serif-latin-ext-700-normal",
         [("IBM Plex Mono Extended", false)] = "ibm-plex-mono-latin-ext-400-normal",
         [("IBM Plex Mono Extended", true)] = "ibm-plex-mono-latin-ext-400-normal",
+        // The look fonts of AWK-143 (Pdf/Fonts/licenses), each with the weight its headings use as "bold". Orbitron has
+        // no Latin Extended file: those letters come from IBM Plex Sans.
+        [("Inter Tight", false)] = "inter-tight-latin-400-normal",
+        [("Inter Tight", true)] = "inter-tight-latin-700-normal",
+        [("Manrope", false)] = "manrope-latin-400-normal",
+        [("Manrope", true)] = "manrope-latin-800-normal",
+        [("Jost", false)] = "jost-latin-400-normal",
+        [("Jost", true)] = "jost-latin-500-normal",
+        [("Nunito", false)] = "nunito-latin-400-normal",
+        [("Nunito", true)] = "nunito-latin-800-normal",
+        [("Fraunces", false)] = "fraunces-latin-400-normal",
+        [("Fraunces", true)] = "fraunces-latin-600-normal",
+        [("Cormorant", false)] = "cormorant-latin-400-normal",
+        [("Cormorant", true)] = "cormorant-latin-500-normal",
+        [("Archivo Black", false)] = "archivo-black-latin-400-normal",
+        [("Archivo Black", true)] = "archivo-black-latin-400-normal",
+        [("Anton", false)] = "anton-latin-400-normal",
+        [("Anton", true)] = "anton-latin-400-normal",
+        [("Shrikhand", false)] = "shrikhand-latin-400-normal",
+        [("Shrikhand", true)] = "shrikhand-latin-400-normal",
+        [("Orbitron", false)] = "orbitron-latin-500-normal",
+        [("Orbitron", true)] = "orbitron-latin-700-normal",
+        [("Caveat", false)] = "caveat-latin-400-normal",
+        [("Caveat", true)] = "caveat-latin-700-normal",
+        [("Inter Tight Extended", false)] = "inter-tight-latin-ext-400-normal",
+        [("Inter Tight Extended", true)] = "inter-tight-latin-ext-700-normal",
+        [("Manrope Extended", false)] = "manrope-latin-ext-400-normal",
+        [("Manrope Extended", true)] = "manrope-latin-ext-800-normal",
+        [("Jost Extended", false)] = "jost-latin-ext-400-normal",
+        [("Jost Extended", true)] = "jost-latin-ext-500-normal",
+        [("Nunito Extended", false)] = "nunito-latin-ext-400-normal",
+        [("Nunito Extended", true)] = "nunito-latin-ext-800-normal",
+        [("Fraunces Extended", false)] = "fraunces-latin-ext-400-normal",
+        [("Fraunces Extended", true)] = "fraunces-latin-ext-600-normal",
+        [("Cormorant Extended", false)] = "cormorant-latin-ext-400-normal",
+        [("Cormorant Extended", true)] = "cormorant-latin-ext-500-normal",
+        [("Archivo Black Extended", false)] = "archivo-black-latin-ext-400-normal",
+        [("Archivo Black Extended", true)] = "archivo-black-latin-ext-400-normal",
+        [("Anton Extended", false)] = "anton-latin-ext-400-normal",
+        [("Anton Extended", true)] = "anton-latin-ext-400-normal",
+        [("Shrikhand Extended", false)] = "shrikhand-latin-ext-400-normal",
+        [("Shrikhand Extended", true)] = "shrikhand-latin-ext-400-normal",
+        [("Orbitron Extended", false)] = "ibm-plex-sans-latin-ext-400-normal",
+        [("Orbitron Extended", true)] = "ibm-plex-sans-latin-ext-600-normal",
+        [("Caveat Extended", false)] = "caveat-latin-ext-400-normal",
+        [("Caveat Extended", true)] = "caveat-latin-ext-700-normal",
     };
 
     private static readonly ConcurrentDictionary<string, byte[]> Unpacked = new();
@@ -79,10 +125,10 @@ public sealed class PdfFonts : IFontResolver
     };
 
     /// <summary>The TrueType bytes of a face.</summary>
-    /// <param name="family">One of the IBM Plex families.</param>
+    /// <param name="family">A hosted family, or its "Extended" face; any other falls back to IBM Plex Sans.</param>
     /// <param name="bold">Bold or regular.</param>
     /// <returns>The font file.</returns>
-    public static byte[] Face(string family, bool bold) => Load(Faces[(Usable(family), bold)]);
+    public static byte[] Face(string family, bool bold) => Load(Faces.TryGetValue((family, bold), out var file) ? file : Faces[(Usable(family), bold)]);
 
     /// <summary>Makes PDFsharp use these fonts; safe to call more than once.</summary>
     public static void Install()

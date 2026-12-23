@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-143 — Two bold photo looks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 40px; width: 1500px; background: #e9e7e3; color: #111; font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #444; margin: 0 0 6px; max-width: 1100px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+  .cell h2 { font: 700 15px/1.2 "Segoe UI"; margin: 0 0 2px; }
+  .cell .what { color: #444; margin: 0 0 8px; min-height: 38px; }
+  .needs { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; margin-top: 8px; font-size: 12px; }
+  .needs b { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+  .needs ul { margin: 3px 0 0; padding-left: 16px; }
+  .shot { height: 800px; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.08); position: relative; }
+  .notes { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 12px 16px; margin-top: 22px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes p, .notes li { margin: 3px 0; }
+  .tag { display: inline-block; font: 600 10.5px/1 "Segoe UI"; background: #111; color: #fff; border-radius: 3px; padding: 3px 6px; margin-left: 6px; vertical-align: 2px; }
+
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .shot { height: 860px; font-family: "Segoe UI", sans-serif; }
+  @keyframes pan { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  @keyframes push { from { transform: scale(1.05); } to { transform: scale(1.22); } }
+  @keyframes grain { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-3%,2%); } 50% { transform: translate(2%,-3%); } 75% { transform: translate(-2%,-1%); } }
+  @keyframes leak { 0%,100% { opacity: .35; transform: translateX(-10%); } 50% { opacity: .7; transform: translateX(10%); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* 20 CUT-OUT */
+  .cut { background: #0c0c0c; color: #fff; padding: 22px 22px; }
+  .cut .pg { display: flex; justify-content: space-between; font: 700 12px "Segoe UI"; letter-spacing: .3em; color: #9a9a9a; }
+  .cut h3 { margin: 6px -4px 0; font: 900 132px/0.8 Impact, "Arial Black", sans-serif; text-transform: uppercase; letter-spacing: -.01em;
+    background: url(photos/aegina.jpg) 0 40%/240% auto; -webkit-background-clip: text; background-clip: text; color: transparent; animation: pan 18s ease-in-out infinite alternate; }
+  .cut .q { font: 800 17px "Segoe UI"; margin: 18px 0 9px; display: flex; gap: 10px; align-items: baseline; } .cut .q b { font: 900 13px "Segoe UI"; color: #ff4d2e; }
+  .cut .nps { display: flex; gap: 3px; } .cut .nps span { flex: 1; text-align: center; font: 800 14px/38px "Segoe UI"; background: #1e1e1e; border-radius: 3px; }
+  .cut .nps span.on { background: url(photos/aegina.jpg) center/cover; text-shadow: 0 1px 4px #000; outline: 2px solid #fff; }
+  .cut .ends { display: flex; justify-content: space-between; font-size: 11.5px; color: #8a8a8a; margin-top: 5px; }
+  .cut .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cut .tiles div { outline: 0; }
+  .cut .tiles div { position: relative; height: 92px; border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; padding: 10px 12px; font: 800 16px "Segoe UI"; }
+  .cut .tiles div::before { content: ""; position: absolute; inset: 0; background: var(--p) center/cover; filter: grayscale(1) brightness(.45); transition: .4s; }
+  .cut .tiles div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgba(0,0,0,.7)); }
+  .cut .tiles div span { position: relative; z-index: 1; }
+  .cut .tiles div.on::before { filter: none; transform: scale(1.08); }
+  .cut .tiles div.on { outline: 3px solid #ff4d2e; outline-offset: -3px; }
+  .cut .tiles div.on span::before { content: "✓ "; color: #ff4d2e; }
+  .cut .tiles .other { background: #1e1e1e; } .cut .tiles .other::before { display: none; } .cut .tiles .other u { position: absolute; left: 12px; right: 12px; top: 46px; border-bottom: 2px solid #555; text-decoration: none; }
+  .cut .btn { position: absolute; right: 22px; bottom: 22px; background: #ff4d2e; color: #0c0c0c; font: 900 18px Impact, "Arial Black"; letter-spacing: .05em; padding: 13px 26px; text-transform: uppercase; }
+  .cut .strip { position: absolute; left: 22px; bottom: 30px; font: 700 11px "Segoe UI"; letter-spacing: .25em; color: #666; }
+
+  /* 21 CINEMA */
+  .cin { background: #050505; color: #f5efe3; }
+  .cin .scene { position: absolute; left: 0; right: 0; top: 0; height: 430px; overflow: hidden; }
+  .cin .scene .ph { position: absolute; inset: 0; background: url(photos/quebec.jpg) 40% 50%/cover; animation: push 22s ease-out infinite alternate; filter: saturate(1.2) contrast(1.08); }
+  .cin .scene .grade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,40,60,.25), rgba(255,120,40,.18)); mix-blend-mode: overlay; }
+  .cin .scene .leak { position: absolute; top: -20%; bottom: -20%; right: -10%; width: 55%; background: radial-gradient(ellipse at 70% 40%, rgba(255,140,60,.75), rgba(255,60,90,.3) 40%, transparent 70%); mix-blend-mode: screen; animation: leak 9s ease-in-out infinite; }
+  .cin .scene .noise { position: absolute; inset: -20%; background: repeating-radial-gradient(circle at 30% 40%, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 70% 60%, rgba(0,0,0,.18) 0 1px, transparent 1px 2px); animation: grain .6s steps(4) infinite; }
+  .cin .bar { position: absolute; left: 0; right: 0; height: 46px; background: #050505; z-index: 2; } .cin .bar.t { top: 0; } .cin .bar.b { top: 384px; }
+  .cin .slate { position: absolute; left: 22px; top: 14px; z-index: 3; font: 600 11px Consolas, monospace; letter-spacing: .25em; color: #c9b98f; }
+  .cin .rec { position: absolute; right: 22px; top: 14px; z-index: 3; font: 600 11px Consolas; letter-spacing: .2em; color: #ff4b4b; } .cin .rec::before { content: "● "; }
+  .cin .title { position: absolute; left: 0; right: 0; top: 230px; z-index: 3; text-align: center; font: italic 400 50px/1 Georgia; text-shadow: 0 2px 20px rgba(0,0,0,.6); letter-spacing: .02em; }
+  .cin .title small { display: block; font: 600 11px "Segoe UI"; letter-spacing: .5em; font-style: normal; margin-bottom: 10px; color: #ffd8a8; }
+  .cin .sub { position: absolute; left: 0; right: 0; top: 340px; z-index: 3; text-align: center; font: 600 17px "Segoe UI"; color: #ffe066; text-shadow: 0 0 4px #000, 0 2px 6px #000; }
+  .cin .below { position: absolute; left: 0; right: 0; top: 430px; padding: 18px 22px; }
+  .cin .q { font: 400 18px Georgia; font-style: italic; margin: 0 0 10px; color: #f5efe3; }
+  .cin .nps { display: flex; gap: 2px; } .cin .nps span { flex: 1; text-align: center; font: 600 13px/34px Consolas; border: 1px solid #3a352c; color: #bfb6a3; } .cin .nps span.on { background: #ffe066; color: #050505; border-color: #ffe066; }
+  .cin .ends { display: flex; justify-content: space-between; font: 11px Consolas; color: #7f7766; margin: 5px 0 14px; }
+  .cin .film { display: flex; gap: 0; background: #16130f; padding: 14px 0; position: relative; margin: 0 -22px; overflow: hidden; }
+  .cin .film::before, .cin .film::after { content: ""; position: absolute; left: 0; right: 0; height: 8px; background: repeating-linear-gradient(90deg, transparent 0 6px, #050505 6px 14px); } .cin .film::before { top: 3px; } .cin .film::after { bottom: 3px; }
+  .cin .film div { flex: 0 0 132px; height: 96px; margin-left: 8px; position: relative; display: flex; align-items: flex-end; padding: 6px 8px; font: 600 13px "Segoe UI"; overflow: hidden; }
+  .cin .film div::before { content: ""; position: absolute; inset: 0; background: var(--p) center/cover; filter: sepia(.7) brightness(.5); } .cin .film div span { position: relative; }
+  .cin .film div.on::before { filter: none; }
+  .cin .film div:first-child { margin-left: 22px; }
+  .cin .film div.on { outline: 2px solid #ffe066; outline-offset: 2px; } .cin .film div span { text-shadow: 0 1px 4px #000; }
+  .cin .film div.other { background: #2a251d; align-items: center; justify-content: center; color: #bfb6a3; }
+  .cin .hint { font: 11px Consolas; color: #7f7766; margin-top: 8px; }
+  .cin .btn { position: absolute; right: 22px; bottom: 22px; border: 1px solid #ffe066; color: #ffe066; font: 600 12px Consolas; letter-spacing: .35em; padding: 13px 22px; }
+  .cin .credits { position: absolute; left: 22px; bottom: 26px; font: 11px Consolas; color: #5f584b; letter-spacing: .15em; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<h1>Two bold photo looks <span class="tag">AWK-143 mockup, set 4</span></h1>
+<p class="lead">They replace 13 · Focus, which is dropped. Open <code>looks-4.html</code> to see them move. Photos: Wikimedia Commons, CC0 or public domain.</p>
+<div class="grid">
+
+<div class="cell"><h2>20 · Cut-out</h2><p class="what">The photo lives inside giant letters and slides through them. Answers are photo tiles in black and white; the one you pick bursts into colour and zooms. Your chosen score fills with a photo too. For brands, campaigns, travel, anything visual.</p>
+<div class="shot cut">
+  <div class="pg"><span>ACME</span><span>2 / 3</span></div>
+  <h3>Your<br>opinion</h3>
+  <p class="q"><b>01</b>How likely are you to recommend us?</p>
+  <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+  <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+  <p class="q"><b>02</b>What was the main reason for your visit?</p>
+  <div class="tiles">
+    <div style="--p:url(photos/granada.jpg)"><span>Shopping</span></div>
+    <div class="on" style="--p:url(photos/harbour.jpg)"><span>Advice</span></div>
+    <div style="--p:url(photos/boats.jpg)"><span>Repair or exchange</span></div>
+    <div class="other"><span>Other</span><u></u></div>
+  </div>
+  <p class="q"><b>03</b>How did you hear about us?</p>
+  <div class="tiles"><div class="on" style="--p:url(photos/canyon.jpg)"><span>Search engine</span></div><div style="--p:url(photos/wilderness.jpg)"><span>Recommendation</span></div></div>
+  <span class="btn">Next →</span>
+</div>
+<div class="needs"><b>New in a look</b><ul><li>Heading fill: <i>photo inside the letters</i>, sliding slowly</li><li>Answers as <i>photo tiles</i>: a picture per answer (choice questions already allow one), black and white until chosen</li><li>Chosen score filled with a photo</li><li>Font: Anton (OFL)</li></ul></div></div>
+
+<div class="cell"><h2>21 · Cinema</h2><p class="what">A film scene: widescreen black bars, a slow push-in, warm light leaks, film grain, the question as a yellow subtitle. Answers sit on a film strip, the chosen frame in full colour. For hospitality, entertainment, storytelling.</p>
+<div class="shot cin" style="height:930px">
+  <div class="scene"><div class="ph"></div><div class="grade"></div><div class="leak"></div><div class="noise"></div>
+    <div class="bar t"></div><div class="bar b"></div>
+    <span class="slate">SCENE 2 · TAKE 1</span><span class="rec">REC</span>
+    <div class="title"><small>ACME PRESENTS</small>Your opinion</div>
+    <div class="sub">“How likely are you to recommend us?”</div></div>
+  <div class="below">
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>VERY UNLIKELY</span><span>VERY LIKELY</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="film">
+      <div style="--p:url(photos/granada.jpg)"><span>Shopping</span></div>
+      <div class="on" style="--p:url(photos/harbour.jpg)"><span>Advice</span></div>
+      <div style="--p:url(photos/boats.jpg)"><span>Repair or exchange</span></div>
+      <div class="other">Other…</div>
+    </div>
+    <div class="hint">◂ swipe the strip ▸</div>
+    <p class="q" style="margin-top:16px">How did you hear about us?</p>
+    <div class="film"><div class="on" style="--p:url(photos/canyon.jpg)"><span>Search engine</span></div><div style="--p:url(photos/wilderness.jpg)"><span>Recommendation</span></div><div style="--p:url(photos/parasols.jpg)"><span>Social media</span></div><div style="--p:url(photos/beech-forest.jpg)"><span>Advertising</span></div></div>
+  </div>
+  <span class="credits">2 OF 3 SCENES</span>
+  <span class="btn">NEXT SCENE ▸</span>
+</div>
+<div class="needs"><b>New in a look</b><ul><li>Header picture: <i>widescreen</i> with bars, slow push-in</li><li>Picture effects: <i>grain</i> and <i>light leak</i> (drawn, any photo)</li><li>The first question as a <i>subtitle</i> over the picture</li><li>Answers on a <i>film strip</i>, swiped sideways</li></ul></div></div>
+
+</div>
+<div class="notes"><h3>Like all the others</h3><ul>
+  <li>Every photo can be swapped for your own; letter fill, tiles, grain, light leak and the push-in can each be switched off or changed in <b>Look</b>.</li>
+  <li>Photo tiles use the pictures an answer already has; without one, the tile shows the look's colour.</li>
+  <li>Email and PDF: still header, letters in the accent colour, answers as a plain list. Reduced motion: no movement, no grain.</li>
+</ul></div>
+</body></html>

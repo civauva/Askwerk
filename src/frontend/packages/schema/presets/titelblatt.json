@@ -1,0 +1,66 @@
+{
+  "id": "titelblatt",
+  "name": {
+    "de": "Titelblatt",
+    "en": "Cover"
+  },
+  "description": {
+    "de": "Ein Magazintitel: der Titel groß über dem Foto, die Fragen auf einem Blatt.",
+    "en": "A magazine cover: the title huge over the photo, the questions on a sheet."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "rounded",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "none",
+    "layout": "header-image",
+    "colours": {
+      "accent": "#1e5a8a",
+      "onAccent": "#ffffff",
+      "background": "#fbf7ef",
+      "surface": "#fbf7ef",
+      "text": "#1e2a3a",
+      "muted": "#5d6673",
+      "line": "#c9c1b2"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Fraunces"
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "headerImage": {
+      "asset": "picture:landscapes-aegina",
+      "focalX": 0.7,
+      "focalY": 0.4
+    },
+    "pages": {
+      "title": "over-picture",
+      "questions": {
+        "panel": "sheet"
+      }
+    },
+    "components": {
+      "choices": {
+        "selected": "accent"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "photo": {
+      "motion": "zoom",
+      "frame": "masthead"
+    }
+  }
+}

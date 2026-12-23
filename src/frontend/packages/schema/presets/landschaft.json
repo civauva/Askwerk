@@ -1,0 +1,75 @@
+{
+  "id": "landschaft",
+  "name": {
+    "de": "Landschaft",
+    "en": "Landscape"
+  },
+  "description": {
+    "de": "Eine weite Landschaft, die langsam wandert; die Fragen auf Milchglas.",
+    "en": "A wide landscape drifting slowly; the questions on frosted glass."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "dark"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "rounded",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "text",
+    "layout": "minimal",
+    "colours": {
+      "accent": "#e7c76b",
+      "onAccent": "#18261e",
+      "background": "#18261e",
+      "surface": "#2e4238",
+      "text": "#ffffff",
+      "muted": "#d5ddd7",
+      "line": "#6d8274"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Inter Tight"
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "background": {
+      "kind": "image-overlay",
+      "image": {
+        "asset": "picture:landscapes-wilderness",
+        "focalY": 0.6
+      },
+      "fit": "cover",
+      "overlay": "#0a140f",
+      "overlayOpacity": 0.6
+    },
+    "pages": {
+      "questions": {
+        "panel": "frosted",
+        "titleSize": "xxl"
+      },
+      "header": {
+        "organisation": true
+      }
+    },
+    "components": {
+      "buttons": {
+        "width": "full"
+      },
+      "choices": {
+        "selected": "fill"
+      }
+    },
+    "photo": {
+      "motion": "drift",
+      "speed": "slow"
+    }
+  }
+}

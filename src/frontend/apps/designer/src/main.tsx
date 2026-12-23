@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import "@askwerk/ui/tokens.css";
+// Every look font, for the gallery and the Theme settings (AWK-143); the browser fetches only faces in use.
+import "@askwerk/ui/theme-fonts.css";
 import "./styles.css";
 import { createApiKeysClient, createAuditClient, createAuthClient, createBackupsClient, createDiagnosticsClient, createInstallationAuditClient, createRestoreClient, createBridgesClient, createConnectionsClient, createContactsClient, type CreatedCustomer, createDevelopersClient, createDomainsClient, createFileDeliveriesClient, createInstallationClient, createMembersClient, createMessagesClient, createOAuthClientsClient, createOrganisationClient, createParticipantsClient, createPartnerClient, createReleasesClient, createResultsClient, createSignInSettingsClient, createSurveysClient, createThemesClient, createWebhooksClient, type SurveysClient } from "@askwerk/app-client";
 import { pickLocale } from "@askwerk/schema";

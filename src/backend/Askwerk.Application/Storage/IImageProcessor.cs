@@ -23,4 +23,14 @@ public interface IImageProcessor
     /// <param name="contentType">image/png, image/jpeg or image/webp.</param>
     /// <returns>The encoded copy.</returns>
     byte[] Resize(byte[] image, int width, string contentType);
+
+    /// <summary>
+    /// A JPEG copy for email and PDF (AWK-143), at most the given width: WebP shows in neither everywhere. With a duotone,
+    /// the photo's shadows take the dark colour and its lights the light one, as the photo looks draw it on the web.
+    /// </summary>
+    /// <param name="image">The file.</param>
+    /// <param name="width">Most pixels across.</param>
+    /// <param name="duotone">Dark and light as #rrggbb, or null for the photo's own colours.</param>
+    /// <returns>The JPEG.</returns>
+    byte[] Still(byte[] image, int width, (string Dark, string Light)? duotone = null);
 }

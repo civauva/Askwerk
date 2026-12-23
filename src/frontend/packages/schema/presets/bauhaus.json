@@ -1,0 +1,74 @@
+{
+  "id": "bauhaus",
+  "name": {
+    "de": "Bauhaus",
+    "en": "Bauhaus"
+  },
+  "description": {
+    "de": "Grundfarben und reine Formen, Nummern in farbigen Quadraten.",
+    "en": "Primary colours and pure shapes, numbers in coloured squares."
+  },
+  "group": "bold",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#d52b1e",
+      "onAccent": "#ffffff",
+      "background": "#f2ece0",
+      "surface": "#ffffff",
+      "text": "#111111",
+      "muted": "#444444",
+      "line": "#111111"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Jost",
+        "lowercase": true
+      },
+      "body": {
+        "family": "Jost"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "none",
+    "layout": "minimal",
+    "decoration": {
+      "pattern": "shapes"
+    },
+    "components": {
+      "question": {
+        "numbered": true,
+        "numbers": "squares"
+      },
+      "choices": {
+        "columns": "two",
+        "marker": "check",
+        "selected": "text",
+        "accent": "#f4c20d"
+      },
+      "rating": {
+        "style": "boxes",
+        "accent": "#1d4ed8"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "button": "circle",
+      "palette": [
+        "#d52b1e",
+        "#1d4ed8",
+        "#f4c20d"
+      ]
+    }
+  }
+}

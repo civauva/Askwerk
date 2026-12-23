@@ -281,6 +281,21 @@ importers:
 
   frontend/packages/ui:
     dependencies:
+      '@fontsource/anton':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/archivo-black':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/caveat':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/cormorant':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/fraunces':
+        specifier: 5.3.2
+        version: 5.3.2
       '@fontsource/ibm-plex-mono':
         specifier: 5.3.0
         version: 5.3.0
@@ -293,7 +308,28 @@ importers:
       '@fontsource/ibm-plex-serif':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/inter-tight':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/jost':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/manrope':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/nunito':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/orbitron':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/shrikhand':
+        specifier: 5.3.1
+        version: 5.3.1
     devDependencies:
+      '@askwerk/schema':
+        specifier: workspace:*
+        version: link:../schema
       '@testing-library/react':
         specifier: 16.3.3
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -389,6 +425,21 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource/anton@5.3.1':
+    resolution: {integrity: sha512-pwBxmiujC534yqy9tn2AXtBTavn9tXFADurVOSJmcu6W3QFTNr4A9r+u/BP50dJBDljkByH+neXr7ISteKt0Fg==}
+
+  '@fontsource/archivo-black@5.3.1':
+    resolution: {integrity: sha512-SdfQ0o8JjtIANNWe9IO360wqAGlCBvNuEiQaUhL+N/34YqmEeh1jOdCkdS/Q5JGOVo7uyeRzj2Qc3j2jh6X5aA==}
+
+  '@fontsource/caveat@5.3.1':
+    resolution: {integrity: sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==}
+
+  '@fontsource/cormorant@5.3.1':
+    resolution: {integrity: sha512-/HMHhJ30aHzIKfpcvfQNDxc3GLaFvtmVHSCGYGy5ySEw0dfJ4WJWMZdZDyXZDhkm/JOPPv/gxsE7JHdIaf0oZw==}
+
+  '@fontsource/fraunces@5.3.2':
+    resolution: {integrity: sha512-l14CWHpshd4LpLBQKL9EqVq7i7MD3ku3VZHjmSuH5UVaGSA6jl1zEWoNroEuRslzJHOcoP8CIz8zOru+5oWReQ==}
+
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
 
@@ -400,6 +451,24 @@ packages:
 
   '@fontsource/ibm-plex-serif@5.3.0':
     resolution: {integrity: sha512-zwPfHB7EJbS5B8qnitPigJYzNdnt6PUeaoOA1gAAt//1pjpTVZN5sOU14NIAZ+C1xypL6GWsUG2VMYJW9bhJqQ==}
+
+  '@fontsource/inter-tight@5.3.1':
+    resolution: {integrity: sha512-q809I3p/tzwdSKadHK0D9KL8euYuqtomY6pzW8i/0m34pLyvqY63VstSocaAiZHnHU4Zkr/sPPBpE8z2rkqSYQ==}
+
+  '@fontsource/jost@5.3.1':
+    resolution: {integrity: sha512-6UPWMmnf1toSJKwYy/h1bVrUo+ORtkOwlJWwfxQHGpdPc1306UKajSAEAEVU0OKVila82QMdj2Am5ckzkhW+Bw==}
+
+  '@fontsource/manrope@5.3.2':
+    resolution: {integrity: sha512-XoKwTV3pk08nYlKOwqAIbKeqVUvAy5pmnZU2QzV4L7Jg1V9oyhGeXK23/+OeW80BEdmssChwp+uw1Tl2FGtJDQ==}
+
+  '@fontsource/nunito@5.3.1':
+    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+
+  '@fontsource/orbitron@5.3.1':
+    resolution: {integrity: sha512-0dsV3MHJq9rI6MECGxD1h8ls/3U9vVUTcl/u7EhbhGmSe3LxxM472Fpheau7WCrmSvtmKldUgZO7B1yDv5sSGQ==}
+
+  '@fontsource/shrikhand@5.3.1':
+    resolution: {integrity: sha512-tla7NqpUaY+IwHzmMsNksON8L8f3UTpcr5MRYxDQxZjd0g7undU801m8SYndk+g9lDUBvkUp5yjDj9iA95BvBw==}
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
@@ -1170,6 +1239,16 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@fontsource/anton@5.3.1': {}
+
+  '@fontsource/archivo-black@5.3.1': {}
+
+  '@fontsource/caveat@5.3.1': {}
+
+  '@fontsource/cormorant@5.3.1': {}
+
+  '@fontsource/fraunces@5.3.2': {}
+
   '@fontsource/ibm-plex-mono@5.3.0': {}
 
   '@fontsource/ibm-plex-sans-condensed@5.3.0': {}
@@ -1177,6 +1256,18 @@ snapshots:
   '@fontsource/ibm-plex-sans@5.3.0': {}
 
   '@fontsource/ibm-plex-serif@5.3.0': {}
+
+  '@fontsource/inter-tight@5.3.1': {}
+
+  '@fontsource/jost@5.3.1': {}
+
+  '@fontsource/manrope@5.3.2': {}
+
+  '@fontsource/nunito@5.3.1': {}
+
+  '@fontsource/orbitron@5.3.1': {}
+
+  '@fontsource/shrikhand@5.3.1': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 

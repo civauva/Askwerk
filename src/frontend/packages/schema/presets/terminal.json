@@ -1,0 +1,62 @@
+{
+  "id": "terminal",
+  "name": {
+    "de": "Terminal",
+    "en": "Terminal"
+  },
+  "description": {
+    "de": "Eine Kommandozeile: Monospace, Klammern, Tastatur zuerst.",
+    "en": "A command line: monospace, brackets, keyboard first."
+  },
+  "group": "formats",
+  "tags": [
+    "dark",
+    "monochrome"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#f7d154",
+      "onAccent": "#0b120e",
+      "background": "#0b120e",
+      "surface": "#0f1a14",
+      "text": "#c8f7d4",
+      "muted": "#86b494",
+      "line": "#2c4a37"
+    },
+    "fonts": {
+      "heading": {
+        "family": "IBM Plex Mono"
+      },
+      "body": {
+        "family": "IBM Plex Mono"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "filled",
+    "controls": "lines",
+    "progress": "text",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "numbered": true,
+        "numbers": "prompt",
+        "font": "body"
+      },
+      "choices": {
+        "marker": "brackets",
+        "selected": "text"
+      },
+      "rating": {
+        "style": "plain",
+        "accent": "#c8f7d4"
+      }
+    },
+    "finish": {
+      "window": true
+    }
+  }
+}

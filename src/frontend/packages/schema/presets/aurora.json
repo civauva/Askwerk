@@ -1,0 +1,69 @@
+{
+  "id": "aurora",
+  "name": {
+    "de": "Aurora",
+    "en": "Aurora"
+  },
+  "description": {
+    "de": "Farbwolken hinter Milchglas, Verläufe, alles rund.",
+    "en": "Colour clouds behind frosted glass, gradients, all round."
+  },
+  "group": "playful",
+  "tags": [
+    "colourful",
+    "calm"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#6d4ee6",
+      "onAccent": "#ffffff",
+      "background": "#f4efff",
+      "surface": "#ffffff",
+      "text": "#2a2350",
+      "muted": "#625a88",
+      "line": "#e2dcf3"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Manrope"
+      },
+      "body": {
+        "family": "Manrope"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "pill",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "none",
+    "layout": "minimal",
+    "decoration": {
+      "pattern": "clouds"
+    },
+    "pages": {
+      "questions": {
+        "panel": "frosted"
+      }
+    },
+    "components": {
+      "choices": {
+        "marker": "none",
+        "selected": "accent"
+      },
+      "buttons": {
+        "width": "full"
+      }
+    },
+    "finish": {
+      "gradient": "#c2347f",
+      "palette": [
+        "#f9a8d4",
+        "#93c5fd",
+        "#c4b5fd"
+      ]
+    }
+  }
+}

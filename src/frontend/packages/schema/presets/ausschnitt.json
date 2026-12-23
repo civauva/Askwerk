@@ -1,0 +1,66 @@
+{
+  "id": "ausschnitt",
+  "name": {
+    "de": "Ausschnitt",
+    "en": "Cut-out"
+  },
+  "description": {
+    "de": "Das Foto in riesigen Buchstaben; gewählte Antworten leuchten in Farbe auf.",
+    "en": "The photo inside giant letters; chosen answers burst into colour."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "dark"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "filled",
+    "controls": "tiles",
+    "progress": "none",
+    "layout": "minimal",
+    "colours": {
+      "accent": "#ff4d2e",
+      "onAccent": "#0c0c0c",
+      "background": "#0c0c0c",
+      "surface": "#1e1e1e",
+      "text": "#ffffff",
+      "muted": "#9a9a9a",
+      "line": "#3a3a3a"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Anton",
+        "uppercase": true
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "headerImage": {
+      "asset": "picture:landscapes-aegina"
+    },
+    "components": {
+      "question": {
+        "numbered": true,
+        "numbers": "margin"
+      },
+      "choices": {
+        "columns": "two",
+        "selected": "accent"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "photo": {
+      "letters": true,
+      "score": true,
+      "tiles": "grey"
+    }
+  }
+}

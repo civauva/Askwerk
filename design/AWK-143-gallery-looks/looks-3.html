@@ -1,0 +1,193 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-143 — Five photo looks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 40px; width: 1500px; background: #e9e7e3; color: #111; font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #444; margin: 0 0 6px; max-width: 1100px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+  .cell h2 { font: 700 15px/1.2 "Segoe UI"; margin: 0 0 2px; }
+  .cell .what { color: #444; margin: 0 0 8px; min-height: 38px; }
+  .needs { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; margin-top: 8px; font-size: 12px; }
+  .needs b { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+  .needs ul { margin: 3px 0 0; padding-left: 16px; }
+  .shot { height: 800px; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.08); position: relative; }
+  .notes { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 12px 16px; margin-top: 22px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes p, .notes li { margin: 3px 0; }
+  .tag { display: inline-block; font: 600 10.5px/1 "Segoe UI"; background: #111; color: #fff; border-radius: 3px; padding: 3px 6px; margin-left: 6px; vertical-align: 2px; }
+
+  .shot { color: #fff; font-family: "Segoe UI", sans-serif; }
+  .ph { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .pill { display: inline-block; border: 1px solid #999; border-radius: 10px; padding: 0 8px; font-size: 11.5px; margin: 1px 0; }
+  @keyframes drift { from { transform: scale(1.15) translateX(-4%); } to { transform: scale(1.15) translateX(4%); } }
+  @keyframes zoom { from { transform: scale(1); } to { transform: scale(1.18); } }
+  @keyframes fade { 0%, 40% { opacity: 1; } 50%, 90% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes bob { 0%,100% { transform: rotate(var(--r)) translateY(0); } 50% { transform: rotate(var(--r)) translateY(-4px); } }
+  .q { font-weight: 600; font-size: 15.5px; margin: 0 0 8px; }
+  .nps { display: flex; gap: 3px; } .nps span { flex: 1; text-align: center; font: 600 13px/32px "Segoe UI"; border-radius: 6px; }
+  .ends { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .8; margin: 5px 0 14px; }
+  .ch div { border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; font-size: 14px; display: flex; gap: 9px; align-items: center; } .ch div u { flex: 1; height: 16px; text-decoration: none; border-bottom: 1.5px solid currentColor; opacity: .5; }
+
+  /* 15 PANORAMA DRIFT */
+  .pan .ph { background-image: url(photos/wilderness.jpg); filter: brightness(1.35) saturate(1.25); animation: drift 30s ease-in-out infinite alternate; }
+  .pan .shade { position: absolute; inset: 0; background: linear-gradient(rgba(10,20,15,.0) 30%, rgba(10,20,15,.55)); }
+  .pan .mist { position: absolute; left: -20%; right: -20%; top: 38%; height: 120px; background: radial-gradient(ellipse at center, rgba(255,255,255,.35), transparent 70%); filter: blur(8px); animation: drift 14s ease-in-out infinite alternate-reverse; }
+  .pan .card { position: absolute; left: 18px; right: 18px; bottom: 18px; background: linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,.06)); box-shadow: 0 20px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4); backdrop-filter: blur(16px) saturate(1.3); border: 1px solid rgba(255,255,255,.25); border-radius: 18px; padding: 18px; }
+  .pan .top { position: absolute; left: 22px; top: 22px; right: 22px; display: flex; justify-content: space-between; font: 600 12px "Segoe UI"; letter-spacing: .16em; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .pan h3 { position: absolute; left: 22px; top: 54px; font: 200 58px/0.95 "Segoe UI Light", "Segoe UI"; letter-spacing: -.02em; margin: 0; text-shadow: 0 2px 16px rgba(0,0,0,.45); }
+  .pan .nps span { background: rgba(255,255,255,.14); } .pan .nps span.on { background: #fff; color: #18261e; }
+  .pan .ch div { background: rgba(255,255,255,.12); } .pan .ch div.on { background: #fff; color: #18261e; font-weight: 600; } .pan .ch div i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid currentColor; } .pan .ch div.on i { background: #18261e; }
+  .pan .btn { display: block; text-align: center; margin-top: 10px; background: #e7c76b; color: #18261e; font-weight: 700; padding: 11px; border-radius: 999px; }
+
+  /* 16 COVER */
+  .cov .ph { background-image: url(photos/aegina.jpg); height: 54%; bottom: auto; animation: zoom 24s ease-out infinite alternate; transform-origin: 70% 40%; }
+  .cov .mast { position: absolute; left: 20px; right: 20px; top: 16px; font: 900 62px/0.85 Georgia; letter-spacing: -.03em; color: #fff; mix-blend-mode: overlay; opacity: .95; }
+  .cov .mast2 { position: absolute; left: 18px; right: 18px; top: 14px; font: 900 76px/0.82 Georgia; letter-spacing: -.04em; color: rgba(255,255,255,.92); text-shadow: 0 4px 30px rgba(0,0,0,.35); }
+  .cov .veil { position: absolute; left: 0; right: 0; top: 0; height: 54%; background: linear-gradient(rgba(10,25,45,.55), rgba(10,25,45,0) 45%, rgba(10,25,45,.45)); }
+  .cov .lines { position: absolute; left: 20px; bottom: 54%; margin-bottom: 26px; background: rgba(10,25,45,.35); backdrop-filter: blur(6px); padding: 8px 12px; border-left: 3px solid #ffd166; font: italic 700 18px/1.2 Georgia; text-shadow: 0 1px 8px rgba(0,0,0,.5); max-width: 240px; } .cov .lines small { display: block; font: 600 11px "Segoe UI"; letter-spacing: .2em; font-style: normal; margin-bottom: 4px; color: #ffd166; }
+  .cov .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: rgba(251,247,239,.93); backdrop-filter: blur(14px); color: #1e2a3a; border-radius: 22px 22px 0 0; padding: 18px 20px; box-shadow: 0 -10px 30px rgba(0,0,0,.25); }
+  .cov .grab { width: 40px; height: 4px; border-radius: 2px; background: #d6cfc2; margin: -6px auto 12px; }
+  .cov .nps span { border: 1.5px solid #c9c1b2; } .cov .nps span.on { background: #1e5a8a; border-color: #1e5a8a; color: #fff; }
+  .cov .ch div { border: 1.5px solid #c9c1b2; } .cov .ch div.on { border-color: #1e5a8a; background: #e3eef7; font-weight: 600; }
+  .cov .btn { position: absolute; right: 20px; bottom: 16px; background: #1e5a8a; color: #fff; font-weight: 700; padding: 10px 20px; border-radius: 8px; }
+
+  /* 17 SPLIT */
+  .spl { background: #f3f0e8; color: #1f2b1f; }
+  .spl .pic { position: absolute; left: 0; top: 0; bottom: 0; width: 40%; overflow: hidden; } .spl .pic .ph { background-image: url(photos/beech-forest.jpg); animation: zoom 20s ease-in-out infinite alternate; }
+  .spl .pic b { position: absolute; left: 14px; bottom: 16px; font: 300 13px/1.3 "Segoe UI"; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+  .spl .in { position: absolute; left: 40%; right: 0; top: 0; bottom: 0; padding: 22px 18px; }
+  .spl .pg { font: 600 11px "Segoe UI"; letter-spacing: .2em; color: #4f7a3f; } .spl h3 { font: 600 28px/1.05 Georgia; margin: 8px 0 16px; }
+  .spl .nps { flex-wrap: wrap; } .spl .nps span { flex: 0 0 calc(100%/6 - 3px); background: #fff; border: 1px solid #cfd8c4; } .spl .nps span.on { background: #4f7a3f; color: #fff; border-color: #4f7a3f; }
+  .spl .ch div { background: #fff; border: 1px solid #cfd8c4; } .spl .ch div.on { background: #4f7a3f; color: #fff; border-color: #4f7a3f; }
+  .spl .btn { position: absolute; right: 18px; bottom: 18px; background: #1f2b1f; color: #fff; padding: 10px 18px; border-radius: 4px; font-weight: 600; }
+  .spl .thumbs { position: absolute; left: 10px; top: 12px; display: flex; gap: 4px; } .spl .thumbs i { width: 24px; height: 3px; background: rgba(255,255,255,.45); } .spl .thumbs i.on { background: #fff; }
+
+  /* 18 COLLAGE */
+  .col { background: #c9a67a radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.5px) 0 0/8px 8px; color: #2b2118; }
+  .col .pol { position: absolute; background: #fff; padding: 7px 7px 26px; box-shadow: 0 6px 16px rgba(0,0,0,.3); animation: bob 6s ease-in-out infinite; font: 14px "Ink Free"; text-align: center; color: #555; }
+  .col .pol i { display: block; background-size: cover; background-position: center; }
+  .col .pin { position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; border-radius: 50%; background: #d1453b; box-shadow: 0 2px 3px rgba(0,0,0,.4); }
+  .col .card { position: absolute; left: 30px; right: 30px; top: 230px; background: #fffaf0; padding: 18px 18px; box-shadow: 0 10px 24px rgba(0,0,0,.3); transform: rotate(-1deg); }
+  .col .card::before { content: ""; position: absolute; top: -10px; left: 42%; width: 80px; height: 22px; background: rgba(255,240,180,.75); transform: rotate(-3deg); }
+  .col h3 { font: 400 30px "Ink Free"; margin: 0 0 10px; }
+  .col .nps span { border: 1.5px solid #b9a98f; } .col .nps span.on { background: #d1453b; border-color: #d1453b; color: #fff; }
+  .col .ch div { border: 1.5px dashed #b9a98f; } .col .ch div.on { border-style: solid; border-color: #d1453b; background: #fde9e4; }
+  .col .btn { position: absolute; right: 30px; bottom: 22px; background: #2b2118; color: #fffaf0; padding: 10px 20px; transform: rotate(2deg); font-weight: 700; }
+
+  /* 19 DUOTONE */
+  .duo { background: #1b1446; }
+  .duo .ph { filter: grayscale(1) contrast(1.35) brightness(1.1); mix-blend-mode: screen; opacity: 1; animation: drift 26s ease-in-out infinite alternate; }
+  .duo .p1 { background-image: url(photos/forest-road.jpg); animation: drift 26s ease-in-out infinite alternate, fade 16s infinite; } .duo .p2 { background-image: url(photos/canyon.jpg); }
+  .duo .tint { position: absolute; inset: 0; background: linear-gradient(160deg, #ff5f6d, #3a1c71); mix-blend-mode: multiply; }
+  .duo .in { position: absolute; inset: 0; padding: 24px 22px; }
+  .duo .pg { font: 700 12px "Segoe UI"; letter-spacing: .3em; } .duo h3 { font: 900 64px/0.88 "Segoe UI"; letter-spacing: -.04em; margin: 8px 0 22px; text-transform: uppercase; }
+  .duo .nps span { border: 1.5px solid rgba(255,255,255,.55); } .duo .nps span.on { background: #fff; color: #3a1c71; }
+  .duo .ch div { border: 1.5px solid rgba(255,255,255,.55); background: rgba(255,255,255,.1); backdrop-filter: blur(6px); } .duo .ch div.on { background: #fff; color: #3a1c71; font-weight: 700; }
+  .duo .btn { position: absolute; left: 22px; right: 22px; bottom: 22px; text-align: center; background: #ff5f6d; color: #fff; font-weight: 800; letter-spacing: .1em; padding: 13px; }
+  .duo .dots { position: absolute; right: 22px; top: 26px; display: flex; gap: 5px; } .duo .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.4); } .duo .dots i.on { background: #fff; }
+  /* Parallax: inside a scrolling page the photo moves at a third of the speed of the questions. */
+  @supports (animation-timeline: scroll()) {
+    .shot.scrolls { overflow-y: auto; scrollbar-width: none; }
+    .shot.scrolls .ph { animation: parallax linear both; animation-timeline: scroll(nearest); }
+    @keyframes parallax { from { translate: 0 0; } to { translate: 0 33%; } }
+  }
+  @media (prefers-reduced-motion: reduce) { .ph, .pol { animation: none !important; } }
+</style>
+</head>
+<body>
+<h1>Five photo looks <span class="tag">AWK-143 mockup, set 3</span></h1>
+<p class="lead">The same page, built around photographs. Open <code>looks-3.html</code> to see them move: slow panning and zooming, photos changing from page to page, prints that sway. All motion stops for people who ask for reduced motion. Photos: Wikimedia Commons, CC0 or public domain (list in <code>photos/SOURCES.md</code>).</p>
+<div class="grid">
+
+<div class="cell"><h2>15 · Panorama</h2><p class="what">A wide landscape fills the screen and drifts slowly sideways; the questions float on frosted glass at the bottom. For travel, tourism, outdoor brands.</p>
+<div class="shot pan scrolls"><div class="ph"></div><div class="mist"></div><div class="shade"></div>
+  <div class="top"><span>ACME OUTDOORS</span><span>2 / 3</span></div><h3>Your<br>opinion</h3>
+  <div class="card"><p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div><i></i>Shopping</div><div class="on"><i></i>Advice</div><div><i></i>Repair or exchange</div><div><i></i>Other <u></u></div></div>
+    <span class="btn">Next</span></div></div>
+<div class="needs"><b>New in a look</b><ul><li>Background photo motion: <i>drift</i> (slow pan)</li><li>Questions panel: <i>frosted, at the bottom</i></li><li>Exists already: full-page background picture, frosted panel</li></ul></div></div>
+
+<div class="cell"><h2>16 · Cover</h2><p class="what">A magazine cover: big title over the photo, which zooms in gently; the questions slide up as a sheet. For hotels, cities, events.</p>
+<div class="shot cov"><div class="ph"></div><div class="veil"></div><div class="mast2">ACME<br>VOICES</div>
+  <div class="lines"><small>ISSUE 2 OF 3</small>Tell us how your visit went — it takes two minutes.</div>
+  <div class="sheet"><div class="grab"></div><p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div>Shopping</div><div class="on">Advice</div></div><span class="btn">Next →</span></div></div>
+<div class="needs"><b>New in a look</b><ul><li>Header picture motion: <i>slow zoom</i></li><li>Title over the picture as a <i>masthead</i> (huge, see-through)</li><li>Questions as a <i>sheet</i> rising over the picture</li></ul></div></div>
+
+<div class="cell"><h2>17 · Split</h2><p class="what">Photo on one side, questions on the other; the photo zooms slowly and changes with every page. On phones the photo becomes a band on top. For nature, health, food.</p>
+<div class="shot spl"><div class="pic"><div class="ph"></div><div class="thumbs"><i></i><i class="on"></i><i></i></div><b>Gullmarsskogen,<br>Sweden</b></div>
+  <div class="in"><div class="pg">PAGE 2 OF 3</div><h3>Your opinion</h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div>Shopping</div><div class="on">Advice</div><div>Repair or exchange</div><div>Other <u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on">Search engine</div><div>Recommendation</div></div>
+  </div><span class="btn">Next →</span></div>
+<div class="needs"><b>New in a look</b><ul><li>Split picture: <i>one picture per page</i> (a set of pictures), slow zoom, cross-fade</li><li>Optional caption on the picture</li><li>Exists already: split layout</li></ul></div></div>
+
+<div class="cell"><h2>18 · Collage</h2><p class="what">Instant prints pinned to a cork board, swaying slightly; the questions on a taped sheet of paper. For clubs, schools, communities, holidays.</p>
+<div class="shot col">
+  <div class="pol" style="--r:-8deg;left:14px;top:22px;transform:rotate(-8deg)"><span class="pin"></span><i style="width:150px;height:110px;background-image:url(photos/boats.jpg)"></i>summer 2026</div>
+  <div class="pol" style="--r:5deg;left:160px;top:40px;transform:rotate(5deg);animation-delay:-2s"><span class="pin"></span><i style="width:130px;height:130px;background-image:url(photos/granada.jpg)"></i>the old town</div>
+  <div class="pol" style="--r:-3deg;right:10px;top:14px;transform:rotate(-3deg);animation-delay:-4s"><span class="pin"></span><i style="width:120px;height:100px;background-image:url(photos/harbour.jpg)"></i>harbour ♥</div>
+  <div class="card"><h3>Your opinion</h3><p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div>Shopping</div><div class="on">Advice</div><div>Repair or exchange</div><div>Other <u></u></div></div></div>
+  <span class="btn">Next →</span></div>
+<div class="needs"><b>New in a look</b><ul><li>Header: <i>prints</i> — up to three pictures, tilted, with captions</li><li>Background: <i>cork</i> texture (drawn, no picture)</li><li>Questions on <i>paper</i> with tape</li></ul></div></div>
+
+<div class="cell"><h2>19 · Duotone</h2><p class="what">Photos in two colours of the look, a bold gradient, the picture drifting and fading into the next one. Strong and on-brand with any photo. For campaigns, music, sport.</p>
+<div class="shot duo scrolls"><div class="ph p2"></div><div class="ph p1"></div><div class="tint"></div>
+  <div class="in"><div class="dots"><i></i><i class="on"></i><i></i></div><div class="pg">2 / 3</div><h3>Your<br>opinion</h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div>Shopping</div><div class="on">Advice</div><div>Repair or exchange</div><div>Other <u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on">Search engine</div></div></div>
+  <span class="btn">NEXT</span></div>
+<div class="needs"><b>New in a look</b><ul><li>Picture effect: <i>duotone</i> in two of the look's colours</li><li>Several pictures that <i>fade</i> into each other</li><li>Drift motion as in Panorama</li></ul></div></div>
+
+</div>
+<div class="notes" style="display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:start">
+ <div><h3>Every look can be changed — all 19 of them</h3>
+ <p>Pick a look in the gallery, then change any part of it in <b>Look</b>, with the survey beside it. Nothing is locked: a look is only a starting point.</p>
+ <ul><li><b>Photos:</b> swap any picture for your own (upload or choose from the starter photos), set the focus point, add up to five for page-by-page changes.</li>
+ <li><b>Photo motion:</b> none · drift · slow zoom · parallax when scrolling · cross-fade, with speed slow / normal.</li>
+ <li><b>Photo effect:</b> none · darken · blur · duotone (two of your colours) · see-through panel over it, with how much.</li>
+ <li><b>Everything else:</b> colours, fonts, corners, how answers look, the header, the button — the same settings for every look.</li>
+ <li><b>Save as your own look</b> for the whole organisation, or keep it for this survey only.</li></ul></div>
+ <div style="border:1px solid #bbb;border-radius:6px;padding:12px 14px;background:#fafafa;font-size:12.5px">
+  <div style="font-weight:700;margin-bottom:8px">Look › Photo <span style="font-weight:400;color:#666">(sketch of the editor)</span></div>
+  <div style="display:flex;gap:6px;margin-bottom:10px"><img src="photos/wilderness.jpg" style="width:70px;height:46px;object-fit:cover;border:2px solid #111;border-radius:3px"><img src="photos/canyon.jpg" style="width:70px;height:46px;object-fit:cover;border-radius:3px"><img src="photos/quebec.jpg" style="width:70px;height:46px;object-fit:cover;border-radius:3px"><span style="width:70px;height:46px;border:1.5px dashed #999;border-radius:3px;display:grid;place-items:center;color:#666">+ Add</span></div>
+  <div style="display:grid;grid-template-columns:96px 1fr;gap:7px 10px;align-items:center">
+   <span>Motion</span><span><span class="pill">None</span> <span class="pill" style="background:#111;color:#fff;border-color:#111">Drift</span> <span class="pill">Zoom</span> <span class="pill">Parallax</span> <span class="pill">Cross-fade</span></span>
+   <span>Effect</span><span><span class="pill">None</span> <span class="pill">Darken</span> <span class="pill">Blur</span> <span class="pill" style="background:#111;color:#fff;border-color:#111">Duotone</span></span>
+   <span>Duotone colours</span><span><i style="display:inline-block;width:16px;height:16px;background:#ff5f6d;vertical-align:-3px;border-radius:3px"></i> Accent &nbsp; <i style="display:inline-block;width:16px;height:16px;background:#3a1c71;vertical-align:-3px;border-radius:3px"></i> Text</span>
+   <span>Panel</span><span>See-through <span style="display:inline-block;width:110px;height:4px;background:linear-gradient(90deg,#111 60%,#ccc 60%);vertical-align:2px;border-radius:2px"></span> 60 %</span>
+   <span>Speed</span><span><span class="pill" style="background:#111;color:#fff;border-color:#111">Slow</span> <span class="pill">Normal</span></span>
+  </div></div>
+</div>
+<div class="notes"><h3>What these need</h3><ul>
+  <li><b>Picture motion and effects as settings:</b> drift, slow zoom, parallax while scrolling (the photo moves slower than the questions), cross-fade between a set of pictures, duotone, prints. They work with any picture, so a customer's own photos get the same treatment.</li>
+  <li><b>Starter photos:</b> the gallery ships these ten CC0 / public-domain photos (about 2.6 MB in all, each loaded only by the look using it), recorded with their sources.</li>
+  <li><b>Email and PDF:</b> the photo stays as a still header; duotone is applied to the still; motion is web only.</li>
+  <li><b>Reduced motion and slow connections:</b> no movement; the picture loads after the questions, so answering never waits for it.</li>
+</ul></div>
+</body></html>

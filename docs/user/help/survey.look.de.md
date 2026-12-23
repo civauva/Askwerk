@@ -5,7 +5,7 @@ So sieht diese Umfrage im Web, in ihren Einladungs-E-Mails und als PDF aus. Wäh
 
 ## Was Sie hier tun können
 
-- [Ein Theme wählen](#survey-look-gallery): **Aus der Galerie wählen** zeigt alle Themes mit der ersten Frage dieser Umfrage; ein Klick verwendet eines.
+- [Ein Theme wählen](#survey-look-gallery): **Aus der Galerie wählen** zeigt die Themes in Gruppen, mit der ersten Frage dieser Umfrage; suchen oder filtern, mit der Maus darauf größer sehen, ein Klick verwendet eines.
   - Braucht: Aussehen zum eigenen machen
   - Warum: Diese Umfrage folgt dem Aussehen ihrer Vorlage, oder eine Vorlage ist offen.
   - Wählen Sie **Zum eigenen Theme dieser Umfrage machen** über dem Aussehen.
@@ -38,5 +38,7 @@ So sieht diese Umfrage im Web, in ihren Einladungs-E-Mails und als PDF aus. Wäh
 
 - [Wie wähle ich ein Theme?](../theme.de.md#ein-theme-wählen)
 - [Wie ändere ich einen einzelnen Teil des Aussehens?](../theme.de.md#farben-schriften-und-formen-ändern)
+- [Wie verwende ich Fotos, Bewegung oder den Chat?](../theme.de.md#fotos-bewegung-und-der-chat)
+- [Was zeigen E-Mails und das PDF?](../theme.de.md#in-e-mails-und-im-pdf)
 - [Warum wird mein Theme nicht gespeichert?](../theme.de.md#warum-wird-mein-theme-nicht-gespeichert)
 - [Warum folgt meine Umfrage dem Theme eines Kits?](../theme.de.md#umfragen-aus-einem-kit)

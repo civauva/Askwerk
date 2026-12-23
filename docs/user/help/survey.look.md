@@ -5,7 +5,7 @@ How this survey looks on the web, in its invitation emails and as a PDF. Pick a 
 
 ## What you can do here
 
-- [Pick a theme](#survey-look-gallery): **Choose from gallery** shows every theme with this survey's first question; click one to use it.
+- [Pick a theme](#survey-look-gallery): **Choose from gallery** shows the themes in groups, with this survey's first question; search or filter, rest the mouse on one to see it larger, click it to use it.
   - Needs: Make the look this survey's own
   - Why: This survey follows its kit's look, or a kit is open.
   - Choose **Make it this survey's own** above the look.
@@ -38,5 +38,7 @@ How this survey looks on the web, in its invitation emails and as a PDF. Pick a 
 
 - [How do I pick a theme?](../theme.md#choose-a-theme)
 - [How do I change one part of the look?](../theme.md#change-colours-fonts-and-shapes)
+- [How do I use photos, motion or the chat?](../theme.md#photos-motion-and-the-chat)
+- [What do emails and the PDF show?](../theme.md#in-emails-and-the-pdf)
 - [Why is my theme not saved?](../theme.md#why-is-my-theme-not-saved)
 - [Why does my survey follow a kit's theme?](../theme.md#a-survey-made-from-a-kit)

@@ -32,14 +32,61 @@ public sealed record TextBlockLook(TextBlockStyle? Style = null);
 /// <param name="Size">Size of the question text.</param>
 /// <param name="Font">Heading or body font.</param>
 /// <param name="Numbered">Number the questions.</param>
-public sealed record QuestionLook(ThemeScale? Size = null, LookFont? Font = null, bool? Numbered = null);
+/// <param name="Numbers">A badge before the text, or large in the margin (AWK-143).</param>
+/// <param name="Case">As written, or small spaced capitals (AWK-143).</param>
+/// <param name="Layout">Stacked, or the question left of its answers (AWK-143).</param>
+public sealed record QuestionLook(ThemeScale? Size = null, LookFont? Font = null, bool? Numbered = null, QuestionNumbers? Numbers = null, QuestionCase? Case = null, QuestionLayout? Layout = null);
 
 /// <summary>Single and multiple choice; the style is <see cref="ThemeTokens.Controls"/>.</summary>
 /// <param name="Columns">One column, two, or as many as fit.</param>
 /// <param name="Selected">How a chosen answer shows.</param>
 /// <param name="Marker">Round or check marker, or none.</param>
 /// <param name="Other">The "Other" field inside its option or below it.</param>
-public sealed record ChoicesLook(ChoiceColumns? Columns = null, SelectedStyle? Selected = null, ChoiceMarker? Marker = null, OtherPlacement? Other = null);
+/// <param name="Keys">The keyboard number, a filled badge, or a letter badge (AWK-143).</param>
+/// <param name="Colours">Each answer a colour of the finish palette (AWK-143).</param>
+/// <param name="MarkerEnd">The mark after the label (AWK-143).</param>
+/// <param name="Accent">The chosen answer's own colour, its text black or white (AWK-143).</param>
+public sealed record ChoicesLook(ChoiceColumns? Columns = null, SelectedStyle? Selected = null, ChoiceMarker? Marker = null, OtherPlacement? Other = null, ChoiceKeys? Keys = null, AnswerColours? Colours = null, bool? MarkerEnd = null, string? Accent = null);
+
+/// <summary>Answer colours (AWK-143).</summary>
+public enum AnswerColours
+{
+    /// <summary>The look's own.</summary>
+    Plain,
+
+    /// <summary>Each answer a colour of the palette.</summary>
+    Palette,
+}
+
+/// <summary>Scale colours (AWK-143).</summary>
+public enum ScaleColours
+{
+    /// <summary>The look's own.</summary>
+    Plain,
+
+    /// <summary>Red to green.</summary>
+    Rainbow,
+}
+
+/// <summary>How chosen answers are marked (AWK-143).</summary>
+public enum MarkStyle
+{
+    /// <summary>As drawn.</summary>
+    Plain,
+
+    /// <summary>By hand: a pen circle and tick.</summary>
+    Hand,
+}
+
+/// <summary>The button's shape (AWK-143).</summary>
+public enum ButtonShape
+{
+    /// <summary>As the corners say.</summary>
+    Normal,
+
+    /// <summary>A circle.</summary>
+    Circle,
+}
 
 /// <summary>Back, Next and Send; the style is <see cref="ThemeTokens.Buttons"/>.</summary>
 /// <param name="Width">Natural, wide or full width.</param>
@@ -53,7 +100,10 @@ public sealed record TextFieldsLook(FieldStyle? Style = null);
 /// <summary>Rating and scale steps.</summary>
 /// <param name="Size">Size of the steps.</param>
 /// <param name="Selected">How the chosen step shows.</param>
-public sealed record RatingLook(ThemeScale? Size = null, SelectedStyle? Selected = null);
+/// <param name="Style">Boxes, a line, joined segments or beads (AWK-143).</param>
+/// <param name="Accent">A second colour for the chosen step (AWK-143).</param>
+/// <param name="Colours">The look's own, or red to green (AWK-143).</param>
+public sealed record RatingLook(ThemeScale? Size = null, SelectedStyle? Selected = null, RatingStyle? Style = null, string? Accent = null, ScaleColours? Colours = null);
 
 /// <summary>The slider.</summary>
 /// <param name="Track">Thin or thick track.</param>
@@ -121,7 +171,9 @@ public enum WelcomeStyle
 /// <param name="Width">Narrow, normal or wide column.</param>
 /// <param name="Cards">Each question on its own card.</param>
 /// <param name="Panel">The content on a solid surface, or a frosted one over the background (W28).</param>
-public sealed record QuestionPagesLook(PageWidth? Width = null, bool? Cards = null, PanelStyle? Panel = null);
+/// <param name="TitleSize">The page title's size (AWK-143).</param>
+/// <param name="Flow">Pages, or a conversation: one question at a time as a chat (AWK-143).</param>
+public sealed record QuestionPagesLook(PageWidth? Width = null, bool? Cards = null, PanelStyle? Panel = null, ThemeScale? TitleSize = null, QuestionFlow? Flow = null);
 
 /// <summary>A pattern drawn from the colours (W26).</summary>
 /// <param name="Pattern">Which pattern.</param>
@@ -183,6 +235,12 @@ public enum ChoiceMarker
 
     /// <summary>No marker; the option itself shows the choice.</summary>
     None,
+
+    /// <summary>Brackets ( ) and [x], as on a command line (AWK-143).</summary>
+    Brackets,
+
+    /// <summary>A symbol before each answer (AWK-143).</summary>
+    Symbol,
 }
 
 /// <summary>Where the "Other" field sits.</summary>
@@ -336,6 +394,24 @@ public enum ThemePattern
 
     /// <summary>A mountain landscape at dawn behind the whole page (W28).</summary>
     Mountains,
+
+    /// <summary>Ruled paper with a margin line behind the whole page (AWK-143).</summary>
+    Ruled,
+
+    /// <summary>A glowing grid floor behind the whole page (AWK-143).</summary>
+    Floor,
+
+    /// <summary>Soft colour clouds behind the whole page (AWK-143).</summary>
+    Clouds,
+
+    /// <summary>Sunset stripes behind the page's head (AWK-143).</summary>
+    Sunset,
+
+    /// <summary>Circle, square and triangle behind the page's head (AWK-143).</summary>
+    Shapes,
+
+    /// <summary>A cork board behind the whole page (AWK-143).</summary>
+    Cork,
 }
 
 /// <summary>Text blocks (W28).</summary>
@@ -356,6 +432,19 @@ public enum PanelStyle
 
     /// <summary>On the surface at 90 % over the background, blurred.</summary>
     Frosted,
+
+    /// <summary>A sheet rising over the header picture (AWK-143).</summary>
+    Sheet,
+}
+
+/// <summary>How the questions come (AWK-143).</summary>
+public enum QuestionFlow
+{
+    /// <summary>Page by page, as the survey is built.</summary>
+    Pages,
+
+    /// <summary>One question at a time as a chat; earlier answers stay as replies.</summary>
+    Conversation,
 }
 
 /// <summary>Where the survey's title shows on question pages (W28).</summary>
@@ -402,4 +491,234 @@ public enum PdfHeader
 
     /// <summary>Plain, for printing.</summary>
     Plain,
+}
+
+/// <summary>Finishing touches (AWK-143); unset ones keep the main look. Twin of ThemeFinish in theme.ts.</summary>
+/// <param name="Outline">Thin or bold outlines on answers and fields.</param>
+/// <param name="Shadow">None, or a hard offset shadow under answers and buttons.</param>
+/// <param name="Frame">A thin frame around the page.</param>
+/// <param name="Align">Content from the start, or centred.</param>
+/// <param name="Band">The survey's title on a band of the accent colour.</param>
+/// <param name="Glow">Headings and the chosen answer light up.</param>
+/// <param name="Gradient">A second accent the accent runs to.</param>
+/// <param name="Palette">Colours in turn, for answers and question numbers.</param>
+/// <param name="Marks">Chosen answers marked as drawn, or by hand.</param>
+/// <param name="Window">The page in a window with a title bar.</param>
+/// <param name="Strip">The questions on a narrow paper strip.</param>
+/// <param name="HeadingShadow">A hard shadow under headings.</param>
+/// <param name="Tilt">The chosen answer tilts and lifts.</param>
+/// <param name="Button">The button's shape.</param>
+/// <param name="PageLabel">The page's place in other words, with {page} and {pages}.</param>
+/// <param name="Tape">The questions on a sheet held with tape.</param>
+public sealed record ThemeFinish(
+    OutlineWeight? Outline = null,
+    FinishShadow? Shadow = null,
+    bool? Frame = null,
+    ContentAlign? Align = null,
+    bool? Band = null,
+    bool? Glow = null,
+    string? Gradient = null,
+    IReadOnlyList<string>? Palette = null,
+    MarkStyle? Marks = null,
+    bool? Window = null,
+    bool? Strip = null,
+    bool? HeadingShadow = null,
+    bool? Tilt = null,
+    ButtonShape? Button = null,
+    Askwerk.Domain.Surveys.TranslatedText? PageLabel = null,
+    bool? Tape = null);
+
+/// <summary>Photos in a look (AWK-143): motion, effects and frames that work with any picture.</summary>
+/// <param name="Pictures">More pictures, at most five: one for each page in turn.</param>
+/// <param name="Motion">None, a slow pan, a slow push-in, or parallax while scrolling.</param>
+/// <param name="Speed">Slow or normal.</param>
+/// <param name="Effect">None, a dark veil, or duotone in the accent and the background colour.</param>
+/// <param name="Grain">Film grain over the picture.</param>
+/// <param name="Leak">Warm light leaking in from the side.</param>
+/// <param name="Frame">Widescreen bars, a masthead, or prints pinned on the page.</param>
+/// <param name="Letters">The picture inside the headings' letters.</param>
+/// <param name="Tiles">Answers with pictures in colour, or grey until chosen.</param>
+/// <param name="Score">The chosen score filled with the picture.</param>
+public sealed record ThemePhoto(
+    IReadOnlyList<ThemeImage>? Pictures = null,
+    PhotoMotion? Motion = null,
+    PhotoSpeed? Speed = null,
+    PhotoEffect? Effect = null,
+    bool? Grain = null,
+    bool? Leak = null,
+    PhotoFrame? Frame = null,
+    bool? Letters = null,
+    PhotoTiles? Tiles = null,
+    bool? Score = null);
+
+/// <summary>How a look's picture moves (AWK-143).</summary>
+public enum PhotoMotion
+{
+    /// <summary>Still.</summary>
+    None,
+
+    /// <summary>A slow pan sideways.</summary>
+    Drift,
+
+    /// <summary>A slow push-in.</summary>
+    Zoom,
+
+    /// <summary>Slower than the page when scrolling.</summary>
+    Parallax,
+}
+
+/// <summary>How fast a picture moves (AWK-143).</summary>
+public enum PhotoSpeed
+{
+    /// <summary>Slow.</summary>
+    Slow,
+
+    /// <summary>Normal.</summary>
+    Normal,
+}
+
+/// <summary>An effect on a look's picture (AWK-143).</summary>
+public enum PhotoEffect
+{
+    /// <summary>As taken.</summary>
+    None,
+
+    /// <summary>Under a dark veil.</summary>
+    Darken,
+
+    /// <summary>In the accent and the background colour.</summary>
+    Duotone,
+}
+
+/// <summary>How a look's header picture is framed (AWK-143).</summary>
+public enum PhotoFrame
+{
+    /// <summary>As it is.</summary>
+    None,
+
+    /// <summary>Black bars, the title over the picture.</summary>
+    Widescreen,
+
+    /// <summary>The title huge over the picture.</summary>
+    Masthead,
+
+    /// <summary>The pictures pinned on the page as prints.</summary>
+    Prints,
+}
+
+/// <summary>Answers with pictures (AWK-143).</summary>
+public enum PhotoTiles
+{
+    /// <summary>In colour.</summary>
+    Colour,
+
+    /// <summary>In grey until chosen.</summary>
+    Grey,
+}
+
+/// <summary>Where a question's number shows (AWK-143).</summary>
+public enum QuestionNumbers
+{
+    /// <summary>A round badge before the text.</summary>
+    Badge,
+
+    /// <summary>Large, in the margin.</summary>
+    Margin,
+
+    /// <summary>In coloured squares, the palette in turn (AWK-143).</summary>
+    Squares,
+
+    /// <summary>A "?" prompt, as on a command line (AWK-143).</summary>
+    Prompt,
+}
+
+/// <summary>How a question's text is set (AWK-143).</summary>
+public enum QuestionCase
+{
+    /// <summary>As written.</summary>
+    Normal,
+
+    /// <summary>Small spaced capitals.</summary>
+    Spaced,
+
+    /// <summary>Capitals (AWK-143).</summary>
+    Upper,
+}
+
+/// <summary>The key beside each choice (AWK-143).</summary>
+public enum ChoiceKeys
+{
+    /// <summary>The keyboard number at the end.</summary>
+    Plain,
+
+    /// <summary>A filled badge in front.</summary>
+    Badge,
+
+    /// <summary>A letter badge in front.</summary>
+    Letters,
+
+    /// <summary>A small italic letter in front.</summary>
+    SmallLetters,
+}
+
+/// <summary>A question and its answers (AWK-143).</summary>
+public enum QuestionLayout
+{
+    /// <summary>The answers under the question.</summary>
+    Stacked,
+
+    /// <summary>The question left of its answers.</summary>
+    Side,
+}
+
+/// <summary>How a rating scale is drawn (AWK-143).</summary>
+public enum RatingStyle
+{
+    /// <summary>Separate boxes.</summary>
+    Boxes,
+
+    /// <summary>Numbers on a line, the chosen one circled.</summary>
+    Line,
+
+    /// <summary>Joined segments.</summary>
+    Segments,
+
+    /// <summary>Beads on a thread.</summary>
+    Beads,
+
+    /// <summary>Round steps (AWK-143).</summary>
+    Circles,
+
+    /// <summary>Plain numbers, the chosen one reversed (AWK-143).</summary>
+    Plain,
+}
+
+/// <summary>Outline weight (AWK-143).</summary>
+public enum OutlineWeight
+{
+    /// <summary>Thin.</summary>
+    Thin,
+
+    /// <summary>Bold.</summary>
+    Bold,
+}
+
+/// <summary>Shadow under answers and buttons (AWK-143).</summary>
+public enum FinishShadow
+{
+    /// <summary>None.</summary>
+    None,
+
+    /// <summary>A hard offset shadow.</summary>
+    Hard,
+}
+
+/// <summary>Content alignment (AWK-143).</summary>
+public enum ContentAlign
+{
+    /// <summary>From the start.</summary>
+    Start,
+
+    /// <summary>Centred.</summary>
+    Centre,
 }

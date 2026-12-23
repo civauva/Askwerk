@@ -1,0 +1,61 @@
+{
+  "id": "kassenbon",
+  "name": {
+    "de": "Kassenbon",
+    "en": "Receipt"
+  },
+  "description": {
+    "de": "Ein Kassenbon: schmales Papier, Monospace, die Antwort umgekehrt.",
+    "en": "A till receipt: narrow paper, monospace, the answer reversed."
+  },
+  "group": "formats",
+  "tags": [
+    "monochrome",
+    "print"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#1f1f1f",
+      "onAccent": "#fffdf7",
+      "background": "#e7e2d9",
+      "surface": "#fffdf7",
+      "text": "#1f1f1f",
+      "muted": "#555555",
+      "line": "#1f1f1f"
+    },
+    "fonts": {
+      "heading": {
+        "family": "IBM Plex Mono"
+      },
+      "body": {
+        "family": "IBM Plex Mono"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "none",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "case": "upper",
+        "font": "body"
+      },
+      "choices": {
+        "marker": "brackets",
+        "markerEnd": true,
+        "selected": "fill"
+      },
+      "rating": {
+        "style": "plain"
+      }
+    },
+    "finish": {
+      "strip": true
+    }
+  }
+}

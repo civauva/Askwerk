@@ -21,12 +21,14 @@ namespace Askwerk.Domain.Themes;
 /// <param name="Components">Finer settings of each part of a page (W26); unset parts follow the settings above.</param>
 /// <param name="Pages">Header, welcome, question and end pages (W26).</param>
 /// <param name="Decoration">A pattern drawn from the colours, no file needed (W26).</param>
+/// <param name="Finish">Finishing touches: outlines, shadow, frame, alignment, colour band (AWK-143).</param>
 /// <param name="Mode">Light, dark, or the device's choice (W26); dark uses <paramref name="DarkColours"/>.</param>
 /// <param name="DarkColours">The colours in dark mode (W26).</param>
 /// <param name="Email">How invitation emails follow the look (W26).</param>
 /// <param name="Pdf">How the PDF follows the look (W26).</param>
 /// <param name="Motion">Page transitions and small movements (W56); full when not given.</param>
 /// <param name="MotionEffects">Single effects changed from the motion preset (W58); web only.</param>
+/// <param name="Photo">Photo motion, effects and frames (AWK-143).</param>
 public sealed record ThemeTokens(
     int SchemaVersion,
     ThemeColours Colours,
@@ -44,12 +46,14 @@ public sealed record ThemeTokens(
     ThemeComponents? Components = null,
     ThemePages? Pages = null,
     ThemeDecoration? Decoration = null,
+    ThemeFinish? Finish = null,
     ThemeMode? Mode = null,
     ThemeColours? DarkColours = null,
     ThemeEmail? Email = null,
     ThemePdf? Pdf = null,
     ThemeMotion? Motion = null,
-    ThemeMotionEffects? MotionEffects = null);
+    ThemeMotionEffects? MotionEffects = null,
+    ThemePhoto? Photo = null);
 
 /// <summary>Colours as "#rrggbb".</summary>
 /// <param name="Accent">The one colour that marks what matters.</param>
@@ -70,13 +74,16 @@ public sealed record ThemeFonts(ThemeFont Heading, ThemeFont Body);
 /// <param name="Family">Family name.</param>
 /// <param name="Asset">The uploaded file, if any.</param>
 /// <param name="Uppercase">Headings only (W56): set in capitals.</param>
-public sealed record ThemeFont(string? Family, string? Asset = null, bool? Uppercase = null);
+/// <param name="Italic">Headings only (AWK-143): set in italics.</param>
+/// <param name="Lowercase">Headings only (AWK-143): set in lower case.</param>
+public sealed record ThemeFont(string? Family, string? Asset = null, bool? Uppercase = null, bool? Italic = null, bool? Lowercase = null);
 
 /// <summary>An uploaded image; the focal point (0–1) stays visible when the image is cropped.</summary>
 /// <param name="Asset">The uploaded file.</param>
 /// <param name="FocalX">From the left, 0–1.</param>
 /// <param name="FocalY">From the top, 0–1.</param>
-public sealed record ThemeImage(string? Asset, double? FocalX = null, double? FocalY = null);
+/// <param name="Caption">Words on the picture (AWK-143).</param>
+public sealed record ThemeImage(string? Asset, double? FocalX = null, double? FocalY = null, Askwerk.Domain.Surveys.TranslatedText? Caption = null);
 
 /// <summary>Behind the content.</summary>
 /// <param name="Kind">Colour, image, or image under a colour overlay.</param>
@@ -174,6 +181,9 @@ public enum ThemeButtons
 
     /// <summary>Filled with the text colour (W56), for looks whose accent is too light to carry a button.</summary>
     Ink,
+
+    /// <summary>Underlined text in the accent colour (AWK-143).</summary>
+    Link,
 }
 
 /// <summary>How much moves (W56, AWK-87); reduced motion on the device is always none.</summary>
@@ -250,6 +260,15 @@ public enum ThemeControls
 
     /// <summary>Large tiles side by side (W26).</summary>
     Tiles,
+
+    /// <summary>Ruled rows like a list (AWK-143).</summary>
+    Lines,
+
+    /// <summary>Words in a row, the chosen one underlined (AWK-143).</summary>
+    Words,
+
+    /// <summary>Frames on a film strip, swiped sideways (AWK-143).</summary>
+    Film,
 }
 
 /// <summary>Progress indicator.</summary>
@@ -266,6 +285,9 @@ public enum ThemeProgress
 
     /// <summary>Hidden.</summary>
     None,
+
+    /// <summary>A bar of text blocks with the percent, as on a command line (AWK-143).</summary>
+    Text,
 }
 
 /// <summary>Layout preset.</summary>

@@ -9,7 +9,7 @@ namespace Askwerk.Infrastructure.Pictures;
 
 /// <summary>One of Askwerk's background pictures (AWK-74): a public-domain photo, its topic and where it comes from.</summary>
 /// <param name="Id">Its key, e.g. "holidays-abc123".</param>
-/// <param name="Topic">charity, technology, finance, holidays, animals or illustrations.</param>
+/// <param name="Topic">charity, technology, finance, holidays, landscapes (AWK-143), animals or illustrations.</param>
 /// <param name="Title">The photo's title at its source.</param>
 /// <param name="Creator">Who took it, when known.</param>
 /// <param name="License">cc0 or pdm; askwerk for Askwerk's own drawings.</param>
@@ -56,7 +56,7 @@ public static class AskwerkPictures
     ];
 
     /// <summary>The topics, in the order the picture panel shows them.</summary>
-    public static IReadOnlyList<string> Topics { get; } = ["charity", "technology", "finance", "holidays", "animals", "illustrations"];
+    public static IReadOnlyList<string> Topics { get; } = ["charity", "technology", "finance", "holidays", "landscapes", "animals", "illustrations"];
 
     /// <summary>Every picture, by topic in the order picked.</summary>
     public static IReadOnlyList<AskwerkPicture> All => List.Value;

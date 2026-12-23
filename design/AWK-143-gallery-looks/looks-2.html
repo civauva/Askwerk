@@ -1,0 +1,279 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-143 — Seven more survey looks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 40px; width: 1500px; background: #e9e7e3; color: #111; font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #444; margin: 0 0 6px; max-width: 1100px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+  .cell h2 { font: 700 15px/1.2 "Segoe UI"; margin: 0 0 2px; }
+  .cell .what { color: #444; margin: 0 0 8px; min-height: 38px; }
+  .needs { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; margin-top: 8px; font-size: 12px; }
+  .needs b { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+  .needs ul { margin: 3px 0 0; padding-left: 16px; }
+  .shot { height: 800px; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.08); position: relative; }
+  .notes { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 12px 16px; margin-top: 22px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes p, .notes li { margin: 3px 0; }
+  .tag { display: inline-block; font: 600 10.5px/1 "Segoe UI"; background: #111; color: #fff; border-radius: 3px; padding: 3px 6px; margin-left: 6px; vertical-align: 2px; }
+
+
+  /* ───────── 8 NOTEBOOK ───────── */
+  .note { background: #fdfbf3 repeating-linear-gradient(transparent 0 31px, #b9d3ea 31px 32px); color: #23345c; padding: 22px 24px 22px 58px; font-family: "Ink Free", "Segoe Print", cursive; }
+  .note::before { content: ""; position: absolute; left: 44px; top: 0; bottom: 0; width: 2px; background: #f19a9a; }
+  .note .holes { position: absolute; left: 14px; top: 0; bottom: 0; width: 16px; background: radial-gradient(circle, #e9e7e3 6px, transparent 6.5px) 0 40px/16px 120px repeat-y; }
+  .note .pg { font-size: 15px; color: #7b8bb0; line-height: 32px; }
+  .note h3 { font: 400 36px/64px "Ink Free"; margin: 0; color: #1d4fa3; } .note h3 span { background: linear-gradient(transparent 55%, #fff27a 55% 90%, transparent 90%); }
+  .note .q { font-size: 19px; line-height: 32px; margin: 0; }
+  .note .nps { display: flex; gap: 2px; font-size: 19px; line-height: 32px; margin: 0; } .note .nps span { width: 30px; text-align: center; } .note .nps span.on { border: 2.5px solid #e2412f; border-radius: 48% 52% 45% 55%; color: #e2412f; transform: rotate(-6deg); line-height: 26px; }
+  .note .ends { display: flex; justify-content: space-between; font-size: 14px; color: #7b8bb0; line-height: 32px; width: 340px; }
+  .note .li { font-size: 18px; line-height: 32px; display: flex; gap: 10px; align-items: center; } .note .li i { width: 18px; height: 18px; border: 2px solid #23345c; border-radius: 3px 5px 4px 6px; font-style: normal; color: #e2412f; font-size: 22px; line-height: 10px; text-indent: -1px; }
+  .note .li u { flex: 0 0 150px; border-bottom: 2px dashed #23345c; height: 20px; text-decoration: none; }
+  .note .btn { position: absolute; right: 26px; bottom: 26px; font-size: 22px; color: #e2412f; transform: rotate(-3deg); } .note .btn::after { content: ""; display: block; height: 3px; border-radius: 2px; background: #e2412f; margin-top: -2px; }
+  .note .doodle { position: absolute; right: 26px; top: 70px; font-size: 40px; transform: rotate(12deg); opacity: .8; }
+
+  /* ───────── 9 RETRO ───────── */
+  .retro { background: #f4e3c3; color: #4a2513; padding: 0; font-family: Georgia, serif; }
+  .retro .sun { height: 150px; background: linear-gradient(#f4e3c3 0 0) bottom/100% 0 no-repeat, repeating-linear-gradient(#e85d1f 0 16px, #f4a21f 16px 32px, #b8341b 32px 48px, #f4e3c3 48px 52px); position: relative; }
+  .retro .sun h3 { position: absolute; left: 24px; bottom: 14px; margin: 0; font: italic 900 44px/0.9 Georgia; color: #fff8e6; text-shadow: 3px 3px 0 #4a2513; }
+  .retro .in { padding: 18px 24px; }
+  .retro .pg { font: 700 12px "Segoe UI"; letter-spacing: .2em; color: #b8341b; }
+  .retro .q { font: 700 19px/1.2 Georgia; margin: 10px 0 10px; }
+  .retro .nps { display: flex; gap: 3px; } .retro .nps span { flex: 1; height: 38px; border-radius: 19px; background: #fff8e6; border: 2px solid #4a2513; display: grid; place-items: center; font: 700 14px Georgia; } .retro .nps span.on { background: #e85d1f; color: #fff8e6; }
+  .retro .ends { display: flex; justify-content: space-between; font: italic 13px Georgia; margin: 6px 0 14px; }
+  .retro .ch div { border: 2px solid #4a2513; border-radius: 26px; padding: 9px 16px; margin-bottom: 7px; font: 700 15px Georgia; background: #fff8e6; display: flex; align-items: center; gap: 10px; } .retro .ch div.on { background: #4a2513; color: #f4c76a; } .retro .ch div u { flex: 1; border-bottom: 2px solid #4a2513; height: 16px; text-decoration: none; }
+  .retro .ch div::before { content: "✦"; color: #e85d1f; }
+  .retro .btn { position: absolute; right: 24px; bottom: 22px; background: #b8341b; color: #fff8e6; font: italic 900 20px Georgia; padding: 10px 26px; border-radius: 30px; box-shadow: 0 4px 0 #4a2513; }
+
+  /* ───────── 10 NEON ───────── */
+  .neon { background: #0a0618 radial-gradient(ellipse at 50% 120%, #3a0d6b 0, transparent 60%); color: #e8e3ff; padding: 26px 24px; font-family: Bahnschrift, "Segoe UI", sans-serif; }
+  .neon .grid { position: absolute; left: 0; right: 0; bottom: 0; height: 220px; background: linear-gradient(transparent, #0a0618 0) , repeating-linear-gradient(90deg, rgba(255,43,214,.35) 0 1px, transparent 1px 40px), repeating-linear-gradient(rgba(255,43,214,.35) 0 1px, transparent 1px 28px); transform: perspective(300px) rotateX(55deg); transform-origin: bottom; opacity: .8; margin: 0; display: block; }
+  .neon > *:not(.grid) { position: relative; }
+  .neon .pg { font: 600 12px Bahnschrift; letter-spacing: .3em; color: #00f0ff; text-shadow: 0 0 8px #00f0ff; }
+  .neon h3 { font: 700 40px/1 Bahnschrift; margin: 10px 0 20px; color: #fff; text-shadow: 0 0 6px #ff2bd6, 0 0 18px #ff2bd6, 0 0 36px #ff2bd6; letter-spacing: .04em; text-transform: uppercase; }
+  .neon .q { font: 600 17px Bahnschrift; margin: 0 0 10px; color: #fff; }
+  .neon .nps { display: flex; gap: 4px; } .neon .nps span { flex: 1; height: 36px; border: 1.5px solid #5b3fa8; border-radius: 6px; display: grid; place-items: center; font: 600 14px Bahnschrift; color: #b9a8ff; } .neon .nps span.on { border-color: #00f0ff; color: #fff; box-shadow: 0 0 10px #00f0ff, inset 0 0 10px rgba(0,240,255,.5); text-shadow: 0 0 6px #00f0ff; }
+  .neon .ends { display: flex; justify-content: space-between; font-size: 12px; color: #8b7dc7; margin: 6px 0 18px; }
+  .neon .ch div { border: 1.5px solid #5b3fa8; border-radius: 8px; padding: 10px 14px; margin-bottom: 7px; font: 500 15px Bahnschrift; display: flex; gap: 10px; align-items: center; background: rgba(20,10,50,.6); } .neon .ch div.on { border-color: #ff2bd6; box-shadow: 0 0 12px #ff2bd6; color: #fff; } .neon .ch div i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #8b7dc7; } .neon .ch div.on i { background: #ff2bd6; border-color: #ff2bd6; box-shadow: 0 0 8px #ff2bd6; } .neon .ch div u { flex: 1; border-bottom: 1.5px solid #5b3fa8; height: 16px; text-decoration: none; }
+  .neon .btn { position: absolute; right: 24px; bottom: 24px; border: 2px solid #00f0ff; color: #fff; font: 700 16px Bahnschrift; letter-spacing: .2em; padding: 12px 24px; border-radius: 8px; box-shadow: 0 0 14px #00f0ff, inset 0 0 14px rgba(0,240,255,.4); text-shadow: 0 0 6px #00f0ff; }
+
+  /* ───────── 11 AURORA ───────── */
+  .aur { background: #e9e4ff; padding: 24px 20px; font-family: "Segoe UI", sans-serif; color: #1f1a3d; }
+  .aur .blob { position: absolute; border-radius: 50%; filter: blur(40px); }
+  .aur > .card { position: relative; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8); border-radius: 26px; padding: 22px 20px; backdrop-filter: blur(18px); box-shadow: 0 20px 50px rgba(60,40,140,.15); }
+  .aur .pg { display: inline-block; font: 600 12px "Segoe UI"; background: rgba(255,255,255,.7); border-radius: 999px; padding: 5px 12px; color: #6b5bd6; }
+  .aur h3 { font: 700 32px/1.05 "Segoe UI"; letter-spacing: -.03em; margin: 12px 0 18px; background: linear-gradient(90deg,#6b5bd6,#e0559b); -webkit-background-clip: text; color: transparent; }
+  .aur .q { font: 600 16px "Segoe UI"; margin: 0 0 9px; }
+  .aur .nps { display: flex; background: rgba(255,255,255,.7); border-radius: 999px; padding: 4px; } .aur .nps span { flex: 1; text-align: center; font: 600 13px/30px "Segoe UI"; border-radius: 999px; color: #6d6790; } .aur .nps span.on { background: linear-gradient(135deg,#6b5bd6,#e0559b); color: #fff; box-shadow: 0 4px 12px rgba(224,85,155,.4); }
+  .aur .ends { display: flex; justify-content: space-between; font-size: 12px; color: #6d6790; margin: 6px 4px 16px; }
+  .aur .ch div { background: rgba(255,255,255,.7); border-radius: 16px; padding: 11px 14px; margin-bottom: 7px; font: 500 14.5px "Segoe UI"; display: flex; justify-content: space-between; align-items: center; gap: 10px; } .aur .ch div.on { background: #fff; box-shadow: 0 6px 18px rgba(107,91,214,.25), inset 0 0 0 2px #8f7ff0; } .aur .ch div.on::after { content: "✓"; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg,#6b5bd6,#e0559b); color: #fff; display: grid; place-items: center; font-size: 12px; } .aur .ch div u { flex: 1; height: 26px; border-radius: 10px; background: rgba(107,91,214,.08); text-decoration: none; }
+  .aur .btn { display: block; margin-top: 16px; text-align: center; background: linear-gradient(135deg,#6b5bd6,#e0559b); color: #fff; font: 600 16px "Segoe UI"; padding: 13px; border-radius: 999px; box-shadow: 0 10px 24px rgba(224,85,155,.35); }
+
+  /* ───────── 12 BAUHAUS ───────── */
+  .bau { background: #f2ede1; color: #161616; padding: 0; font-family: Bahnschrift, "Segoe UI", sans-serif; }
+  .bau .head { height: 170px; position: relative; overflow: hidden; border-bottom: 4px solid #161616; }
+  .bau .head i { position: absolute; display: block; }
+  .bau h3 { position: absolute; left: 22px; bottom: 12px; margin: 0; font: 700 40px/0.9 Bahnschrift; text-transform: lowercase; letter-spacing: -.02em; }
+  .bau .in { padding: 16px 22px; }
+  .bau .q { font: 700 17px/1.2 Bahnschrift; margin: 0 0 10px; display: flex; gap: 10px; align-items: center; } .bau .q b { width: 26px; height: 26px; flex: none; display: grid; place-items: center; color: #fff; font-size: 13px; }
+  .bau .nps { display: flex; gap: 3px; } .bau .nps span { flex: 1; height: 34px; display: grid; place-items: center; font: 600 13px Bahnschrift; border: 2px solid #161616; } .bau .nps span.on { background: #1d4cc4; color: #fff; border-radius: 50%; }
+  .bau .ends { display: flex; justify-content: space-between; font-size: 12px; margin: 6px 0 16px; }
+  .bau .ch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; } .bau .ch div { border: 2px solid #161616; padding: 10px 10px; font: 600 14px Bahnschrift; display: flex; gap: 8px; align-items: center; background: #fff; } .bau .ch div i { width: 14px; height: 14px; border: 2px solid #161616; flex: none; } .bau .ch div.on { background: #f4c20d; } .bau .ch div.on i { background: #161616; } .bau .ch .wide { grid-column: span 2; } .bau .ch div u { flex: 1; border-bottom: 2px solid #161616; height: 16px; text-decoration: none; }
+  .bau .btn { position: absolute; right: 22px; bottom: 22px; width: 76px; height: 76px; border-radius: 50%; background: #d7261e; color: #fff; display: grid; place-items: center; font: 700 15px Bahnschrift; }
+
+  /* ───────── 13 FOCUS ───────── */
+  .focus { background: #0f3d3e; color: #f1efe6; padding: 30px 30px; font-family: "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .focus .bar { height: 4px; background: rgba(241,239,230,.2); border-radius: 2px; } .focus .bar i { display: block; height: 100%; width: 45%; background: #ffcb47; border-radius: 2px; }
+  .focus .pg { margin-top: 70px; font: 600 14px "Segoe UI"; color: #ffcb47; display: flex; gap: 8px; align-items: center; } .focus .pg::after { content: "→"; }
+  .focus h3 { font: 600 34px/1.15 "Segoe UI"; letter-spacing: -.02em; margin: 10px 0 8px; }
+  .focus .hint { color: rgba(241,239,230,.65); font-size: 16px; margin: 0 0 24px; }
+  .focus .ch div { border: 1.5px solid rgba(241,239,230,.45); background: rgba(241,239,230,.07); border-radius: 6px; padding: 11px 14px; margin-bottom: 9px; font: 500 19px "Segoe UI"; display: flex; gap: 14px; align-items: center; width: 82%; } .focus .ch div b { width: 26px; height: 26px; border: 1.5px solid rgba(241,239,230,.6); border-radius: 4px; display: grid; place-items: center; font: 600 13px "Segoe UI"; } .focus .ch div.on { background: rgba(255,203,71,.2); border-color: #ffcb47; } .focus .ch div.on b { background: #ffcb47; color: #0f3d3e; border-color: #ffcb47; } .focus .ch div.on::after { content: "✓"; margin-left: auto; color: #ffcb47; }
+  .focus .ok { margin-top: 12px; display: flex; gap: 12px; align-items: center; } .focus .ok span { background: #ffcb47; color: #0f3d3e; font: 700 18px "Segoe UI"; padding: 10px 20px; border-radius: 6px; } .focus .ok small { color: rgba(241,239,230,.65); font-size: 13px; }
+  .focus .next { margin-top: auto; opacity: .3; font: 600 22px "Segoe UI"; filter: blur(1.5px); }
+  .focus .arrows { position: absolute; right: 24px; bottom: 24px; display: flex; gap: 2px; } .focus .arrows span { background: #ffcb47; color: #0f3d3e; width: 36px; height: 32px; display: grid; place-items: center; font-weight: 700; } .focus .arrows span:first-child { border-radius: 6px 0 0 6px; } .focus .arrows span:last-child { border-radius: 0 6px 6px 0; }
+
+  /* ───────── 14 RECEIPT ───────── */
+  .rec { background: #d9d4cc; padding: 22px 34px; font: 13.5px/1.5 Consolas, monospace; color: #222; }
+  .rec .paper { position: relative; background: #fffdf8; padding: 22px 22px 34px; box-shadow: 0 8px 20px rgba(0,0,0,.15); --t: radial-gradient(circle at 8px 0, transparent 7px, #fffdf8 7.5px) 0 0/16px 10px repeat-x; }
+  .rec .paper::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 10px; background: var(--t); }
+  .rec .c { text-align: center; } .rec h3 { font: 700 20px Consolas; letter-spacing: .25em; margin: 4px 0; text-align: center; }
+  .rec hr { border: 0; border-top: 1.5px dashed #888; margin: 10px 0; }
+  .rec .q { font-weight: 700; text-transform: uppercase; margin: 6px 0 4px; }
+  .rec .row { display: flex; justify-content: space-between; } .rec .row.on { font-weight: 700; background: #222; color: #fffdf8; padding: 0 4px; margin: 0 -4px; }
+  .rec .nps { display: flex; justify-content: space-between; } .rec .nps span.on { background: #222; color: #fffdf8; padding: 0 3px; }
+  .rec .dim { color: #888; }
+  .rec .bc { height: 46px; margin: 12px auto 4px; width: 80%; background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 4px, #222 4px 7px, transparent 7px 8px, #222 8px 9px, transparent 9px 12px); }
+  .rec .btn { display: block; text-align: center; margin-top: 12px; border: 2px solid #222; padding: 8px; font-weight: 700; letter-spacing: .2em; }
+</style>
+</head>
+<body>
+<h1>Seven more survey looks <span class="tag">AWK-143 mockup, set 2</span></h1>
+<p class="lead">The same page again, in seven more directions, each different from the first seven and from today's gallery. Fonts are Windows stand-ins (Ink Free, Georgia, Bahnschrift, Segoe UI, Consolas) for the free fonts named under each look.</p>
+
+<div class="grid">
+
+<!-- 8 -->
+<div class="cell">
+  <h2>8 · Notebook</h2>
+  <p class="what">A school exercise book: ruled lines, a red margin, handwriting, answers circled and ticked by hand. For schools, workshops, informal feedback.</p>
+  <div class="shot note"><div class="holes"></div><span class="doodle">✎</span>
+    <div class="pg">page 2 of 3</div>
+    <h3><span>Your opinion</span></h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>very unlikely</span><span>very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="li"><i></i>Shopping</div><div class="li"><i>✓</i>Advice</div><div class="li"><i></i>Repair or exchange</div><div class="li"><i></i>Other: <u></u></div>
+    <p class="q" style="margin-top:32px">How did you hear about us?</p>
+    <div class="li"><i>✓</i>Search engine</div><div class="li"><i></i>Recommendation</div><div class="li"><i>✓</i>Social media</div><div class="li"><i></i>Advertising</div>
+    <span class="btn">next page →</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Background pattern: <i>ruled paper</i> with a margin line</li><li>Chosen marks: <i>hand-drawn</i> circle and tick</li><li>Text sits on the lines (line rhythm)</li><li>Font: Caveat or Patrick Hand (OFL)</li></ul></div>
+</div>
+
+<!-- 9 -->
+<div class="cell">
+  <h2>9 · Retro</h2>
+  <p class="what">Seventies warmth: a striped sunset header, chunky italic serif, round pill answers, burnt orange and brown. For cafés, music, local shops.</p>
+  <div class="shot retro"><div class="sun"><h3>Your<br>opinion</h3></div><div class="in">
+    <div class="pg">PAGE 2 OF 3</div>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div>Shopping</div><div class="on">Advice</div><div>Repair or exchange</div><div>Other: <u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on">Search engine</div><div>Recommendation</div></div>
+  </div><span class="btn">Next →</span></div>
+  <div class="needs"><b>New in a look</b><ul><li>Header: <i>stripes</i> (drawn from the look's colours, no picture)</li><li>Heading shadow: <i>hard</i>, in the text colour</li><li>Choices as <i>pills</i> with a symbol</li><li>Font: Shrikhand or Fraunces Black Italic (OFL)</li></ul></div>
+</div>
+
+<!-- 10 -->
+<div class="cell">
+  <h2>10 · Neon</h2>
+  <p class="what">Night arcade: deep violet, glowing pink and cyan lines, a grid floor, the chosen answer lights up. For gaming, nightlife, festivals.</p>
+  <div class="shot neon"><span class="grid"></span>
+    <div class="pg">LEVEL 2 / 3</div>
+    <h3>Your opinion</h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div><i></i>Shopping</div><div class="on"><i></i>Advice</div><div><i></i>Repair or exchange</div><div><i></i>Other: <u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on"><i></i>Search engine</div><div><i></i>Recommendation</div></div>
+    <span class="btn">NEXT ▸</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Effect: <i>glow</i> on headings and the chosen answer</li><li>Background pattern: <i>grid floor</i></li><li>Page label wording: <i>Level</i> (own text per look)</li><li>Font: Orbitron or Exo 2 (OFL)</li></ul></div>
+</div>
+
+<!-- 11 -->
+<div class="cell">
+  <h2>11 · Aurora</h2>
+  <p class="what">Soft colour clouds behind a frosted glass card, gradient heading and buttons, everything round. For apps, start-ups, wellbeing.</p>
+  <div class="shot aur">
+    <span class="blob" style="width:260px;height:260px;background:#ff9ccf;left:-60px;top:-40px"></span>
+    <span class="blob" style="width:300px;height:300px;background:#8fd3ff;right:-90px;top:220px"></span>
+    <span class="blob" style="width:260px;height:260px;background:#b7a2ff;left:40px;bottom:-60px"></span>
+    <div class="card">
+      <span class="pg">2 of 3</span>
+      <h3>Your opinion</h3>
+      <p class="q">How likely are you to recommend us?</p>
+      <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+      <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+      <p class="q">What was the main reason for your visit?</p>
+      <div class="ch"><div>Shopping</div><div class="on">Advice</div><div>Repair or exchange</div><div>Other <u></u></div></div>
+      <p class="q">How did you hear about us?</p>
+      <div class="ch"><div class="on">Search engine</div><div>Recommendation</div></div>
+      <span class="btn">Continue</span>
+    </div>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Background: <i>colour clouds</i> from three colours (no picture)</li><li>Accent as a <i>gradient</i> (heading, buttons, chosen)</li><li>Scale as <i>one pill</i></li><li>Frosted card exists already; font: Manrope (OFL)</li></ul></div>
+</div>
+
+<!-- 12 -->
+<div class="cell">
+  <h2>12 · Bauhaus</h2>
+  <p class="what">Primary colours and pure shapes: circle, square, triangle in the header, numbered colour squares, a round red button. For museums, schools of design, architecture.</p>
+  <div class="shot bau"><div class="head">
+      <i style="width:150px;height:150px;border-radius:50%;background:#d7261e;right:-30px;top:-40px"></i>
+      <i style="width:90px;height:90px;background:#1d4cc4;right:120px;top:30px"></i>
+      <i style="width:0;height:0;border-left:60px solid transparent;border-right:60px solid transparent;border-bottom:100px solid #f4c20d;right:200px;top:70px"></i>
+      <i style="width:240px;height:4px;background:#161616;left:22px;top:40px"></i>
+      <h3>your<br>opinion</h3></div><div class="in">
+    <p class="q"><b style="background:#d7261e">1</b>How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q"><b style="background:#1d4cc4">2</b>What was the main reason for your visit?</p>
+    <div class="ch"><div><i></i>Shopping</div><div class="on"><i></i>Advice</div><div><i></i>Repair or exchange</div><div><i></i>Other <u></u></div></div>
+    <p class="q"><b style="background:#f4c20d;color:#161616">3</b>How did you hear about us?</p>
+    <div class="ch"><div class="on"><i></i>Search engine</div><div><i></i>Recommendation</div></div>
+  </div><span class="btn">next</span></div>
+  <div class="needs"><b>New in a look</b><ul><li>Header: <i>shapes</i> drawn from the look's colours</li><li>Question numbers in <i>coloured squares</i>, cycling colours</li><li>Headings in <i>lower case</i></li><li>Button shape: <i>circle</i></li><li>Font: Jost (OFL)</li></ul></div>
+</div>
+
+<!-- 13 -->
+<div class="cell">
+  <h2>13 · Focus <span class="tag" style="background:#b00">dropped by the owner — replaced by 20 Cut-out and 21 Cinema</span></h2>
+  <p class="what">One question fills the screen, large type, letter keys, OK to go on, the next question waiting below. Calm and fast. For long surveys, HR, research.</p>
+  <div class="shot focus"><div class="bar"><i></i></div>
+    <div class="pg">5</div>
+    <h3>What was the main reason for your visit?</h3>
+    <p class="hint">Choose one.</p>
+    <div class="ch"><div><b>A</b>Shopping</div><div class="on"><b>B</b>Advice</div><div><b>C</b>Repair or exchange</div><div><b>D</b>Other…</div></div>
+    <div class="ok"><span>OK ✓</span><small>press <b>Enter ↵</b></small></div>
+    <div class="next">6 → How did you hear about us?</div>
+    <div class="arrows"><span>⌃</span><span>⌄</span></div>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Page layout: <i>one question at a time</i>, sliding up</li><li>Letter keys and <i>OK / Enter</i> after each answer</li><li>Up and down arrows in the corner</li><li>Font: today's Plex Sans works</li></ul></div>
+</div>
+
+<!-- 14 -->
+<div class="cell">
+  <h2>14 · Receipt</h2>
+  <p class="what">A till receipt: narrow paper with a torn edge, monospace, dashed rules, the answer printed in reverse, a barcode at the end. For shops, restaurants, after a purchase.</p>
+  <div class="shot rec"><div class="paper">
+    <div class="c dim">*** ACME STORE ***</div>
+    <h3>YOUR OPINION</h3>
+    <div class="c dim">PAGE 2/3 · 22.12.2026 15:04</div>
+    <hr>
+    <div class="q">Recommend us? (0–10)</div>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="row dim"><span>very unlikely</span><span>very likely</span></div>
+    <hr>
+    <div class="q">Main reason for visit</div>
+    <div class="row"><span>Shopping</span><span>[ ]</span></div>
+    <div class="row on"><span>Advice</span><span>[X]</span></div>
+    <div class="row"><span>Repair / exchange</span><span>[ ]</span></div>
+    <div class="row"><span>Other ____________</span><span>[ ]</span></div>
+    <hr>
+    <div class="q">Heard about us via</div>
+    <div class="row on"><span>Search engine</span><span>[X]</span></div>
+    <div class="row"><span>Recommendation</span><span>[ ]</span></div>
+    <div class="row on"><span>Social media</span><span>[X]</span></div>
+    <div class="row"><span>Advertising</span><span>[ ]</span></div>
+    <hr>
+    <div class="row"><b>ANSWERED</b><b>3 / 3</b></div>
+    <div class="bc"></div>
+    <div class="c dim">THANK YOU · DANKE</div>
+    <span class="btn">NEXT &gt;&gt;</span>
+  </div></div>
+  <div class="needs"><b>New in a look</b><ul><li>Panel: <i>paper strip</i> with a torn edge</li><li>Chosen answer: <i>reversed</i> (dark bar)</li><li>Answers with the mark on the right</li><li>Font: Plex Mono, which we already have</li></ul></div>
+</div>
+
+</div>
+
+<div class="notes">
+  <h3>What these add to the first seven</h3>
+  <ul>
+    <li><b>Settings.</b> Drawn headers (stripes, shapes), background patterns (ruled paper, grid floor, colour clouds), glow, gradient accent, hand-drawn marks, a paper-strip panel, and a second new page layout (<i>one question at a time</i>, close to Conversation, so they share most of the work).</li>
+    <li><b>Fonts.</b> Caveat, Shrikhand, Orbitron, Manrope and Jost — OFL, self-hosted, loaded only by the look that uses them. Focus and Receipt need none.</li>
+    <li><b>Email and PDF.</b> Colours, fonts and drawn headers carry over; glow, clouds and the grid floor become plain colour; one question at a time falls back to the normal column.</li>
+  </ul>
+</div>
+</body>
+</html>

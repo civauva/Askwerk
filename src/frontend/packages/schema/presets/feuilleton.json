@@ -1,0 +1,62 @@
+{
+  "id": "feuilleton",
+  "name": {
+    "de": "Feuilleton",
+    "en": "Editorial"
+  },
+  "description": {
+    "de": "Papier und Tinte, große Ziffern am Rand.",
+    "en": "Paper and ink, large numbers in the margin."
+  },
+  "group": "crafted",
+  "tags": [
+    "print"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#a3401f",
+      "onAccent": "#ffffff",
+      "background": "#f6f0e4",
+      "surface": "#fbf7ee",
+      "text": "#2a2219",
+      "muted": "#6f5638",
+      "line": "#d8c9b1"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Fraunces"
+      },
+      "body": {
+        "family": "Fraunces"
+      }
+    },
+    "scale": "m",
+    "spacing": "airy",
+    "corners": "sharp",
+    "buttons": "link",
+    "controls": "lines",
+    "progress": "bar",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "font": "heading",
+        "numbered": true,
+        "numbers": "margin"
+      },
+      "choices": {
+        "marker": "none",
+        "keys": "small-letters",
+        "selected": "accent"
+      },
+      "rating": {
+        "style": "line"
+      }
+    },
+    "pdf": {
+      "header": "plain",
+      "numbered": true
+    }
+  }
+}

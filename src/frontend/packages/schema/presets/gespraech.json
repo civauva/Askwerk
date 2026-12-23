@@ -1,0 +1,59 @@
+{
+  "id": "gespraech",
+  "name": {
+    "de": "Gespräch",
+    "en": "Conversation"
+  },
+  "description": {
+    "de": "Ein Chat: Jede Frage kommt als Nachricht, die Antwort bleibt als Ihre Sprechblase.",
+    "en": "A chat: each question arrives as a message, and the answer stays as your bubble."
+  },
+  "group": "formats",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#6a5cff",
+      "onAccent": "#ffffff",
+      "background": "#eef1f7",
+      "surface": "#ffffff",
+      "text": "#1c2333",
+      "muted": "#626b80",
+      "line": "#dde2ec"
+    },
+    "fonts": {
+      "heading": {
+        "family": "IBM Plex Sans"
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "scale": "m",
+    "spacing": "compact",
+    "corners": "pill",
+    "buttons": "filled",
+    "controls": "pills",
+    "progress": "bar",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "font": "body"
+      },
+      "choices": {
+        "marker": "none",
+        "selected": "fill",
+        "columns": "auto"
+      }
+    },
+    "pages": {
+      "questions": {
+        "flow": "conversation",
+        "width": "narrow"
+      }
+    }
+  }
+}

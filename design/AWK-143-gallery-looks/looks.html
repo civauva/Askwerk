@@ -1,0 +1,311 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-143 — Seven really different survey looks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 32px 40px; width: 1500px; background: #e9e7e3; color: #111; font: 13px/1.45 "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #444; margin: 0 0 6px; max-width: 1100px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; margin-top: 18px; }
+  .cell h2 { font: 700 15px/1.2 "Segoe UI"; margin: 0 0 2px; }
+  .cell .what { color: #444; margin: 0 0 8px; min-height: 38px; }
+  .needs { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 8px 10px; margin-top: 8px; font-size: 12px; }
+  .needs b { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #666; }
+  .needs ul { margin: 3px 0 0; padding-left: 16px; }
+  .shot { height: 800px; overflow: hidden; border-radius: 6px; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 6px 18px rgba(0,0,0,.08); position: relative; }
+  .notes { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 12px 16px; margin-top: 22px; }
+  .notes h3 { margin: 0 0 6px; font-size: 14px; }
+  .notes p, .notes li { margin: 3px 0; }
+  .tag { display: inline-block; font: 600 10.5px/1 "Segoe UI"; background: #111; color: #fff; border-radius: 3px; padding: 3px 6px; margin-left: 6px; vertical-align: 2px; }
+
+  /* ───────── 1 POSTER ───────── */
+  .poster { background: #ffe14d; color: #0b0b0b; padding: 26px 26px; font-family: "Arial Black", Impact, sans-serif; }
+  .poster .pg { font: 900 12px/1 "Arial Black"; letter-spacing: .12em; background: #0b0b0b; color: #ffe14d; display: inline-block; padding: 6px 9px; transform: rotate(-2deg); }
+  .poster h3 { font: 900 44px/0.95 Impact, "Arial Black"; text-transform: uppercase; margin: 14px 0 18px; letter-spacing: .01em; }
+  .poster .q { font: 900 19px/1.12 "Arial Black"; text-transform: uppercase; margin: 0 0 10px; }
+  .poster .nps { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+  .poster .nps span { border: 3px solid #0b0b0b; background: #fff; text-align: center; font: 900 15px/34px "Arial Black"; box-shadow: 3px 3px 0 #0b0b0b; }
+  .poster .nps span.on { background: #ff3d7f; color: #fff; transform: translate(2px,2px); box-shadow: 1px 1px 0 #0b0b0b; }
+  .poster .ends { display: flex; justify-content: space-between; font: 700 11px "Arial"; text-transform: uppercase; margin: 8px 0 22px; }
+  .poster .ch { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 22px; }
+  .poster .ch div { border: 3px solid #0b0b0b; background: #fff; font: 900 14px/1.1 "Arial Black"; text-transform: uppercase; padding: 13px 12px; box-shadow: 4px 4px 0 #0b0b0b; display: flex; gap: 9px; align-items: center; }
+  .poster .ch div i { font-style: normal; background: #0b0b0b; color: #ffe14d; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; flex: none; }
+  .poster .ch div.on { background: #2b59ff; color: #fff; }
+  .poster .ch div.on i { background: #fff; color: #2b59ff; }
+  .poster .ch .wide { grid-column: span 2; }
+  .poster .ch .wide u { flex: 1; border-bottom: 3px solid #0b0b0b; height: 18px; text-decoration: none; }
+  .poster .btn { position: absolute; right: 26px; bottom: 24px; background: #0b0b0b; color: #ffe14d; font: 900 17px "Arial Black"; text-transform: uppercase; padding: 14px 22px; box-shadow: 5px 5px 0 #ff3d7f; }
+
+  /* ───────── 2 EDITORIAL ───────── */
+  .edit { background: #f6f0e4; color: #2a2219; padding: 30px 30px 30px 26px; font-family: Georgia, "Sitka Text", serif; }
+  .edit .pg { font: italic 13px Georgia; color: #8a6d4c; border-bottom: 1px solid #c9b79c; padding-bottom: 8px; display: flex; justify-content: space-between; }
+  .edit h3 { font: 400 40px/1.02 "Sitka Display", Georgia, serif; margin: 16px 0 24px; letter-spacing: -.01em; }
+  .edit h3 em { color: #a3401f; }
+  .edit .qq { display: grid; grid-template-columns: 46px 1fr; gap: 6px; margin-bottom: 22px; }
+  .edit .num { font: 400 46px/0.85 "Sitka Display", Georgia; color: #a3401f; }
+  .edit .q { font: 400 19px/1.25 Georgia; margin: 0 0 10px; }
+  .edit .nps { display: flex; justify-content: space-between; border-top: 1px solid #2a2219; padding-top: 6px; font: 15px Georgia; }
+  .edit .nps span { width: 22px; text-align: center; }
+  .edit .nps span.on { font-style: italic; color: #fff; background: #a3401f; border-radius: 50%; width: 26px; line-height: 26px; margin-top: -3px; }
+  .edit .ends { display: flex; justify-content: space-between; font: italic 12px Georgia; color: #8a6d4c; margin-top: 5px; }
+  .edit .li { font: 16px/1.2 Georgia; padding: 9px 0; border-bottom: 1px solid #d8c9b1; display: flex; gap: 10px; align-items: baseline; }
+  .edit .li b { font: italic 400 13px Georgia; color: #8a6d4c; width: 16px; }
+  .edit .li.on { color: #a3401f; font-style: italic; }
+  .edit .li.on::after { content: "✓"; margin-left: auto; font-style: normal; }
+  .edit .li u { flex: 1; border-bottom: 1px dotted #2a2219; text-decoration: none; height: 16px; }
+  .edit .btn { position: absolute; left: 72px; bottom: 26px; font: italic 18px Georgia; color: #a3401f; border-bottom: 1px solid #a3401f; padding-bottom: 2px; }
+
+  /* ───────── 3 CHAT ───────── */
+  .chat { background: #eef1f7; padding: 18px 18px; font-family: "Segoe UI", sans-serif; color: #1c2333; }
+  .chat .top { display: flex; align-items: center; gap: 10px; background: #fff; margin: -18px -18px 16px; padding: 12px 18px; border-bottom: 1px solid #dde2ec; }
+  .chat .av { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg,#6a5cff,#00c2ff); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .chat .top small { display: block; color: #7a8399; }
+  .chat .bar { margin-left: auto; width: 90px; height: 6px; border-radius: 3px; background: #dde2ec; overflow: hidden; } .chat .bar i { display: block; width: 60%; height: 100%; background: #6a5cff; }
+  .chat .b { max-width: 82%; background: #fff; border-radius: 18px 18px 18px 4px; padding: 10px 14px; margin: 0 0 6px; font-size: 14.5px; box-shadow: 0 1px 2px rgba(20,30,60,.08); }
+  .chat .me { margin: 4px 0 14px auto; background: #6a5cff; color: #fff; border-radius: 18px 18px 4px 18px; max-width: 60%; padding: 9px 14px; font-size: 14.5px; width: fit-content; }
+  .chat .quick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin: 6px 0 14px; }
+  .chat .quick span { border: 1.5px solid #6a5cff; color: #4b3ed9; border-radius: 999px; padding: 6px 12px; font-size: 13.5px; background: #fff; }
+  .chat .quick span.on { background: #6a5cff; color: #fff; }
+  .chat .typing { display: inline-flex; gap: 4px; background: #fff; border-radius: 14px; padding: 10px 12px; } .chat .typing i { width: 6px; height: 6px; border-radius: 50%; background: #aab2c5; }
+  .chat .compose { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid #dde2ec; padding: 12px 16px; display: flex; gap: 10px; align-items: center; color: #9aa3b8; }
+  .chat .compose span { flex: 1; border: 1px solid #dde2ec; border-radius: 999px; padding: 9px 14px; }
+  .chat .compose b { width: 38px; height: 38px; border-radius: 50%; background: #6a5cff; color: #fff; display: grid; place-items: center; }
+
+  /* ───────── 4 PLAYFUL ───────── */
+  .play { background: #fff7f0; padding: 24px 22px; font-family: Candara, Corbel, "Segoe UI", sans-serif; color: #3b2a4d; }
+  .play .dots { position: absolute; inset: 0; background: radial-gradient(#ffd6e7 2px, transparent 2.5px) 0 0/26px 26px; opacity: .6; }
+  .play > *:not(.dots) { position: relative; }
+  .play .pg { display: flex; gap: 6px; } .play .pg i { width: 34px; height: 10px; border-radius: 5px; background: #ffd3c2; } .play .pg i.on { background: #ff6b6b; } .play .pg i.cur { background: #ffb84d; width: 52px; }
+  .play h3 { font: 700 38px/1 Candara, "Segoe UI"; margin: 14px 0 18px; } .play h3 span { display: inline-block; transform: rotate(-4deg); background: #c3f2e4; padding: 0 10px; border-radius: 14px; }
+  .play .q { font: 700 18px/1.2 Candara; margin: 0 0 10px; }
+  .play .nps { display: flex; gap: 4px; }
+  .play .nps span { flex: 1; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font: 700 14px Candara; color: #fff; }
+  .play .nps span.on { outline: 4px solid #3b2a4d; outline-offset: 2px; transform: scale(1.15); }
+  .play .ends { display: flex; justify-content: space-between; font-size: 13px; margin: 7px 0 18px; }
+  .play .ch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+  .play .ch div { border-radius: 20px; padding: 12px 12px; font: 700 15px/1.15 Candara; display: flex; gap: 8px; align-items: center; border: 3px solid transparent; }
+  .play .ch div em { font-style: normal; font-size: 22px; }
+  .play .ch div.on { border-color: #3b2a4d; transform: rotate(-1.5deg); box-shadow: 0 6px 0 #3b2a4d; }
+  .play .ch .wide { grid-column: span 2; } .play .ch .wide u { flex: 1; height: 30px; border-radius: 12px; background: #fff; text-decoration: none; }
+  .play .btn { position: absolute; right: 22px; bottom: 22px; background: #ff6b6b; color: #fff; border-radius: 999px; font: 700 18px Candara; padding: 13px 26px; box-shadow: 0 5px 0 #c94545; }
+
+  /* ───────── 5 TERMINAL ───────── */
+  .term { background: #0d1410; color: #b7f5c8; padding: 0; font: 14px/1.55 Consolas, "Lucida Console", monospace; }
+  .term .tb { background: #1b241e; padding: 8px 12px; display: flex; gap: 6px; align-items: center; color: #6e8d78; font-size: 12px; } .term .tb i { width: 11px; height: 11px; border-radius: 50%; background: #3c4c41; }
+  .term .in { padding: 18px 20px; }
+  .term .dim { color: #5e8a6c; } .term .hi { color: #ffcf5c; } .term .on { color: #0d1410; background: #b7f5c8; }
+  .term h3 { font: 700 22px Consolas; color: #ffcf5c; margin: 6px 0 16px; }
+  .term p { margin: 0; white-space: pre; }
+  .term .cur { display: inline-block; width: 9px; height: 17px; background: #b7f5c8; vertical-align: -3px; }
+  .term .btn { position: absolute; left: 20px; bottom: 22px; color: #0d1410; background: #ffcf5c; padding: 4px 10px; }
+
+  /* ───────── 6 SWISS ───────── */
+  .swiss { background: #fff; color: #111; padding: 0; font-family: Arial, "Helvetica Neue", sans-serif; }
+  .swiss .band { background: #e3000f; color: #fff; padding: 18px 22px 14px; display: grid; grid-template-columns: 1fr auto; align-items: end; }
+  .swiss .band h3 { font: 700 34px/0.95 Arial; margin: 0; letter-spacing: -.03em; }
+  .swiss .band span { font: 700 46px/0.8 Arial; letter-spacing: -.05em; } .swiss .band span small { font-size: 18px; letter-spacing: 0; }
+  .swiss .row { display: grid; grid-template-columns: 34% 1fr; border-bottom: 2px solid #111; }
+  .swiss .row > div:first-child { padding: 14px 12px 14px 22px; font: 700 15px/1.2 Arial; letter-spacing: -.01em; border-right: 1px solid #111; }
+  .swiss .row > div:first-child b { display: block; font-size: 26px; color: #e3000f; margin-bottom: 4px; }
+  .swiss .row > div:last-child { padding: 12px 22px 12px 14px; }
+  .swiss .seg { display: grid; grid-template-columns: repeat(11,1fr); border: 2px solid #111; }
+  .swiss .seg span { text-align: center; font: 700 13px/30px Arial; border-right: 1px solid #111; } .swiss .seg span:last-child { border: 0; }
+  .swiss .seg span.on { background: #111; color: #fff; }
+  .swiss .ends { display: flex; justify-content: space-between; font-size: 11px; margin-top: 4px; }
+  .swiss .opt { display: flex; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; border-bottom: 1px solid #ddd; } .swiss .opt:last-child { border: 0; }
+  .swiss .opt i { width: 14px; height: 14px; border: 2px solid #111; flex: none; } .swiss .opt.on i { background: #e3000f; border-color: #e3000f; } .swiss .opt.on { font-weight: 700; }
+  .swiss .opt u { flex: 1; border-bottom: 2px solid #111; height: 16px; text-decoration: none; }
+  .swiss .btn { position: absolute; right: 0; bottom: 0; background: #111; color: #fff; font: 700 16px Arial; padding: 16px 26px; } .swiss .btn::after { content: " →"; color: #e3000f; }
+
+  /* ───────── 7 LUXE ───────── */
+  .luxe { background: #121110; color: #e9e2d4; padding: 34px 34px; font-family: "Palatino Linotype", Palatino, serif; text-align: center; }
+  .luxe .frame { position: absolute; inset: 12px; border: 1px solid #5c4f38; pointer-events: none; }
+  .luxe .pg { font: 400 10.5px "Segoe UI"; letter-spacing: .42em; color: #b59a62; }
+  .luxe h3 { font: italic 400 34px/1.1 "Palatino Linotype"; margin: 12px 0 6px; color: #f4eddd; }
+  .luxe .rule { width: 46px; height: 1px; background: #b59a62; margin: 0 auto 26px; }
+  .luxe .q { font: 400 11.5px/1.5 "Segoe UI"; letter-spacing: .28em; text-transform: uppercase; color: #cfc4ad; margin: 0 0 14px; }
+  .luxe .nps { position: relative; display: flex; justify-content: space-between; margin: 0 6px; }
+  .luxe .nps::before { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 1px; background: #5c4f38; }
+  .luxe .nps span { position: relative; width: 22px; height: 22px; border-radius: 50%; background: #121110; border: 1px solid #5c4f38; font: 10px/20px "Segoe UI"; color: #8f8573; }
+  .luxe .nps span.on { border-color: #d9b56a; background: #d9b56a; color: #121110; transform: scale(1.35); }
+  .luxe .ends { display: flex; justify-content: space-between; font: italic 13px "Palatino Linotype"; color: #8f8573; margin: 10px 0 30px; }
+  .luxe .opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; font: 400 18px "Palatino Linotype"; margin-bottom: 30px; color: #bdb3a0; }
+  .luxe .opts span.on { color: #d9b56a; border-bottom: 1px solid #d9b56a; font-style: italic; }
+  .luxe .opts .other { flex-basis: 100%; display: flex; justify-content: center; gap: 10px; align-items: baseline; } .luxe .opts .other u { width: 160px; border-bottom: 1px solid #5c4f38; text-decoration: none; }
+  .luxe .btn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 34px; border: 1px solid #d9b56a; color: #d9b56a; font: 400 11px "Segoe UI"; letter-spacing: .4em; padding: 13px 30px; }
+</style>
+</head>
+<body>
+<h1>Seven really different survey looks <span class="tag">AWK-143 mockup</span></h1>
+<p class="lead">The same page in each: the recommendation question, the main reason with “Other”, and how they heard about us. Today every gallery look shares one font family (IBM Plex), the same sizes, the same boxed controls and the same column, so only the colours change. These seven differ in type, shape, how a choice looks, how the page is laid out and what moves.</p>
+<p class="lead muted" style="color:#666">Fonts here are stand-ins from Windows (Arial Black, Georgia, Candara, Consolas, Palatino); the build would bundle the free fonts named under each look.</p>
+
+<div class="grid">
+
+<!-- 1 -->
+<div class="cell">
+  <h2>1 · Poster</h2>
+  <p class="what">Loud and graphic: huge heavy capitals, thick black outlines, hard offset shadows, a bright colour field. For events, campaigns, young audiences.</p>
+  <div class="shot poster">
+    <span class="pg">PAGE 2 / 3</span>
+    <h3>Your<br>opinion</h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div><i>A</i>Shopping</div><div class="on"><i>B</i>Advice</div><div><i>C</i>Repair or exchange</div><div class="wide"><i>D</i>Other:<u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on"><i>✓</i>Search engine</div><div><i>B</i>Recommendation</div></div>
+    <span class="btn">Next →</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Outline weight: <i>heavy</i> (3 px) and a hard offset shadow</li><li>Headings in capitals, extra-large page title</li><li>Letter keys A, B, C on choices</li><li>Font: Archivo Black (OFL)</li></ul></div>
+</div>
+
+<!-- 2 -->
+<div class="cell">
+  <h2>2 · Editorial</h2>
+  <p class="what">A magazine page: a fine serif, large question numbers in the margin, answers as lines instead of boxes, plenty of paper. For culture, research, alumni.</p>
+  <div class="shot edit">
+    <div class="pg"><span>Customer survey</span><span>Page two of three</span></div>
+    <h3>Tell us what <em>you</em> think.</h3>
+    <div class="qq"><div class="num">1</div><div>
+      <p class="q">How likely are you to recommend us to a friend?</p>
+      <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span class="on">8</span><span>9</span><span>10</span></div>
+      <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    </div></div>
+    <div class="qq"><div class="num">2</div><div>
+      <p class="q">What was the main reason for your visit?</p>
+      <div class="li"><b>a</b>Shopping</div><div class="li on"><b>b</b>Advice</div><div class="li"><b>c</b>Repair or exchange</div><div class="li"><b>d</b>Other, please specify <u></u></div>
+    </div></div>
+    <div class="qq"><div class="num">3</div><div>
+      <p class="q">How did you hear about us?</p>
+      <div class="li on"><b>a</b>Search engine</div><div class="li"><b>b</b>Recommendation</div>
+    </div></div>
+    <span class="btn">Continue to page three</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Question numbers: <i>large, in the margin</i></li><li>Choices as <i>lines</i> (no box), the chosen one in italics</li><li>The scale as numbers on a rule</li><li>Buttons as a <i>text link</i></li><li>Font: Fraunces or Source Serif (OFL)</li></ul></div>
+</div>
+
+<!-- 3 -->
+<div class="cell">
+  <h2>3 · Conversation</h2>
+  <p class="what">A chat: each question arrives as a message, answers are tap-replies, and the answer stays as your bubble. One question after another. For phones, short check-ins, younger people.</p>
+  <div class="shot chat">
+    <div class="top"><div class="av">A</div><div><b>Acme</b><small>Customer survey · about 2 min</small></div><div class="bar"><i></i></div></div>
+    <div class="b">Thanks for stopping by! 👋</div>
+    <div class="b">How likely are you to recommend us to a friend?</div>
+    <div class="me">9 — very likely</div>
+    <div class="b">Great to hear. What was the main reason for your visit?</div>
+    <div class="quick"><span>Shopping</span><span class="on">Advice</span><span>Repair or exchange</span><span>Other…</span></div>
+    <div class="me">Advice</div>
+    <div class="b">And how did you hear about us? <span style="color:#7a8399">Pick all that apply.</span></div>
+    <div class="quick"><span class="on">✓ Search engine</span><span>Recommendation</span><span class="on">✓ Social media</span><span>Advertising</span><span>Other…</span></div>
+    <div class="typing"><i></i><i></i><i></i></div>
+    <div class="compose"><span>Type an answer…</span><b>➤</b></div>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Page layout: <i>conversation</i> — one question at a time, earlier answers stay as bubbles</li><li>Choices as <i>quick replies</i>; text answers in the bottom bar</li><li>Motion: the typing dots, messages slide in</li><li>Font: today's Plex Sans works</li></ul></div>
+</div>
+
+<!-- 4 -->
+<div class="cell">
+  <h2>4 · Playful</h2>
+  <p class="what">Soft, round and colourful: every answer its own colour, emoji, a tilt when chosen, a rainbow scale, a bouncy button. For schools, families, events.</p>
+  <div class="shot play"><div class="dots"></div>
+    <div class="pg"><i class="on"></i><i class="cur"></i><i></i></div>
+    <h3>Your <span>opinion</span> 💬</h3>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps">
+      <span style="background:#ef476f">0</span><span style="background:#f06a5d">1</span><span style="background:#f48c4b">2</span><span style="background:#f7a93f">3</span><span style="background:#f9c33a">4</span><span style="background:#e2cb3a">5</span><span style="background:#b9cc45">6</span><span style="background:#8fca55">7</span><span style="background:#5fc46d">8</span><span class="on" style="background:#2fbb85">9</span><span style="background:#06a99a">10</span></div>
+    <div class="ends"><span>😕 Very unlikely</span><span>Very likely 😍</span></div>
+    <p class="q">What was the main reason for your visit?</p>
+    <div class="ch"><div style="background:#ffe3ec"><em>🛍️</em>Shopping</div><div class="on" style="background:#d6f5ff"><em>💡</em>Advice</div><div style="background:#fff1c9"><em>🔧</em>Repair or exchange</div><div class="wide" style="background:#efe4ff"><em>✏️</em>Other: <u></u></div></div>
+    <p class="q">How did you hear about us?</p>
+    <div class="ch"><div class="on" style="background:#ffe3ec"><em>🔍</em>Search engine</div><div style="background:#d6f5ff"><em>🗣️</em>Recommendation</div></div>
+    <span class="btn">Next 🎉</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Choice colours: <i>a different colour per answer</i> from a palette</li><li>Scale colours: <i>red to green</i></li><li>Corners: <i>extra round</i>; chosen answer tilts and lifts</li><li>Emoji per answer (already possible in the text)</li><li>Font: Nunito or Baloo 2 (OFL)</li></ul></div>
+</div>
+
+<!-- 5 -->
+<div class="cell">
+  <h2>5 · Terminal</h2>
+  <p class="what">A command line: monospace throughout, brackets for answers, a text progress bar, keyboard first. For developers, IT, tech products.</p>
+  <div class="shot term"><div class="tb"><i></i><i></i><i></i>&nbsp; acme — survey — 80×24</div><div class="in">
+    <p class="dim">$ survey --page 2/3   [██████████░░░░░] 66%</p>
+    <h3># your_opinion</h3>
+    <p><span class="hi">?</span> How likely are you to recommend us? <span class="dim">*</span></p>
+    <p>  0  1  2  3  4  5  6  7  8  <span class="on"> 9 </span> 10</p>
+    <p class="dim">  ^ very unlikely            very likely ^</p>
+    <p> </p>
+    <p><span class="hi">?</span> What was the main reason for your visit? <span class="dim">*</span></p>
+    <p>  ( ) Shopping            <span class="dim">[1]</span></p>
+    <p>  <span class="hi">(•) Advice</span>              <span class="dim">[2]</span></p>
+    <p>  ( ) Repair or exchange  <span class="dim">[3]</span></p>
+    <p>  ( ) Other: <span class="dim">________________</span></p>
+    <p> </p>
+    <p><span class="hi">?</span> How did you hear about us? <span class="dim">(space to toggle)</span></p>
+    <p>  <span class="hi">[x] Search engine</span></p>
+    <p>  [ ] Recommendation</p>
+    <p>  <span class="hi">[x] Social media</span></p>
+    <p>  [ ] Advertising</p>
+    <p>  [ ] Other: <span class="dim">________________</span></p>
+    <p> </p>
+    <p class="dim">↑↓ move · space choose · enter next  <span class="cur"></span></p>
+  </div><span class="btn">[ enter ] next</span></div>
+  <div class="needs"><b>New in a look</b><ul><li>Markers: <i>brackets</i> ( ) and [x]</li><li>Progress: <i>text bar</i> with percent</li><li>Keyboard hints always shown</li><li>Font: Plex Mono, which we already have; window frame optional</li></ul></div>
+</div>
+
+<!-- 6 -->
+<div class="cell">
+  <h2>6 · Swiss grid</h2>
+  <p class="what">Strict and confident: a red band, bold grotesque type, question on the left and answer on the right, hard black rules, a segmented scale. For public bodies, architecture, design firms.</p>
+  <div class="shot swiss">
+    <div class="band"><h3>Your<br>opinion</h3><span>2<small>/3</small></span></div>
+    <div class="row"><div><b>01</b>How likely are you to recommend us?</div><div>
+      <div class="seg"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span class="on">8</span><span>9</span><span>10</span></div>
+      <div class="ends"><span>Very unlikely</span><span>Very likely</span></div></div></div>
+    <div class="row"><div><b>02</b>What was the main reason for your visit?</div><div>
+      <div class="opt"><i></i>Shopping</div><div class="opt on"><i></i>Advice</div><div class="opt"><i></i>Repair or exchange</div><div class="opt"><i></i>Other <u></u></div></div></div>
+    <div class="row"><div><b>03</b>How did you hear about us?<br><span style="font-weight:400;font-size:12px">Choose all that apply.</span></div><div>
+      <div class="opt on"><i></i>Search engine</div><div class="opt"><i></i>Recommendation</div><div class="opt on"><i></i>Social media</div><div class="opt"><i></i>Advertising</div><div class="opt"><i></i>Other <u></u></div></div></div>
+    <span class="btn">Next</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Question layout: <i>side by side</i> (question left, answer right; stacks on phones)</li><li>Header: <i>colour band</i> with a big page number</li><li>Scale: <i>one segmented bar</i></li><li>Button: <i>block in the corner</i></li><li>Font: Inter Tight or Archivo (OFL)</li></ul></div>
+</div>
+
+<!-- 7 -->
+<div class="cell">
+  <h2>7 · Luxe</h2>
+  <p class="what">Quiet and expensive: near-black, a thin gold frame, centred, wide-spaced small capitals, an italic serif, answers as words. For hotels, fashion, premium brands.</p>
+  <div class="shot luxe"><div class="frame"></div>
+    <div class="pg">II · III</div>
+    <h3>Your opinion</h3><div class="rule"></div>
+    <p class="q">How likely are you to recommend us?</p>
+    <div class="nps"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="on">9</span><span>10</span></div>
+    <div class="ends"><span>Very unlikely</span><span>Very likely</span></div>
+    <p class="q">The main reason for your visit</p>
+    <div class="opts"><span>Shopping</span><span class="on">Advice</span><span>Repair or exchange</span><span class="other">Other <u></u></span></div>
+    <p class="q">How you heard about us</p>
+    <div class="opts"><span class="on">Search engine</span><span>Recommendation</span><span class="on">Social media</span><span>Advertising</span><span class="other">Other <u></u></span></div>
+    <span class="btn">CONTINUE</span>
+  </div>
+  <div class="needs"><b>New in a look</b><ul><li>Alignment: <i>centred</i></li><li>Choices as <i>words</i> in a row, chosen one underlined</li><li>The scale as <i>dots on a line</i></li><li>Letter spacing on labels; frame line</li><li>Font: Cormorant (OFL)</li></ul></div>
+</div>
+
+</div>
+
+<div class="notes">
+  <h3>What building these would take</h3>
+  <ul>
+    <li><b>New settings, not new code per look.</b> Each look stays data: new choices in existing settings (choice style <i>lines / quick replies / words</i>, markers <i>brackets</i>, scale <i>segmented / dots / rainbow</i>, outline weight, hard shadow, alignment, question layout <i>side by side</i>, page layout <i>conversation</i>, answer colours). Anyone can mix them in the look editor.</li>
+    <li><b>New fonts (dependency).</b> Archivo Black, Fraunces, Nunito, Inter Tight and Cormorant — all OFL, self-hosted via <code>@fontsource</code> like Plex, loaded only when a look uses them. Each adds roughly 20–40 kB, only for that look.</li>
+    <li><b>Email and PDF.</b> All seven keep their colours, fonts and headers there; conversation and side-by-side fall back to the normal column; emoji and rainbow scale carry over.</li>
+    <li><b>Checks.</b> Every look passes the contrast check (AA) and works with the keyboard and screen readers; motion stops with reduced motion.</li>
+    <li><b>Suggested order.</b> 1 Poster, 2 Editorial, 6 Swiss and 7 Luxe need only settings and fonts; 4 Playful adds answer colours; 5 Terminal adds markers; 3 Conversation is the largest (a new page layout).</li>
+  </ul>
+</div>
+</body>
+</html>

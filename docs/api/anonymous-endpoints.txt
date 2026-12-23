@@ -6,6 +6,7 @@ DELETE  /api/app/session
 GET     /api/app/instance
 GET     /api/app/invitations/{token}
 GET     /api/app/password-reset
+GET     /api/app/pictures/{id}
 GET     /api/app/run/code/{code}
 GET     /api/app/run/unsubscribe/{token}
 GET     /api/app/run/{surveyId:guid}

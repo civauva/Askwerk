@@ -73,11 +73,14 @@ async function runSurvey() {
   // <askwerk-survey look="host"> (W37): the host app's accent, background, font and corners, from #look=….
   const hostLook = embedded ? readHostLook(location.hash) : null;
 
+  // /s/specimen?preview&specimen: the gallery's sample page (AWK-143), in a chunk of its own.
+  const specimen = preview && query.has("specimen") ? (await import("./specimen")).specimenClient() : undefined;
+
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <HostStyle.Provider value={hostLook}>
       <Runner
-        client={preview ? createPreviewClient({ telemetry }) : test ? createTestClient({ telemetry }, query.get("t")!) : embedded ? withEmbedEvents(runClient, segment, post) : runClient}
+        client={specimen !== undefined ? specimen : preview ? createPreviewClient({ telemetry }) : test ? createTestClient({ telemetry }, query.get("t")!) : embedded ? withEmbedEvents(runClient, segment, post) : runClient}
         // In the designer's side panel, the panel already says so; a tab of its own shows the banner (M5 B, C).
         preview={preview && window.self === window.top}
         test={test}

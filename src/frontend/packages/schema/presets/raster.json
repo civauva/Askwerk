@@ -1,0 +1,63 @@
+{
+  "id": "raster",
+  "name": {
+    "de": "Raster",
+    "en": "Swiss grid"
+  },
+  "description": {
+    "de": "Rotes Band, strenges Raster, klare Linien.",
+    "en": "A red band, a strict grid, clear lines."
+  },
+  "group": "bold",
+  "tags": [
+    "print"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#e3000f",
+      "onAccent": "#ffffff",
+      "background": "#ffffff",
+      "surface": "#ffffff",
+      "text": "#111111",
+      "muted": "#4d4d4d",
+      "line": "#111111"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Inter Tight"
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "ink",
+    "controls": "lines",
+    "progress": "bar",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "font": "heading",
+        "numbered": true,
+        "layout": "side"
+      },
+      "choices": {
+        "marker": "check",
+        "selected": "text"
+      },
+      "rating": {
+        "style": "segments"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "band": true
+    }
+  }
+}

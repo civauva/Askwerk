@@ -533,7 +533,8 @@ body {
   min-height: 2.85em;
   box-sizing: border-box;
   border: 1px solid var(--aw-line-strong);
-  border-radius: var(--run-radius, 2px);
+  /* A pill rounds as far as one line: a choice that wraps stays a rounded box. */
+  border-radius: min(var(--run-radius, 2px), 28px);
   background: var(--aw-surface);
   display: flex;
   align-items: center;
@@ -1206,60 +1207,6 @@ body {
   order: 99;
 }
 
-/* Patterns drawn from the colours */
-.run-pattern {
-  height: 64px;
-  flex: none;
-  background-color: color-mix(in srgb, var(--aw-signal) 10%, var(--aw-paper));
-}
-
-.run-pattern--confetti {
-  height: 80px;
-  background-color: var(--aw-paper);
-  background-image:
-    radial-gradient(circle at 8% 55%, #ffc93c 0 14px, transparent 15px),
-    radial-gradient(circle at 21% 30%, #2fb3a5 0 9px, transparent 10px),
-    radial-gradient(circle at 36% 70%, var(--aw-signal) 0 11px, transparent 12px),
-    radial-gradient(circle at 52% 35%, #7b5cff 0 8px, transparent 9px),
-    radial-gradient(circle at 66% 65%, #ff8fb1 0 13px, transparent 14px),
-    radial-gradient(circle at 80% 30%, #ffc93c 0 10px, transparent 11px),
-    radial-gradient(circle at 93% 60%, var(--aw-signal) 0 16px, transparent 17px);
-}
-
-.run-pattern--dots {
-  background-image: radial-gradient(color-mix(in srgb, var(--aw-signal) 45%, transparent) 2px, transparent 2.5px);
-  background-size: 18px 18px;
-}
-
-.run-pattern--grid {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--aw-signal) 30%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--aw-signal) 30%, transparent) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-.run-pattern--stripes {
-  background-image: repeating-linear-gradient(135deg, var(--aw-signal) 0 14px, color-mix(in srgb, var(--aw-signal) 55%, var(--aw-paper)) 14px 28px);
-}
-
-.run-pattern--waves {
-  height: 72px;
-  background-image:
-    radial-gradient(ellipse 60px 26px at 50% 100%, color-mix(in srgb, var(--aw-signal) 35%, var(--aw-paper)) 98%, transparent 100%),
-    radial-gradient(ellipse 60px 26px at 50% 0%, color-mix(in srgb, var(--aw-signal) 18%, var(--aw-paper)) 98%, transparent 100%);
-  background-size: 120px 72px;
-}
-
-.run-pattern--hills {
-  height: clamp(140px, 22vw, 220px);
-  background-color: color-mix(in srgb, var(--aw-signal) 18%, #dfeef3);
-  background-image:
-    radial-gradient(circle at 84% 26%, #ffe2a8 0 26px, transparent 27px),
-    radial-gradient(ellipse 60% 70% at 22% 120%, color-mix(in srgb, var(--aw-signal) 55%, #a7c4a0) 0 70%, transparent 71%),
-    radial-gradient(ellipse 55% 80% at 78% 125%, var(--aw-signal) 0 70%, transparent 71%),
-    linear-gradient(180deg, #cfe5ee, #eef2e2);
-}
-
 /* Header bar: hidden (the language stays), without the name, logo size */
 .run[data-header="off"] .run-head {
   background: transparent;
@@ -1482,11 +1429,6 @@ body {
   min-width: 200px;
 }
 
-.run[data-button-width="full"] .run-nav {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-}
-
 .run[data-button-width="full"] .run-nav .run-saved {
   display: none;
 }
@@ -1586,25 +1528,6 @@ body {
 }
 
 /* W28: a picture behind the whole page, the content on a frosted panel, the title over the picture, tinted text blocks. */
-.run[data-pattern="mountains"] {
-  background-color: #2d4a6b;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%232d4a6b'/%3E%3Cstop offset='.45' stop-color='%23d98b73'/%3E%3Cstop offset='.72' stop-color='%23f6c99a'/%3E%3C/linearGradient%3E%3ClinearGradient id='l' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%237fa3b5'/%3E%3Cstop offset='1' stop-color='%233f6478'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='1600' height='1000' fill='url(%23s)'/%3E%3Ccircle cx='1180' cy='430' r='70' fill='%23ffe3b0' opacity='.9'/%3E%3Cpath d='M0 560L180 380L300 470L470 290L640 470L760 360L900 500L1080 330L1260 500L1420 380L1600 520V1000H0Z' fill='%237a6f93'/%3E%3Cpath d='M470 290L520 340L495 345L470 320L445 350L420 340ZM1080 330L1130 380L1100 382L1080 362L1055 388L1030 380Z' fill='%23f4eef6'/%3E%3Cpath d='M0 640L220 500L380 600L560 470L760 620L960 500L1160 640L1360 520L1600 640V1000H0Z' fill='%234f5f7c'/%3E%3Cpath d='M0 720C200 660 380 700 560 690C760 680 980 640 1200 680C1380 710 1500 690 1600 700V1000H0Z' fill='%232f4a4c'/%3E%3Crect y='770' width='1600' height='230' fill='url(%23l)'/%3E%3Cg fill='%231d3433'%3E%3Cpath d='M60 790L95 660L130 790Z'/%3E%3Cpath d='M120 795L160 630L200 795Z'/%3E%3Cpath d='M1380 790L1420 640L1460 790Z'/%3E%3Cpath d='M1450 795L1490 600L1530 795Z'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: cover;
-  background-position: center 30%;
-  background-attachment: fixed;
-}
-
-.run[data-pattern="mountains"] .run-head {
-  background: transparent;
-  border-bottom-color: transparent;
-  color: #fff;
-  text-shadow: 0 1px 6px rgb(0 0 0 / 35%);
-}
-
-.run[data-pattern="mountains"] .run-language {
-  border-color: rgb(255 255 255 / 70%);
-}
-
 .run[data-panel="frosted"] .run-main {
   margin-top: 24px;
   margin-bottom: 40px;

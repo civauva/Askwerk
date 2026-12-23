@@ -2,7 +2,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDismiss } from "./dismiss";
 
-export type ComboBoxOption = { readonly value: string; readonly label: string };
+/** An option; font shows its label in that family, e.g. in a font menu (AWK-143). */
+export type ComboBoxOption = { readonly value: string; readonly label: string; readonly font?: string };
 
 export type ComboBoxTexts = {
   /** Shown while nothing is chosen. */
@@ -172,6 +173,7 @@ export function ComboBox({ labelledBy, options, value, onChange, texts, searchFr
                 className={index === active ? "aw-combo__option aw-combo__option--active" : "aw-combo__option"}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pick(option)}
+                style={option.font !== undefined ? { fontFamily: `"${option.font.replace(/"/g, "")}", var(--aw-font)` } : undefined}
               >
                 {option.label}
               </li>

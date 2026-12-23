@@ -1,0 +1,77 @@
+{
+  "id": "duoton",
+  "name": {
+    "de": "Duoton",
+    "en": "Duotone"
+  },
+  "description": {
+    "de": "Fotos in zwei Farben des Stils, die wandern und ineinander übergehen.",
+    "en": "Photos in two colours of the look, drifting and fading into the next."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "dark",
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "steps",
+    "layout": "minimal",
+    "colours": {
+      "accent": "#ff5f6d",
+      "onAccent": "#1b1446",
+      "background": "#2a1660",
+      "surface": "#3a2378",
+      "text": "#ffffff",
+      "muted": "#e2d9f7",
+      "line": "#a596d8"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Archivo Black",
+        "uppercase": true
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "background": {
+      "kind": "image-overlay",
+      "image": {
+        "asset": "picture:landscapes-forest-road"
+      },
+      "fit": "cover",
+      "overlay": "#1b1446",
+      "overlayOpacity": 0.6
+    },
+    "pages": {
+      "questions": {
+        "titleSize": "xxl"
+      }
+    },
+    "components": {
+      "choices": {
+        "selected": "fill"
+      },
+      "buttons": {
+        "width": "full"
+      }
+    },
+    "photo": {
+      "motion": "drift",
+      "effect": "duotone",
+      "pictures": [
+        {
+          "asset": "picture:landscapes-canyon"
+        }
+      ]
+    }
+  }
+}

@@ -58,6 +58,45 @@ public static partial class ThemeChecks
             issues.Add(new ThemeIssue("dark-colours-missing", IssueSeverity.Error, "darkColours"));
         }
 
+        // The chosen step's own colour (AWK-143) carries the on-accent colour.
+        if (tokens.Components?.Rating?.Accent is { } ratingAccent)
+        {
+            if (!Hex().IsMatch(ratingAccent))
+            {
+                issues.Add(new ThemeIssue("colour-invalid", IssueSeverity.Error, "components/rating/accent"));
+            }
+            else if (valid.TryGetValue("onAccent", out var onAccent) && Round2(ContrastRatio(onAccent, Rgb(ratingAccent))) is var stepRatio && stepRatio < 4.5)
+            {
+                issues.Add(new ThemeIssue("contrast-too-low", IssueSeverity.Error, "colours/onAccent", "components/rating/accent", stepRatio));
+            }
+        }
+
+        // The gradient's end (AWK-143) carries the on-accent colour; palette colours take black or white text, so any reads.
+        if (tokens.Finish?.Gradient is { } gradient)
+        {
+            if (!Hex().IsMatch(gradient))
+            {
+                issues.Add(new ThemeIssue("colour-invalid", IssueSeverity.Error, "finish/gradient"));
+            }
+            else if (valid.TryGetValue("onAccent", out var onGradient) && Round2(ContrastRatio(onGradient, Rgb(gradient))) is var gradientRatio && gradientRatio < 4.5)
+            {
+                issues.Add(new ThemeIssue("contrast-too-low", IssueSeverity.Error, "colours/onAccent", "finish/gradient", gradientRatio));
+            }
+        }
+
+        if (tokens.Components?.Choices?.Accent is { } choiceAccent && !Hex().IsMatch(choiceAccent))
+        {
+            issues.Add(new ThemeIssue("colour-invalid", IssueSeverity.Error, "components/choices/accent"));
+        }
+
+        foreach (var (colour, index) in (tokens.Finish?.Palette ?? []).Select((colour, index) => (colour, index)))
+        {
+            if (!Hex().IsMatch(colour))
+            {
+                issues.Add(new ThemeIssue("colour-invalid", IssueSeverity.Error, $"finish/palette/{index}"));
+            }
+        }
+
         // The error colour (W26) is text on the surface.
         if (tokens.Components?.Messages?.Error is { } error)
         {
@@ -79,6 +118,19 @@ public static partial class ThemeChecks
         if (tokens.HeaderImage is { } header)
         {
             CheckImage(header, "headerImage", issues);
+        }
+
+        // AWK-143: at most five more pictures, each a proper image.
+        var pictures = tokens.Photo?.Pictures ?? [];
+
+        if (pictures.Count > 5)
+        {
+            issues.Add(new ThemeIssue("too-many-pictures", IssueSeverity.Error, "photo/pictures"));
+        }
+
+        for (var index = 0; index < pictures.Count; index++)
+        {
+            CheckImage(pictures[index], $"photo/pictures/{index}", issues);
         }
 
         if (tokens.Background is { } background2)

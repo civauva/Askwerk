@@ -10,7 +10,10 @@ import { changesBetween, darkColoursFor, setAt, withAccent, withBackground } fro
 import { accentSwatches } from "./SurveyLook";
 import { checkTheme, themePresets } from "@askwerk/schema";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.removeItem("askwerk.recentLooks");
+});
 
 const tabs = () => within(screen.getByRole("navigation", { name: "Survey" }));
 const areas = () => within(screen.getByRole("complementary", { name: "Theme settings" }));
@@ -31,9 +34,12 @@ async function openLook(api = new FakeDesignerApi()) {
   return { api, ...view };
 }
 
+/** Picks a look by its name: found by search, used at once, then the gallery closed with its ✕ (AWK-144). */
 async function pick(name: string) {
   fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
+  fireEvent.change(gallery().getByRole("searchbox", { name: "Find a theme: name, colour or mood" }), { target: { value: name } });
   fireEvent.click(gallery().getByRole("button", { name: `Use the theme ${name}` }));
+  fireEvent.click(gallery().getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Choose from gallery" })).toBeNull());
 }
 
@@ -64,17 +70,89 @@ describe("Create → Look: the editor first, the gallery on demand (W26, W33)", 
     await expectNoAxeViolations(container);
   });
 
-  it("offers twenty-one looks in the gallery, drawn with the survey's first choice question and filtered by purpose", { timeout: 40_000 }, async () => {
+  it("shows the gallery in seven groups, filters by what looks are, and finds by name, group or colour (AWK-144)", { timeout: 40_000 }, async () => {
     const { container } = await openLook();
 
     fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
 
-    expect(gallery().getAllByRole("button", { name: /^Use the theme / })).toHaveLength(21);
+    const groups = ["Clear & calm", "Bold & graphic", "Editorial & crafted", "Playful", "With photos", "Dark & premium", "Special formats"];
+    for (const group of groups) {
+      expect(gallery().getByRole("region", { name: group })).toBeTruthy();
+    }
+    // A long group shows four and opens in full.
+    const calm = within(gallery().getByRole("region", { name: "Clear & calm" }));
+    expect(calm.getAllByRole("button", { name: /^Use the theme / })).toHaveLength(4);
+    fireEvent.click(calm.getByRole("button", { name: "All 8 →" }));
+    expect(within(gallery().getByRole("region", { name: "Clear & calm" })).getAllByRole("button", { name: /^Use the theme / })).toHaveLength(8);
+    expect(gallery().queryByRole("region", { name: "Playful" })).toBeNull();
+    fireEvent.click(gallery().getByRole("button", { name: "‹ Gallery" }));
     expect(gallery().getAllByText("Which branch?").length).toBeGreaterThan(0);
-    fireEvent.click(gallery().getByRole("button", { name: "Print & PDF" }));
-    expect(gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"))).toEqual(["Use the theme Papier"]);
-    fireEvent.click(gallery().getByRole("button", { name: "All 21" }));
+    // Every look under All themes, each once.
+    fireEvent.click(within(gallery().getByRole("navigation", { name: "Gallery groups" })).getByRole("button", { name: /^All themes/ }));
+    expect(gallery().getAllByRole("button", { name: /^Use the theme / })).toHaveLength(41);
+    // The new looks carry a ribbon (AWK-143), and their names say so.
+    expect(gallery().getAllByText("New", { selector: ".sl-card__ribbon" })).toHaveLength(20);
+    expect(gallery().getByRole("button", { name: "Use the theme Poster · New" })).toBeTruthy();
+    // Filters come from the looks themselves.
+    fireEvent.click(gallery().getByRole("button", { name: /print well/ }));
+    expect(gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"))).toEqual(["Use the theme Papier", "Use the theme Editorial · New"]);
+    fireEvent.click(gallery().getByRole("button", { name: /print well/ }));
+    fireEvent.click(gallery().getByRole("button", { name: /are dark/ }));
+    expect(gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"))).toEqual(expect.arrayContaining(["Use the theme Kontrast", "Use the theme Candlelight"]));
+    fireEvent.click(gallery().getByRole("button", { name: /are dark/ }));
+    // Search by a group's name in German, by colour, or nothing found.
+    const search = gallery().getByRole("searchbox", { name: "Find a theme: name, colour or mood" });
+    fireEvent.change(search, { target: { value: "verspielt" } });
+    expect(gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"))).toEqual(["Use the theme Konfetti", "Use the theme Pastell", "Use the theme Playful · New", "Use the theme Aurora · New"]);
+    fireEvent.change(search, { target: { value: "grün" } });
+    expect(gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"))).toContain("Use the theme Wald");
+    fireEvent.change(search, { target: { value: "zebra" } });
+    expect(gallery().getByText(/No theme matches/)).toBeTruthy();
+    fireEvent.click(gallery().getByRole("button", { name: "Clear filters" }));
+    expect(gallery().getByRole("region", { name: "Clear & calm" })).toBeTruthy();
     await expectNoAxeViolations(container);
+  });
+
+  it("keeps the gallery open after a pick, with Undo, and remembers the pick for this survey (AWK-144)", async () => {
+    localStorage.removeItem("askwerk.recentLooks");
+    const { api } = await openLook();
+
+    fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
+    fireEvent.click(gallery().getByRole("button", { name: "Use the theme Konfetti" }));
+    await waitFor(() => expect(api.lookCalls.at(-1)?.lookBase).toBe("preset:konfetti"), saved);
+    expect(gallery().getByRole("status").textContent).toContain("Konfetti is in use.");
+    // The row of suggestions stays as it was while the gallery is open, so nothing moves under the mouse.
+    expect(gallery().queryByRole("region", { name: "For this survey" })).toBeNull();
+    fireEvent.click(gallery().getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(api.lookCalls.at(-1)?.lookBase).not.toBe("preset:konfetti"), saved);
+    expect(gallery().queryByRole("status")).toBeNull();
+    // Opened again, the gallery suggests the look picked last.
+    fireEvent.click(gallery().getByRole("button", { name: "Close" }));
+    fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
+    expect(within(gallery().getByRole("region", { name: "For this survey" })).getByRole("button", { name: "Use the theme Konfetti" })).toBeTruthy();
+  });
+
+  it("shows a look larger when the mouse rests on its card, not on focus (AWK-144)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await openLook();
+      fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
+      const card = gallery().getByRole("button", { name: "Use the theme Pastell" });
+      fireEvent.pointerEnter(card, { pointerType: "mouse" });
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByRole("img", { name: "Preview of Pastell" })).toBeTruthy();
+      fireEvent.pointerLeave(card);
+      expect(screen.queryByRole("img", { name: "Preview of Pastell" })).toBeNull();
+      fireEvent.pointerEnter(card, { pointerType: "touch" });
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.queryByRole("img", { name: "Preview of Pastell" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("uses a look as the survey's own and shows it in the one Preview, docked beside the settings", async () => {
@@ -88,7 +166,7 @@ describe("Create → Look: the editor first, the gallery on demand (W26, W33)", 
     expect((preview.getByTitle("Survey preview") as HTMLIFrameElement).getAttribute("src")).toBe("/s/s1?preview");
     expect(preview.queryByRole("button", { name: "Close preview" })).toBeNull();
     fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
-    expect(gallery().getByRole("button", { name: "Use the theme Konfetti" }).getAttribute("aria-current")).toBe("true");
+    expect(within(gallery().getByRole("region", { name: "Playful" })).getByRole("button", { name: "Use the theme Konfetti" }).getAttribute("aria-current")).toBe("true");
   });
 
   it("takes one of the organisation's looks instead, which drops the survey's own", async () => {
@@ -103,18 +181,31 @@ describe("Create → Look: the editor first, the gallery on demand (W26, W33)", 
 });
 
 describe("Create → Look: make it yours (W26 B)", () => {
+  it("offers the look fonts under Type, each shown in its own face (AWK-143)", async () => {
+    const { api } = await openLook();
+
+    open("Parts", "Type");
+    fireEvent.click(areas().getByRole("button", { name: /^Headings( |$)/ }));
+    const anton = screen.getByRole("option", { name: "Anton" });
+    expect(anton.style.fontFamily).toContain("Anton");
+    expect(screen.getAllByRole("option")).toHaveLength(15);
+    fireEvent.click(anton);
+
+    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.fonts.heading.family).toBe("Anton"), saved);
+  });
+
   it("changes any part in its folded area, counts the changes, and goes back to the look's choices", async () => {
     const { api, container } = await openLook();
     await pick("Konfetti");
 
     open("Parts", "Components", "Choices");
-    fireEvent.click(areas().getByRole("group", { name: "Marker" }).querySelector("button:nth-child(2)")!);
+    fireEvent.click(areas().getByRole("group", { name: "Columns" }).querySelector("button:nth-child(3)")!);
 
-    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.components?.choices?.marker).toBe("check"), saved);
+    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.components?.choices?.columns).toBe("auto"), saved);
     expect(areas().getByText("changed 1 thing · for this survey")).toBeTruthy();
     await expectNoAxeViolations(container);
     fireEvent.click(areas().getByRole("button", { name: "Back to Konfetti's choices" }));
-    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.components?.choices?.marker).toBeUndefined(), saved);
+    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.components?.choices?.columns).toBe("two"), saved);
   });
 
   it("switches to dark mode with dark colours that pass the checks", async () => {
@@ -156,6 +247,20 @@ describe("Create → Look: make it yours (W26 B)", () => {
     await expectNoAxeViolations(container);
   });
 
+  it("holds the photo settings and the chat under Pages (AWK-143)", async () => {
+    const { api, container } = await openLook();
+
+    open("Pages", "Photo");
+    choose("Motion", "Drift");
+    fireEvent.click(within(areas().getByRole("group", { name: "Effect" })).getByRole("button", { name: "Duotone" }));
+    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.photo).toMatchObject({ motion: "drift", effect: "duotone" }), saved);
+
+    open("Pages", "Pages");
+    choose("Chat", "Questions as messages");
+    await waitFor(() => expect(api.lookCalls.at(-1)?.tokens.pages?.questions?.flow).toBe("conversation"), saved);
+    await expectNoAxeViolations(container);
+  });
+
   it("changes single motion effects from the preset, shows Custom, and goes back to the preset (W58)", async () => {
     const { api, container } = await openLook();
 
@@ -185,13 +290,15 @@ describe("Create → Look: make it yours (W26 B)", () => {
     await waitFor(() => expect(document.querySelector("iframe[src*='play=burst']")).not.toBeNull());
   });
 
-  it("offers the four fundraising looks after Panorama, with their welcome styles (W55)", async () => {
+  it("puts the fundraising looks in their groups, with their welcome styles (W55, AWK-144)", async () => {
     await openLook();
 
     fireEvent.click(areas().getByRole("button", { name: "Choose from gallery" }));
-    const names = gallery().getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"));
+    const names = (group: string) => within(gallery().getByRole("region", { name: group })).getAllByRole("button", { name: /^Use the theme / }).map((card) => card.getAttribute("aria-label"));
 
-    expect(names.slice(-5)).toEqual(["Use the theme Panorama", "Use the theme Hope", "Use the theme Finish line", "Use the theme Giving", "Use the theme Candlelight"]);
+    expect(names("With photos")).toEqual(["Use the theme Atelier", "Use the theme Panorama", "Use the theme Hope", "Use the theme Landscape · New"]);
+    expect(names("Dark & premium")).toContain("Use the theme Candlelight");
+    expect(names("Bold & graphic")).toContain("Use the theme Finish line");
   });
 
   it("keeps the survey's layout and header picture in the draft", async () => {

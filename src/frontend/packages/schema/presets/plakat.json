@@ -1,0 +1,72 @@
+{
+  "id": "plakat",
+  "name": {
+    "de": "Plakat",
+    "en": "Poster"
+  },
+  "description": {
+    "de": "Gelb, schwarz, fette Versalien, harte Schatten.",
+    "en": "Yellow and black, heavy capitals, hard shadows."
+  },
+  "group": "bold",
+  "tags": [
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#2b59ff",
+      "onAccent": "#ffffff",
+      "background": "#ffe14d",
+      "surface": "#ffffff",
+      "text": "#0b0b0b",
+      "muted": "#333333",
+      "line": "#0b0b0b"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Archivo Black",
+        "uppercase": true
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "scale": "l",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "ink",
+    "controls": "boxes",
+    "progress": "bar",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "font": "heading",
+        "size": "l"
+      },
+      "choices": {
+        "columns": "two",
+        "marker": "none",
+        "keys": "letters",
+        "selected": "fill"
+      },
+      "buttons": {
+        "align": "end"
+      },
+      "rating": {
+        "style": "boxes",
+        "accent": "#d81b60"
+      }
+    },
+    "finish": {
+      "outline": "bold",
+      "shadow": "hard"
+    },
+    "pages": {
+      "questions": {
+        "titleSize": "xl"
+      }
+    }
+  }
+}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { pictureUrl } from "./run";
 import { createRequest, type AppClientOptions } from "./client";
 
 /** A theme as stored; the tokens stay opaque here, packages/schema types them. */
@@ -50,7 +51,7 @@ export interface ThemesClient {
   remove(themeId: string): Promise<void>;
   upload(file: File, kind: "image" | "font"): Promise<StoredAsset>;
   /** Where the browser loads an uploaded file from (signed in). */
-  assetUrl(assetId: string): string;
+  assetUrl(assetId: string, width?: number): string;
   /** Askwerk's background pictures by topic (AWK-74). */
   pictures(): Promise<{ topics: string[]; items: AskwerkPicture[] }>;
   /** Copies one into the organisation's files; the new file's id. */
@@ -81,7 +82,7 @@ export function createThemesClient(options: AppClientOptions): ThemesClient {
 
       return request<StoredAsset>("POST", "/api/app/assets", form);
     },
-    assetUrl: (assetId) => `/api/app/assets/${encodeURIComponent(assetId)}`,
+    assetUrl: (assetId, width) => pictureUrl(assetId, width) ?? `/api/app/assets/${encodeURIComponent(assetId)}`,
     pictures: () => request<{ topics: string[]; items: AskwerkPicture[] }>("GET", "/api/app/pictures"),
     usePicture: (pictureId) => request<{ assetId: string }>("POST", `/api/app/pictures/${encodeURIComponent(pictureId)}/use`).then((used) => used.assetId),
     pictureThumbnailUrl: (pictureId) => `/api/app/pictures/${encodeURIComponent(pictureId)}/thumbnail`,

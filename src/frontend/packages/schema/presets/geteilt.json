@@ -1,0 +1,77 @@
+{
+  "id": "geteilt",
+  "name": {
+    "de": "Geteilt",
+    "en": "Split"
+  },
+  "description": {
+    "de": "Foto auf der einen Seite, Fragen auf der anderen; auf jeder Seite ein neues Foto.",
+    "en": "Photo on one side, questions on the other; a new photo on every page."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "calm"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "ink",
+    "controls": "boxes",
+    "progress": "steps",
+    "layout": "split-image",
+    "colours": {
+      "accent": "#4f7a3f",
+      "onAccent": "#ffffff",
+      "background": "#f3f0e8",
+      "surface": "#ffffff",
+      "text": "#1f2b1f",
+      "muted": "#5b6a58",
+      "line": "#cfd8c4"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Fraunces"
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "headerImage": {
+      "asset": "picture:landscapes-beech-forest",
+      "caption": {
+        "en": "Gullmarsskogen, Sweden",
+        "de": "Gullmarsskogen, Schweden"
+      }
+    },
+    "components": {
+      "choices": {
+        "selected": "fill"
+      },
+      "rating": {
+        "selected": "fill"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "photo": {
+      "motion": "zoom",
+      "pictures": [
+        {
+          "asset": "picture:landscapes-forest-road",
+          "caption": {
+            "en": "Slavne, Ukraine",
+            "de": "Slavne, Ukraine"
+          }
+        },
+        {
+          "asset": "picture:landscapes-wilderness"
+        }
+      ]
+    }
+  }
+}

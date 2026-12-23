@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A survey's look as data (AWK-17, W10 rev. 2): the runner, the email renderer and the PDF renderer each map the same
 // tokens; nothing here is web-only. Twin of Askwerk.Domain/Themes/ThemeTokens.cs.
+import type { TranslatedText } from "./definition";
 
 /** A colour as "#rrggbb". */
 export type ThemeColour = string;
@@ -11,6 +12,10 @@ export interface ThemeFont {
   readonly asset?: string;
   /** Headings only (W56): set in capitals, e.g. condensed headlines of the Finish line look. */
   readonly uppercase?: boolean;
+  /** Headings only (AWK-143): set in italics, e.g. the Luxe look's title. */
+  readonly italic?: boolean;
+  /** Headings only (AWK-143): set in lower case, e.g. the Bauhaus look's title. */
+  readonly lowercase?: boolean;
 }
 
 /** An uploaded image; the focal point (0–1 from the left and top) stays visible when the image is cropped. */
@@ -18,6 +23,34 @@ export interface ThemeImage {
   readonly asset: string;
   readonly focalX?: number;
   readonly focalY?: number;
+  /** Words on the picture (AWK-143): a place under a split picture, the line under a print. */
+  readonly caption?: TranslatedText;
+}
+
+/**
+ * Photos in a look (AWK-143). Every setting works with any picture, so the organisation's own photos get the same
+ * treatment. Email and PDF keep a still picture (duotone applied); motion is web only and stops for reduced motion.
+ */
+export interface ThemePhoto {
+  /** More pictures, at most five: one for each page in turn after the look's own picture, faded into the next. */
+  readonly pictures?: readonly ThemeImage[];
+  /** drift: a slow pan; zoom: a slow push-in; parallax: the picture moves slower than the page when scrolling. */
+  readonly motion?: "none" | "drift" | "zoom" | "parallax";
+  readonly speed?: "slow" | "normal";
+  /** darken: a dark veil; duotone: the picture in the accent and the background colour. */
+  readonly effect?: "none" | "darken" | "duotone";
+  /** Film grain over the picture. */
+  readonly grain?: boolean;
+  /** Warm light leaking in from the side. */
+  readonly leak?: boolean;
+  /** widescreen: black bars and the title over the picture; masthead: the title huge over it; prints: the pictures pinned on the page as prints. */
+  readonly frame?: "none" | "widescreen" | "masthead" | "prints";
+  /** The picture inside the headings' letters, sliding slowly. */
+  readonly letters?: boolean;
+  /** Answers with pictures: in colour, or in grey until chosen. */
+  readonly tiles?: "colour" | "grey";
+  /** The chosen score filled with the picture. */
+  readonly score?: boolean;
 }
 
 /** Behind the content: a colour, an image, or an image under a colour overlay. */
@@ -46,7 +79,8 @@ export interface ThemeColours {
 export type ThemeSize = "xs" | "s" | "m" | "l" | "xl" | "xxl";
 export type SelectedStyle = "accent" | "text" | "fill";
 export type PageLayout = "left" | "centre" | "band";
-export type ThemePattern = "none" | "confetti" | "dots" | "grid" | "waves" | "hills" | "stripes" | "mountains";
+/** ruled, floor and clouds (AWK-143) lie behind the whole page; sunset and shapes behind the page's head. */
+export type ThemePattern = "none" | "confetti" | "dots" | "grid" | "waves" | "hills" | "stripes" | "mountains" | "ruled" | "floor" | "clouds" | "sunset" | "shapes" | "cork";
 
 /**
  * How the welcome page is built (W55, AWK-87). card: title and text on the page as before (default). split: the
@@ -129,15 +163,55 @@ export function hasMotionChanges(changes: ThemeMotionEffects | undefined): boole
   return Object.values(changes ?? {}).some((value) => value !== undefined);
 }
 
+/** The key beside each choice (AWK-143): the keyboard number at the end, a filled badge in front, a letter badge, or a small italic letter. */
+export type ChoiceKeys = "plain" | "badge" | "letters" | "small-letters";
+export type RatingStyle = "boxes" | "line" | "segments" | "beads" | "circles" | "plain";
+
+/**
+ * Finishing touches (AWK-143): heavy outlines, a hard offset shadow, a thin frame around the page, centred content and
+ * the survey's title on a band of the accent colour. Unset ones keep the main look.
+ */
+export interface ThemeFinish {
+  readonly outline?: "thin" | "bold";
+  readonly shadow?: "none" | "hard";
+  readonly frame?: boolean;
+  readonly align?: "start" | "centre";
+  readonly band?: boolean;
+  /** Headings and the chosen answer light up (Neon). */
+  readonly glow?: boolean;
+  /** A second accent: headings, buttons and chosen answers run from the accent to it (Aurora). onAccent must read on it. */
+  readonly gradient?: ThemeColour;
+  /** Colours in turn, for answers (choices.colours) and question numbers (squares); text on each in black or white. */
+  readonly palette?: readonly ThemeColour[];
+  /** Chosen answers marked by hand: a pen circle and tick (Notebook). */
+  readonly marks?: "plain" | "hand";
+  /** The page in a window with a title bar (Terminal). */
+  readonly window?: boolean;
+  /** The questions on a narrow paper strip with a torn edge (Receipt). */
+  readonly strip?: boolean;
+  /** A hard shadow under headings, in the text colour (Retro). */
+  readonly headingShadow?: boolean;
+  /** The chosen answer tilts a little and lifts (Playful). */
+  readonly tilt?: boolean;
+  /** A round button (Bauhaus). */
+  readonly button?: "normal" | "circle";
+  /** The page's place in other words, {page} and {pages} filled in: "Level {page} / {pages}" (Neon). */
+  readonly pageLabel?: TranslatedText;
+  /** The questions on a sheet held with tape (AWK-143), as on a cork board. */
+  readonly tape?: boolean;
+}
+
 /** Finer settings of each part of a page (W26). Every field is optional; unset ones follow the main settings. */
 export interface ThemeComponents {
-  readonly question?: { readonly size?: ThemeSize; readonly font?: "heading" | "body"; readonly numbered?: boolean };
-  /** The style is ThemeTokens.controls. */
-  readonly choices?: { readonly columns?: "one" | "two" | "auto"; readonly selected?: SelectedStyle; readonly marker?: "round" | "check" | "none"; readonly other?: "inside" | "below" };
+  /** numbers (AWK-143): a badge before the text, large in the margin, in coloured squares (finish.palette) or a "?" prompt; case: spaced capitals, small and wide; layout: side puts the question left of its answers. */
+  readonly question?: { readonly size?: ThemeSize; readonly font?: "heading" | "body"; readonly numbered?: boolean; readonly numbers?: "badge" | "margin" | "squares" | "prompt"; readonly case?: "normal" | "spaced" | "upper"; readonly layout?: "stacked" | "side" };
+  /** The style is ThemeTokens.controls. colours: each answer a colour of finish.palette; markerEnd: the mark after the label; accent: the chosen answer's own colour, its text black or white. */
+  readonly choices?: { readonly columns?: "one" | "two" | "auto"; readonly selected?: SelectedStyle; readonly marker?: "round" | "check" | "none" | "brackets" | "symbol"; readonly other?: "inside" | "below"; readonly keys?: ChoiceKeys; readonly colours?: "plain" | "palette"; readonly markerEnd?: boolean; readonly accent?: ThemeColour };
   /** The style is ThemeTokens.buttons. */
   readonly buttons?: { readonly width?: "auto" | "wide" | "full"; readonly align?: "split" | "end" | "centre" };
   readonly textFields?: { readonly style?: "boxes" | "underline" | "filled" };
-  readonly rating?: { readonly size?: ThemeSize; readonly selected?: SelectedStyle };
+  /** style (AWK-143): separate boxes, numbers on a line, joined segments, or beads on a thread; accent: a second colour for the chosen step, with onAccent on it. */
+  readonly rating?: { readonly size?: ThemeSize; readonly selected?: SelectedStyle; readonly style?: RatingStyle; readonly accent?: ThemeColour; readonly colours?: "plain" | "rainbow" };
   readonly slider?: { readonly track?: "thin" | "thick"; readonly thumb?: "round" | "square" };
   readonly matrix?: { readonly stripes?: boolean; readonly header?: "plain" | "tinted" };
   /** The style is ThemeTokens.progress. */
@@ -152,8 +226,8 @@ export interface ThemePages {
   readonly header?: { readonly show?: boolean; readonly organisation?: boolean; readonly logoSize?: ThemeSize };
   /** style (W55): card when not given. */
   readonly welcome?: { readonly layout?: PageLayout; readonly style?: WelcomeStyle };
-  /** panel (W28): the content on the surface, or frosted over the background. */
-  readonly questions?: { readonly width?: "narrow" | "normal" | "wide"; readonly cards?: boolean; readonly panel?: "solid" | "frosted" };
+  /** panel (W28): the content on the surface, or frosted over the background; flow (AWK-143): conversation asks one question at a time as a chat, earlier answers staying as replies. */
+  readonly questions?: { readonly width?: "narrow" | "normal" | "wide"; readonly cards?: boolean; readonly panel?: "solid" | "frosted" | "sheet"; readonly titleSize?: ThemeSize; readonly flow?: "pages" | "conversation" };
   /** Thank-you, closed and other messages. */
   readonly end?: { readonly layout?: PageLayout };
   /** Where the survey's title shows on question pages (W28). */
@@ -167,10 +241,11 @@ export interface ThemeTokens {
   readonly scale: ThemeSize;
   readonly spacing: "compact" | "normal" | "airy";
   readonly corners: "sharp" | "rounded" | "pill";
-  /** ink (W56): filled with the text colour, for looks whose accent is too light to carry a button. */
-  readonly buttons: "filled" | "outline" | "soft" | "ink";
-  readonly controls: "boxes" | "pills" | "underline" | "tiles";
-  readonly progress: "ruler" | "bar" | "steps" | "none";
+  /** ink (W56): filled with the text colour, for looks whose accent is too light to carry a button; link (AWK-143): underlined text. */
+  readonly buttons: "filled" | "outline" | "soft" | "ink" | "link";
+  /** lines and words (AWK-143): ruled rows like a list, or words in a row with the chosen one underlined. */
+  readonly controls: "boxes" | "pills" | "underline" | "tiles" | "lines" | "words" | "film";
+  readonly progress: "ruler" | "bar" | "steps" | "none" | "text";
   readonly layout: "card" | "header-image" | "split-image" | "minimal";
   readonly logo?: ThemeImage;
   readonly headerImage?: ThemeImage;
@@ -179,6 +254,9 @@ export interface ThemeTokens {
   readonly pages?: ThemePages;
   /** A pattern drawn from the colours, no file needed (W26). */
   readonly decoration?: { readonly pattern: ThemePattern };
+  readonly finish?: ThemeFinish;
+  /** Photo motion, effects and frames (AWK-143). */
+  readonly photo?: ThemePhoto;
   /** Light, dark, or the device's choice (W26); dark uses darkColours. */
   readonly mode?: "light" | "dark" | "auto";
   readonly darkColours?: ThemeColours;

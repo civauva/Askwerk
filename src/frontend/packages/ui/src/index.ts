@@ -18,3 +18,4 @@ export { copyText } from "./copyText";
 export { doneToastMs, ToastProvider, useToast, type Toast, type ToastTexts } from "./Toasts";
 export { hostLookVariables, readHostLook, type HostLook } from "./hostLook";
 export { LineIcon, type LineIconName } from "./icons/choiceIcons";
+export { loadThemeFont, themeFontFaces } from "./themeFonts";

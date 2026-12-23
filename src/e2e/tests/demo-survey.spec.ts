@@ -47,8 +47,9 @@ test("the demo survey is in the list and opens for respondents", async ({ page, 
 
   // The progress label; a theme with the title over a picture repeats it under the title (W35).
   await expect(respondent.getByRole("status").filter({ hasText: t.page })).toBeVisible();
-  // The questions rise in one after another (W56); contrast is checked once they are all there.
-  await respondent.waitForFunction(() => document.getAnimations().length === 0);
+  // The questions rise in one after another (W56); contrast is checked once they are all there. The slider's handle
+  // wiggles until touched (AWK-141), so only the animations that end are waited for.
+  await respondent.waitForFunction(() => document.getAnimations().every((animation) => animation.effect?.getTiming().iterations === Infinity));
   expect((await new AxeBuilder({ page: respondent }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await respondent.screenshot({ path: info.outputPath(`demo-page-1-${info.project.name}.png`), fullPage: true });
   // Answered: the chosen face and the slider filled up to the answer.

@@ -54,8 +54,8 @@ public static class EmailRenderer
         ArgumentNullException.ThrowIfNull(content);
         var c = theme.Colours;
         var radius = theme.Corners switch { ThemeCorners.Rounded => 8, ThemeCorners.Pill => 24, _ => 2 };
-        var font = $"'{Attribute(theme.Fonts.Body.Family ?? "Arial")}', Arial, Helvetica, sans-serif";
-        var heading = $"'{Attribute(theme.Fonts.Heading.Family ?? "Arial")}', Arial, Helvetica, sans-serif";
+        var font = Stack(theme.Fonts.Body.Family);
+        var heading = Stack(theme.Fonts.Heading.Family);
         var html = new StringBuilder();
 
         html.Append(CultureInfo.InvariantCulture, $"<!doctype html><html lang=\"{Attribute(language)}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>{Encode(content.Subject)}</title></head>");
@@ -192,4 +192,28 @@ public static class EmailRenderer
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 
     private static string Attribute(string text) => WebUtility.HtmlEncode(text);
+
+    // Mail programs load no web fonts: the theme's family first, for the few that have it, then a font of the same
+    // kind that every mail program has (AWK-143; packages/schema/src/fonts.ts, fontFallbacks).
+    private static readonly Dictionary<string, string> Kinds = new(StringComparer.Ordinal)
+    {
+        ["IBM Plex Serif"] = "serif", ["Fraunces"] = "serif", ["Cormorant"] = "serif",
+        ["IBM Plex Mono"] = "mono",
+        ["Archivo Black"] = "display", ["Anton"] = "display", ["Shrikhand"] = "display", ["Orbitron"] = "display",
+        ["Caveat"] = "hand",
+    };
+
+    private static string Stack(string? family)
+    {
+        var fallback = (family is null ? null : Kinds.GetValueOrDefault(family)) switch
+        {
+            "serif" => "Georgia, 'Times New Roman', serif",
+            "mono" => "Consolas, 'Courier New', monospace",
+            "display" => "Impact, 'Arial Black', Arial, sans-serif",
+            "hand" => "'Comic Sans MS', 'Segoe Print', cursive",
+            _ => "Arial, Helvetica, sans-serif",
+        };
+
+        return $"'{Attribute(family ?? "Arial")}', {fallback}";
+    }
 }

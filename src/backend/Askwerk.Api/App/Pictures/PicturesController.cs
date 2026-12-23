@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Askwerk.Api.Identity;
 using Askwerk.Application.Auditing;
@@ -91,6 +92,88 @@ public sealed class PicturesController(AskwerkDbContext context, IFileStorage st
 
         return role is { } known && Editors.Contains(known);
     }
+}
+
+/// <summary>Askwerk's pictures themselves, open to anyone (AWK-143); no database, so nothing to wait for.</summary>
+[ApiController]
+[ApiExplorerSettings(GroupName = "app")]
+[AllowAnonymous]
+[Route("api/app/pictures")]
+public sealed class PictureFilesController(IImageProcessor images) : ControllerBase
+{
+    /// <summary>
+    /// A picture itself, for anyone (AWK-143): the photo looks name Askwerk's pictures as "picture:&lt;id&gt;", so a survey,
+    /// its preview and its emails show them without a copy. They are public-domain photos, so nothing is given away.
+    /// </summary>
+    /// <param name="id">The picture.</param>
+    /// <param name="w">The width asked for: up to 480 gives the thumbnail, up to 960 and 1600 copies that wide, more the whole picture.</param>
+    /// <param name="format">jpeg for email (AWK-143), where WebP does not show everywhere; at most w pixels across.</param>
+    /// <param name="dark">With format jpeg: a duotone's dark colour, rrggbb.</param>
+    /// <param name="light">With format jpeg: a duotone's light colour, rrggbb.</param>
+    /// <returns>The WebP or JPEG; 404 for an unknown picture.</returns>
+    [HttpGet("{id}")]
+    [ResponseCache(Duration = 604800, Location = ResponseCacheLocation.Any)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult Image(string id, [FromQuery] int? w, [FromQuery] string? format = null, [FromQuery] string? dark = null, [FromQuery] string? light = null)
+    {
+        if (AskwerkPictures.Find(id) is not { } picture)
+        {
+            return NotFound();
+        }
+
+        if (format != "jpeg")
+        {
+            // The width the page needs, not the whole 2400 pixels (AWK-143): a phone gets 960, a computer 1600.
+            if (w is <= 480)
+            {
+                return File(AskwerkPictures.Thumbnail(picture), "image/webp");
+            }
+
+            return CopyWidth(w) is { } width && width < picture.Width
+                ? File(Made($"{picture.Id}-w{width}", () => images.Resize(AskwerkPictures.Image(picture), width, "image/webp")), "image/webp")
+                : File(AskwerkPictures.Image(picture), "image/webp");
+        }
+
+        var duotone = Hex(dark) is { } shadow && Hex(light) is { } lights ? (shadow, lights) : ((string, string)?)null;
+        var still = Math.Clamp(w ?? 1600, 120, 1600);
+
+        return File(Made($"{picture.Id}-jpeg{still}-{dark}-{light}", () => images.Still(AskwerkPictures.Image(picture), still, duotone)), "image/jpeg");
+    }
+
+    /// <summary>The copies made so far, so a picture is resized once and not on every request; at most a few hundred.</summary>
+    private static readonly ConcurrentDictionary<string, byte[]> Copies = new(StringComparer.Ordinal);
+
+    private const int MostCopies = 400;
+
+    private static byte[] Made(string key, Func<byte[]> make)
+    {
+        if (Copies.TryGetValue(key, out var copy))
+        {
+            return copy;
+        }
+
+        copy = make();
+
+        if (Copies.Count < MostCopies)
+        {
+            Copies.TryAdd(key, copy);
+        }
+
+        return copy;
+    }
+
+    /// <summary>The copy's width for the width asked for: 960 or 1600; null for the whole picture.</summary>
+    private static int? CopyWidth(int? wanted) => wanted switch
+    {
+        null => null,
+        <= 960 => 960,
+        <= 1600 => 1600,
+        _ => null,
+    };
+
+    private static string? Hex(string? colour) => colour is { Length: 6 } && colour.All(Uri.IsHexDigit) ? $"#{colour}" : null;
+
 }
 
 /// <summary>Askwerk's pictures.</summary>

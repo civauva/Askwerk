@@ -46,4 +46,34 @@ public sealed class SkiaImageProcessor : IImageProcessor
 
         return encoded.ToArray();
     }
+
+    /// <inheritdoc />
+    public byte[] Still(byte[] image, int width, (string Dark, string Light)? duotone = null)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        using var source = SKBitmap.Decode(image) ?? throw new ArgumentException("Not an image.", nameof(image));
+        var across = Math.Min(width, source.Width);
+        var height = Math.Max(1, (int)Math.Round(source.Height * (double)across / source.Width));
+        using var surface = SKSurface.Create(new SKImageInfo(across, height, SKColorType.Rgba8888, SKAlphaType.Premul))
+            ?? throw new InvalidOperationException("The image could not be drawn.");
+        using var paint = new SKPaint();
+
+        if (duotone is var (dark, light) && SKColor.TryParse(dark, out var shadow) && SKColor.TryParse(light, out var lights))
+        {
+            // Each pixel's brightness picks its colour between the two: black gives the dark one, white the light one.
+            float[] Row(byte from, byte to) => [(to - from) / 255f * 0.2126f, (to - from) / 255f * 0.7152f, (to - from) / 255f * 0.0722f, 0, from / 255f];
+            paint.ColorFilter = SKColorFilter.CreateColorMatrix([.. Row(shadow.Red, lights.Red), .. Row(shadow.Green, lights.Green), .. Row(shadow.Blue, lights.Blue), 0, 0, 0, 1, 0]);
+        }
+
+        using (var picture = SKImage.FromBitmap(source))
+        {
+            surface.Canvas.Clear(SKColors.White);
+            surface.Canvas.DrawImage(picture, new SKRect(0, 0, across, height), new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        }
+
+        using var still = surface.Snapshot();
+        using var encoded = still.Encode(SKEncodedImageFormat.Jpeg, 85);
+
+        return encoded.ToArray();
+    }
 }

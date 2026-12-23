@@ -92,6 +92,10 @@ const uploads = () => import("./upload");
 
 const widthQuery = (width?: number) => (width === undefined ? "" : `?w=${width}`);
 
+/** One of Askwerk's own pictures named by a look (AWK-143), "picture:landscapes-aegina": open to anyone; undefined for a file of the organisation. */
+export const pictureUrl = (assetId: string, width?: number): string | undefined =>
+  assetId.startsWith("picture:") ? `/api/app/pictures/${encodeURIComponent(assetId.slice("picture:".length))}${widthQuery(width)}` : undefined;
+
 const surveyIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -179,7 +183,7 @@ export function createRunClient(options: AppClientOptions, participantToken?: st
     savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/response/pages/${encodeURIComponent(pageId)}${withToken}`, { answers }),
     complete: (surveyId) => request("POST", `${at(surveyId)}/response/complete${withToken}`),
     withdraw: (surveyId) => request("DELETE", `${at(surveyId)}/response${withToken}`),
-    assetUrl: (surveyId, assetId, width) => `${at(surveyId)}/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    assetUrl: (surveyId, assetId, width) => pictureUrl(assetId, width) ?? `${at(surveyId)}/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
     uploadFile: (surveyId, questionId, file, onProgress, signal) =>
       uploads().then((loaded) => loaded.uploadFile(options, request, `${at(surveyId)}/response/files${withToken}`, questionId, file, onProgress, signal)),
     removeFile: (surveyId, fileId) => request("DELETE", `${at(surveyId)}/response/files/${encodeURIComponent(fileId)}${withToken}`),
@@ -236,7 +240,7 @@ export function createTestClient(options: AppClientOptions, token: string): RunC
     savePage: (surveyId, pageId, answers) => request("PUT", `${at(surveyId)}/pages/${encodeURIComponent(pageId)}`, { answers }),
     complete: () => Promise.resolve(),
     withdraw: () => Promise.resolve(),
-    assetUrl: (_surveyId, assetId, width) => `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    assetUrl: (_surveyId, assetId, width) => pictureUrl(assetId, width) ?? `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
     uploadFile: (_surveyId, _questionId, file, onProgress) => uploads().then((loaded) => loaded.previewFile(file, onProgress)),
     removeFile: () => Promise.resolve(),
   };
@@ -271,7 +275,7 @@ export function createPreviewClient(options: AppClientOptions): RunClient {
     complete: () => Promise.resolve(),
     withdraw: () => Promise.resolve(),
     // The editor is signed in; the draft's files come from the organisation's own address.
-    assetUrl: (_surveyId, assetId, width) => `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
+    assetUrl: (_surveyId, assetId, width) => pictureUrl(assetId, width) ?? `/api/app/assets/${encodeURIComponent(assetId)}${widthQuery(width)}`,
     // Nothing is stored in preview (AWK-102): a file stays in the browser under a made-up id.
     uploadFile: (_surveyId, _questionId, file, onProgress) => uploads().then((loaded) => loaded.previewFile(file, onProgress)),
     removeFile: () => Promise.resolve(),

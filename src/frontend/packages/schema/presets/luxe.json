@@ -1,0 +1,65 @@
+{
+  "id": "luxe",
+  "name": {
+    "de": "Luxus",
+    "en": "Luxe"
+  },
+  "description": {
+    "de": "Dunkel und golden, zentriert, mit feinem Rahmen.",
+    "en": "Dark and gold, centred, with a fine frame."
+  },
+  "group": "dark",
+  "tags": [
+    "dark"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#d9b56a",
+      "onAccent": "#121110",
+      "background": "#121110",
+      "surface": "#1b1917",
+      "text": "#e9e2d4",
+      "muted": "#a89e8a",
+      "line": "#5c4f38"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Cormorant",
+        "italic": true
+      },
+      "body": {
+        "family": "Jost"
+      }
+    },
+    "scale": "m",
+    "spacing": "airy",
+    "corners": "sharp",
+    "buttons": "outline",
+    "controls": "words",
+    "progress": "none",
+    "layout": "minimal",
+    "components": {
+      "question": {
+        "case": "spaced"
+      },
+      "rating": {
+        "style": "beads"
+      },
+      "buttons": {
+        "align": "centre"
+      },
+      "choices": {
+        "selected": "accent"
+      }
+    },
+    "finish": {
+      "frame": true,
+      "align": "centre"
+    },
+    "pdf": {
+      "header": "plain"
+    }
+  }
+}

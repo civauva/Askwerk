@@ -87,6 +87,31 @@ public sealed class SurveyPdfApiTests(PostgresServer server)
         Assert.Equal(("Spring donors", "Spring donors.pdf"), (pdf.Info.Title, answer.Content.Headers.ContentDisposition?.FileName?.Trim('"')));
     }
 
+    [Theory]
+    [InlineData("Inter Tight")]
+    [InlineData("Manrope")]
+    [InlineData("Jost")]
+    [InlineData("Nunito")]
+    [InlineData("Fraunces")]
+    [InlineData("Cormorant")]
+    [InlineData("Archivo Black")]
+    [InlineData("Anton")]
+    [InlineData("Shrikhand")]
+    [InlineData("Orbitron")]
+    [InlineData("Caveat")]
+    public void Fonts_TheLookFontsOfTheGallery_AreEmbeddedAsThemselves(string family)
+    {
+        Assert.Equal(family, PdfFonts.Usable(family));
+
+        foreach (var face in new[] { family, $"{family} Extended" })
+        {
+            foreach (var bold in new[] { false, true })
+            {
+                Assert.Equal([0x00, 0x01, 0x00, 0x00], PdfFonts.Face(face, bold)[..4]);
+            }
+        }
+    }
+
     [Fact]
     public void Fonts_SplitTextIntoLatinAndLatinExtendedRuns()
     {

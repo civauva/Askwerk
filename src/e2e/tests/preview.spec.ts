@@ -43,6 +43,8 @@ async function draftSurvey(page: Page, project: string): Promise<string> {
 }
 
 test("an editor sets up the welcome page and tries the draft in a side panel", async ({ page }, info) => {
+  // The gallery and its sample page under the mouse (AWK-143) add to the usual half minute.
+  test.setTimeout(60_000);
   test.skip(info.project.name !== "desktop-en", "The designer is a desktop tool.");
   const id = await draftSurvey(page, info.project.name);
 
@@ -60,7 +62,26 @@ test("an editor sets up the welcome page and tries the draft in a side panel", a
   await expect(page.getByRole("button", { name: "Use the theme Konfetti" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
   await page.screenshot({ path: info.outputPath("look-gallery.png") });
+  // A new look carries a ribbon (AWK-143).
+  const poster = page.getByRole("button", { name: "Use the theme Poster · New" });
+  await poster.scrollIntoViewIfNeeded();
+  await expect(poster.locator(".sl-card__ribbon")).toHaveText("New");
+  await page.screenshot({ path: info.outputPath("look-gallery-new.png") });
+  // Pointed at, a look shows on the survey's own page beside the card (AWK-143), drawn by the runner.
+  await poster.hover();
+  await expect(page.getByRole("img", { name: "Preview of Poster" })).toBeVisible();
+  await expect(page.frameLocator(".sl-peek__frame").locator(".run[data-shadow='hard'][data-keys='letters']")).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: info.outputPath("look-peek-poster.png") });
+  await page.getByRole("button", { name: "Use the theme Swiss grid · New" }).hover();
+  await expect(page.frameLocator(".sl-peek__frame").locator(".run[data-q-layout='side'] .run-q").first()).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: info.outputPath("look-peek-swiss.png") });
+  await page.mouse.move(5, 5);
   await page.getByRole("button", { name: "Use the theme Konfetti" }).click();
+  // The gallery stays open after a pick, to try others (AWK-144); its ✕ closes it.
+  await expect(page.getByRole("status").filter({ hasText: "Konfetti is in use." })).toBeVisible();
+  await page.getByRole("dialog", { name: "Choose from gallery" }).getByRole("button", { name: "Close" }).click();
   await expect(page.frameLocator('iframe[title="Survey preview"]').getByRole("heading", { level: 1, name: "Customer satisfaction 2026" })).toBeVisible();
   await settings.getByRole("tab", { name: "Parts" }).click();
   await page.getByRole("complementary", { name: "Theme settings" }).getByRole("button", { name: /^Components/ }).click();
@@ -71,6 +92,7 @@ test("an editor sets up the welcome page and tries the draft in a side panel", a
   // Panorama (W28): the mountains behind the page, the questions on a frosted panel, the title over the picture.
   await settings.getByRole("button", { name: "Choose from gallery" }).click();
   await page.getByRole("button", { name: "Use the theme Panorama" }).click();
+  await page.getByRole("dialog", { name: "Choose from gallery" }).getByRole("button", { name: "Close" }).click();
   const panorama = page.frameLocator('iframe[title="Survey preview"]');
   await expect(panorama.locator(".run[data-pattern='mountains'][data-panel='frosted']")).toBeVisible();
   // Try (W46 A): the preview beside Look works like the survey.

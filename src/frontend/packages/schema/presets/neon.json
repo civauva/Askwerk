@@ -1,0 +1,68 @@
+{
+  "id": "neon",
+  "name": {
+    "de": "Neon",
+    "en": "Neon"
+  },
+  "description": {
+    "de": "Nachtarkade: tiefes Violett, leuchtende Linien, ein Gitterboden.",
+    "en": "Night arcade: deep violet, glowing lines, a grid floor."
+  },
+  "group": "dark",
+  "tags": [
+    "dark",
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "colours": {
+      "accent": "#ff3cc7",
+      "onAccent": "#0c0518",
+      "background": "#0c0518",
+      "surface": "#140a26",
+      "text": "#f3eaff",
+      "muted": "#b6a3d8",
+      "line": "#6a46a8"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Orbitron",
+        "uppercase": true
+      },
+      "body": {
+        "family": "Inter Tight"
+      }
+    },
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "rounded",
+    "buttons": "filled",
+    "controls": "boxes",
+    "progress": "bar",
+    "layout": "minimal",
+    "decoration": {
+      "pattern": "floor"
+    },
+    "components": {
+      "choices": {
+        "marker": "round",
+        "selected": "accent"
+      },
+      "rating": {
+        "style": "boxes",
+        "accent": "#2ee6ff"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "glow": true,
+      "pageLabel": {
+        "de": "Level {page} / {pages}",
+        "en": "Level {page} / {pages}"
+      }
+    }
+  }
+}

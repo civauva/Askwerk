@@ -10,6 +10,26 @@ import kiosk from "../presets/kiosk.json";
 import klar from "../presets/klar.json";
 import konfetti from "../presets/konfetti.json";
 import kontrast from "../presets/kontrast.json";
+import luxe from "../presets/luxe.json";
+import spielwiese from "../presets/spielwiese.json";
+import terminal from "../presets/terminal.json";
+import gespraech from "../presets/gespraech.json";
+import schulheft from "../presets/schulheft.json";
+import retro from "../presets/retro.json";
+import neon from "../presets/neon.json";
+import aurora from "../presets/aurora.json";
+import bauhaus from "../presets/bauhaus.json";
+import kassenbon from "../presets/kassenbon.json";
+import landschaft from "../presets/landschaft.json";
+import titelblatt from "../presets/titelblatt.json";
+import geteilt from "../presets/geteilt.json";
+import collage from "../presets/collage.json";
+import duoton from "../presets/duoton.json";
+import ausschnitt from "../presets/ausschnitt.json";
+import kino from "../presets/kino.json";
+import feuilleton from "../presets/feuilleton.json";
+import plakat from "../presets/plakat.json";
+import raster from "../presets/raster.json";
 import minimal from "../presets/minimal.json";
 import nacht from "../presets/nacht.json";
 import panorama from "../presets/panorama.json";
@@ -38,17 +58,25 @@ export interface ThemeIssue {
 /** What a look is good for (W26): the gallery filters by it. */
 export type ThemeTag = "calm" | "colourful" | "pictures" | "monochrome" | "print" | "dark" | "kiosk";
 
+/** The gallery's groups (AWK-144), by a look's feel: every look belongs to exactly one, in this order. */
+export const galleryGroups = ["calm", "bold", "crafted", "playful", "photos", "dark", "formats"] as const;
+export type GalleryGroup = (typeof galleryGroups)[number];
+
 export interface ThemePreset {
   readonly id: string;
   readonly name: TranslatedText;
   /** One line under the name in the gallery (W26). */
   readonly description?: TranslatedText;
+  /** Its group in the gallery (AWK-144). */
+  readonly group: GalleryGroup;
   readonly tags?: readonly ThemeTag[];
+  /** Marked "New" in the gallery (AWK-143) until a later release takes the mark away. */
+  readonly new?: boolean;
   readonly tokens: ThemeTokens;
 }
 
 /** Askwerk's looks (W10 A, W26): Werkstatt first, then the rest of the gallery. */
-export const themePresets: readonly ThemePreset[] = [werkstatt, klar, warm, kontrast, atelier, konfetti, graphit, papier, nacht, pastell, kiosk, zeitung, blaupause, wald, sonne, minimal, panorama, hoffnung, ziellinie, spende, kerzenlicht] as ThemePreset[];
+export const themePresets: readonly ThemePreset[] = [werkstatt, klar, warm, kontrast, atelier, konfetti, graphit, papier, nacht, pastell, kiosk, zeitung, blaupause, wald, sonne, minimal, panorama, hoffnung, ziellinie, spende, kerzenlicht, plakat, feuilleton, raster, luxe, spielwiese, terminal, gespraech, schulheft, retro, neon, aurora, bauhaus, kassenbon, landschaft, titelblatt, geteilt, collage, duoton, ausschnitt, kino] as ThemePreset[];
 
 type Rgb = readonly [number, number, number];
 type ColourName = keyof ThemeTokens["colours"];
@@ -138,6 +166,52 @@ export function checkTheme(tokens: ThemeTokens): ThemeIssue[] {
   }
 
   // The error colour (W26) is text on the surface.
+  // The chosen step's own colour (AWK-143) carries the on-accent colour.
+  const ratingAccent = tokens.components?.rating?.accent;
+
+  if (ratingAccent !== undefined) {
+    const onAccent = valid.get("onAccent");
+
+    if (!hex.test(ratingAccent)) {
+      issues.push({ code: "colour-invalid", severity: "error", path: "components/rating/accent" });
+    } else if (onAccent !== undefined) {
+      const ratio = round2(contrastRatio(onAccent, rgb(ratingAccent)));
+
+      if (ratio < 4.5) {
+        issues.push({ code: "contrast-too-low", severity: "error", path: "colours/onAccent", against: "components/rating/accent", ratio });
+      }
+    }
+  }
+
+  // The gradient's end (AWK-143) carries the on-accent colour; palette colours take black or white text, so any reads.
+  const gradient = tokens.finish?.gradient;
+
+  if (gradient !== undefined) {
+    const onAccent = valid.get("onAccent");
+
+    if (!hex.test(gradient)) {
+      issues.push({ code: "colour-invalid", severity: "error", path: "finish/gradient" });
+    } else if (onAccent !== undefined) {
+      const ratio = round2(contrastRatio(onAccent, rgb(gradient)));
+
+      if (ratio < 4.5) {
+        issues.push({ code: "contrast-too-low", severity: "error", path: "colours/onAccent", against: "finish/gradient", ratio });
+      }
+    }
+  }
+
+  const choiceAccent = tokens.components?.choices?.accent;
+
+  if (choiceAccent !== undefined && !hex.test(choiceAccent)) {
+    issues.push({ code: "colour-invalid", severity: "error", path: "components/choices/accent" });
+  }
+
+  (tokens.finish?.palette ?? []).forEach((colour, index) => {
+    if (!hex.test(colour)) {
+      issues.push({ code: "colour-invalid", severity: "error", path: `finish/palette/${index}` });
+    }
+  });
+
   const error = tokens.components?.messages?.error;
 
   if (error !== undefined) {
@@ -161,6 +235,15 @@ export function checkTheme(tokens: ThemeTokens): ThemeIssue[] {
   if (tokens.headerImage !== undefined) {
     checkImage(tokens.headerImage, "headerImage", issues);
   }
+
+  // AWK-143: at most five more pictures, each a proper image.
+  const pictures = tokens.photo?.pictures ?? [];
+
+  if (pictures.length > 5) {
+    issues.push({ code: "too-many-pictures", severity: "error", path: "photo/pictures" });
+  }
+
+  pictures.forEach((picture, index) => checkImage(picture, `photo/pictures/${index}`, issues));
 
   const background = tokens.background;
 

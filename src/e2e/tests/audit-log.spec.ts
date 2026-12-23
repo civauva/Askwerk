@@ -27,7 +27,19 @@ test("an owner reads the audit log, opens an entry, checks the log and exports i
   await expect(page.getByRole("heading", { level: 1, name: "Audit log" })).toBeVisible();
   await expect(page.getByText(/Everything people, API keys and Askwerk itself did/)).toBeVisible();
   const grid = page.getByRole("grid", { name: "Audit log" });
-  await expect(grid.getByText("Created the organisation")).toBeVisible();
+  // The organisation's first entry is the oldest: other tests may have written many since, so it is loaded page by page.
+  const first = grid.getByText("Created the organisation");
+  const showMore = page.getByRole("button", { name: "Show more" });
+
+  await expect(grid.getByRole("row").nth(1)).toBeVisible();
+
+  while (!(await first.isVisible()) && (await showMore.isVisible())) {
+    const rows = await grid.getByRole("row").count();
+    await showMore.click();
+    await expect.poll(() => grid.getByRole("row").count()).toBeGreaterThan(rows);
+  }
+
+  await expect(first).toBeVisible();
 
   await page.getByRole("button", { name: "Verify now" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Intact" })).toBeVisible();

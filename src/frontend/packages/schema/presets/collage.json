@@ -1,0 +1,89 @@
+{
+  "id": "collage",
+  "name": {
+    "de": "Collage",
+    "en": "Collage"
+  },
+  "description": {
+    "de": "Fotos auf einer Pinnwand, die leicht schwingen; die Fragen auf einem angeklebten Blatt.",
+    "en": "Prints pinned to a cork board, swaying a little; the questions on a taped sheet."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "colourful"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "ink",
+    "controls": "boxes",
+    "progress": "none",
+    "layout": "header-image",
+    "colours": {
+      "accent": "#c43c32",
+      "onAccent": "#ffffff",
+      "background": "#c9a67a",
+      "surface": "#fffaf0",
+      "text": "#2b2118",
+      "muted": "#6b5a48",
+      "line": "#b9a98f"
+    },
+    "fonts": {
+      "heading": {
+        "family": "Caveat"
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "headerImage": {
+      "asset": "picture:landscapes-boats",
+      "caption": {
+        "en": "summer 2026",
+        "de": "Sommer 2026"
+      }
+    },
+    "decoration": {
+      "pattern": "cork"
+    },
+    "pages": {
+      "questions": {
+        "titleSize": "xl"
+      }
+    },
+    "components": {
+      "choices": {
+        "selected": "accent"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "finish": {
+      "tape": true
+    },
+    "photo": {
+      "frame": "prints",
+      "pictures": [
+        {
+          "asset": "picture:landscapes-granada",
+          "caption": {
+            "en": "the old town",
+            "de": "die Altstadt"
+          }
+        },
+        {
+          "asset": "picture:landscapes-harbour",
+          "caption": {
+            "en": "harbour ♥",
+            "de": "Hafen ♥"
+          }
+        }
+      ]
+    }
+  }
+}

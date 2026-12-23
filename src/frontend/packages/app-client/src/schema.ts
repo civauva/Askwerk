@@ -6795,6 +6795,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/app/pictures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A picture itself, for anyone (AWK-143): the photo looks name Askwerk's pictures as "picture:&lt;id&gt;", so a survey,
+         *     its preview and its emails show them without a copy. They are public-domain photos, so nothing is given away.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The width asked for: up to 480 gives the thumbnail, up to 960 and 1600 copies that wide, more the whole picture. */
+                    w?: number | string;
+                    /** @description jpeg for email (AWK-143), where WebP does not show everywhere; at most w pixels across. */
+                    format?: string;
+                    /** @description With format jpeg: a duotone's dark colour, rrggbb. */
+                    dark?: string;
+                    /** @description With format jpeg: a duotone's light colour, rrggbb. */
+                    light?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The picture. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/app/partner/customers": {
         parameters: {
             query?: never;

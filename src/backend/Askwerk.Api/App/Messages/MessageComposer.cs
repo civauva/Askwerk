@@ -93,8 +93,12 @@ public static partial class MessageComposer
         }
 
         var theme = await SurveyThemes.ShownAsync(context, survey, cancellationToken);
-        async Task<string> Asset(string id, int width) => (picture is null ? null : await picture(id, width)) ?? $"{baseAddress}/api/app/run/{survey.Id}/assets/{id}?w={width}";
-        var header = definition.HeaderImage is { } own ? own.Asset : ThemeHeader.ImageOf(theme);
+        // Askwerk's own pictures (AWK-143) come from their open address, as JPEG; a duotone look's still in its colours.
+        var duotone = definition.HeaderImage is null ? ThemeHeader.DuotoneOf(theme) : null;
+        async Task<string> Asset(string id, int width) => ThemeHeader.PictureId(id) is { } pictureId
+            ? $"{baseAddress}/api/app/pictures/{Uri.EscapeDataString(pictureId)}?w={width}&format=jpeg{(duotone is var (dark, light) ? $"&dark={dark.TrimStart('#')}&light={light.TrimStart('#')}" : "")}"
+            : (picture is null ? null : await picture(id, width)) ?? $"{baseAddress}/api/app/run/{survey.Id}/assets/{id}?w={width}";
+        var header = definition.HeaderImage is { } own ? own.Asset : ThemeHeader.StillOf(theme);
         var content = new EmailContent(
             Placeholders.Fill(subject, values, blankOthers: true),
             Placeholders.Fill(body, values, blankOthers: true),

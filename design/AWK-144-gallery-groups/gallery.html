@@ -1,0 +1,220 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AWK-144 — A gallery in groups</title>
+<style>
+  :root { --paper: #f6f5f2; --surface: #fff; --ink: #1a1917; --muted: #6b655e; --line: #ddd8d0; --line-strong: #c9c2b8; --signal: #d2440f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9d6d0; padding: 26px 28px 40px; width: 1500px; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+  h1 { font-size: 22px; margin: 0 0 4px; } .lead { color: #444; margin: 0 0 16px; max-width: 1150px; }
+  .tag { display: inline-block; font: 600 10.5px/1 "Segoe UI"; background: #111; color: #fff; border-radius: 3px; padding: 3px 6px; margin-left: 6px; vertical-align: 3px; }
+  .label { font: 700 12px "Segoe UI"; text-transform: uppercase; letter-spacing: .06em; color: #555; margin: 22px 0 8px; }
+
+  /* dialog */
+  .dlg { background: var(--surface); border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.25); overflow: hidden; }
+  .dlg-head { display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .dlg-head h2 { margin: 0; font: 600 19px "Segoe UI"; }
+  .search { flex: 0 0 360px; margin-left: 18px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 12px 8px 34px; color: var(--muted); position: relative; }
+  .search::before { content: "⌕"; position: absolute; left: 11px; top: 4px; font-size: 18px; }
+  .grow { flex: 1; } .x { width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 4px; display: grid; place-items: center; }
+  .btn { border: 1px solid var(--line-strong); border-radius: 4px; padding: 7px 12px; font-weight: 600; font-size: 13px; background: #fff; }
+  .chips { display: flex; gap: 6px; align-items: center; padding: 10px 22px; border-bottom: 1px solid var(--line); background: #fbfaf8; }
+  .chips .k { font-size: 12.5px; color: var(--muted); margin-right: 4px; }
+  .chip { border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 11px; font-size: 13px; background: #fff; display: inline-flex; gap: 6px; align-items: center; }
+  .chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .chips .note { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  .body { display: grid; grid-template-columns: 220px 1fr; height: 930px; }
+  .rail { border-right: 1px solid var(--line); padding: 14px 10px; background: #fbfaf8; }
+  .rail a { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 4px; color: var(--ink); text-decoration: none; font-size: 13.5px; }
+  .rail a i { font-style: normal; color: var(--muted); font-size: 12px; font-family: Consolas, monospace; }
+  .rail a.on { background: #fff; box-shadow: inset 3px 0 0 var(--signal), 0 0 0 1px var(--line); font-weight: 600; }
+  .rail .sep { height: 1px; background: var(--line); margin: 8px 10px; }
+  .rail .cap { font: 700 10.5px "Segoe UI"; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 8px 10px 4px; }
+  .main { overflow: hidden; padding: 4px 22px 22px; position: relative; }
+  .main::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 60px; background: linear-gradient(transparent, #fff); }
+  .sec { padding-top: 16px; }
+  .sec-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 9px; }
+  .sec-h b { font: 600 16px "Segoe UI"; } .sec-h span { color: var(--muted); font-size: 13px; } .sec-h a { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .row.wrap { grid-template-columns: repeat(5, 1fr); }
+
+  /* card */
+  .card { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; position: relative; }
+  .card.use { outline: 2px solid var(--signal); outline-offset: 1px; }
+  .card .badge { position: absolute; right: 8px; bottom: 27px; z-index: 2; font: 600 10.5px "Segoe UI"; background: var(--signal); color: #fff; padding: 3px 6px; border-radius: 3px; }
+  .card .mv { position: absolute; right: 8px; bottom: 27px; background: #eee !important; color: #444 !important; z-index: 2; font: 600 10.5px "Segoe UI"; background: rgba(0,0,0,.6); color: #fff; padding: 3px 6px; border-radius: 3px; }
+  .card .meta { padding: 7px 10px 8px; border-top: 1px solid var(--line); }
+  .card .meta b { font-size: 13.5px; } .card .meta div { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.new .meta b::after { content: "new"; font: 700 9.5px "Segoe UI"; text-transform: uppercase; color: var(--signal); margin-left: 6px; letter-spacing: .05em; }
+  .th { height: 132px; padding: 13px 14px; position: relative; overflow: hidden; background-size: cover; background-position: center; }
+  .th h4 { margin: 0 0 7px; font-size: 17px; line-height: 1; position: relative; }
+  .th .bar { height: 15px; border-radius: var(--r); margin-bottom: 5px; position: relative; border: 1px solid var(--ln); background: var(--sf); }
+  .th .bar.on { background: var(--ac); border-color: var(--ac); }
+  .th .bar:nth-of-type(2) { width: 88%; } .th .bar:nth-of-type(3) { width: 76%; }
+  .th .bt { position: absolute; right: 12px; bottom: 11px; width: 46px; height: 17px; border-radius: var(--r); background: var(--ac); }
+
+  /* side states */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .panel { background: #fff; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.15); overflow: hidden; }
+  .panel .dlg-head { padding: 12px 16px; } .panel .chips { padding: 8px 16px; }
+  .pbody { padding: 12px 16px 16px; }
+  .notes { background: #fff; border: 1px solid #bbb; border-radius: 6px; padding: 12px 16px; margin-top: 22px; }
+  .notes h3 { margin: 0 0 6px; font-size: 15px; } .notes li { margin: 3px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; } td, th { border: 1px solid #ddd; padding: 5px 8px; text-align: left; vertical-align: top; } th { background: #f2f2f2; }
+</style>
+</head>
+<body>
+<h1>A gallery in groups <span class="tag">AWK-144 mockup</span></h1>
+<p class="lead">With the 20 new looks the gallery holds 41 — too many for one grid with tag chips. Proposal: <b>every look belongs to one group by its feel</b> (seven groups, each a row you can open), a <b>list on the left</b> to jump between them, and <b>a few filters for practical needs</b> that cut across all groups. On top: what suits this survey and your organisation's own looks.</p>
+
+<div class="label">1 · Opening the gallery — groups as rows, the left list jumps</div>
+<div class="dlg">
+  <div class="dlg-head"><h2>Choose a look</h2><span class="search">Find a look — name, colour or mood</span><span class="grow"></span><span class="btn">Start from blank</span><span class="x">✕</span></div>
+  <div class="chips"><span class="k">Only looks that</span><span class="chip">◐ are dark</span><span class="chip">▣ use photos</span><span class="chip">≈ move</span><span class="chip">⎙ print well</span><span class="chip">◎ have high contrast (AAA)</span><span class="chip">▭ suit tablets</span><span class="note">Shown with your survey's first question</span></div>
+  <div class="body">
+    <div class="rail">
+      <a class="on">For this survey <i>4</i></a>
+      <a>Your organisation <i>2</i></a>
+      <a>Recently used <i>3</i></a>
+      <div class="sep"></div><div class="cap">Gallery</div>
+      <a>Clear &amp; calm <i>8</i></a>
+      <a>Bold &amp; graphic <i>6</i></a>
+      <a>Editorial &amp; crafted <i>7</i></a>
+      <a>Playful <i>4</i></a>
+      <a>With photos <i>10</i></a>
+      <a>Dark &amp; premium <i>4</i></a>
+      <a>Special formats <i>2</i></a>
+      <div class="sep"></div>
+      <a>All looks <i>41</i></a>
+    </div>
+    <div class="main" id="main"></div>
+  </div>
+</div>
+
+<div class="two" style="margin-top:22px">
+  <div>
+    <div class="label">2 · A group opened — all its looks, the group's line on top</div>
+    <div class="panel"><div class="dlg-head"><span style="font-size:13px;color:var(--muted)">Choose a look ›</span><b style="font-size:16px">With photos</b><span class="grow"></span><span class="x">✕</span></div>
+      <div class="pbody"><p style="margin:0 0 10px;color:var(--muted)">Built around pictures. Swap in your own photos afterwards — motion and effects stay.</p><div class="row" id="photos" style="grid-template-columns:repeat(3,1fr)"></div></div></div>
+  </div>
+  <div>
+    <div class="label">3 · Searching and filtering — results across groups, grouped</div>
+    <div class="panel"><div class="dlg-head"><span class="search" style="flex:1;margin:0;color:var(--ink)">gold</span><span class="x">✕</span></div>
+      <div class="chips"><span class="chip on">◐ are dark ✕</span><span class="chip">▣ use photos</span><span class="chip">≈ move</span><span class="note">2 looks</span></div>
+      <div class="pbody" id="search"></div>
+      <div class="pbody" style="border-top:1px solid var(--line)"><b>Nothing found?</b> <span style="color:var(--muted)">“No look matches. Clear the filters, or start from a look and change its colours.”</span></div>
+    </div>
+    <div class="label">4 · Hovering a card — a moving look plays in its card</div>
+    <div class="panel"><div class="pbody" style="display:flex;gap:14px;align-items:center"><div id="hover" style="width:220px"></div><div style="color:#444;font-size:13px">The card's preview plays for a few seconds (drift, glow, sway). Not on phones, not with reduced motion. Clicking <b>uses</b> the look at once, with an <b>Undo</b> for a few seconds — the gallery stays open so people can try several.</div></div></div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>The groups — each look in exactly one</h3>
+  <table><tr><th style="width:170px">Group</th><th>Looks</th><th style="width:330px">Its line in the gallery</th></tr>
+  <tr><td>Clear &amp; calm</td><td>Werkstatt, Klar, Minimal, Warm, Wald, Giving, Kontrast, Graphit</td><td>Quiet and easy to read. A safe start for any survey.</td></tr>
+  <tr><td>Bold &amp; graphic</td><td>Poster, Swiss grid, Bauhaus, Neon, Sonne, Finish line</td><td>Big type, strong colour, hard to overlook.</td></tr>
+  <tr><td>Editorial &amp; crafted</td><td>Editorial, Zeitung, Papier, Blueprint, Notebook, Retro, Receipt</td><td>Paper, ink and print. Made with care.</td></tr>
+  <tr><td>Playful</td><td>Playful, Konfetti, Pastell, Aurora</td><td>Round, bright, friendly. For schools, families, events.</td></tr>
+  <tr><td>With photos</td><td>Landscape*, Cover, Split, Collage, Duotone, Cut-out, Cinema, Panorama, Atelier, Hope</td><td>Built around pictures. Swap in your own.</td></tr>
+  <tr><td>Dark &amp; premium</td><td>Luxe, Nacht, Candlelight, Terminal</td><td>Dark pages, rich details.</td></tr>
+  <tr><td>Special formats</td><td>Conversation, Kiosk</td><td>A different way to answer: a chat, a tablet at the door.</td></tr></table>
+  <ul>
+    <li><b>Filters are facts, groups are feel.</b> Filters come from the look itself (dark mode, a picture, motion on, passes AAA, tiles at large size, a print header) — never typed by hand, so they never go stale.</li>
+    <li><b>For this survey</b> shows up to four looks: the one its template suggests, then looks that fit its kind (a donation survey gets Giving and Candlelight). <b>Recently used</b> remembers the last three of this person.</li>
+    <li><b>Your organisation's looks</b> come first after the suggestions. An owner can give a saved look a group too; it then also shows in that group with the organisation's name.</li>
+    <li><b>Search</b> matches name, line, group and colour names (“gold”, “green”), in English and German.</li>
+    <li>* The new photo look 15 is called <b>Landscape</b>, because Panorama is already a look's name.</li>
+    <li>Everything stays changeable: picking a look only fills in the settings; the editor works the same for all 41.</li>
+  </ul>
+</div>
+
+<script>
+const L = (id, name, line, g, o) => ({ id, name, line, g, ...o });
+const looks = [
+ L("werkstatt","Werkstatt","Askwerk's own. Calm, clear.","calm",{bg:"#f6f5f2",sf:"#fff",ac:"#d2440f",ink:"#1a1917",f:"'Segoe UI Semibold'",r:"2px"}),
+ L("klar","Klar","White, blue, airy.","calm",{bg:"#fff",sf:"#fff",ac:"#1f5f8b",ink:"#1b2733",r:"9px"}),
+ L("minimal","Minimal","Nothing but the questions.","calm",{bg:"#fff",sf:"#fff",ac:"#111",ink:"#111",r:"0"}),
+ L("warm","Warm","Soft cream, friendly serif.","calm",{bg:"#fbf5ec",sf:"#fffdf9",ac:"#a34a1f",ink:"#3a2a1c",f:"Georgia",r:"5px"}),
+ L("wald","Wald","Moss green, dots, quiet.","calm",{bg:"#f0f4ec",sf:"#fff",ac:"#2d6a3e",ink:"#1c2a1f",r:"5px"}),
+ L("giving","Giving","A thank-you letter on deep teal.","calm",{bg:"#f3f6f4",sf:"#fff",ac:"#0b6b5e",ink:"#1c2a27",f:"Georgia",r:"5px"}),
+ L("kontrast","Kontrast","Maximum contrast (AAA).","calm",{bg:"#000",sf:"#000",ac:"#ffe600",ink:"#fff",f:"Impact",r:"0",ln:"#fff"}),
+ L("graphit","Graphit","Greys only, mono labels.","calm",{bg:"#e9e9e7",sf:"#f7f7f5",ac:"#1a1a1a",ink:"#1a1a1a",f:"Consolas",r:"0"}),
+ L("poster","Poster","Heavy capitals, hard shadows.","bold",{bg:"#ffe14d",sf:"#fff",ac:"#2b59ff",ink:"#0b0b0b",f:"'Arial Black'",r:"0",ln:"#0b0b0b",up:1,neu:1}),
+ L("swiss","Swiss grid","Red band, strict grid.","bold",{bg:"#fff",sf:"#fff",ac:"#e3000f",ink:"#111",f:"Arial",r:"0",ln:"#111",band:"#e3000f",neu:1}),
+ L("bauhaus","Bauhaus","Primary colours, pure shapes.","bold",{bg:"#f2ede1",sf:"#fff",ac:"#f4c20d",ink:"#161616",f:"Bahnschrift",r:"0",ln:"#161616",shapes:1,neu:1}),
+ L("neon","Neon","Glowing lines at night.","bold",{bg:"#0a0618",sf:"#140a32",ac:"#ff2bd6",ink:"#fff",f:"Bahnschrift",r:"4px",ln:"#5b3fa8",glow:1,mv:1,neu:1}),
+ L("sonne","Sonne","Yellow and orange, warm and loud.","bold",{bg:"#fff8d6",sf:"#fff",ac:"#b8410e",ink:"#2b1d0e",r:"99px"}),
+ L("finish","Finish line","Sunny stripes, a race bib.","bold",{bg:"#fff7ec",sf:"#fff",ac:"#e8501d",ink:"#1f1a17",f:"Bahnschrift",r:"5px"}),
+ L("editorial","Editorial","A magazine page, numbers in the margin.","craft",{bg:"#f6f0e4",sf:"#f6f0e4",ac:"#a3401f",ink:"#2a2219",f:"Georgia",r:"0",lines:1,neu:1}),
+ L("zeitung","Zeitung","Serif headlines.","craft",{bg:"#f6f2ea",sf:"#f6f2ea",ac:"#b3261e",ink:"#1b1b1b",f:"Georgia",r:"0"}),
+ L("papier","Papier","Made for print and PDF.","craft",{bg:"#fff",sf:"#fff",ac:"#111",ink:"#111",f:"Georgia",r:"0"}),
+ L("blueprint","Blueprint","Technical, grid, underlines.","craft",{bg:"#eef3fb",sf:"#fff",ac:"#1d4ed8",ink:"#0b1f44",f:"Consolas",r:"0",lines:1}),
+ L("notebook","Notebook","Ruled paper, handwriting.","craft",{bg:"#fdfbf3",sf:"transparent",ac:"#e2412f",ink:"#1d4fa3",f:"'Ink Free'",r:"3px",ruled:1,neu:1}),
+ L("retro","Retro","Sunset stripes, seventies warmth.","craft",{bg:"#f4e3c3",sf:"#fff8e6",ac:"#4a2513",ink:"#4a2513",f:"Georgia",r:"99px",ln:"#4a2513",stripes:1,neu:1}),
+ L("receipt","Receipt","A till receipt with a barcode.","craft",{bg:"#fffdf8",sf:"#fffdf8",ac:"#222",ink:"#222",f:"Consolas",r:"0",lines:1,neu:1}),
+ L("playful","Playful","A colour per answer, emoji.","play",{bg:"#fff7f0",sf:"#ffe3ec",ac:"#ff6b6b",ink:"#3b2a4d",f:"Candara",r:"12px",rainbow:1,neu:1}),
+ L("konfetti","Konfetti","Bright, pill buttons.","play",{bg:"#fff4e0",sf:"#fff",ac:"#c2391a",ink:"#2a1b3d",r:"99px"}),
+ L("pastell","Pastell","Soft colours, round shapes.","play",{bg:"#f4efff",sf:"#fff",ac:"#6a4ce0",ink:"#2b2d42",r:"99px"}),
+ L("aurora","Aurora","Colour clouds, frosted glass.","play",{bg:"radial-gradient(circle at 10% 10%,#ff9ccf,transparent 50%),radial-gradient(circle at 90% 60%,#8fd3ff,transparent 50%),#e9e4ff",sf:"rgba(255,255,255,.7)",ac:"#8f6ae8",ink:"#1f1a3d",r:"9px",mv:0,neu:1}),
+ L("landscape","Landscape","A drifting landscape, frosted glass.","photo",{photo:"wilderness",sf:"rgba(255,255,255,.18)",ac:"#fff",ink:"#fff",r:"6px",mv:1,neu:1}),
+ L("cover","Cover","A magazine cover, a rising sheet.","photo",{photo:"aegina",sf:"#fbf7ef",ac:"#1e5a8a",ink:"#fff",f:"Georgia",r:"5px",mv:1,neu:1}),
+ L("split","Split","A photo on one side, changing per page.","photo",{photo:"beech-forest",split:1,sf:"#fff",ac:"#4f7a3f",ink:"#1f2b1f",r:"3px",mv:1,neu:1}),
+ L("collage","Collage","Prints on a cork board.","photo",{bg:"#c9a67a",prints:1,sf:"#fffaf0",ac:"#d1453b",ink:"#2b2118",f:"'Ink Free'",r:"0",mv:1,neu:1}),
+ L("duotone","Duotone","Photos in two of your colours.","photo",{photo:"forest-road",duo:1,sf:"rgba(255,255,255,.12)",ac:"#fff",ink:"#fff",f:"'Arial Black'",r:"0",up:1,mv:1,neu:1}),
+ L("cutout","Cut-out","A photo inside giant letters.","photo",{bg:"#0c0c0c",cut:1,sf:"#1e1e1e",ac:"#ff4d2e",ink:"#fff",f:"Impact",r:"2px",up:1,mv:1,neu:1}),
+ L("cinema","Cinema","A film scene with subtitles.","photo",{photo:"quebec",cinema:1,sf:"#16130f",ac:"#ffe066",ink:"#f5efe3",f:"Georgia",r:"0",mv:1,neu:1}),
+ L("panorama","Panorama","Mountains at dawn, frosted glass.","photo",{photo:"canyon",sf:"rgba(255,252,247,.85)",ac:"#b4532a",ink:"#fff",f:"Georgia",r:"5px"}),
+ L("atelier","Atelier","Landscape header, white card.","photo",{photo:"harbour",head:1,sf:"#fff",ac:"#2f6f4f",ink:"#1f2a24",f:"Georgia",r:"5px"}),
+ L("hope","Hope","Terracotta, a photo on one half.","photo",{photo:"granada",split:1,sf:"#fff",ac:"#a8432a",ink:"#2b211c",f:"Georgia",r:"99px"}),
+ L("luxe","Luxe","Near-black, gold, centred.","dark",{bg:"#121110",sf:"#121110",ac:"#d9b56a",ink:"#f4eddd",f:"'Palatino Linotype'",r:"0",ln:"#5c4f38",centre:1,neu:1}),
+ L("nacht","Nacht","Dark, glowing accent.","dark",{bg:"#0f1420",sf:"#182033",ac:"#2bd4b4",ink:"#eef",r:"5px",ln:"#2c3650"}),
+ L("candle","Candlelight","Dark and warm, a fundraising goal.","dark",{photo:"aegina",dim:1,sf:"#1d1611",ac:"#f0a23a",ink:"#fbf4ea",f:"Georgia",r:"5px"}),
+ L("terminal","Terminal","A command line, brackets.","dark",{bg:"#0d1410",sf:"transparent",ac:"#b7f5c8",ink:"#ffcf5c",f:"Consolas",r:"0",ln:"#2f4a37",neu:1}),
+ L("conversation","Conversation","A chat: questions as messages.","special",{bg:"#eef1f7",chat:1,sf:"#fff",ac:"#6a5cff",ink:"#1c2333",r:"12px",neu:1}),
+ L("kiosk","Kiosk","Huge targets for tablets.","special",{bg:"#004e64",sf:"#004e64",ac:"#ffbe0b",ink:"#fff",f:"Bahnschrift",r:"6px",ln:"#4d8a9b"}),
+];
+const by = Object.fromEntries(looks.map(l => [l.id, l]));
+function card(l, extra = {}) {
+  const o = extra.org ? { ...l, neu: 0 } : l, bg = o.photo ? `url(../AWK-143-gallery-looks/photos/${o.photo}.jpg) center/cover` : o.bg;
+  let inner = "";
+  const title = `<h4 style="font-family:${o.f||"'Segoe UI'"};color:${o.ink};${o.up?"text-transform:uppercase;":""}${o.glow?"text-shadow:0 0 8px #ff2bd6;":""}${o.centre?"text-align:center;font-style:italic;":""}">Your opinion</h4>`;
+  const bars = [0,1,2].map(i => `<div class="bar ${i===1?"on":""}"${o.rainbow?` style="background:${["#ffe3ec","#d6f5ff","#fff1c9"][i]};border-color:transparent;${i===1?"outline:2px solid #3b2a4d;":""}"`:""}${o.lines?` style="background:transparent;border:0;border-bottom:1px solid ${o.ink};border-radius:0;${i===1?`color:${o.ac};border-color:${o.ac};border-bottom-width:2px;`:""}"`:""}></div>`).join("");
+  if (o.cut) inner = `<h4 style="font:900 44px/0.82 Impact;text-transform:uppercase;background:url(../AWK-143-gallery-looks/photos/aegina.jpg) center/300%;-webkit-background-clip:text;background-clip:text;color:transparent">Your<br>opinion</h4><div style="display:flex;gap:4px"><i style="flex:1;height:26px;background:url(../AWK-143-gallery-looks/photos/granada.jpg) center/cover;filter:grayscale(1) brightness(.5)"></i><i style="flex:1;height:26px;background:url(../AWK-143-gallery-looks/photos/harbour.jpg) center/cover;outline:2px solid #ff4d2e"></i></div>`;
+  else if (o.cinema) inner = `<div style="position:absolute;left:0;right:0;top:0;height:16px;background:#050505"></div><div style="position:absolute;left:0;right:0;top:78px;bottom:0;background:#050505"></div><div style="position:absolute;left:0;right:0;top:46px;text-align:center;font:italic 19px Georgia;color:#fff;text-shadow:0 2px 8px #000">Your opinion</div><div style="position:absolute;left:0;right:0;top:66px;text-align:center;font:600 9px 'Segoe UI';color:#ffe066">“How likely are you…”</div><div style="position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:4px"><i style="flex:1;height:30px;background:url(../AWK-143-gallery-looks/photos/granada.jpg) center/cover;filter:sepia(.7) brightness(.5)"></i><i style="flex:1;height:30px;background:url(../AWK-143-gallery-looks/photos/harbour.jpg) center/cover;outline:2px solid #ffe066"></i><i style="flex:1;height:30px;background:url(../AWK-143-gallery-looks/photos/boats.jpg) center/cover;filter:sepia(.7) brightness(.5)"></i></div>`;
+  else if (o.chat) inner = `<div style="background:#fff;border-radius:10px 10px 10px 3px;padding:5px 8px;font-size:11px;width:78%;margin-bottom:5px;color:#1c2333">How likely are you to recommend us?</div><div style="background:#6a5cff;color:#fff;border-radius:10px 10px 3px 10px;padding:5px 8px;font-size:11px;width:44%;margin-left:auto;margin-bottom:5px">9 — very likely</div><div style="display:flex;gap:4px;justify-content:flex-end"><i style="border:1.5px solid #6a5cff;border-radius:99px;width:44px;height:16px"></i><i style="background:#6a5cff;border-radius:99px;width:40px;height:16px"></i></div>`;
+  else if (o.split) inner = `<div style="position:absolute;left:0;top:0;bottom:0;width:38%;background:url(../AWK-143-gallery-looks/photos/${o.photo}.jpg) center/cover"></div><div style="position:absolute;left:38%;right:0;top:0;bottom:0;background:${o.bg||"#f6f2ea"};padding:13px 12px">${title.replace("Your opinion","Your opinion")}${bars}</div>`;
+  else if (o.prints) inner = `<i style="position:absolute;left:10px;top:8px;width:58px;height:48px;background:#fff url(../AWK-143-gallery-looks/photos/boats.jpg) center/cover;border:4px solid #fff;border-bottom-width:12px;transform:rotate(-7deg);box-shadow:0 3px 6px rgba(0,0,0,.3)"></i><i style="position:absolute;left:70px;top:12px;width:52px;height:46px;background:url(../AWK-143-gallery-looks/photos/granada.jpg) center/cover;border:4px solid #fff;border-bottom-width:12px;transform:rotate(5deg);box-shadow:0 3px 6px rgba(0,0,0,.3)"></i><div style="position:absolute;left:18px;right:18px;top:70px;bottom:-6px;background:#fffaf0;padding:7px 9px;transform:rotate(-1deg)">${title}</div>`;
+  else {
+    if (o.band) inner += `<div style="margin:-13px -14px 9px;background:${o.band};padding:9px 14px;color:#fff;font:700 17px Arial">Your opinion</div>`; else if (o.stripes) inner += `<div style="margin:-13px -14px 9px;height:40px;background:repeating-linear-gradient(#e85d1f 0 7px,#f4a21f 7px 14px,#b8341b 14px 21px);display:flex;align-items:flex-end;padding:0 12px 4px;font:italic 900 18px Georgia;color:#fff8e6;text-shadow:2px 2px 0 #4a2513">Your opinion</div>`; else if (o.head) inner += `<div style="margin:-13px -14px 9px;height:44px;background:url(../AWK-143-gallery-looks/photos/${o.photo}.jpg) center/cover"></div>${title}`; else inner += title;
+    if (o.shapes) inner += `<i style="position:absolute;right:-12px;top:-14px;width:56px;height:56px;border-radius:50%;background:#d7261e"></i><i style="position:absolute;right:38px;top:10px;width:28px;height:28px;background:#1d4cc4"></i>`;
+    inner += bars;
+  }
+  const style = `background:${o.head?(o.bg||"#eef1ee"):bg};--ac:${o.ac};--sf:${o.sf};--r:${o.r||"4px"};--ln:${o.ln||"rgba(0,0,0,.14)"};${o.ruled?"background:#fdfbf3 repeating-linear-gradient(transparent 0 15px,#b9d3ea 15px 16px);":""}${o.cut?"":""}`;
+  const over = o.duo ? `<div style="position:absolute;inset:0;background:linear-gradient(160deg,#ff5f6d,#3a1c71);mix-blend-mode:multiply"></div>` : o.dim ? `<div style="position:absolute;inset:0;background:rgba(18,13,9,.6)"></div>` : o.photo && !o.split && !o.head && !o.cinema ? `<div style="position:absolute;inset:0;background:linear-gradient(transparent,rgba(0,0,0,.35))"></div>` : "";
+  return `<div class="card ${o.neu?"new":""} ${extra.use?"use":""}">${extra.use?'<span class="badge">In use</span>':""}${o.mv?'<span class="mv">≈ moves</span>':""}<div class="th" style="${style}${o.duo?"filter:grayscale(0);":""}">${over}<div style="position:relative;height:100%">${inner}</div>${o.split||o.cinema||o.prints||o.chat||o.cut?"":'<span class="bt"></span>'}</div><div class="meta"><b>${extra.name||o.name}</b><div>${extra.line||o.line}</div></div></div>`;
+}
+const groups = [
+ ["For this survey","Suggested by its template and its kind (customer feedback)",["werkstatt","editorial","landscape","conversation"],0],
+ ["Your organisation","Saved by your team",[],1],
+ ["Clear & calm","Quiet and easy to read. A safe start for any survey.","calm"],
+ ["Bold & graphic","Big type, strong colour, hard to overlook.","bold"],
+ ["Editorial & crafted","Paper, ink and print. Made with care.","craft"],
+];
+let h = "";
+for (const [name, line, ids, org] of groups) {
+  const list = Array.isArray(ids) ? ids.map(i => by[i]) : looks.filter(l => l.g === ids);
+  const total = list.length;
+  let cards = list.slice(0, 5).map((l, i) => card(l, { use: name === "For this survey" && i === 0 })).join("");
+  if (org) cards = card(by.klar, { org: 1, name: "Acme blue", line: "Saved from Klar · used in 6 surveys" }) + card(by.poster, { org: 1, name: "Acme summer fair", line: "Saved from Poster · group: Bold" });
+  h += `<div class="sec"><div class="sec-h"><b>${name}</b><span>${line}</span>${total > 5 ? `<a>All ${total} →</a>` : ""}</div><div class="row">${cards}</div></div>`;
+}
+document.getElementById("main").innerHTML = h;
+document.getElementById("photos").innerHTML = looks.filter(l => l.g === "photo").slice(0, 9).map(l => card(l)).join("");
+document.getElementById("search").innerHTML = `<div class="sec-h"><b style="font-size:14px">Dark &amp; premium</b><span>2</span></div><div class="row" style="grid-template-columns:repeat(3,1fr)">${card(by.luxe)}${card(by.candle)}</div>`;
+document.getElementById("hover").innerHTML = card(by.neon);
+</script>
+</body>
+</html>

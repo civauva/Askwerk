@@ -4,6 +4,7 @@ export * from "./logic";
 export * from "./definition";
 export * from "./definition-checks";
 export * from "./theme";
+export * from "./fonts";
 export * from "./theme-checks";
 export * from "./counts";
 export * from "./privacy";

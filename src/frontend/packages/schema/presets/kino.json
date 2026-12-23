@@ -1,0 +1,72 @@
+{
+  "id": "kino",
+  "name": {
+    "de": "Kino",
+    "en": "Cinema"
+  },
+  "description": {
+    "de": "Eine Filmszene: Breitbild, langsames Heranfahren, Korn und warmes Licht.",
+    "en": "A film scene: widescreen bars, a slow push-in, grain and warm light."
+  },
+  "group": "photos",
+  "tags": [
+    "pictures",
+    "dark"
+  ],
+  "new": true,
+  "tokens": {
+    "schemaVersion": 1,
+    "scale": "m",
+    "spacing": "normal",
+    "corners": "sharp",
+    "buttons": "outline",
+    "controls": "film",
+    "progress": "text",
+    "layout": "header-image",
+    "colours": {
+      "accent": "#ffe066",
+      "onAccent": "#050505",
+      "background": "#050505",
+      "surface": "#16130f",
+      "text": "#f5efe3",
+      "muted": "#a89f8c",
+      "line": "#3a352c"
+    },
+    "fonts": {
+      "heading": {
+        "family": "IBM Plex Serif",
+        "italic": true
+      },
+      "body": {
+        "family": "IBM Plex Sans"
+      }
+    },
+    "headerImage": {
+      "asset": "picture:landscapes-quebec",
+      "focalX": 0.4
+    },
+    "pages": {
+      "title": "over-picture"
+    },
+    "components": {
+      "question": {
+        "font": "heading"
+      },
+      "rating": {
+        "selected": "fill"
+      },
+      "choices": {
+        "selected": "accent"
+      },
+      "buttons": {
+        "align": "end"
+      }
+    },
+    "photo": {
+      "motion": "zoom",
+      "grain": true,
+      "leak": true,
+      "frame": "widescreen"
+    }
+  }
+}

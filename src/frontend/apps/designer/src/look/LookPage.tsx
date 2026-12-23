@@ -2,7 +2,7 @@
 import "./look.css";
 import "../partners/partners.css";
 import type { StoredTheme, ThemesClient } from "@askwerk/app-client";
-import { checkTheme, contrastRatio, createTranslator, themePresets, type Locale, type ThemeIssue, type ThemeTokens } from "@askwerk/schema";
+import { checkTheme, contrastRatio, createTranslator, hostedFonts, themePresets, type Locale, type ThemeIssue, type ThemeTokens } from "@askwerk/schema";
 import { ComboBox, Switch } from "@askwerk/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { DeviceSwitch, deviceWidth, ZoomBox, type Device } from "../designer/ZoomBox";
@@ -23,8 +23,8 @@ type LookPageProps = {
   initialThemeId?: string | null;
 };
 
-/** Self-hosted font families every theme can use; uploaded fonts come on top (decisions.md, AWK-17). */
-const fontFamilies = ["IBM Plex Sans", "IBM Plex Sans Condensed", "IBM Plex Serif", "IBM Plex Mono"];
+/** Self-hosted font families every theme can use (AWK-17, AWK-143); uploaded fonts come on top. */
+const fontFamilies = hostedFonts.map((font) => font.family);
 
 const dark = "#1a1917";
 const white = "#ffffff";
